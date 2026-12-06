@@ -881,6 +881,27 @@ class DetailsGenerator extends BiomeGenerator {
 	}
 	
 	
+	/**
+	 * Anadido del port: el crater del cristal rosa (solo en Gray Haven). Un hueco algo menor que el del crater de meteorito pero
+	 * tan hondo, con el cristal en el centro del fondo, tapizado como el, en una capa de 2 bloques, de ceniza (BCoal) y de ceniza
+	 * incandescente (BCoalHot, algo mas que en el de meteorito para que se vea)
+	 */
+	function detPinkCrater( x : Int, y : Int, z : Int ) {
+		if( z <= waterLevel ) return false;
+		var coal = alloc(BCoal), hot = alloc(BCoalHot), crystal = alloc(BPinkCrystal);
+		var rx = rnd.random(4) + 5;
+		var ry = rx + rnd.random(3);
+		var h = 4 + rnd.random(2);
+		elipse(rx, ry, h, function(dx, dy, dz) set(x + dx, y + dy, z + dz, EMPTY));
+		elipse(rx + 2, ry + 2, h + 2, function(dx, dy, dz) {
+			var cx = x + dx, cy = y + dy, cz = z + dz;
+			if( get(cx, cy, cz) != EMPTY && rnd.random(100) < 92 ) set(cx, cy, cz, rnd.random(100) < 40 ? hot : coal);
+		});
+		set(x, y, z - h, coal);
+		set(x, y, z - h + 1, crystal);
+		return true;
+	}
+
 	function detIceberg(x,y,z) {
 		if( get(x,y,z)!=WATER )
 			return false;

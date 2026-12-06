@@ -473,6 +473,7 @@ enum BlockKind {
 	BGrayHavenStairsTurn1;
 	BGrayHavenStairsTurn2;
 	BGrayHavenStairsTurn3;
+	BPinkCrystal;
 }
 
 enum BlockModel {

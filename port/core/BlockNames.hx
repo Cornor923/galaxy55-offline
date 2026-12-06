@@ -132,6 +132,7 @@ class BlockNames {
 		"BGrayHavenTallPlantFlowering" => "Gray Haven Tall Flowering Plant", "BGrayHavenSoil" => "Gray Haven Soil",
 		"BGrayHavenFloweringSoil" => "Gray Haven Flowering Soil",
 		"BGrayHavenWallSquare" => "Gray Haven Tiles", "BGrayHavenWall" => "Gray Haven Wall", "BGrayHavenStairs" => "Gray Haven Stairs",
+		"BPinkCrystal" => "Pink Crystal",
 	];
 
 	/** espanol: lo que falta en NamesGen.ES (bloques anadidos despues) y alguna correccion */
@@ -212,6 +213,7 @@ class BlockNames {
 		"BGrayHavenTallPlantFlowering" => "Planta alta en flor de Gray Haven", "BGrayHavenSoil" => "Suelo de Gray Haven",
 		"BGrayHavenFloweringSoil" => "Suelo florido de Gray Haven",
 		"BGrayHavenWallSquare" => "Zócalo de Gray Haven", "BGrayHavenWall" => "Muro de Gray Haven", "BGrayHavenStairs" => "Escalera de Gray Haven",
+		"BPinkCrystal" => "Cristal rosa",
 	];
 
 	/** frances: los bloques anadidos despues y algun cambio (BChest: en DataGen "Cantine de l'EScorp") */
