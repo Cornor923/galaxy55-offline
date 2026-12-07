@@ -52,8 +52,10 @@ class Chiffrage {
 	static var SRC_NOMBRES = ["roche-etherium" => "Roche à étherium (et météorite d'étherium)", "rose" => "Charge rose et cristal rose"];
 	static var SRC_AYUDA = ["roche-etherium" => "3 charges d'étherium en cassant, par bloc", "rose" => "1 charge rose en cassant, par bloc"];
 
-	/** champiteintes: las del bioma, sin las que siembra la anomalia meadow (Prairie, DetailsGenerator.detField) */
-	static var CHAMPI = [BStainPurple, BStainRed, BStainWhite, BStainOrange, BStainGreen, BStainEmpty];
+	/** champiteintes: las del bioma, sin las que siembran las anomalias (aparte, en su medida: CHAMPI_ANOMALIAS) */
+	static var CHAMPI = [BStainPurple, BStainRed, BStainWhite, BStainOrange, BStainGreen, BStainBrown, BStainEmpty];
+	/** anomalias que siembran champiteintes (las de su caja se cuentan aparte): Prairie (detField) y Colonie (hoStainColony) */
+	static var CHAMPI_ANOMALIAS = ["meadow" => "champi.prairie", "staincolony" => "champi.colonie"];
 
 	/** nombre de cada tipo de carga en las medidas */
 	static function cargaId( c : ChargeKind ) : String {
@@ -109,6 +111,7 @@ class Chiffrage {
 		{ id : "cout.rose", grupo : "Coût en charges", nombre : "Blocs qui demandent une charge rose", unidad : "blocs" },
 		{ id : "champi", grupo : "Champiteintes", nombre : "Champiteintes (toutes)", unidad : "blocs", ayuda : "celles du biome, hors prairies" },
 		{ id : "champi.prairie", grupo : "Champiteintes", nombre : "Semées par les prairies (non comptées)", unidad : "blocs", ayuda : "anomalie Prairie (meadow)" },
+		{ id : "champi.colonie", grupo : "Champiteintes", nombre : "Des colonies de champiteintes (non comptées)", unidad : "blocs", ayuda : "anomalie Colonie de champiteintes (staincolony)" },
 	];
 
 	/** nombres de los bloques sin nombre en DataGen que salen en el informe */
@@ -178,14 +181,14 @@ class Chiffrage {
 		var cols = size * size;
 		var all = [for( i in 0...128 ) 0], under = [for( i in 0...128 ) 0];
 		var champi = [for( i in 0...128 ) i < nb && CHAMPI.indexOf(g.blocks[i].k) >= 0];
-		var meadows = [for( p in g.poses ) if( p.id == "meadow" ) p];
-		/** la celda esta en la caja de una prairie (caja respecto a su origen en x e y; z absoluta) */
-		function inMeadow( x : Int, y : Int, z : Int ) : Bool {
-			for( p in meadows ) {
+		var sowers = [for( p in g.poses ) if( CHAMPI_ANOMALIAS.exists(p.id) ) p];
+		/** la medida de la anomalia que ha sembrado la champiteinte de esa celda (caja respecto a su origen en x e y; z absoluta), o null */
+		function sownBy( x : Int, y : Int, z : Int ) : String {
+			for( p in sowers ) {
 				var dx = GenMain.wrap(x - p.x, size), dy = GenMain.wrap(y - p.y, size), b = p.box;
-				if( dx >= b[0] && dx <= b[3] && dy >= b[1] && dy <= b[4] && z >= b[2] - 1 && z <= b[5] + 1 ) return true;
+				if( dx >= b[0] && dx <= b[3] && dy >= b[1] && dy <= b[4] && z >= b[2] - 1 && z <= b[5] + 1 ) return CHAMPI_ANOMALIAS.get(p.id);
 			}
-			return false;
+			return null;
 		}
 		var hsum = 0., hmin = Const.ZSIZE, hmax = -1, seaCols = 0, caveCols = 0;
 		for( y in 0...size )
@@ -201,7 +204,8 @@ class Chiffrage {
 					var id = w.get(col | z) & 127;
 					all[id]++;
 					if( champi[id] ) {
-						if( inMeadow(x, y, z) ) add("champi.prairie", 1);
+						var by = sownBy(x, y, z);
+						if( by != null ) add(by, 1);
 						else {
 							add("champi", 1);
 							add("champi." + Type.enumConstructor(g.blocks[id].k), 1);
