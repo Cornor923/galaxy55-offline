@@ -461,7 +461,9 @@ class DataGen {
 		{ id : BGlassBoxHollowsStalactite, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : 0.5, weight : null, flags : [BFInBox(BHollowsStalactite)], matter : BGlass, name : "Stalactite sous verre", basePrice : 100 },
 		{ id : BGlassBoxHollowsStalagmite, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : 0.5, weight : null, flags : [BFInBox(BHollowsStalagmite)], matter : BGlass, name : "Stalagmite sous verre", basePrice : 100 },
 		{ id : BGlassBoxHollowsBells, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : 0.5, weight : null, flags : [BFInBox(BHollowsBells),BFLight(6.5,2.0)], matter : BGlass, name : "Clochettes pâles sous verre", basePrice : 100 },
-		{ id : BGlassBoxHollowsFern, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : 0.5, weight : null, flags : [BFInBox(BHollowsFern)], matter : BGlass, name : "Fougère cendrée sous verre", basePrice : 100 }
+		{ id : BGlassBoxHollowsFern, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : 0.5, weight : null, flags : [BFInBox(BHollowsFern)], matter : BGlass, name : "Fougère cendrée sous verre", basePrice : 100 },
+		{ id : BStainBrown, type : BTModel2Side, texture : [26,47], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MCross),BFAnchor(Down),BFMagnet(None),BFNoCollide], matter : BStainEmpty, name : "Champiteinte marron", basePrice : 100 },
+		{ id : BRawBrown, type : BTFull, texture : [27,47], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BRaw, name : "Agrégat marron", basePrice : 100 }
 	];
 
 	public static var BIOMES : Array<BiomeData> = [
@@ -589,7 +591,9 @@ class DataGen {
 		{ id : 108, schema : [CSSingle(BGlass),CSSingle(BHollowsStalagmite)], out : BGlassBoxHollowsStalagmite, count : null },
 		{ id : 109, schema : [CSSingle(BGlass),CSSingle(BHollowsBells)], out : BGlassBoxHollowsBells, count : null },
 		{ id : 110, schema : [CSSingle(BGlass),CSSingle(BHollowsFern)], out : BGlassBoxHollowsFern, count : null },
-		{ id : 111, schema : [CSSingle(BHollowsPillarGlow)], out : BLight, count : 2 }
+		{ id : 111, schema : [CSSingle(BHollowsPillarGlow)], out : BLight, count : 2 },
+		{ id : 112, schema : [CSSingle(BRaw),CSSingle(BStainBrown)], out : BRawBrown, count : null },
+		{ id : 113, schema : [CSBase(BHollowsDirt,2),CSBase(BHollowsDirt,2)], out : BRaw, count : 2 }
 	];
 
 }

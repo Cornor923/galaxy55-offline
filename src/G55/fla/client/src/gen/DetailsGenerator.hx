@@ -115,11 +115,12 @@ class DetailsGenerator extends BiomeGenerator {
 	 */
 	override function stageDecor() {
 		if( biomeName != "BIGrayHaven" && biomeName != "BIHollows" ) return;
-		// Gray Haven : fuera de las cajas de las anomalias de la superficie ; los Treefonds (todo en las grutas) : de las grutas
+		// Gray Haven : fuera de las cajas de las anomalias de la superficie ; los Treefonds : de las grutas y de la superficie (los
+		// racinieres salen arriba: ni en un crater ni en una piramide)
 		var stage = biomeName == "BIHollows" ? "Cave" : "Surface";
 		var mask = haxe.io.Bytes.alloc(size * size);
 		for( p in poses ) {
-			if( p.stage != stage || p.box == null ) continue;
+			if( (p.stage != stage && !(biomeName == "BIHollows" && p.stage == "Surface")) || p.box == null ) continue;
 			var b = p.box;
 			for( dy in b[1] - 3...b[4] + 4 )
 				for( dx in b[0] - 3...b[3] + 4 )
@@ -130,7 +131,7 @@ class DetailsGenerator extends BiomeGenerator {
 
 	/**
 	 * Las estructuras de una etapa: en cada region, la primera (de la mas rara a la mas comun: Structures.active) que sale con su
-	 * azar de la region (stream(id + "/pick", rx, ry): 1 de p * 4), y se pone con el suyo (pose)
+	 * azar de la region (stream(id + "/pick", rx, ry): 1 de p * 4, con la p del bioma: Structures.pOf), y se pone con el suyo (pose)
 	 */
 	function placeStage( stage : StructureStage ) {
 		if( !hasStructures() ) return;
@@ -141,7 +142,7 @@ class DetailsGenerator extends BiomeGenerator {
 			for( rx in 0...n ) {
 				var found = null;
 				for( e in list )
-					if( forceStructure != null || stream(e.id + "/pick", rx, ry).random(e.p * 4) == 0 ) {
+					if( forceStructure != null || stream(e.id + "/pick", rx, ry).random(Std.int(Structures.pOf(e, biomeName) * 4)) == 0 ) {
 						found = e;
 						break;
 					}
@@ -167,7 +168,7 @@ class DetailsGenerator extends BiomeGenerator {
 		}
 		var rs = regionSize(), n = Std.int(size / rs);
 		for( e in list ) {
-			if( !forced && stream(e.id + "/planet").random(e.p) != 0 ) continue;
+			if( !forced && stream(e.id + "/planet").random(Std.int(e.p)) != 0 ) continue;
 			var before = poses.length, r = stream(e.id + "/one").random(n * n);
 			for( loose in [false, true] ) {
 				poseLoose = loose;
@@ -289,7 +290,8 @@ class DetailsGenerator extends BiomeGenerator {
 		"BIAutumn" => [110., 110., 110.],
 		"BIWinterPeaks" => [110., 110., 110.],
 		"BIGrayHaven" => [112., 112., 112.],
-		"BIHollows" => [85., 85., 85.],
+		// los Treefonds: un 20 % mas (85 / 1,2), algo mas que los otros planetas con grutas
+		"BIHollows" => [70.8, 70.8, 70.8],
 		"BIMars" => [46., 62., 81.],
 		"BIMoon" => [43., 43., 43.],
 		"BIAcidForest" => [43., 43., 43.],
@@ -1819,7 +1821,8 @@ class DetailsGenerator extends BiomeGenerator {
 				while( floor < 30 && get(rx, ry, zt - floor) == CAVE ) floor++;
 				var len = 3 + rnd.random(8);
 				if( len > floor - 3 ) len = floor - 3;
-				var lit = rnd.random(3) == 0;
+				// 2 de cada 5 con la punta luminosa (1 de cada 3 antes: un 20 % mas)
+				var lit = rnd.random(5) < 2;
 				for( k in 0...len ) set(rx, ry, zt - k, lit && k == len - 1 ? glow : roots);
 			}
 		return true;
@@ -1880,6 +1883,30 @@ class DetailsGenerator extends BiomeGenerator {
 				}
 			}
 		set(x, y, z, alloc(BBonusLarge));
+		return true;
+	}
+
+	/**
+	 * Colonie de champiteintes : sur le sol d'une grotte, de 4 a 7 touffes de champiteintes marron a 12 blocs du centre au plus,
+	 * chacune comme celles des Sables arides (addMarsDetails) : dans une ellipse de 4 x 4 x 5, une case libre posee sur la roche
+	 * sur trois en porte une, marron 6 fois sur 10, morte sinon
+	 */
+	function hoStainColony( x : Int, y : Int, z : Int ) {
+		if( get(x, y, z - 1) != ROCK ) return false;
+		var stain = alloc(BStainBrown), empty = alloc(BStainEmpty);
+		var n = 4 + rnd.random(4), tries = n * 50;
+		while( n > 0 && tries-- > 0 ) {
+			var cx = x + rnd.random(25) - 12, cy = y + rnd.random(25) - 12, cz = z + rnd.random(7) - 3;
+			if( get(cx, cy, cz) != CAVE ) continue;
+			while( cz > 2 && get(cx, cy, cz - 1) == CAVE ) cz--;
+			if( get(cx, cy, cz - 1) != ROCK ) continue;
+			elipse(4, 4, 5, function(dx, dy, dz) {
+				var px = cx + dx, py = cy + dy, pz = cz + dz;
+				if( rnd.random(100) < 30 && get(px, py, pz) == CAVE && get(px, py, pz - 1) == ROCK )
+					set(px, py, pz, rnd.random(100) < 60 ? stain : empty);
+			});
+			n--;
+		}
 		return true;
 	}
 

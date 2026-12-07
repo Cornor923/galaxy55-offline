@@ -1,10 +1,11 @@
-# Les Treefonds, despues de las pruebas del jugador: la salle des piliers (suelo plano, pilares enteros), dos entradas (puerta de
-# Roc en un monticulo, vistas desde fuera) y un pilar de gruta, en la semilla 4 (planeta pequeno: gen.hl 4 BIHollows 1 da las entradas); luego, en
+# Les Treefonds, despues de las pruebas del jugador: la salle des piliers (suelo plano, pilares enteros) en la semilla 10, dos
+# entradas (puerta de Roc en un monticulo, vistas desde fuera) y un pilar de gruta, en la semilla 4 (planetas pequenos: gen.hl 4
+# BIHollows 1 da las entradas); luego, en
 # supervivencia, romper la raiz que sostiene una raiz luminosa suelta sus cargas
 # uso: devrun.ps1 -Script port/dev/trefonds_retours.txt -Extra "--lang=fr" -Timeout 500
 wait 3
 setlang fr
-newgame 4 der der der der der der der der
+newgame 10 der der der der der der der der
 waitfor planet 6000
 wait 40
 print anomalies
@@ -22,6 +23,9 @@ lookat fx+4 fy fz+2
 wait 10
 f2
 wait 5
+newgame 4 der der der der der der der der
+waitfor planet 6000
+wait 40
 tp 103 127 top
 wait 40
 lookat 94 126 61

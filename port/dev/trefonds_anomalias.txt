@@ -1,4 +1,4 @@
-# Les Treefonds : sus anomalias propias vistas desde dentro (faille d'etherium en la semilla 13, foret de stalactites en la 47,
+# Les Treefonds : sus anomalias propias vistas desde dentro (faille d'etherium en la semilla 13, foret de stalactites en la 40,
 # planetas pequenos como los de una partida nueva; racinier geant en la 2 de tamano normal: t2). Ver trefonds_salle.txt
 # uso: devrun.ps1 -Script port/dev/trefonds_anomalias.txt -Extra "--lang=fr" -Timeout 500
 wait 3
@@ -17,7 +17,7 @@ wait 10
 shot trefonds_falla
 f2
 wait 5
-newgame 47 der der der der der der der der
+newgame 40 der der der der der der der der
 waitfor planet 6000
 wait 40
 print anomalies

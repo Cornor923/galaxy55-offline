@@ -1,0 +1,55 @@
+# Les Treefonds despues del reequilibrio: la colonie de champiteintes (semilla 2), una estalactita de citronox en el techo y un
+# crater de meteorito (semilla 60), planetas pequenos (la grotte gelee, hielo que llena la gruta, sale en la 1); y en la Base de datos ESCorp, las fichas del
+# agregado marron (su receta) y de la champiteinte marron, y las anomalias posibles del planeta (print kubanom)
+# uso: devrun.ps1 -Script port/dev/trefonds_reequilibrage.txt -Extra "--lang=fr" -Timeout 600
+wait 3
+setlang fr
+newgame 2 der der der der der der der der
+waitfor planet 6000
+wait 40
+print anomalies
+print kubanom BIHollows
+find anomaly staincolony
+print found
+tp fx fy fz
+wait 40
+print pos
+find BStainBrown 24
+print found
+lookat fx fy fz
+wait 10
+shot trefonds_champiteintes
+wait 5
+find BYellowCeil 200
+print found
+tp fx+4 fy fz-3
+wait 40
+print pos
+lookat fx fy fz
+wait 10
+shot trefonds_citronox
+wait 5
+kub all
+kub
+wait 10
+kub pick BRawBrown
+wait 10
+shot trefonds_kub_agregat
+kub pick BStainBrown
+wait 10
+shot trefonds_kub_champiteinte
+kub close
+wait 5
+newgame 60 der der der der der der der der
+waitfor planet 6000
+wait 40
+find anomaly crater
+print found
+tp fx+14 fy+14 top
+wait 40
+print pos
+lookat fx fy fz-4
+wait 10
+shot trefonds_cratere
+wait 5
+quit

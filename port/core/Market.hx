@@ -63,7 +63,7 @@ class Market {
 		set(6, "BWood BGreenLeaves BPurpleLeaves BBrownLeaves BPinkLeaves BAcidLeaves BAcidLeaves2 BWinterLeaves BAutumnStraw BVines BCactus BCactusBase BAcidWood BWinterWood BMarsCactus BHighHerb1 BHighHerb2 BHighHerb3 BHighHerb4 BHighHerb5 BHighHerb6 BAcidHerb1 BAcidHerb2 BAcidHerbCeil BCavePlantCeil BMush BBigMushTrunk BBigMushHead BCoral1 BCoral2 BGrayHavenTreeTrunk BGrayHavenLeaves BGrayHavenLeavesEasy BGrayHavenCactiStem BGrayHavenBasicPlant BGrayHavenTallPlant BGrayHavenLandCoral BHollowsTrunk BHollowsLeaves BHollowsRoots BHollowsFern BHollowsStalactite BHollowsStalactite2 BHollowsStalagmite BHollowsStalagmite2");
 		set(15, "BPinkFlower BCactusFlower BAcidWoodHole BAcidWoodBubble BAcidLeavesBubble BAcidLeaves2Bubble BAcidMush BAcidFruit BAcidTreeSap BLeavesCurtain BChampiLight BFreezerPlant BHealPlant BMoonLight BMoonLightDead BBlackIce BGrayHavenBasicPlantFlowering BGrayHavenTallPlantFlowering BGrayHavenCactiFruit BGrayHavenPhosphomoss BHollowsRootsGlow BHollowsBells BHollowsPillar BHollowsPillarGlow BHollowsRockEtherium");
 		// tintes en bruto y minerales
-		set(20, "BRaw BRawRed BRawPurple BRawWhite BRawOrange BRawGreen BCoalHot");
+		set(20, "BRaw BRawRed BRawPurple BRawWhite BRawOrange BRawGreen BRawBrown BCoalHot");
 		set(35, "BMinIron BMinAluminium BYellowCrystalDense BBlueCrystalDense");
 		set(60, "BLava");
 		// construccion (fabricado). Lo que sale de una receta con ingredientes que vende el robot no se revende por mas de lo
@@ -82,7 +82,7 @@ class Market {
 		set(12, "BHardRockStairs");
 		set(150, "BShipHullStairs");
 		set(22, "BIronLight");
-		set(25, "BStainEmpty BStainPurple BStainRed BStainWhite BStainOrange BStainGreen BWoodScrew");
+		set(25, "BStainEmpty BStainPurple BStainRed BStainWhite BStainOrange BStainGreen BStainBrown BWoodScrew");
 		set(50, "BIron BAluminium BIronFence BJumper BCascadeSource BFreezer BHeater");
 		// plantas en cubo de cristal (BFInBox): el precio de la planta y 10 (vidrio y montaje)
 		set(16, "BGlassBoxHighHerb1 BGlassBoxHighHerb3 BGlassBoxHighHerb5 BGlassBoxAcidHerb1 BGlassBoxAcidHerbCeil BGlassBoxCavePlantCeil BGlassBoxHollowsStalactite BGlassBoxHollowsStalagmite BGlassBoxHollowsFern BGlassBoxHollowsBells");
@@ -136,7 +136,7 @@ class Market {
 		"BHollowsRoots", "BHollowsRootsGlow", "BHollowsBells", "BHollowsFern", "BHollowsStalactite", "BHollowsStalactite2",
 		"BHollowsStalagmite", "BHollowsStalagmite2",
 		// tintes en bruto y minerales
-		"BRawRed", "BRawPurple", "BRawWhite", "BRawOrange", "BRawGreen", "BCoalHot",
+		"BRawRed", "BRawPurple", "BRawWhite", "BRawOrange", "BRawGreen", "BRawBrown", "BCoalHot",
 		"BMinIron", "BMinAluminium", "BYellowCrystalDense", "BBlueCrystalDense", "BLava",
 		// construccion
 		"BWoodPlate", "BWoodWindow", "BWoodColumn", "BRockColumn", "BHardRockColumn", "BMoonRockColumn", "BMoonLightColumn",

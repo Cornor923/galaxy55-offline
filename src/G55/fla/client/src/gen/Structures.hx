@@ -14,8 +14,9 @@ enum StructureStage {
 
 /**
  * Una estructura del registro. id: su nombre (de el sale su azar: Generator.stream); group: su tipo de anomalia en kubindex.json
- * (Base de datos ESCorp; null en los relieves, que no lo son); p: ~1 region de 128x128 de cada p la tiene (las de un evento:
- * ~1 planeta de cada p, una sola vez; DetailsGenerator.placeEvents); biomes: nombres de
+ * (Base de datos ESCorp; null en los relieves, que no lo son); p: ~1 region de 128x128 de cada p la tiene, de cuarto en cuarto
+ * (3.5: 1 de 14 a 1 de 4; las de un evento: ~1 planeta de cada p, una sola vez; DetailsGenerator.placeEvents; P_IN: otra p en un
+ * bioma); biomes: nombres de
  * BiomeKind (null = todos los de planeta: PLANET_BIOMES; nunca el hangar, el bioma de prueba ni las cometas); since / until:
  * primera version del generador que la tiene / que ya no (Generator.VERSION; null = desde la 1 / sin fin); f: la pone en x, y, z
  * (z: el suelo, la gruta o nada) y dice si ha podido.
@@ -24,7 +25,7 @@ typedef StructureDef = {
 	var id : String;
 	var group : String;
 	var stage : StructureStage;
-	var p : Int;
+	var p : Float;
 	var biomes : Array<String>;
 	/** biomas en los que nunca cabe (sus propias condiciones no se cumplen alli: GenMain --allstructures); no se tira */
 	var ?notIn : Array<String>;
@@ -75,7 +76,12 @@ class Structures {
 	 * Treefonds, planeta caverna. Salvo SURFACE_IN_CAVES_ONLY, muy raras: la capsula estrellada, el robot y la Invisible
 	 */
 	static var CAVES_ONLY = ["BIHollows"];
-	static var SURFACE_IN_CAVES_ONLY = ["capsule", "robot", "invisible"];
+	static var SURFACE_IN_CAVES_ONLY = ["capsule", "robot", "invisible", "bigmush", "crater", "bigcrater", "pillars", "pyramid"];
+
+	/** anadido del port: la p de una estructura en un bioma, si no es la suya (los Treefonds: el doble de ruinas subterraneas) */
+	static var P_IN : haxe.ds.Map<String, haxe.ds.Map<String, Float>> = [
+		"BIHollows" => ["cavebuilding" => 7.5],
+	];
 
 	public static var ALL : Array<StructureDef> = [
 		// relieves (p de addHeightDetails)
@@ -92,16 +98,18 @@ class Structures {
 		def("cavecascade", "cavecascade", Cave, 1, (g, x, y, z) -> g.detCaveCascade(x, y, z), CAVE_BIOMES, null, null, null, "cavelava"),
 		def("caveceilcascade", "cavecascade", Cave, 1, (g, x, y, z) -> g.detCaveCeilCascade(x, y, z), CAVE_BIOMES, null, null, null, "cavelava"),
 		def("cavematerial", "caveveins", Cave, 3, (g, x, y, z) -> g.detCaveMaterial(x, y, z), CAVE_BIOMES),
-		def("cavefrozen", "cavefrozen", Cave, 6, (g, x, y, z) -> g.detCaveFrozen(x, y, z), CAVE_BIOMES, null, null, ["BIHollows"]),
+		def("cavefrozen", "cavefrozen", Cave, 6, (g, x, y, z) -> g.detCaveFrozen(x, y, z), CAVE_BIOMES),
 		def("cavetoxic", "cavegarden", Cave, 4, (g, x, y, z) -> g.detCaveToxicPlants(x, y, z), CAVE_BIOMES),
 		def("caveceilcharges", "cavecharges", Cave, 3, (g, x, y, z) -> g.detCaveCeilCharges(x, y, z), CAVE_BIOMES),
 		def("cavewall", "caveveins", Cave, 2, (g, x, y, z) -> g.detCaveWallDetails(x, y, z), CAVE_BIOMES),
 		def("caveheal", "cavegarden", Cave, 5, (g, x, y, z) -> g.detCaveHeal(x, y, z), CAVE_BIOMES),
-		// los Treefonds (anadido del port)
-		def("pillarhall", "pillarhall", Cave, 5, (g, x, y, z) -> g.hoPillarHall(x, y, z), ["BIHollows"]),
+		// los Treefonds (anadido del port). La sala de pilares y el bosque de estalactitas en ~1 planeta normal de cada 4, la colonia
+		// de champiteintes en ~1 de cada 7 (GenMain --census, 400 planetas): con p tan baja se tiran despues de las demas grutas
+		def("pillarhall", "pillarhall", Cave, 1.25, (g, x, y, z) -> g.hoPillarHall(x, y, z), ["BIHollows"]),
 		def("giantroot", "giantroot", Cave, 8, (g, x, y, z) -> g.hoGiantRoot(x, y, z), ["BIHollows"]),
 		def("etheriumrift", "etheriumrift", Cave, 10, (g, x, y, z) -> g.hoEtheriumRift(x, y, z), ["BIHollows"]),
-		def("spikeforest", "spikeforest", Cave, 6, (g, x, y, z) -> g.hoSpikeForest(x, y, z), ["BIHollows"]),
+		def("spikeforest", "spikeforest", Cave, 1.5, (g, x, y, z) -> g.hoSpikeForest(x, y, z), ["BIHollows"]),
+		def("staincolony", "staincolony", Cave, 3, (g, x, y, z) -> g.hoStainColony(x, y, z), ["BIHollows"]),
 		// superficie (addDetails)
 		def("bigcrater", "bigcrater", Surface, 100, (g, x, y, z) -> g.detBigCrater(x, y, z)),
 		def("crater", "crater", Surface, 10, (g, x, y, z) -> g.detSmallCrater(x, y, z)),
@@ -132,7 +140,7 @@ class Structures {
 		def("christmastree", "christmastree", Surface, 5, (g, x, y, z) -> g.detChristmasTree(x, y, z), null, null, null, null, null, "christmas", 11),
 	];
 
-	static function def( id : String, group : String, stage : StructureStage, p : Int, f : DetailsGenerator -> Int -> Int -> Int -> Bool,
+	static function def( id : String, group : String, stage : StructureStage, p : Float, f : DetailsGenerator -> Int -> Int -> Int -> Bool,
 		?biomes : Array<String>, ?since : Int, ?until : Int, ?notIn : Array<String>, ?lavaGroup : String, ?event : String, ?snow : Int ) : StructureDef {
 		return { id : id, group : group, stage : stage, p : p, biomes : biomes, notIn : notIn, since : since, until : until, f : f,
 			lavaGroup : lavaGroup, event : event, snow : snow };
@@ -153,8 +161,17 @@ class Structures {
 			if( !fits(e, biome, version) ) continue;
 			out.push(e);
 		}
-		out.sort(function(a, b) return a.p != b.p ? b.p - a.p : (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0)));
+		out.sort(function(a, b) {
+			var pa = pOf(a, biome), pb = pOf(b, biome);
+			return pa != pb ? (pb > pa ? 1 : -1) : (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0));
+		});
 		return out;
+	}
+
+	/** la p de una estructura en un bioma (P_IN o la suya) */
+	public static function pOf( e : StructureDef, biome : String ) : Float {
+		var m = P_IN.get(biome);
+		return m != null && m.exists(e.id) ? m.get(e.id) : e.p;
 	}
 
 	/** las estructuras de los eventos del calendario de la lista (Generator.events) que pueden salir en ese bioma y version */
