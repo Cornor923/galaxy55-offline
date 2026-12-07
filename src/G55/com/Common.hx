@@ -501,6 +501,8 @@ enum BlockKind {
 	BGlassBoxHollowsStalagmite;
 	BGlassBoxHollowsBells;
 	BGlassBoxHollowsFern;
+	BStainBrown;
+	BRawBrown;
 }
 
 enum BlockModel {

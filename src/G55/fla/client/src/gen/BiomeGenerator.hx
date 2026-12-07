@@ -2569,6 +2569,7 @@ class BiomeGenerator extends Generator {
 		hoFloorDirt();
 		hoTrees();
 		hoBells();
+		hoCitronox();
 		hoConcretions();
 		hoFerns();
 		hoBlocked = null;
@@ -2595,7 +2596,7 @@ class BiomeGenerator extends Generator {
 	 * Racinieres, uno cada 1500 columnas a 12 columnas uno de otro, donde el techo de una gruta esta de 5 a 30 bloques por
 	 * debajo de la superficie y la gruta tiene 6 de alto como poco: el tronco va del techo hasta la superficie (atravesando el
 	 * agua si la hay) y sale 2 bloques, con un pico de hojas; las raices cuelgan del techo alrededor (radio 2 a 4), de 2 a 7 de
-	 * largo y siempre a 3 bloques del suelo como poco, una de cada seis con la punta luminosa
+	 * largo y siempre a 3 bloques del suelo como poco, una de cada cinco con la punta luminosa
 	 */
 	function hoTrees() {
 		var trunk = alloc(BHollowsTrunk), leaves = alloc(BHollowsLeaves), roots = alloc(BHollowsRoots), glow = alloc(BHollowsRootsGlow);
@@ -2653,7 +2654,8 @@ class BiomeGenerator extends Generator {
 						while( floor < 30 && get(rx, ry, zt - floor) == EMPTY ) floor++;
 						var len = 2 + rnd.random(6);
 						if( len > floor - 3 ) len = floor - 3;
-						var lit = rnd.random(6) == 0;
+						// 1 de cada 5 (1 de cada 6 antes: un 20 % mas)
+						var lit = rnd.random(5) == 0;
 						for( k in 0...len )
 							if( get(rx, ry, zt - k) == EMPTY ) set(rx, ry, zt - k, lit && k == len - 1 ? glow : roots);
 					}
@@ -2687,6 +2689,30 @@ class BiomeGenerator extends Generator {
 							break;
 						}
 				}
+				break;
+			}
+		}
+	}
+
+	/**
+	 * Estalactitas de citronox (12 cargas amarillas), sueltas contra el techo de roca de una gruta con 3 de aire debajo como poco,
+	 * una cada 1000 columnas buscadas (16, 66 y 147 en un planeta pequeno, normal y grande)
+	 */
+	function hoCitronox() {
+		var ceil = alloc(BYellowCeil), roc = alloc(BHollowsRoc);
+		for( i in 0...Math.ceil(size * size / 1000) ) {
+			var ntry = 100;
+			while( ntry-- > 0 ) {
+				var x = rnd.random(size), y = rnd.random(size);
+				if( !hoFree(x, y) ) continue;
+				var h = height(x, y);
+				if( h < 10 ) continue;
+				var z = 3 + rnd.random(h - 9);
+				if( !hoCave(x, y, z) ) continue;
+				while( hoCave(x, y, z + 1) ) z++;
+				var up = get(x, y, z + 1);
+				if( (up != ROCK && up != roc) || !hoCave(x, y, z - 1) || !hoCave(x, y, z - 2) || !hoCave(x, y, z - 3) ) continue;
+				set(x, y, z, ceil);
 				break;
 			}
 		}

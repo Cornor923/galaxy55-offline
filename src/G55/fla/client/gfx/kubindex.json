@@ -31,10 +31,7 @@
     "Strange pillars",
     "Piliers étranges"
    ],
-   "biomes": null,
-   "notIn": [
-    "BIHollows"
-   ]
+   "biomes": null
   },
   {
    "id": "robot",
@@ -52,10 +49,7 @@
     "Large crater",
     "Grand cratère"
    ],
-   "biomes": null,
-   "notIn": [
-    "BIHollows"
-   ]
+   "biomes": null
   },
   {
    "id": "pyramid",
@@ -64,10 +58,7 @@
     "Pyramid",
     "Pyramide"
    ],
-   "biomes": null,
-   "notIn": [
-    "BIHollows"
-   ]
+   "biomes": null
   },
   {
    "id": "ruins",
@@ -88,10 +79,7 @@
     "Giant mushroom",
     "Champignon géant"
    ],
-   "biomes": null,
-   "notIn": [
-    "BIHollows"
-   ]
+   "biomes": null
   },
   {
    "id": "largepit",
@@ -184,10 +172,7 @@
     "Meteor crater",
     "Cratère de météorite"
    ],
-   "biomes": null,
-   "notIn": [
-    "BIHollows"
-   ]
+   "biomes": null
   },
   {
    "id": "meadow",
@@ -324,7 +309,8 @@
     "BIAutumn",
     "BIWinterPeaks",
     "BIMars",
-    "BIGrayHaven"
+    "BIGrayHaven",
+    "BIHollows"
    ]
   },
   {
@@ -463,6 +449,17 @@
    ]
   },
   {
+   "id": "staincolony",
+   "names": [
+    "Colonia de tintes",
+    "Stainshroom colony",
+    "Colonie de champiteintes"
+   ],
+   "biomes": [
+    "BIHollows"
+   ]
+  },
+  {
    "id": "christmastree",
    "names": [
     "Árbol de Navidad",
@@ -565,7 +562,8 @@
     "BRawPurple",
     "BRawWhite",
     "BRawOrange",
-    "BRawGreen"
+    "BRawGreen",
+    "BRawBrown"
    ]
   },
   {
@@ -745,7 +743,9 @@
    "BIMoon",
    "BIWinterPeaks",
    "BIMars",
-   "a:meadow"
+   "a:meadow",
+   "BIHollows",
+   "a:staincolony"
   ],
   "BPurpleLeaves": [
    "BIMoon",
@@ -1223,6 +1223,7 @@
    "a:cavecharges"
   ],
   "BYellowCeil": [
+   "BIHollows",
    "a:cavecharges"
   ],
   "BPinkCharge": [
@@ -1360,6 +1361,10 @@
   ],
   "BHollowsFern": [
    "BIHollows"
+  ],
+  "BStainBrown": [
+   "BIHollows",
+   "a:staincolony"
   ]
  }
 }

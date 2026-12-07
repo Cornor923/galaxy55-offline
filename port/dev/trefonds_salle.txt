@@ -2,7 +2,7 @@
 # uso: devrun.ps1 -Script port/dev/trefonds_salle.txt -Extra "--lang=fr" -Timeout 400
 wait 3
 setlang fr
-newgame 4 der der der der der der der der
+newgame 10 der der der der der der der der
 waitfor planet 6000
 wait 40
 print biome
