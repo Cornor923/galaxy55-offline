@@ -459,6 +459,9 @@ function theme(t, list, firstCol) {
 	return el("section", null, el("h2", { text: t.title }), el("p", { cls: "note", text: typeof t.note === "function" ? t.note() : t.note }), el("div", { cls: "tablewrap" }, el("table", null, el("thead", null, head), body)));
 }
 
+// bloques de "Tous les blocs" que no se ensenan: lo que corre de una cascada o de la lava (solo cuentan sus fuentes)
+var FLOWING = ["BCascadeFall", "BCascadeFall2", "BCascadeFall3", "BCascadeFall4", "BLava2", "BLava3", "BLava4", "BLava5"];
+function shownBlock(id) { return id.indexOf("b.") === 0 && FLOWING.indexOf(id.substr(2)) < 0; }
 // bloques que solo se ensenan en algunos tipos de planeta (en los demas solo salen en alguna anomalia)
 var ONLY_IN = { "BYellowPlant": ["BIAcidForest"], "BBluePlant": ["BIAcidForest"] };
 function hidden(id, b) {
@@ -590,8 +593,8 @@ function render() {
 			" mesurées par type à cette taille (« · » : sur aucune). Survoler une case pour la moyenne et la graine.", idsOf(function (m) { return m.id.indexOf("a.") === 0; }), null, true),
 		annex("hexa", "Hexalite en détail", null, idsOf(function (m) { return m.grupo === "Hexalite"; })),
 		annex("cost", "Blocs qui demandent une charge pour être cassés", null, idsOf(function (m) { return m.grupo === "Coût en charges"; })),
-		annex("blocks", "Tous les blocs", "Nombre de blocs par planète, tous types confondus.", idsOf(function (m) { return m.id.indexOf("b.") === 0; })),
-		annex("cblocks", "Comètes : tous les blocs", "Nombre de blocs par comète.", idsOf(function (m) { return m.id.indexOf("b.") === 0 || m.id.indexOf("src.") === 0; }), cometList()),
+		annex("blocks", "Tous les blocs", "Nombre de blocs par planète, tous types confondus.", idsOf(function (m) { return shownBlock(m.id); })),
+		annex("cblocks", "Comètes : tous les blocs", "Nombre de blocs par comète.", idsOf(function (m) { return shownBlock(m.id) || m.id.indexOf("src.") === 0; }), cometList()),
 		planetsAnnex(), docAnnex()
 	].forEach(function (n) { if (n) app.appendChild(n); });
 	app.appendChild(el("footer", { text: "Écrit par port/dev/chiffrage.ps1" + (R.meta && R.meta.fichero ? " — données : port/dev/chiffrages/" + R.meta.fichero : "") + "." }));

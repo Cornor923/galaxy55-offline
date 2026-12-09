@@ -52,6 +52,9 @@ class Chiffrage {
 	static var SRC_NOMBRES = ["roche-etherium" => "Roche à étherium (et météorite d'étherium)", "rose" => "Charge rose et cristal rose"];
 	static var SRC_AYUDA = ["roche-etherium" => "3 charges d'étherium en cassant, par bloc", "rose" => "1 charge rose en cassant, par bloc"];
 
+	/** bloques que corren (cascadas y lava, sin sus fuentes): fuera de la lista de bloques */
+	static var FLUYE = [BCascadeFall, BCascadeFall2, BCascadeFall3, BCascadeFall4, BLava2, BLava3, BLava4, BLava5];
+
 	/** champiteintes: las del bioma, sin las que siembran las anomalias (aparte, en su medida: CHAMPI_ANOMALIAS) */
 	static var CHAMPI = [BStainPurple, BStainRed, BStainWhite, BStainOrange, BStainGreen, BStainBrown, BStainEmpty];
 	/** anomalias que siembran champiteintes (las de su caja se cuentan aparte): Prairie (detField) y Colonie (hoStainColony) */
@@ -265,7 +268,8 @@ class Chiffrage {
 			var n = all[id];
 			if( n == 0 ) continue;
 			var b = g.blocks[id], k = Type.enumConstructor(b.k), cave = under[id], surf = n - cave;
-			add("b." + k, n);
+			// lo que corre de una cascada o de la lava no va a la lista de bloques (solo sus fuentes; el agua y la lava se miden aparte)
+			if( FLUYE.indexOf(b.k) < 0 ) add("b." + k, n);
 			switch( b.k ) {
 			case BBonusSmall: add("hexa.petits", n);
 			case BBonusMedium: add("hexa.moyens", n);
