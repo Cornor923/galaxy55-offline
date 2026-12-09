@@ -88,10 +88,7 @@
     "Deep shaft",
     "Gouffre"
    ],
-   "biomes": null,
-   "notIn": [
-    "BIHollows"
-   ]
+   "biomes": null
   },
   {
    "id": "ice",
@@ -193,10 +190,7 @@
     "Waterfall",
     "Cascade"
    ],
-   "biomes": null,
-   "notIn": [
-    "BIHollows"
-   ]
+   "biomes": null
   },
   {
    "id": "lavafall",
@@ -205,10 +199,7 @@
     "Lava fall",
     "Cascade de lave"
    ],
-   "biomes": null,
-   "notIn": [
-    "BIHollows"
-   ]
+   "biomes": null
   },
   {
    "id": "tree",
@@ -443,17 +434,6 @@
     "Bosque de estalactitas",
     "Stalactite forest",
     "Forêt de stalactites"
-   ],
-   "biomes": [
-    "BIHollows"
-   ]
-  },
-  {
-   "id": "staincolony",
-   "names": [
-    "Colonia de tintes",
-    "Stainshroom colony",
-    "Colonie de champiteintes"
    ],
    "biomes": [
     "BIHollows"
@@ -744,8 +724,7 @@
    "BIWinterPeaks",
    "BIMars",
    "a:meadow",
-   "BIHollows",
-   "a:staincolony"
+   "BIHollows"
   ],
   "BPurpleLeaves": [
    "BIMoon",
@@ -1363,8 +1342,7 @@
    "BIHollows"
   ],
   "BStainBrown": [
-   "BIHollows",
-   "a:staincolony"
+   "BIHollows"
   ]
  }
 }

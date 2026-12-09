@@ -2570,6 +2570,7 @@ class BiomeGenerator extends Generator {
 		hoTrees();
 		hoBells();
 		hoCitronox();
+		hoStains();
 		hoConcretions();
 		hoFerns();
 		hoBlocked = null;
@@ -2715,6 +2716,33 @@ class BiomeGenerator extends Generator {
 				set(x, y, z, ceil);
 				break;
 			}
+		}
+	}
+
+	/**
+	 * Champiteintes marron, en matas como las naranjas de los Sables arides (addMarsDetails): en una elipse de 4 x 4 x 5, una
+	 * celda libre sobre suelo de cada tres lleva una, marron 6 veces de cada 10 y muerta si no. Una mata cada 5958 columnas
+	 * buscadas (3, 11 y 25 en un planeta pequeno, normal y grande), en el suelo de una gruta: el suelo de las grutas es llano y
+	 * cada mata da casi el triple que en el desierto, asi que salen tantas como las naranjas de un planeta normal (unas 85)
+	 */
+	function hoStains() {
+		var stain = alloc(BStainBrown), empty = alloc(BStainEmpty);
+		var n = Math.round(11 * size * size / (256 * 256)), tries = n * 50;
+		while( n > 0 && tries-- > 0 ) {
+			var x = rnd.random(size), y = rnd.random(size);
+			if( !hoFree(x, y) ) continue;
+			var h = height(x, y);
+			if( h < 10 ) continue;
+			var z = 3 + rnd.random(h - 9);
+			if( !hoCave(x, y, z) ) continue;
+			while( hoCave(x, y, z - 1) ) z--;
+			if( !isSolidAt(x, y, z - 1) ) continue;
+			elipse(4, 4, 5, function(dx, dy, dz) {
+				var px = x + dx, py = y + dy, pz = z + dz;
+				if( rnd.random(100) < 30 && hoFree(px, py) && hoCave(px, py, pz) && isSolidAt(px, py, pz - 1) )
+					set(px, py, pz, rnd.random(100) < 60 ? stain : empty);
+			});
+			n--;
 		}
 	}
 

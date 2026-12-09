@@ -76,7 +76,8 @@ class Structures {
 	 * Treefonds, planeta caverna. Salvo SURFACE_IN_CAVES_ONLY, muy raras: la capsula estrellada, el robot y la Invisible
 	 */
 	static var CAVES_ONLY = ["BIHollows"];
-	static var SURFACE_IN_CAVES_ONLY = ["capsule", "robot", "invisible", "bigmush", "crater", "bigcrater", "pillars", "pyramid"];
+	static var SURFACE_IN_CAVES_ONLY = ["capsule", "robot", "invisible", "bigmush", "crater", "bigcrater", "pillars", "pyramid",
+		"cascade", "largepit"];
 
 	/** anadido del port: la p de una estructura en un bioma, si no es la suya (los Treefonds: el doble de ruinas subterraneas) */
 	static var P_IN : haxe.ds.Map<String, haxe.ds.Map<String, Float>> = [
@@ -103,13 +104,12 @@ class Structures {
 		def("caveceilcharges", "cavecharges", Cave, 3, (g, x, y, z) -> g.detCaveCeilCharges(x, y, z), CAVE_BIOMES),
 		def("cavewall", "caveveins", Cave, 2, (g, x, y, z) -> g.detCaveWallDetails(x, y, z), CAVE_BIOMES),
 		def("caveheal", "cavegarden", Cave, 5, (g, x, y, z) -> g.detCaveHeal(x, y, z), CAVE_BIOMES),
-		// los Treefonds (anadido del port). La sala de pilares y el bosque de estalactitas en ~1 planeta normal de cada 4, la colonia
-		// de champiteintes en ~1 de cada 7 (GenMain --census, 400 planetas): con p tan baja se tiran despues de las demas grutas
+		// los Treefonds (anadido del port). La sala de pilares y el bosque de estalactitas en ~1 planeta normal de cada 4 (GenMain
+		// --census, 400 planetas): con p tan baja se tiran despues de las demas grutas
 		def("pillarhall", "pillarhall", Cave, 1.25, (g, x, y, z) -> g.hoPillarHall(x, y, z), ["BIHollows"]),
 		def("giantroot", "giantroot", Cave, 8, (g, x, y, z) -> g.hoGiantRoot(x, y, z), ["BIHollows"]),
 		def("etheriumrift", "etheriumrift", Cave, 10, (g, x, y, z) -> g.hoEtheriumRift(x, y, z), ["BIHollows"]),
-		def("spikeforest", "spikeforest", Cave, 1.5, (g, x, y, z) -> g.hoSpikeForest(x, y, z), ["BIHollows"]),
-		def("staincolony", "staincolony", Cave, 3, (g, x, y, z) -> g.hoStainColony(x, y, z), ["BIHollows"]),
+		def("spikeforest", "spikeforest", Cave, 1.75, (g, x, y, z) -> g.hoSpikeForest(x, y, z), ["BIHollows"]),
 		// superficie (addDetails)
 		def("bigcrater", "bigcrater", Surface, 100, (g, x, y, z) -> g.detBigCrater(x, y, z)),
 		def("crater", "crater", Surface, 10, (g, x, y, z) -> g.detSmallCrater(x, y, z)),

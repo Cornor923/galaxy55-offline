@@ -290,8 +290,8 @@ class DetailsGenerator extends BiomeGenerator {
 		"BIAutumn" => [110., 110., 110.],
 		"BIWinterPeaks" => [110., 110., 110.],
 		"BIGrayHaven" => [112., 112., 112.],
-		// los Treefonds: un 20 % mas (85 / 1,2), algo mas que los otros planetas con grutas
-		"BIHollows" => [70.8, 70.8, 70.8],
+		// los Treefonds: unos 200 cristales en un planeta normal (85 al principio: 150), mas que los otros planetas con grutas
+		"BIHollows" => [64., 64., 64.],
 		"BIMars" => [46., 62., 81.],
 		"BIMoon" => [43., 43., 43.],
 		"BIAcidForest" => [43., 43., 43.],
@@ -1883,30 +1883,6 @@ class DetailsGenerator extends BiomeGenerator {
 				}
 			}
 		set(x, y, z, alloc(BBonusLarge));
-		return true;
-	}
-
-	/**
-	 * Colonie de champiteintes : sur le sol d'une grotte, de 4 a 7 touffes de champiteintes marron a 12 blocs du centre au plus,
-	 * chacune comme celles des Sables arides (addMarsDetails) : dans une ellipse de 4 x 4 x 5, une case libre posee sur la roche
-	 * sur trois en porte une, marron 6 fois sur 10, morte sinon
-	 */
-	function hoStainColony( x : Int, y : Int, z : Int ) {
-		if( get(x, y, z - 1) != ROCK ) return false;
-		var stain = alloc(BStainBrown), empty = alloc(BStainEmpty);
-		var n = 4 + rnd.random(4), tries = n * 50;
-		while( n > 0 && tries-- > 0 ) {
-			var cx = x + rnd.random(25) - 12, cy = y + rnd.random(25) - 12, cz = z + rnd.random(7) - 3;
-			if( get(cx, cy, cz) != CAVE ) continue;
-			while( cz > 2 && get(cx, cy, cz - 1) == CAVE ) cz--;
-			if( get(cx, cy, cz - 1) != ROCK ) continue;
-			elipse(4, 4, 5, function(dx, dy, dz) {
-				var px = cx + dx, py = cy + dy, pz = cz + dz;
-				if( rnd.random(100) < 30 && get(px, py, pz) == CAVE && get(px, py, pz - 1) == ROCK )
-					set(px, py, pz, rnd.random(100) < 60 ? stain : empty);
-			});
-			n--;
-		}
 		return true;
 	}
 
