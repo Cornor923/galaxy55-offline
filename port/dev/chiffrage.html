@@ -166,7 +166,7 @@ var THEMES = [
 			{ m: "charges.rose.synth", t: "Charges roses", blocks: "rose" }] },
 	{ id: "minerais", title: "Minerais", note: "Nombre de blocs par planète. Les autres roches utiles (basalte, glace noire, cœur noir, roche antique…) sont en annexe « Autres minerais et roches ».",
 		cols: [{ m: "b.BHardRock", t: "Rouge'rosh" }, { m: "b.BMinAluminium", t: "Bauxite" }, { m: "b.BMinIron", t: "Pyrite" }] },
-	{ id: "champi", title: "Champiteintes", note: "Champiteintes que fait pousser le biome, en blocs par planète. Celles que sèment les anomalies (Prairie, Colonie de champiteintes) n'y sont pas : elles sont comptées à part, dernières colonnes.",
+	{ id: "champi", title: "Champiteintes", note: "Champiteintes que fait pousser le biome, en blocs par planète. Celles que sème l'anomalie Prairie n'y sont pas : elles sont comptées à part, dernière colonne (et, dans les rapports d'avant décembre 2026, les colonies de champiteintes du Tréfonds).",
 		cols: function () {
 			var apart = ["champi.prairie", "champi.colonie"];
 			return R.metricas.filter(function (m) { return m.id.indexOf("champi.") === 0 && apart.indexOf(m.id) < 0; }).map(function (m) { return { m: m.id, t: m.nombre }; })
@@ -554,7 +554,7 @@ function docAnnex() {
 		["Hexalite", "Petit cristal 1 charge, moyen 5, gros 25. « En grotte » : sous le sol de sa colonne ; sinon à la surface. Les herbes d'hexalite sont du décor."],
 		["Mer, eau hors mer", "Mer : l'eau du biome reliée à la surface de la mer, jusqu'au niveau de la mer. Eau hors mer : la même eau, en lacs ou poches qui ne touchent pas la mer. Sur Sables arides, l'« eau » du biome est de la glace : rien n'est compté."],
 		["Cascades et lave", "Seulement les sources, posées à la génération : l'eau ou la lave qui en coule n'est pas comptée."],
-		["Champiteintes", "Celles que fait pousser le biome (violettes dans les grottes de Rocaille sombre, vertes sur les arbres de Forêt acide, blanches sur Sommets enneigés, orange sur Sables arides, et les mortes). Celles que sèment les anomalies (Prairie, au hasard comme « fruits » ; Colonie de champiteintes, les marron des grottes du Tréfonds) sont comptées à part et pas dans le total."],
+		["Champiteintes", "Celles que fait pousser le biome (violettes dans les grottes de Rocaille sombre, vertes sur les arbres de Forêt acide, blanches sur Sommets enneigés, orange sur Sables arides, et les mortes). Celles que sème l'anomalie Prairie (au hasard, comme « fruits ») sont comptées à part et pas dans le total. Les marron du Tréfonds poussent dans ses grottes comme celles des autres biomes."],
 		["Grottes", "Les blocs d'air sous le sol (hauteur du terrain de chaque colonne)."],
 		["Moyenne, min, max", "Les nombres sont des moyennes par planète : 0,05 veut dire une planète sur vingt (sauf les anomalies une par une, comptées en planètes). « · » : aucune sur toutes les planètes mesurées de ce type et de cette taille. Survoler une case : médiane, plus petite et plus grande valeur avec leur graine, l'intervalle où se trouvent 8 planètes sur 10, et sur combien de planètes il y en a."],
 		["Plantes à citronox et à étherium", "Affichées seulement sur Forêt acide, où elles poussent. Ailleurs, les quelques-unes posées par des anomalies restent comptées dans les totaux de charges, mais pas montrées dans le détail."]

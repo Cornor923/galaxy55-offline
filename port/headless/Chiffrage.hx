@@ -57,8 +57,8 @@ class Chiffrage {
 
 	/** champiteintes: las del bioma, sin las que siembran las anomalias (aparte, en su medida: CHAMPI_ANOMALIAS) */
 	static var CHAMPI = [BStainPurple, BStainRed, BStainWhite, BStainOrange, BStainGreen, BStainBrown, BStainEmpty];
-	/** anomalias que siembran champiteintes (las de su caja se cuentan aparte): Prairie (detField) y Colonie (hoStainColony) */
-	static var CHAMPI_ANOMALIAS = ["meadow" => "champi.prairie", "staincolony" => "champi.colonie"];
+	/** anomalias que siembran champiteintes (las de su caja se cuentan aparte): Prairie (detField) */
+	static var CHAMPI_ANOMALIAS = ["meadow" => "champi.prairie"];
 
 	/** nombre de cada tipo de carga en las medidas */
 	static function cargaId( c : ChargeKind ) : String {
@@ -114,7 +114,6 @@ class Chiffrage {
 		{ id : "cout.rose", grupo : "Coût en charges", nombre : "Blocs qui demandent une charge rose", unidad : "blocs" },
 		{ id : "champi", grupo : "Champiteintes", nombre : "Champiteintes (toutes)", unidad : "blocs", ayuda : "celles du biome, hors prairies" },
 		{ id : "champi.prairie", grupo : "Champiteintes", nombre : "Semées par les prairies (non comptées)", unidad : "blocs", ayuda : "anomalie Prairie (meadow)" },
-		{ id : "champi.colonie", grupo : "Champiteintes", nombre : "Des colonies de champiteintes (non comptées)", unidad : "blocs", ayuda : "anomalie Colonie de champiteintes (staincolony)" },
 	];
 
 	/** nombres de los bloques sin nombre en DataGen que salen en el informe */
