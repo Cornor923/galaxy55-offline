@@ -513,6 +513,7 @@
    "BIAutumn",
    "BIMoon",
    "BIWinterPeaks",
+   "BIGrayHaven",
    "BICometCinder"
   ],
   "BHardRock": [
@@ -1184,6 +1185,9 @@
   ],
   "BPinkCrystal": [
    "a:pinkcrater"
+  ],
+  "BGrayHavenEtherium": [
+   "BIGrayHaven"
   ]
  }
 }

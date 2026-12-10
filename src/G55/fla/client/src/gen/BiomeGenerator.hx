@@ -245,6 +245,7 @@ class BiomeGenerator extends Generator {
 				ghCaveRoof();
 				ghCaveEntrances();
 				ghCaveGlow();
+				ghEtherium();
 				addCaveMinerals(0.3, 5, 60);
 				saveCaveMask();
 				removeBlobs();
@@ -2188,4 +2189,48 @@ class BiomeGenerator extends Generator {
 		}
 	}
 
+
+	/**
+	 * vetas de etherium de Gray Haven por 10 000 columnas (ghEtherium): unas 900 cargas azules por planeta de media (200, 810 y
+	 * 1820 en uno pequeno, normal y grande), como las Terres Rouges (970) y las Sables arides (1010)
+	 */
+	static inline var GH_ETHERIUM = 8.8;
+
+	/** una de las 6 vecinas es aire (de la superficie o de una gruta): el bloque se ve */
+	function ghTouchesAir( x : Int, y : Int, z : Int ) {
+		for( d in [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] ) {
+			var c = get(x + d[0], y + d[1], z + d[2]);
+			if( c == EMPTY || c == CAVE ) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * El etherium de Gray Haven (anadido del port): vetas de 2 a 5 bloques en la roca al aire (paredes, techos y suelos de las
+	 * grutas, acantilados y cimas de las mesetas), por todo el planeta, con un bloque de etherium puro de vez en cuando (1 de cada 8,
+	 * como addCaveCrystals). Cada veta empieza en la primera roca al aire de una columna al azar, desde una altura al azar
+	 */
+	function ghEtherium() {
+		var ore = alloc(BGrayHavenEtherium), pure = alloc(BBlueCrystalDense);
+		for( i in 0...Math.round(size * size * GH_ETHERIUM / 10000) ) {
+			var ntry = 50;
+			while( ntry-- > 0 ) {
+				var x = rnd.random(size), y = rnd.random(size);
+				var zmax = height(x, y);
+				var z = rnd.random(zmax + 1);
+				while( z <= zmax && (get(x, y, z) != ROCK || !ghTouchesAir(x, y, z)) )
+					z++;
+				if( z > zmax ) continue;
+				var left = 2 + rnd.random(4);
+				for( k in 0...40 ) {
+					if( left == 0 ) break;
+					var cx = k == 0 ? x : x + rnd.random(3) - 1, cy = k == 0 ? y : y + rnd.random(3) - 1, cz = k == 0 ? z : z + rnd.random(3) - 1;
+					if( get(cx, cy, cz) != ROCK || !ghTouchesAir(cx, cy, cz) ) continue;
+					set(cx, cy, cz, rnd.random(8) == 0 ? pure : ore);
+					left--;
+				}
+				break;
+			}
+		}
+	}
 }

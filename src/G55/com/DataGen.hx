@@ -435,7 +435,8 @@ class DataGen {
 		{ id : BGrayHavenStairsTurn1, type : BTReduced, texture : [37,42], texUp : [38,42], texDown : [38,42], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : 0.8, weight : null, flags : [BFStair(1)], matter : BRock, name : "-", basePrice : null },
 		{ id : BGrayHavenStairsTurn2, type : BTReduced, texture : [37,42], texUp : [38,42], texDown : [38,42], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : 0.8, weight : null, flags : [BFStair(2)], matter : BRock, name : "-", basePrice : null },
 		{ id : BGrayHavenStairsTurn3, type : BTReduced, texture : [37,42], texUp : [38,42], texDown : [38,42], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : 0.8, weight : null, flags : [BFStair(3)], matter : BRock, name : "-", basePrice : null },
-		{ id : BPinkCrystal, type : BTFull, texture : [39,42], texUp : [40,42], texDown : [40,42], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : 2.0, weight : null, flags : [BFLight(15.0,3.75),BFNoShade,BFDrop(BPinkCharge,1)], matter : null, name : "Cristal rose", basePrice : 100 }
+		{ id : BPinkCrystal, type : BTFull, texture : [39,42], texUp : [40,42], texDown : [40,42], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : 2.0, weight : null, flags : [BFLight(15.0,3.75),BFNoShade,BFDrop(BPinkCharge,1)], matter : null, name : "Cristal rose", basePrice : 100 },
+		{ id : BGrayHavenEtherium, type : BTFull, texture : [41,42], texUp : [42,42], texDown : [42,42], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : 2.0, weight : null, flags : [BFDrop(BBlueCharge,3),BFLight(10.0,3.0)], matter : null, name : "Etherium de Gray Haven", basePrice : 100 }
 	];
 
 	public static var BIOMES : Array<BiomeData> = [
@@ -452,7 +453,7 @@ class DataGen {
 	];
 
 	public static var CHARGES : Array<ChargeData> = [
-		{ id : CYellow, max : 99, effects : [CECanBreak(BRock),CECanBreak(BBlueCrystalLight),CECanBreak(BBlueCrystalDense)] },
+		{ id : CYellow, max : 99, effects : [CECanBreak(BRock),CECanBreak(BBlueCrystalLight),CECanBreak(BBlueCrystalDense),CECanBreak(BGrayHavenEtherium)] },
 		{ id : CBlue, max : 50, effects : [CECanBreak(BHardRock),CECanBreak(BMinAluminium),CECanBreak(BMinIron),CECanBreak(BMarsRockFossil),CECanBreak(BAlienRock),CECanBreak(BPinkCrystal)] },
 		{ id : CPink, max : 10, effects : [CECanBreak(BBlackIceLight)] },
 		{ id : CBonus, max : 99999, effects : [] }

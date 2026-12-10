@@ -108,7 +108,7 @@ class Market {
 		// bloque borrado del original ("A REMPLACER" en los datos, sin nombre)
 		"BWinterFlowerDeleted",
 		// cristales que sueltan cargas al romperlos: se encuentran, no se comercian (el rosa: el crater de Gray Haven)
-		"BYellowCrystalLight", "BBlueCrystalLight", "BPinkCrystal",
+		"BYellowCrystalLight", "BBlueCrystalLight", "BPinkCrystal", "BGrayHavenEtherium",
 		// la roca y la bomba antiguas y los fosiles (carga azul), el corazon negro (carga rosa) y la luz negra que se fabrica con
 		// el: se encuentran, no se comercian
 		"BAlienRock", "BMarsRockFossil", "BMarsCactusFossil", "BArtiBomb", "BBlackIceLight", "BBlackLight",

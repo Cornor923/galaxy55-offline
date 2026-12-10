@@ -474,6 +474,7 @@ enum BlockKind {
 	BGrayHavenStairsTurn2;
 	BGrayHavenStairsTurn3;
 	BPinkCrystal;
+	BGrayHavenEtherium;
 }
 
 enum BlockModel {
