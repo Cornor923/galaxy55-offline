@@ -319,6 +319,7 @@ class Lang {
 		"web.play" => ["Jugar", "Play", "Jouer"],
 		"web.mp.online" => ["Mundo de Eternaltwin  ·  %n% conectados", "Eternaltwin world  ·  %n% online", "Monde Eternaltwin  ·  %n% connectés"],
 		"web.clicktoplay" => ["Haz clic para jugar", "Click to play", "Clique pour jouer"],
+		"web.news" => ["Novedades", "What's new", "Nouveautés"],
 		"web.solo" => ["Mundo solitario", "Solo world", "Monde solitaire"],
 		"web.solo.title" => ["MUNDOS SOLITARIOS", "SOLO WORLDS", "MONDES SOLITAIRES"],
 		"web.solo.new" => ["Nuevo mundo solitario", "New solo world", "Nouveau monde solitaire"],

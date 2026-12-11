@@ -1,0 +1,14 @@
+[
+	{
+		"date": "2026-12-12",
+		"fr": ["Administration pour l'équipe : droits, statistiques, historique", "Chat : heure, couleurs, /help, bulles", "Accès aux planètes en un clic", "Messages de mort", "Liste des joueurs : où est chacun"],
+		"en": ["Administration for the staff: rights, statistics, history", "Chat: time, colours, /help, bubbles", "One-click planet access", "Death messages", "Player list: where everyone is"],
+		"es": ["Administración para el equipo: derechos, estadísticas, historial", "Chat: hora, colores, /help, bocadillos", "Acceso a los planetas en un clic", "Mensajes de muerte", "Lista de jugadores: dónde está cada uno"]
+	},
+	{
+		"date": "2026-12-11",
+		"fr": ["Galaxy55 dans le navigateur, avec ton compte Eternaltwin", "Le monde Eternaltwin et tes mondes solitaires"],
+		"en": ["Galaxy55 in the browser, with your Eternaltwin account", "The Eternaltwin world and your solo worlds"],
+		"es": ["Galaxy55 en el navegador, con tu cuenta de Eternaltwin", "El mundo de Eternaltwin y tus mundos solitarios"]
+	}
+]
