@@ -34055,6 +34055,18 @@ Dev.reached = function(app,g,what) {
 				} else {
 					return false;
 				}
+			} else if(StringTools.startsWith(what,"mphidden")) {
+				if(app.mp != null) {
+					return (app.mp.hidden ? 1 : 0) == Std.parseInt(HxOverrides.substr(what,8,null));
+				} else {
+					return false;
+				}
+			} else if(StringTools.startsWith(what,"mprole")) {
+				if(app.mp != null) {
+					return app.mp.role == Std.parseInt(HxOverrides.substr(what,6,null));
+				} else {
+					return false;
+				}
 			} else if(StringTools.startsWith(what,"mpgrant")) {
 				if(app.mp != null) {
 					return app.mp.grants == Std.parseInt(HxOverrides.substr(what,7,null));
@@ -35087,6 +35099,14 @@ Dev.prototype = {
 						Settings.showHelp = a[1] == "1";
 					}
 					break;
+				case "hidebutton":
+					var b3 = app.hideBtn;
+					if(b3 == null) {
+						Sys.println("hidebutton: no hay boton (paleta cerrada, o no es administrador en multijugador)");
+					} else {
+						b3.activate();
+					}
+					break;
 				case "hurt":
 					g.hit(Dev.f(a[1]));
 					break;
@@ -35550,8 +35570,8 @@ Dev.prototype = {
 					var _g76 = Std.parseInt(a[2]) + 1;
 					while(_g75 < _g76) {
 						var x9 = _g75++;
-						var b3 = w[0].block(x9,y8,z5);
-						if(b3 == null || b3.type != BlockType.BTWater) {
+						var b4 = w[0].block(x9,y8,z5);
+						if(b4 == null || b4.type != BlockType.BTWater) {
 							out.push(".");
 							continue;
 						}
@@ -35610,10 +35630,10 @@ Dev.prototype = {
 					var x10 = Std.parseInt(a[1]) + (l9 ? sdx : 0);
 					var y9 = Std.parseInt(a[2]) + (l9 ? sdy : 0);
 					var z6 = Std.parseInt(a[3]) + (l9 ? 130 : 0);
-					var b4 = a[4] == "none" ? null : Dev.bk(a[4]);
-					w[0].setBlock(x10,y9,z6,b4);
+					var b5 = a[4] == "none" ? null : Dev.bk(a[4]);
+					w[0].setBlock(x10,y9,z6,b5);
 					if(z6 >= 130) {
-						g.ship.craft(x10,y9,z6,b4,g);
+						g.ship.craft(x10,y9,z6,b5,g);
 					}
 					break;
 				case "setlang":
@@ -35661,8 +35681,8 @@ Dev.prototype = {
 						var _g80 = w[0].size;
 						while(_g79 < _g80) {
 							var x12 = _g79++;
-							var b5 = w[0].block(x12,y11,wl - 1);
-							if(b5 == null || b5.type != BlockType.BTWater) {
+							var b6 = w[0].block(x12,y11,wl - 1);
+							if(b6 == null || b6.type != BlockType.BTWater) {
 								continue;
 							}
 							var s7 = w[0].block(x12 + 1,y11,wl - 1);
@@ -35698,8 +35718,8 @@ Dev.prototype = {
 								var _g85 = 1;
 								while(_g85 < 128) {
 									var z8 = _g85++;
-									var b6 = w[0].block(x13,y12,z8);
-									if(b6 != null && b6.type == BlockType.BTWater) {
+									var b7 = w[0].block(x13,y12,z8);
+									if(b7 != null && b7.type == BlockType.BTWater) {
 										var c7 = hist.h[z8];
 										hist.h[z8] = c7 == null ? 1 : c7 + 1;
 									}
@@ -35724,8 +35744,8 @@ Dev.prototype = {
 						var i7 = _g87++;
 						var _g89 = 1;
 						while(_g89 < 128) {
-							var b7 = w[0].block(Dev.shoreX + i7,Dev.shoreY,_g89++);
-							if(b7 != null && b7.type == BlockType.BTWater) {
+							var b8 = w[0].block(Dev.shoreX + i7,Dev.shoreY,_g89++);
+							if(b8 != null && b8.type == BlockType.BTWater) {
 								++n3;
 							}
 						}
@@ -35760,8 +35780,8 @@ Dev.prototype = {
 						var _g95 = w[0].waterLevel() + 1;
 						while(_g94 < _g95) {
 							var z10 = _g94++;
-							var b8 = w[0].block(Dev.shoreX + i8,Dev.shoreY,z10);
-							if(b8 == null || b8.type != BlockType.BTWater) {
+							var b9 = w[0].block(Dev.shoreX + i8,Dev.shoreY,z10);
+							if(b9 == null || b9.type != BlockType.BTWater) {
 								col.push(".");
 								continue;
 							}
@@ -35822,13 +35842,13 @@ Dev.prototype = {
 					}
 					break;
 				case "tploose":
-					var b9 = Dev.bk(a[1]);
+					var b10 = Dev.bk(a[1]);
 					var _g96 = 0;
 					var _g97 = g.drops.list;
 					while(_g96 < _g97.length) {
 						var d5 = _g97[_g96];
 						++_g96;
-						if(d5.block == b9) {
+						if(d5.block == b10) {
 							g.px = d5.x - 1;
 							g.py = d5.y;
 							g.pz = d5.z + 0.01;
@@ -36007,8 +36027,8 @@ Dev.prototype = {
 							var _g106 = 1;
 							while(_g106 < 128) {
 								var z11 = _g106++;
-								var b10 = w[0].block(x15,y14,z11);
-								if(b10 == null || b10.type != BlockType.BTWater) {
+								var b11 = w[0].block(x15,y14,z11);
+								if(b11 == null || b11.type != BlockType.BTWater) {
 									continue;
 								}
 								var k7 = "z" + z11 + "/n" + w[0].waterLevelAt(x15,y14,z11);
@@ -36177,6 +36197,9 @@ Dev.prototype = {
 		case "admin":
 			app.mp.client.send(ClientMsg.CAdmin(Std.parseInt(a[2]),Std.parseInt(a[3]),a.length > 4 ? a[4] : ""));
 			break;
+		case "adminopen":
+			app.openAdmin(a[2]);
+			break;
 		case "give":
 			var s = app.mp.server == null ? null : app.mp.server.sessionById(Std.parseInt(a[2]));
 			if(s == null) {
@@ -36184,6 +36207,9 @@ Dev.prototype = {
 			} else {
 				app.mp.server.worlds.items.devGive(s,Dev.bk(a[3]),a.length > 4 ? Std.parseInt(a[4]) : 50);
 			}
+			break;
+		case "hide":
+			app.mp.client.send(ClientMsg.CHide(a[2] == "1"));
 			break;
 		case "host":
 			var m = MultiSession.host(Settings.dir() + "/mp_serveur",Std.parseInt(a[2]),"127.0.0.1",null,a.length > 3 && a[3] == "adventure");
@@ -36265,6 +36291,12 @@ Dev.prototype = {
 		}
 		if(a[1] == "remotes") {
 			Sys.println(g == null || g.net == null ? "remotos: sin partida multijugador" : g.net.devInfo());
+			return;
+		}
+		if(a[1] == "join") {
+			var info = app.curInfo();
+			var u = info == null ? null : info.uni;
+			Sys.println("rejoindre: derechos " + app.mpRights + " pos " + (u == null ? "-" : "" + Std.string(u.pos)) + " planeta " + (u == null ? "-" : "" + u.planetId) + " espacio " + (u == null ? "-" : "" + (u.space == null ? "null" : "" + u.space)));
 			return;
 		}
 		if(a[1] == "players") {
@@ -46534,6 +46566,7 @@ var GalaxyApp = function() {
 	this.hudShake = 0.;
 	this.statusTime = 0.;
 	this.showFps = false;
+	this.hiddenToast = false;
 	this.loadAnimPos = 0.;
 	this.currentName = "";
 	this.screens = new haxe_ds_StringMap();
@@ -46603,6 +46636,42 @@ GalaxyApp.hostPortFor = function(info) {
 };
 GalaxyApp.saveLimitText = function() {
 	return StringTools.replace(Lang.t("web.savelimit"),"%n%","" + 3);
+};
+GalaxyApp.joinable = function(place) {
+	var i = place.indexOf("|");
+	var at = i < 0 ? place : HxOverrides.substr(place,0,i);
+	if(at != "" && at != ClientPlace.code(1) && at != ClientPlace.code(2)) {
+		return !CometRules.isComet(at);
+	} else {
+		return false;
+	}
+};
+GalaxyApp.joinSectorPos = function(uni) {
+	var pos = uni.pos;
+	if(pos != null && pos.length >= 3 && pos[0] == 0) {
+		return [0,pos[1],pos[2]];
+	}
+	var d = ExpOffline.make(uni.seed,uni.start,null,null,null,uni.gone);
+	var s = null;
+	if(pos != null && pos.length >= 2) {
+		if(pos[0] == 1) {
+			s = ExpOffline.system(d,pos[1]);
+		} else if(pos[0] == 2) {
+			var f = ExpOffline.planet(d,pos[1]);
+			s = f != null ? f.s : ExpOffline.system(d,pos[1] / 10 | 0);
+		}
+	}
+	if(s == null && uni.main != null) {
+		var f = ExpOffline.planet(d,uni.main);
+		if(f != null) {
+			s = f.s;
+		}
+	}
+	if(s == null) {
+		return [0,30,30];
+	} else {
+		return [0,s.x,s.y];
+	}
 };
 GalaxyApp.planetMsg = function(m) {
 	switch(m._hx_index) {
@@ -46861,6 +46930,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		this.modeHud = Theme.text(this.s2d,"",1.6,5032432,14,50);
 		this.modeHud.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9};
 		this.modeHud.set_visible(false);
+		this.hiddenHud = Theme.text(this.s2d,"",1.6,13150463,14,76);
+		this.hiddenHud.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9};
+		this.hiddenHud.set_visible(false);
 		this.lockHint = Theme.text(this.s2d,"",2.2,16777215,0,0);
 		this.lockHint.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9};
 		this.lockHint.set_visible(false);
@@ -47641,6 +47713,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 				acts.splice(0,0,"rights");
 				acts.splice(0,0,p.role == 1 ? "demote" : "promote");
 			}
+			if(manager && !me && GalaxyApp.joinable(p.place)) {
+				acts.splice(0,0,"goto");
+			}
 			var tags = [p.role == 2 ? Lang.t("mp.role.owner") : p.role == 1 ? Lang.t("mp.role.manager") : Lang.t("mp.role.player")];
 			if((p.grants & 1) != 0) {
 				tags.push(Lang.t("mp.grant.creative"));
@@ -47689,6 +47764,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 								haxe_Timer.delay($bind(_gthis,_gthis.reopenMpOptions),400);
 							};
 						})(id));
+						break;
+					case "goto":
+						_gthis.askGoto(s,id[0],name[0]);
 						break;
 					case "rights":
 						_gthis.askRights(s,name[0],grants[0],bonus[0],(function(id) {
@@ -47985,6 +48063,10 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			++_g;
 			var me = p.online && p.name == this.mp.myName;
 			var acts = [];
+			var on = p.online && !me ? this.onlinePlayer(p.name) : null;
+			if(on != null && GalaxyApp.joinable(on.place)) {
+				acts.push("goto");
+			}
 			if(!me && p.role != 2) {
 				if(admin) {
 					acts.push(p.role == 1 ? "demote" : "promote");
@@ -48041,6 +48123,30 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			s.holdHover();
 		}
 	}
+	,onlinePlayer: function(name) {
+		if(this.mp == null) {
+			return null;
+		}
+		var o = this.mp.players.iterator();
+		while(o.hasNext()) {
+			var o1 = o.next();
+			if(o1.name == name) {
+				return o1;
+			}
+		}
+		return null;
+	}
+	,askGoto: function(s,id,name) {
+		var _gthis = this;
+		this.askConfirm(s,Lang.t("mp.goto.ask").split("%n%").join(name),"",16751135,function() {
+			var p = _gthis.mp == null ? null : _gthis.mp.players.h[id];
+			if(p == null || !GalaxyApp.joinable(p.place)) {
+				_gthis.showToast(Lang.t("mp.goto.gone"));
+				return;
+			}
+			_gthis.staffJoin(id,p.place);
+		});
+	}
 	,adminRowAction: function(s,p) {
 		var _gthis = this;
 		return function(a) {
@@ -48061,6 +48167,14 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 				}
 			};
 			switch(a) {
+			case "goto":
+				var on = _gthis.onlinePlayer(p.name);
+				if(on != null) {
+					_gthis.askGoto(s,on.id,on.name);
+				} else {
+					_gthis.showToast(Lang.t("mp.goto.gone"));
+				}
+				break;
 			case "rights":
 				_gthis.askRights(s,p.name,p.grants,p.bonus,send,function() {
 					haxe_Timer.delay($bind(_gthis,_gthis.adminQueryPlayers),300);
@@ -51049,6 +51163,74 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		}
 		this.startGame(old);
 	}
+	,staffJoin: function(id,place) {
+		var tmp;
+		var tmp1;
+		if(this.mp != null) {
+			var _this = this.mp;
+			tmp1 = !(_this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying);
+		} else {
+			tmp1 = true;
+		}
+		if(!tmp1) {
+			var _this = this.mp;
+			tmp = !(_this.role == 1 || _this.role == 2);
+		} else {
+			tmp = true;
+		}
+		if(tmp) {
+			return;
+		}
+		var onMap = this.game == null && this.explorer != null && this.explorer.ready && this.spaceInfo != null && !(this.explorer.locked || this.explorer.serverLock);
+		var tmp;
+		if(!(this.pendingLand != null || !(onMap || this.game != null && this.game.net != null && this.game.hangar == null && this.game.info.mothership != true))) {
+			var info = this.curInfo();
+			tmp = info != null && info.tuto != null;
+		} else {
+			tmp = true;
+		}
+		if(tmp) {
+			this.showToast(Lang.t("mp.goto.notnow"));
+			return;
+		}
+		var info;
+		if(onMap) {
+			this.storeMapPos();
+			info = this.spaceInfo;
+			this.explorer.dispose();
+			this.explorer = null;
+			this.spaceInfo = null;
+			this.space = null;
+		} else {
+			info = this.game.toInfo();
+			this.leaveGame();
+		}
+		Comets.leave(info);
+		var uni = info.uni;
+		if(uni != null) {
+			var pos = GalaxyApp.joinSectorPos(uni);
+			if(uni.pos == null || uni.pos.length < 3 || uni.pos[0] != 0) {
+				uni.ship = null;
+			}
+			uni.pos = pos;
+			var own = PlayerList.placePid(place);
+			uni.planetId = own >= 0 ? own : -1;
+			uni.space = null;
+		}
+		this.takeoffSave = 0;
+		this.mpRights = 0;
+		this.dim.set_visible(true);
+		this.hud.set_visible(false);
+		this.msgText.set_visible(false);
+		this.captureMouse(false);
+		info.px = info.py = info.pz = -1;
+		info.yaw = info.pitch = 0;
+		this.pendingLand = info;
+		this.state = State.Loading;
+		this.showPlanetLoading();
+		this.mpHeld = [];
+		this.mp.client.send(ClientMsg.CStaffJoin(id));
+	}
 	,dockRobot: function() {
 		this.storeMapPos();
 		this.space.dock();
@@ -51720,6 +51902,22 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		if(this.game.canSwitchMode()) {
 			this.palette.addCornerButton(ModeSwitch.button(null,true,$bind(this,this.switchMode)));
 		}
+		var tmp;
+		if(this.game.net != null && this.mp != null) {
+			var _this = this.mp;
+			tmp = _this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying;
+		} else {
+			tmp = false;
+		}
+		if(tmp && this.mp.role == 2) {
+			var labels = [Lang.t("admin.hide.on"),Lang.t("admin.hide.off")];
+			this.hideBtn = ModeSwitch.labeled(null,this.mp.hidden ? [labels[1],labels[0]] : labels,function() {
+				if(_gthis.mp != null) {
+					_gthis.mp.client.send(ClientMsg.CHide(!_gthis.mp.hidden));
+				}
+			});
+			this.palette.addCornerButton(this.hideBtn);
+		}
 	}
 	,switchMode: function() {
 		if(this.game != null && this.game.net != null) {
@@ -52073,6 +52271,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			}
 			this.palette = null;
 		}
+		this.hideBtn = null;
 		this.paletteOpen = false;
 		if(this.game != null && this.state == State.Playing) {
 			this.captureMouse(true);
@@ -52137,6 +52336,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 	,startMulti: function(m) {
 		this.mp = m;
 		this.chatShown = 0;
+		this.hiddenToast = false;
 		this.mp.onMessage = $bind(this,this.onMpMessage);
 	}
 	,onMpMessage: function(m) {
@@ -52350,6 +52550,16 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			break;
 		case 38:
 			this.refreshAdminHistory();
+			break;
+		case 39:
+			var _g = m.on;
+			if(this.hideBtn != null) {
+				this.hideBtn.setLabel(Lang.t(_g ? "admin.hide.off" : "admin.hide.on"));
+			}
+			if(_g != this.hiddenToast) {
+				this.hiddenToast = _g;
+				this.showToast(Lang.t(_g ? "admin.hidden.on" : "admin.hidden.off"));
+			}
 			break;
 		default:
 			if(this.game != null && this.game.net != null) {
@@ -53392,6 +53602,13 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			_this.posChanged = true;
 			_this.y = 50 + this.hudShake;
 		}
+		this.hiddenHud.set_visible(this.hud.visible && this.game != null && this.game.net != null && this.mp != null && this.mp.hidden && (this.state == State.Playing || this.state == State.Paused));
+		if(this.hiddenHud.visible) {
+			this.hiddenHud.set_text(Lang.t("admin.hidden.hud"));
+			var _this = this.hiddenHud;
+			_this.posChanged = true;
+			_this.y = (this.modeHud.visible ? 76 : 50) + this.hudShake;
+		}
 		var noLock = this.captured && this.state == State.Playing && this.game != null && this.lockAfterEsc < 0 && window.document.pointerLockElement == null;
 		this.lockMissing = noLock ? this.lockMissing + dt : 0;
 		this.lockHint.set_visible(this.lockMissing > 0.4);
@@ -54066,6 +54283,7 @@ var Session = function(id,t) {
 	this.shipDY = 0;
 	this.shipDX = 0;
 	this.ack = 0;
+	this.hidden = false;
 	this.rights = 0;
 	this.clientPlace = 0;
 	this.where = "";
@@ -54599,6 +54817,10 @@ GameServer.prototype = {
 			return s.heavyRate.take();
 		case 41:
 			return s.heavyRate.take();
+		case 42:
+			return s.heavyRate.take();
+		case 43:
+			return s.heavyRate.take();
 		default:
 			return true;
 		}
@@ -54647,6 +54869,12 @@ GameServer.prototype = {
 					return;
 				}
 				s.pendingRecord = null;
+			}
+			break;
+		case 42:
+			this.applyRecord(s);
+			if(s.state == _$GameServer_SessionState.SClosed) {
+				return;
 			}
 			break;
 		default:
@@ -54827,7 +55055,7 @@ GameServer.prototype = {
 				var _g1 = m.version;
 				var _g2 = m.content;
 				var _g3 = m.eph;
-				if(_g != 18 || _g1 != "1.0" || _g2 != GameVersion.contentHash()) {
+				if(_g != 20 || _g1 != "1.0" || _g2 != GameVersion.contentHash()) {
 					s.send(ServerMsg.SRefuse(0,"1.0"));
 					this.files.log("connection " + s.id + " refused: version " + _g1 + " (protocol " + _g + ", content " + _g2 + ")");
 					this.close(s);
@@ -54886,6 +55114,9 @@ GameServer.prototype = {
 				this.saveMode(s);
 				s.send(ServerMsg.SMode(_g));
 				this.files.log(s.display + " switches to " + (_g ? "creative" : "survival"));
+				if(!_g && s.hidden) {
+					this.setHidden(s,false);
+				}
 				break;
 			case 6:
 				this.leave(s,"left");
@@ -54903,6 +55134,13 @@ GameServer.prototype = {
 				}
 				s.clientPlace = _g;
 				this.whereChanged(s);
+				break;
+			case 43:
+				var _g = m.on;
+				if(_g && s.role != 2) {
+					s.send(ServerMsg.SNotice("mp.admin.adminonly",[]));
+				}
+				this.setHidden(s,_g);
 				break;
 			default:
 				if(s.state == _$GameServer_SessionState.SPlay && this.worlds.handle(s,m)) {
@@ -55045,12 +55283,37 @@ GameServer.prototype = {
 		return { id : p.id, name : p.display, role : p.role, grants : sees ? p.grants : 0, bonus : !sees || p.record == null ? 0 : Licenses.bonus(p.record.uni), place : this.placeFor(p,viewer)};
 	}
 	,placeFor: function(p,viewer) {
+		if(p.hidden && viewer != p) {
+			return "";
+		}
 		var inst = p.instance;
 		var code = p.clientPlace != 0 ? ClientPlace.code(p.clientPlace) : inst == null ? "" : inst.row.biome;
 		if(inst != null && inst.row.galaxy == viewer.uid) {
 			code += "|" + inst.row.pid;
 		}
 		return code;
+	}
+	,setHidden: function(s,on) {
+		if(on && !(s.role == 2 && s.creative)) {
+			on = false;
+		}
+		if(on != s.hidden) {
+			s.hidden = on;
+			if(on && s.instance != null) {
+				var _g = 0;
+				var _g1 = s.instance.players;
+				while(_g < _g1.length) {
+					var o = _g1[_g];
+					++_g;
+					if(o != s) {
+						o.send(ServerMsg.SGone(s.id));
+					}
+				}
+			}
+			this.whereChanged(s);
+			this.files.log(s.display + (on ? " goes invisible" : " is visible again"));
+		}
+		s.send(ServerMsg.SHidden(on));
 	}
 	,whereChanged: function(p) {
 		var _g = 0;
@@ -55619,6 +55882,9 @@ GameServer.prototype = {
 					this.saveMode(o);
 					o.send(ServerMsg.SMode(false));
 				}
+				if(o.hidden && !(o.role == 2 && o.creative)) {
+					this.setHidden(o,false);
+				}
 				var _g2 = 0;
 				var _g3 = this.sessions;
 				while(_g2 < _g3.length) {
@@ -55640,6 +55906,9 @@ GameServer.prototype = {
 						}
 					}
 					o.send(ServerMsg.SPlayers(_g4));
+				}
+				if(roleChanged) {
+					this.worlds.roleChanged(o);
 				}
 			}
 		}
@@ -72502,9 +72771,16 @@ var ModeSwitch = function() { };
 $hxClasses["ModeSwitch"] = ModeSwitch;
 ModeSwitch.__name__ = "ModeSwitch";
 ModeSwitch.button = function(parent,toSurvival,fn) {
-	var label = Lang.t(toSurvival ? "mode.toSurvival" : "mode.toCreative");
-	var t = Theme.text(null,label,2.0,15265529);
-	var b = new Button(parent,label,(t.get_textWidth() * t.scaleX | 0) + 48,44);
+	return ModeSwitch.labeled(parent,[Lang.t(toSurvival ? "mode.toSurvival" : "mode.toCreative")],fn);
+};
+ModeSwitch.labeled = function(parent,labels,fn) {
+	var w = 0.;
+	var _g = 0;
+	while(_g < labels.length) {
+		var t = Theme.text(null,labels[_g++],2.0,15265529);
+		w = Math.max(w,t.get_textWidth() * t.scaleX);
+	}
+	var b = new Button(parent,labels[0],(w | 0) + 48,44);
 	var _this = b.label;
 	_this.posChanged = true;
 	_this.scaleX = 2.0;
@@ -73586,8 +73862,10 @@ var ClientMsg = $hxEnums["ClientMsg"] = { __ename__:"ClientMsg",__constructs__:n
 	,CDied: ($_=function(cause) { return {_hx_index:39,cause:cause,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CDied",$_.__params__ = ["cause"],$_)
 	,CLeaveAccess: ($_=function(galaxy,pid) { return {_hx_index:40,galaxy:galaxy,pid:pid,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CLeaveAccess",$_.__params__ = ["galaxy","pid"],$_)
 	,CWhere: ($_=function(w) { return {_hx_index:41,w:w,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CWhere",$_.__params__ = ["w"],$_)
+	,CStaffJoin: ($_=function(target) { return {_hx_index:42,target:target,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CStaffJoin",$_.__params__ = ["target"],$_)
+	,CHide: ($_=function(on) { return {_hx_index:43,on:on,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CHide",$_.__params__ = ["on"],$_)
 };
-ClientMsg.__constructs__ = [ClientMsg.CHello,ClientMsg.CLogin,ClientMsg.CPing,ClientMsg.CTalk,ClientMsg.CAdmin,ClientMsg.CSetMode,ClientMsg.CBye,ClientMsg.CNewGame,ClientMsg.CLand,ClientMsg.CTakeoff,ClientMsg.CState,ClientMsg.CBreak,ClientMsg.CPlace,ClientMsg.CSaveRecord,ClientMsg.CAccess,ClientMsg.CInvite,ClientMsg.CRemoveGuest,ClientMsg.CTransfer,ClientMsg.CAbandon,ClientMsg.CGetAccess,ClientMsg.CCharge,ClientMsg.CPick,ClientMsg.CThrow,ClientMsg.CInvLayout,ClientMsg.CDeath,ClientMsg.CCreative,ClientMsg.CChestOpen,ClientMsg.CChestMove,ClientMsg.CChestClose,ClientMsg.CActivate,ClientMsg.CEcon,ClientMsg.CShipOffset,ClientMsg.CShipSet,ClientMsg.CShipCraft,ClientMsg.CStorage,ClientMsg.CSaveShip,ClientMsg.CShipMove,ClientMsg.CAdminUid,ClientMsg.CAdminQuery,ClientMsg.CDied,ClientMsg.CLeaveAccess,ClientMsg.CWhere];
+ClientMsg.__constructs__ = [ClientMsg.CHello,ClientMsg.CLogin,ClientMsg.CPing,ClientMsg.CTalk,ClientMsg.CAdmin,ClientMsg.CSetMode,ClientMsg.CBye,ClientMsg.CNewGame,ClientMsg.CLand,ClientMsg.CTakeoff,ClientMsg.CState,ClientMsg.CBreak,ClientMsg.CPlace,ClientMsg.CSaveRecord,ClientMsg.CAccess,ClientMsg.CInvite,ClientMsg.CRemoveGuest,ClientMsg.CTransfer,ClientMsg.CAbandon,ClientMsg.CGetAccess,ClientMsg.CCharge,ClientMsg.CPick,ClientMsg.CThrow,ClientMsg.CInvLayout,ClientMsg.CDeath,ClientMsg.CCreative,ClientMsg.CChestOpen,ClientMsg.CChestMove,ClientMsg.CChestClose,ClientMsg.CActivate,ClientMsg.CEcon,ClientMsg.CShipOffset,ClientMsg.CShipSet,ClientMsg.CShipCraft,ClientMsg.CStorage,ClientMsg.CSaveShip,ClientMsg.CShipMove,ClientMsg.CAdminUid,ClientMsg.CAdminQuery,ClientMsg.CDied,ClientMsg.CLeaveAccess,ClientMsg.CWhere,ClientMsg.CStaffJoin,ClientMsg.CHide];
 ClientMsg.__empty_constructs__ = [ClientMsg.CBye,ClientMsg.CTakeoff,ClientMsg.CChestClose];
 var ServerMsg = $hxEnums["ServerMsg"] = { __ename__:"ServerMsg",__constructs__:null
 	,SServerHello: ($_=function(name,pk,eph,sig,password) { return {_hx_index:0,name:name,pk:pk,eph:eph,sig:sig,password:password,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SServerHello",$_.__params__ = ["name","pk","eph","sig","password"],$_)
@@ -73629,8 +73907,9 @@ var ServerMsg = $hxEnums["ServerMsg"] = { __ename__:"ServerMsg",__constructs__:n
 	,SAdminPlayers: ($_=function(total,list) { return {_hx_index:36,total:total,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAdminPlayers",$_.__params__ = ["total","list"],$_)
 	,SAdminStats: ($_=function(list) { return {_hx_index:37,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAdminStats",$_.__params__ = ["list"],$_)
 	,SAdminHistory: ($_=function(total,list) { return {_hx_index:38,total:total,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAdminHistory",$_.__params__ = ["total","list"],$_)
+	,SHidden: ($_=function(on) { return {_hx_index:39,on:on,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SHidden",$_.__params__ = ["on"],$_)
 };
-ServerMsg.__constructs__ = [ServerMsg.SServerHello,ServerMsg.SWelcome,ServerMsg.SRefuse,ServerMsg.SPong,ServerMsg.SPlayers,ServerMsg.SUserJoin,ServerMsg.SUserLeave,ServerMsg.STalk,ServerMsg.SNotice,ServerMsg.SMode,ServerMsg.SKicked,ServerMsg.SRecord,ServerMsg.SPlanetData,ServerMsg.SChanges,ServerMsg.SSetResult,ServerMsg.SStates,ServerMsg.SGone,ServerMsg.SReduceWater,ServerMsg.SAccess,ServerMsg.SForeign,ServerMsg.SPlanetLost,ServerMsg.SRights,ServerMsg.SInventory,ServerMsg.SAddLoot,ServerMsg.SDeleteLoot,ServerMsg.SLootCount,ServerMsg.SLootRest,ServerMsg.SChest,ServerMsg.SHit,ServerMsg.SBomb,ServerMsg.SPatch,ServerMsg.SShipCells,ServerMsg.SServerInfo,ServerMsg.SShipMove,ServerMsg.SKubeDef,ServerMsg.SKubesEnd,ServerMsg.SAdminPlayers,ServerMsg.SAdminStats,ServerMsg.SAdminHistory];
+ServerMsg.__constructs__ = [ServerMsg.SServerHello,ServerMsg.SWelcome,ServerMsg.SRefuse,ServerMsg.SPong,ServerMsg.SPlayers,ServerMsg.SUserJoin,ServerMsg.SUserLeave,ServerMsg.STalk,ServerMsg.SNotice,ServerMsg.SMode,ServerMsg.SKicked,ServerMsg.SRecord,ServerMsg.SPlanetData,ServerMsg.SChanges,ServerMsg.SSetResult,ServerMsg.SStates,ServerMsg.SGone,ServerMsg.SReduceWater,ServerMsg.SAccess,ServerMsg.SForeign,ServerMsg.SPlanetLost,ServerMsg.SRights,ServerMsg.SInventory,ServerMsg.SAddLoot,ServerMsg.SDeleteLoot,ServerMsg.SLootCount,ServerMsg.SLootRest,ServerMsg.SChest,ServerMsg.SHit,ServerMsg.SBomb,ServerMsg.SPatch,ServerMsg.SShipCells,ServerMsg.SServerInfo,ServerMsg.SShipMove,ServerMsg.SKubeDef,ServerMsg.SKubesEnd,ServerMsg.SAdminPlayers,ServerMsg.SAdminStats,ServerMsg.SAdminHistory,ServerMsg.SHidden];
 ServerMsg.__empty_constructs__ = [ServerMsg.SReduceWater];
 var NetWriter = function(size) {
 	if(size == null) {
@@ -74302,6 +74581,12 @@ Msg.encodeClient = function(m) {
 	case 41:
 		w.uint(m.w);
 		break;
+	case 42:
+		w.uint(m.target);
+		break;
+	case 43:
+		w.byte(m.on ? 1 : 0);
+		break;
 	}
 	return w.getBytes();
 };
@@ -74435,6 +74720,12 @@ Msg.decodeClient = function(b) {
 		break;
 	case 41:
 		m = ClientMsg.CWhere(r.uintIn(0,2));
+		break;
+	case 42:
+		m = ClientMsg.CStaffJoin(r.uint());
+		break;
+	case 43:
+		m = ClientMsg.CHide(r.bool());
 		break;
 	default:
 		throw haxe_Exception.thrown(new NetError("unknown client message " + _g));
@@ -74809,6 +75100,9 @@ Msg.encodeServer = function(m) {
 			w.string(f.biome);
 		}
 		break;
+	case 39:
+		w.byte(m.on ? 1 : 0);
+		break;
 	}
 	return w.getBytes();
 };
@@ -75078,6 +75372,9 @@ Msg.decodeServer = function(b) {
 			_g1.push({ t : r.double(), name : r.string(32), anomaly : r.string(32), biome : r.string(32)});
 		}
 		m = ServerMsg.SAdminHistory(total,_g1);
+		break;
+	case 39:
+		m = ServerMsg.SHidden(r.bool());
 		break;
 	default:
 		throw haxe_Exception.thrown(new NetError("unknown server message " + _g));
@@ -75417,6 +75714,7 @@ ServerListScreen.prototype = $extend(Screen.prototype,{
 });
 var MultiSession = function() {
 	this.foreign = [];
+	this.hidden = false;
 	this.whereSent = 0;
 	this.kubes = [];
 	this.notices = [];
@@ -75646,6 +75944,9 @@ MultiSession.prototype = {
 			case 38:
 				this.adminHistory = { total : _g.total, list : _g.list};
 				break;
+			case 39:
+				this.hidden = _g.on;
+				break;
 			default:
 			}
 			if(this.onMessage != null) {
@@ -75703,7 +76004,7 @@ MultiSession.prototype = {
 		}
 		_g.sort(Reflect.compare);
 		var last = this.chat.length == 0 ? "-" : this.chat[this.chat.length - 1].name + ": " + this.chat[this.chat.length - 1].msg;
-		return "mp " + (this.client != null && this.client.state == _$NetClient_ClientState.CPlaying ? "jugando" : "no") + " yo=" + this.myName + " papel=" + this.role + " derechos=" + this.grants + " creativo=" + Std.string(this.creative) + " servidor=\"" + this.serverName + "\" jugadores=[" + _g.join(",") + "] chat=" + this.chat.length + " ultimo=" + last + " fin=" + this.ended + (this.server != null ? " escucha=" + (this.server.listener != null ? "si" : "no") : "");
+		return "mp " + (this.client != null && this.client.state == _$NetClient_ClientState.CPlaying ? "jugando" : "no") + " yo=" + this.myName + " papel=" + this.role + " derechos=" + this.grants + " creativo=" + Std.string(this.creative) + (this.hidden ? " invisible" : "") + " servidor=\"" + this.serverName + "\" jugadores=[" + _g.join(",") + "] chat=" + this.chat.length + " ultimo=" + last + " fin=" + this.ended + (this.server != null ? " escucha=" + (this.server.listener != null ? "si" : "no") : "");
 	}
 	,__class__: MultiSession
 };
@@ -79558,7 +79859,7 @@ NetClient.prototype = {
 	,start: function(t) {
 		this.channel = new Channel(t);
 		this.eph = Handshake.ephemeral();
-		this.channel.send(Msg.encodeClient(ClientMsg.CHello(18,"1.0",GameVersion.contentHash(),this.eph.pk)));
+		this.channel.send(Msg.encodeClient(ClientMsg.CHello(20,"1.0",GameVersion.contentHash(),this.eph.pk)));
 		this.channel.flush();
 		this.state = _$NetClient_ClientState.CHelloSent;
 	}
@@ -80756,6 +81057,7 @@ Painting.build = function(b) {
 	return { v : v, multi : false, box : b.size};
 };
 var Palette = function(parent,atlas) {
+	this.cornerRight = -1.;
 	this.stoppedFrame = -1;
 	this.searchW = 0.;
 	this.y0 = 0.;
@@ -81269,10 +81571,14 @@ Palette.prototype = $extend(h2d_Object.prototype,{
 	}
 	,addCornerButton: function(b) {
 		this.addChild(b);
+		if(this.cornerRight < 0) {
+			this.cornerRight = this.x0 + 784;
+		}
 		b.posChanged = true;
-		b.x = this.x0 + 784 - b.w | 0;
+		b.x = this.cornerRight - b.w | 0;
 		b.posChanged = true;
 		b.y = this.info.y + (this.info.font.lineHeight * this.info.scaleY - b.h) * 0.5 | 0;
+		this.cornerRight = b.x - 12;
 	}
 	,devHover: function(i,over) {
 		var value = this.grid.getChildAt(i).getChildAt(2);
@@ -89377,6 +89683,15 @@ ServerItems.prototype = {
 		}
 		var k = x + "," + y + "," + z;
 		var l = inst.items.leases.h[k];
+		if(l != null && l != s && l.instance == inst && l.hidden && !s.hidden) {
+			var _this = inst.items.leases;
+			if(Object.prototype.hasOwnProperty.call(_this.h,k)) {
+				delete(_this.h[k]);
+			}
+			l.chest = null;
+			l.send(ServerMsg.SChest(x,y,z,-1,[],""));
+			l = null;
+		}
 		if(l != null && l != s && l.instance == inst) {
 			s.send(ServerMsg.SChest(x,y,z,-1,[],l.display));
 			return;
@@ -91498,7 +91813,10 @@ ServerWorlds.prototype = {
 			return this.db.loadEdits(inst.key);
 		}
 	}
-	,enterRow: function(s,row) {
+	,enterRow: function(s,row,staff) {
+		if(staff == null) {
+			staff = false;
+		}
 		this.leaveInstance(s);
 		var inst = this.instance(row.gkey,row);
 		if(!inst.isReady && ((s.channel.transport) instanceof LocalTransport) && WorldData.onGenerated != null) {
@@ -91508,7 +91826,8 @@ ServerWorlds.prototype = {
 		this.items.sendLoots(s,inst);
 		s.instance = inst;
 		s.where = row.gkey;
-		s.rights = this.rightsFor(s.uid,inst.row);
+		s.staffJoin = staff ? row.gkey : null;
+		s.rights = this.rightsIn(s,inst.row);
 		this.server.whereChanged(s);
 		return inst;
 	}
@@ -91531,14 +91850,17 @@ ServerWorlds.prototype = {
 		if(inst.players.length == 0) {
 			inst.emptySince = HxOverrides.now() / 1000;
 		}
-		var _g = 0;
-		var _g1 = inst.players;
-		while(_g < _g1.length) _g1[_g++].send(ServerMsg.SGone(s.id));
+		if(!s.hidden) {
+			var _g = 0;
+			var _g1 = inst.players;
+			while(_g < _g1.length) _g1[_g++].send(ServerMsg.SGone(s.id));
+		}
 		this.items.release(s);
 		s.instance = null;
 		s.where = "";
 		s.pos = null;
 		s.rights = 0;
+		s.staffJoin = null;
 		this.server.whereChanged(s);
 	}
 	,land: function(s,galaxy,pid) {
@@ -91599,6 +91921,49 @@ ServerWorlds.prototype = {
 			s.record.uni.space = true;
 			this.saveRecord(s);
 		}
+	}
+	,staffJoin: function(s,t) {
+		if(s.clientPlace != 0) {
+			s.send(ServerMsg.SNotice("mp.goto.notnow",[]));
+			return;
+		}
+		var reason;
+		if(!(s.role == 1 || s.role == 2)) {
+			reason = "mp.admin.denied";
+		} else if(s.record.tuto != null) {
+			reason = "mp.goto.notnow";
+		} else {
+			var reason1;
+			if(!(t == null || t == s || t.hidden || t.instance == null || t.clientPlace != 0)) {
+				var inst = t.instance;
+				reason1 = inst != null && CometRules.isComet(inst.row.biome);
+			} else {
+				reason1 = true;
+			}
+			reason = reason1 ? "mp.goto.gone" : null;
+		}
+		this.endComet(s);
+		if(reason != null) {
+			this.expel(s,reason);
+			return;
+		}
+		var row = t.instance.row;
+		var inst = this.enterRow(s,row,true);
+		if(s.ship != null) {
+			s.ship.clearLoot();
+		}
+		var uni = s.record.uni;
+		if(uni != null) {
+			if(row.galaxy == s.uid) {
+				uni.planetId = row.pid;
+				uni.space = null;
+			} else {
+				uni.space = true;
+			}
+			this.saveRecord(s);
+		}
+		s.send(this.planetData(s,inst));
+		this.server.files.log(s.display + " joins " + t.display + " on " + row.gkey + ((s.rights & 64) != 0 ? " (look only)" : ""));
 	}
 	,onLeave: function(s) {
 		if(this.endComet(s) && s.record != null && s.record.uni != null) {
@@ -91738,6 +92103,43 @@ ServerWorlds.prototype = {
 		}
 		return 0;
 	}
+	,rightsIn: function(s,row) {
+		var r = this.rightsFor(s.uid,row);
+		if(s.staffJoin != row.gkey) {
+			return r;
+		}
+		switch(s.role) {
+		case 1:
+			if((r & 1) != 0) {
+				return r;
+			} else {
+				return 1 | 64;
+			}
+			break;
+		case 2:
+			if((r & 32) != 0) {
+				return r;
+			} else {
+				return 31;
+			}
+			break;
+		default:
+			return r;
+		}
+	}
+	,roleChanged: function(s) {
+		var inst = s.instance;
+		if(inst == null || s.staffJoin != inst.row.gkey) {
+			return;
+		}
+		var r = this.rightsIn(s,inst.row);
+		if((r & 1) == 0) {
+			this.expel(s,"mp.planet.removed");
+		} else if(r != s.rights) {
+			s.rights = r;
+			s.send(ServerMsg.SRights(r));
+		}
+	}
 	,isGuest: function(uid,row) {
 		return ServerWorlds.readAccess(row.access).guests.indexOf(uid) >= 0;
 	}
@@ -91832,7 +92234,7 @@ ServerWorlds.prototype = {
 			while(_g < _g1.length) {
 				var p = _g1[_g];
 				++_g;
-				var r = this.rightsFor(p.uid,row);
+				var r = this.rightsIn(p,row);
 				if((r & 1) == 0) {
 					this.expel(p,"mp.planet.removed");
 				} else if(r != p.rights) {
@@ -92133,7 +92535,7 @@ ServerWorlds.prototype = {
 				while(_g2 < _g3.length) {
 					var p = _g3[_g2];
 					++_g2;
-					if(p != s) {
+					if(p != s && !p.hidden) {
 						_g1.push(p.display);
 					}
 				}
@@ -92144,7 +92546,15 @@ ServerWorlds.prototype = {
 				}
 				var _g1 = 0;
 				var _g2 = inst.players.slice();
-				while(_g1 < _g2.length) this.leaveInstance(_g2[_g1++]);
+				while(_g1 < _g2.length) {
+					var p = _g2[_g1];
+					++_g1;
+					if(p != s && p.hidden) {
+						this.expel(p,"mp.planet.removed");
+					} else {
+						this.leaveInstance(p);
+					}
+				}
 				inst.cancel();
 				var key = row.gkey;
 				var _this = this.instances;
@@ -92432,6 +92842,11 @@ ServerWorlds.prototype = {
 				this.accessMessage(s,m);
 			}
 			break;
+		case 42:
+			if(s.record != null) {
+				this.staffJoin(s,this.server.sessionById(m.target));
+			}
+			break;
 		default:
 			return this.items.handle(s,m);
 		}
@@ -92583,11 +92998,11 @@ ServerWorlds.prototype = {
 			while(_g5 < _g6.length) {
 				var p = _g6[_g5];
 				++_g5;
-				if(p.pos != null) {
+				if(p.pos != null && !p.hidden) {
 					_g4.push(p.pos);
 				}
 			}
-			if(_g4.length > 1) {
+			if(_g4.length > 0) {
 				var _g7 = 0;
 				var _g8 = inst.players;
 				while(_g7 < _g8.length) {
@@ -92602,7 +93017,9 @@ ServerWorlds.prototype = {
 							_g9.push(st);
 						}
 					}
-					p1.send(ServerMsg.SStates(_g9));
+					if(_g9.length > 0) {
+						p1.send(ServerMsg.SStates(_g9));
+					}
 				}
 			}
 		}
@@ -239497,6 +239914,7 @@ GalaxyApp.ADM_PERIODS = [0,1,7,30];
 GalaxyApp.MAX_SAVES = 3;
 GalaxyApp.OPTION_SECTIONS = ["general","controls","graphics","interface"];
 GalaxyApp.TUTO_MARK = "tutoMark";
+GalaxyApp.JOINED = -1;
 GalaxyApp.frameTime = GalaxyApp.frameLimit() > 0;
 GalaxyApp.frameMax = GalaxyApp.frameLimit();
 GalaxyApp.SNOW_AREA_REACH = 48.;
@@ -240387,6 +240805,15 @@ Lang.T = (function($this) {
 	_g.h["mp.act.kick"] = ["Expulsar","Kick","Expulser"];
 	_g.h["mp.act.ban"] = ["Prohibir","Ban","Bannir"];
 	_g.h["mp.act.rights"] = ["Derechos","Rights","Droits"];
+	_g.h["mp.act.goto"] = ["Ir","Join","Rejoindre"];
+	_g.h["mp.goto.ask"] = ["¿Ir al planeta de %n%?","Join %n% on their planet?","Rejoindre %n% sur sa planète ?"];
+	_g.h["mp.goto.gone"] = ["Ese jugador ya no está en un planeta.","That player is no longer on a planet.","Ce joueur n'est plus sur une planète."];
+	_g.h["mp.goto.notnow"] = ["Desde aquí no.","Not from here.","Pas d'ici."];
+	_g.h["admin.hide.on"] = ["Hacerse invisible","Go invisible","Devenir invisible"];
+	_g.h["admin.hide.off"] = ["Volver a ser visible","Be visible again","Redevenir visible"];
+	_g.h["admin.hidden.on"] = ["Eres invisible para los demás.","You are invisible to others.","Tu es invisible pour les autres."];
+	_g.h["admin.hidden.off"] = ["Vuelves a ser visible.","You are visible again.","Tu es de nouveau visible."];
+	_g.h["admin.hidden.hud"] = ["Invisible","Invisible","Invisible"];
 	_g.h["mp.rights.title"] = ["Derechos de %n%","%n%'s rights","Droits de %n%"];
 	_g.h["mp.grant.creative"] = ["Modo creativo","Creative mode","Mode créatif"];
 	_g.h["mp.grant.licenses"] = ["Licencias sin límite","Unlimited licenses","Licences illimitées"];
@@ -240901,7 +241328,7 @@ ClientPlace.WNone = 0;
 ClientPlace.WHangar = 1;
 ClientPlace.WMother = 2;
 ClientPlace.MAX = 2;
-Msg.PROTOCOL = 18;
+Msg.PROTOCOL = 20;
 Msg.CHANGES_MAX = 65536;
 Msg.EDITS_MAX = 67108864;
 Msg.PLANET_FRAME = 67112960;
