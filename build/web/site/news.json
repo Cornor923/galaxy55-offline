@@ -1,14 +1,8 @@
 [
 	{
 		"date": "2026-12-12",
-		"fr": ["Administration pour l'équipe : droits, statistiques, historique", "Chat : heure, couleurs, /help, bulles", "Accès aux planètes en un clic", "Messages de mort", "Liste des joueurs : où est chacun"],
-		"en": ["Administration for the staff: rights, statistics, history", "Chat: time, colours, /help, bubbles", "One-click planet access", "Death messages", "Player list: where everyone is"],
-		"es": ["Administración para el equipo: derechos, estadísticas, historial", "Chat: hora, colores, /help, bocadillos", "Acceso a los planetas en un clic", "Mensajes de muerte", "Lista de jugadores: dónde está cada uno"]
-	},
-	{
-		"date": "2026-12-11",
-		"fr": ["Galaxy55 dans le navigateur, avec ton compte Eternaltwin", "Le monde Eternaltwin et tes mondes solitaires"],
-		"en": ["Galaxy55 in the browser, with your Eternaltwin account", "The Eternaltwin world and your solo worlds"],
-		"es": ["Galaxy55 en el navegador, con tu cuenta de Eternaltwin", "El mundo de Eternaltwin y tus mundos solitarios"]
+		"fr": ["Galaxy55 dans ton navigateur, sur le serveur Eternaltwin", "Connecte-toi avec ton compte Eternaltwin et joue avec les autres", "Les escaliers : 7 matériaux, à poser dans tous les sens"],
+		"en": ["Galaxy55 in your browser, on the Eternaltwin server", "Log in with your Eternaltwin account and play with the others", "Stairs: 7 materials, to place in every direction"],
+		"es": ["Galaxy55 en tu navegador, en el servidor de Eternaltwin", "Entra con tu cuenta de Eternaltwin y juega con los demás", "Las escaleras: 7 materiales, para poner en todos los sentidos"]
 	}
 ]
