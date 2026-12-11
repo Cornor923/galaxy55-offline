@@ -2649,7 +2649,10 @@ class GalaxyApp extends hxd.App {
 	 * no. Volver o Esc vuelven al ordenador, con el foco en Contactar con la ESCorp
 	 */
 	function buildEscorp() : Screen {
-		var h = 250 + 3 * 62;
+		// el mundo de Eternaltwin (navegador, multijugador): desde la nave no se comercia, solo con el robot comerciante
+		var withTrade = #if web !(mp != null && mp.isPlaying()) #else true #end;
+		var rows = withTrade ? 3 : 2;
+		var h = 250 + rows * 62;
 		var s = panelFor(640, h, Lang.t("escorp.title"));
 		var x = (W - 540) * 0.5;
 		var y = (H - h) * 0.5 + 135;
@@ -2661,10 +2664,11 @@ class GalaxyApp extends hxd.App {
 		upgrades.enabled = Tutorial.upgradesAllowed(game.info);
 		escorpUpgrades = upgrades;
 		var back = new Button(s, Lang.t("back"));
-		s.add(trade, x, y);
-		s.add(contracts, x, y + 62);
-		s.add(upgrades, x, y + 2 * 62);
-		s.add(back, x, y + 3 * 62 + 14);
+		if( withTrade ) s.add(trade, x, y) else trade.remove();
+		var y0 = withTrade ? y + 62 : y;
+		s.add(contracts, x, y0);
+		s.add(upgrades, x, y0 + 62);
+		s.add(back, x, y0 + 2 * 62 + 14);
 		trade.onActivate = function() if( !Tutorial.active(game.info) ) openShop();
 		contracts.onActivate = openContracts;
 		upgrades.onActivate = function() openUpgrades();
