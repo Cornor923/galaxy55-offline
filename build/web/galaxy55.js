@@ -47045,7 +47045,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		this.gradientPanel(s,900);
 		this.titleBlock(s,110,80,7.5);
 		this.buildWebMain(s,SaveData.list(),280.);
-		this.versionText = Theme.text(s,"v" + "1.0" + " · web",1.4,4871280,1090,690);
+		this.versionText = Theme.text(s,"v" + "1.0" + " · web",1.4,8819635,112,690);
 		this.anchorToWindow();
 		s.onBack = null;
 		return s;
@@ -47076,6 +47076,37 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 				status.set_text(Lang.t("web.mp.online").split("%n%").join("" + st.players));
 			}
 		});
+		var box = new h2d_Object(s);
+		WebPage.news(Lang.CODES[Lang.cur],function(l) {
+			if(l != null && l.length > 0) {
+				_gthis.webNews(box,l);
+			}
+		});
+	}
+	,webNews: function(box,list) {
+		var y = 300.;
+		var bg = new h2d_Graphics(box);
+		y = 316.;
+		Theme.text(box,Lang.t("web.news"),2.0,16751135,796,316.);
+		y = 350.;
+		var _g = 0;
+		var _g1 = Math.min(2,list.length) | 0;
+		while(_g < _g1) {
+			var e = list[_g++];
+			var d = e.date.split("-");
+			Theme.text(box,d.length == 3 ? d[2] + "/" + d[1] + "/" + d[0] : e.date,1.35,8819635,796,y);
+			y += 24;
+			var _g2 = 0;
+			var _g3 = e.lines;
+			while(_g2 < _g3.length) {
+				var t = Theme.text(box,"·  " + _g3[_g2++],1.4,15265529,796,y);
+				t.set_maxWidth(291.42857142857144);
+				y += t.get_textHeight() * 1.4 + 3;
+			}
+			y += 10;
+		}
+		Theme.rect(bg,780,300.,440,y - 300. + 16 - 10,922918,0.82);
+		Theme.rect(bg,780,300.,4,y - 300. + 16 - 10,16751135,0.9);
 	}
 	,joinEternaltwin: function() {
 		this.joinServer({ name : "Eternaltwin", host : $global.location.host, port : 0});
@@ -52615,11 +52646,6 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		if(o != null) {
 			o.posChanged = true;
 			o.x = left;
-		}
-		if(this.versionText != null) {
-			var _this = this.versionText;
-			_this.posChanged = true;
-			_this.x = 1090 - 2 * left;
 		}
 	}
 	,layoutHelmet: function() {
@@ -101223,6 +101249,46 @@ WebPage.serverStatus = function(done) {
 		var tmp = SafeText.cut("" + Std.string(o.name),48);
 		var v = o.online;
 		done1({ name : tmp, version : "" + Std.string(o.version), players : typeof(v) == "number" && ((v | 0) === v) ? o.online : 0});
+	}).catch(function(_) {
+		done(null);
+	});
+};
+WebPage.news = function(lang,done) {
+	window.fetch("site/news.json",{ credentials : "same-origin", cache : "no-cache"}).then(function(r) {
+		if(!r.ok) {
+			throw haxe_Exception.thrown(r.status);
+		}
+		return r.json();
+	}).then(function(o) {
+		var out = [];
+		if(((o) instanceof Array)) {
+			var _g = 0;
+			var _g1 = o;
+			while(_g < _g1.length) {
+				var e = _g1[_g];
+				++_g;
+				var l = Reflect.field(e,lang);
+				if(l == null) {
+					l = Reflect.field(e,"en");
+				}
+				if(typeof(e.date) != "string" || !((l) instanceof Array)) {
+					continue;
+				}
+				var tmp = SafeText.cut(e.date,10);
+				var _g2 = [];
+				var _g3 = 0;
+				var _g4 = l;
+				while(_g3 < _g4.length) {
+					var x = _g4[_g3];
+					++_g3;
+					if(typeof(x) == "string") {
+						_g2.push(SafeText.cut(x,80));
+					}
+				}
+				out.push({ date : tmp, lines : _g2});
+			}
+		}
+		done(out);
 	}).catch(function(_) {
 		done(null);
 	});
@@ -240041,6 +240107,7 @@ Lang.T = (function($this) {
 	_g.h["web.play"] = ["Jugar","Play","Jouer"];
 	_g.h["web.mp.online"] = ["Mundo de Eternaltwin  ·  %n% conectados","Eternaltwin world  ·  %n% online","Monde Eternaltwin  ·  %n% connectés"];
 	_g.h["web.clicktoplay"] = ["Haz clic para jugar","Click to play","Clique pour jouer"];
+	_g.h["web.news"] = ["Novedades","What's new","Nouveautés"];
 	_g.h["web.solo"] = ["Mundo solitario","Solo world","Monde solitaire"];
 	_g.h["web.solo.title"] = ["MUNDOS SOLITARIOS","SOLO WORLDS","MONDES SOLITAIRES"];
 	_g.h["web.solo.new"] = ["Nuevo mundo solitario","New solo world","Nouveau monde solitaire"];
