@@ -4,8 +4,9 @@
 
 	var T = {
 		fr: {
-			"nav.about": "Le jeu",
-			"nav.play": "Jouer !",
+			"nav.about": "Présentation",
+			"nav.play": "Jouer",
+			"nav.discord": "Discord",
 			"nav.login": "Se connecter",
 			"account.as": "Connecté : ",
 			"account.logout": "Déconnexion",
@@ -105,8 +106,9 @@
 			"tips.5": "Le jeu demande un navigateur récent avec WebGL 2 (Firefox, Chrome, Edge, Safari)."
 		},
 		en: {
-			"nav.about": "The game",
-			"nav.play": "Play!",
+			"nav.about": "About",
+			"nav.play": "Play",
+			"nav.discord": "Discord",
 			"nav.login": "Log in",
 			"account.as": "Logged in: ",
 			"account.logout": "Log out",
@@ -206,8 +208,9 @@
 			"tips.5": "The game needs a recent browser with WebGL 2 (Firefox, Chrome, Edge, Safari)."
 		},
 		es: {
-			"nav.about": "El juego",
-			"nav.play": "¡Jugar!",
+			"nav.about": "Presentación",
+			"nav.play": "Jugar",
+			"nav.discord": "Discord",
 			"nav.login": "Conectarse",
 			"account.as": "Conectado: ",
 			"account.logout": "Salir",

@@ -3861,15 +3861,24 @@ h2d_Object.prototype = {
 	,__class__: h2d_Object
 	,__properties__: {set_filter:"set_filter",set_visible:"set_visible",set_rotation:"set_rotation",set_scaleY:"set_scaleY",set_scaleX:"set_scaleX",set_y:"set_y",set_x:"set_x",get_numChildren:"get_numChildren"}
 };
-var ChatBox = function(parent) {
+var ChatBox = function(parent,mp) {
 	this.stoppedFrame = -1;
 	this.chan = 0;
 	this.typing = false;
+	this.pending = [];
+	this.draft = "";
+	this.histPos = -1;
+	this.sent = [];
+	this.shown = 0;
+	this.more = false;
+	this.scroll = 0;
 	this.lines = [];
 	var _gthis = this;
 	h2d_Object.call(this,parent);
+	this.mp = mp;
 	this.bg = new h2d_Graphics(this);
 	this.chanText = Theme.text(this,"",1.6,16751135,20,608);
+	this.hint = Theme.text(this,Lang.t("mp.chat.help"),1.2,8819635,0,608 + (Theme.font.lineHeight * 0.40000000000000013 * 0.5 | 0));
 	this.input = new h2d_TextInput(Theme.font,this);
 	var _this = this.input;
 	_this.posChanged = true;
@@ -3896,6 +3905,18 @@ var ChatBox = function(parent) {
 		case 27:
 			_gthis.close();
 			break;
+		case 33:
+			_gthis.scrollBy(_gthis.shown > 1 ? _gthis.shown - 1 : 1);
+			break;
+		case 34:
+			_gthis.scrollBy(_gthis.shown > 1 ? 1 - _gthis.shown : -1);
+			break;
+		case 38:
+			_gthis.recall(1);
+			break;
+		case 40:
+			_gthis.recall(-1);
+			break;
 		case 13:case 108:
 			_gthis.send();
 			_gthis.close();
@@ -3907,31 +3928,191 @@ var ChatBox = function(parent) {
 };
 $hxClasses["ChatBox"] = ChatBox;
 ChatBox.__name__ = "ChatBox";
+ChatBox.roleColor = function(role,me) {
+	if(me) {
+		return 7266426;
+	} else if(role == 2) {
+		return 16751135;
+	} else if(role == 1) {
+		return 16767050;
+	} else {
+		return 16777215;
+	}
+};
+ChatBox.span = function(col,s) {
+	if(s == "") {
+		return "";
+	} else {
+		return "<font color=\"#" + StringTools.hex(col,6) + "\">" + StringTools.htmlEscape(s) + "</font>";
+	}
+};
+ChatBox.clock = function(at) {
+	var d = new Date(at);
+	return StringTools.lpad("" + d.getHours(),"0",2) + ":" + StringTools.lpad("" + d.getMinutes(),"0",2);
+};
 ChatBox.__super__ = h2d_Object;
 ChatBox.prototype = $extend(h2d_Object.prototype,{
-	add: function(text,col) {
-		var t = Theme.text(this,text,1.6,col,20,0);
+	playerColor: function(id) {
+		var p = this.mp.players.h[id];
+		if(id == this.mp.myId) {
+			return 7266426;
+		} else if(p == null) {
+			return 16777215;
+		} else {
+			return ChatBox.roleColor(p.role,false);
+		}
+	}
+	,addTalk: function(c) {
+		var time = ChatBox.span(8819635,ChatBox.clock(c.at)) + " ";
+		if(c.chan == 3) {
+			if((c.msg == "join" || c.msg == "leave") && c.name != this.mp.myName) {
+				this.addLine(time + ChatBox.span(8819635,Lang.t("mp." + c.msg).split("%n%").join(c.name)));
+			}
+			return;
+		}
+		var col = c.chan == 2 ? 15240432 : c.chan == 1 ? 5032432 : 15265529;
+		var tag = c.chan == 1 ? "[" + Lang.t("mp.chat.planet") + "] " : c.chan == 2 ? "[" + Lang.t("mp.chat.private") + "] " : "";
+		var who = ChatBox.span(c.from < 0 ? 16751135 : this.playerColor(c.from),c.name);
+		if(c.chan == 2 && c.from == this.mp.myId) {
+			var _g = 0;
+			var _g1 = this.pending.length;
+			while(_g < _g1) {
+				var i = _g++;
+				if(this.pending[i].msg == c.msg) {
+					var to = this.pending[i].to;
+					var p = Lang.t("mp.chat.to").split("%n%");
+					who = ChatBox.span(col,p[0]) + ChatBox.span(this.playerColor(this.pending[i].id),to) + ChatBox.span(col,p.length > 1 ? p[1] : "");
+					this.pending.splice(0,i + 1);
+					break;
+				}
+			}
+		} else if(c.chan == 2) {
+			this.replyTo = c.name;
+		}
+		this.addLine(time + ChatBox.span(col,tag) + who + ChatBox.span(col," : " + c.msg));
+	}
+	,notice: function(text,col) {
+		this.addLine(ChatBox.span(8819635,ChatBox.clock(new Date().getTime())) + " " + ChatBox.span(col,text));
+	}
+	,info: function(text) {
+		this.addLine(ChatBox.span(8819635,text));
+	}
+	,addLine: function(html) {
+		var t = new h2d_HtmlText(Theme.font,this);
+		t.set_condenseWhite(false);
+		t.posChanged = true;
+		t.scaleX = 1.6;
+		t.posChanged = true;
+		t.scaleY = 1.6;
 		t.set_maxWidth(475.);
+		t.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.6};
+		try {
+			t.set_text(html);
+		} catch( _g ) {
+			haxe_NativeStackTrace.lastError = _g;
+			if(t != null && t.parent != null) {
+				t.parent.removeChild(t);
+			}
+			return;
+		}
+		t.posChanged = true;
+		t.x = 20;
 		this.lines.push({ t : t, age : 0.});
-		while(this.lines.length > 7) {
+		while(this.lines.length > 100) {
 			var _this = this.lines.shift().t;
 			if(_this != null && _this.parent != null) {
 				_this.parent.removeChild(_this);
 			}
 		}
+		if(this.scroll > 0) {
+			this.scroll++;
+		}
 		this.layout();
 	}
 	,layout: function() {
+		var _g = 0;
+		var _g1 = this.lines;
+		while(_g < _g1.length) _g1[_g++].t.set_visible(false);
+		if(this.scroll > this.lines.length - 1) {
+			this.scroll = this.lines.length > 0 ? this.lines.length - 1 : 0;
+		}
 		var y = 600;
-		var i = this.lines.length - 1;
-		while(i >= 0) {
-			var l = this.lines[i];
-			y -= (l.t.get_textHeight() * l.t.scaleY | 0) + 2;
-			var _this = l.t;
-			_this.posChanged = true;
-			_this.y = y;
+		var i = this.lines.length - 1 - (this.typing ? this.scroll : 0);
+		this.shown = 0;
+		while(i >= 0 && (this.typing || this.shown < 7)) {
+			var t = this.lines[i].t;
+			var h = (t.get_textHeight() * t.scaleY | 0) + 2;
+			if(this.typing && this.shown > 0 && y - h < 200) {
+				break;
+			}
+			y -= h;
+			t.posChanged = true;
+			t.y = y;
+			t.set_visible(true);
+			this.shown++;
 			--i;
 		}
+		this.more = i >= 0;
+		this.bg.clear();
+		if(!this.typing) {
+			return;
+		}
+		if(this.shown > 0) {
+			Theme.rect(this.bg,14,y - 6,820,600 - y + 8,0,0.4);
+		}
+		Theme.rect(this.bg,14,604,820,(Theme.font.lineHeight * 1.6 | 0) + 8,0,0.55);
+		if(this.more) {
+			this.arrow(816,y - 2,true);
+		}
+		if(this.scroll > 0) {
+			this.arrow(816,590,false);
+		}
+	}
+	,arrow: function(x,y,up) {
+		this.bg.beginFill(8819635,0.9);
+		if(up) {
+			var _this = this.bg;
+			var y1 = y + 7;
+			_this.flush();
+			_this.addVertex(x,y1,_this.curR,_this.curG,_this.curB,_this.curA,x * _this.ma + y1 * _this.mc + _this.mx,x * _this.mb + y1 * _this.md + _this.my);
+			var _this = this.bg;
+			var x1 = x + 7;
+			_this.addVertex(x1,y,_this.curR,_this.curG,_this.curB,_this.curA,x1 * _this.ma + y * _this.mc + _this.mx,x1 * _this.mb + y * _this.md + _this.my);
+			var _this = this.bg;
+			var x1 = x + 14;
+			var y1 = y + 7;
+			_this.addVertex(x1,y1,_this.curR,_this.curG,_this.curB,_this.curA,x1 * _this.ma + y1 * _this.mc + _this.mx,x1 * _this.mb + y1 * _this.md + _this.my);
+		} else {
+			var _this = this.bg;
+			_this.flush();
+			_this.addVertex(x,y,_this.curR,_this.curG,_this.curB,_this.curA,x * _this.ma + y * _this.mc + _this.mx,x * _this.mb + y * _this.md + _this.my);
+			var _this = this.bg;
+			var x1 = x + 14;
+			_this.addVertex(x1,y,_this.curR,_this.curG,_this.curB,_this.curA,x1 * _this.ma + y * _this.mc + _this.mx,x1 * _this.mb + y * _this.md + _this.my);
+			var _this = this.bg;
+			var x1 = x + 7;
+			var y1 = y + 7;
+			_this.addVertex(x1,y1,_this.curR,_this.curG,_this.curB,_this.curA,x1 * _this.ma + y1 * _this.mc + _this.mx,x1 * _this.mb + y1 * _this.md + _this.my);
+		}
+		this.bg.endFill();
+	}
+	,scrollBy: function(n) {
+		if(!this.typing) {
+			return;
+		}
+		while(n > 0 && this.more) {
+			this.scroll++;
+			--n;
+			this.layout();
+		}
+		while(n < 0 && this.scroll > 0) {
+			this.scroll--;
+			++n;
+		}
+		this.layout();
+	}
+	,wheel: function(delta) {
+		this.scrollBy(delta > 0 ? -3 : 3);
 	}
 	,open: function() {
 		if(this.typing) {
@@ -3941,6 +4122,8 @@ ChatBox.prototype = $extend(h2d_Object.prototype,{
 		this.input.set_text("");
 		this.input.set_visible(true);
 		this.chanText.set_visible(true);
+		this.scroll = 0;
+		this.histPos = -1;
 		this.drawInput();
 		this.input.focus();
 	}
@@ -3951,7 +4134,9 @@ ChatBox.prototype = $extend(h2d_Object.prototype,{
 		this.typing = false;
 		this.input.set_visible(false);
 		this.chanText.set_visible(false);
-		this.bg.clear();
+		this.hint.set_visible(false);
+		this.scroll = 0;
+		this.layout();
 		if(this.input.hasFocus()) {
 			this.input.blur();
 		}
@@ -3962,24 +4147,110 @@ ChatBox.prototype = $extend(h2d_Object.prototype,{
 		var v = 20 + this.chanText.get_textWidth() * this.chanText.scaleX + 10;
 		_this.posChanged = true;
 		_this.x = v;
-		this.bg.clear();
-		Theme.rect(this.bg,14,604,820,(Theme.font.lineHeight * 1.6 | 0) + 8,0,0.55);
+		var _this = this.hint;
+		_this.posChanged = true;
+		_this.x = this.input.x + 2;
+		this.layout();
+	}
+	,recall: function(dir) {
+		if(this.sent.length == 0 || this.histPos < 0 && dir < 0) {
+			return;
+		}
+		if(this.histPos < 0) {
+			this.draft = this.input.text;
+		}
+		this.histPos += dir;
+		if(this.histPos >= this.sent.length) {
+			this.histPos = this.sent.length - 1;
+		}
+		var s = this.histPos < 0 ? this.draft : this.sent[this.sent.length - 1 - this.histPos];
+		this.input.set_text(s);
+		this.input.cursorIndex = s.length;
+		this.input.selectionRange = null;
 	}
 	,send: function() {
 		var s = StringTools.trim(this.input.text);
-		if(s == "" || this.onSend == null) {
+		var tmp;
+		if(s != "") {
+			var _this = this.mp;
+			tmp = !(_this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying);
+		} else {
+			tmp = true;
+		}
+		if(tmp) {
 			return;
 		}
-		if(StringTools.startsWith(s,"/m ")) {
-			var rest = StringTools.trim(HxOverrides.substr(s,3,null));
-			var i = rest.indexOf(" ");
-			if(i <= 0) {
-				return;
+		if(this.sent.length == 0 || this.sent[this.sent.length - 1] != s) {
+			this.sent.push(s);
+		}
+		if(this.sent.length > 30) {
+			this.sent.shift();
+		}
+		if(s.charAt(0) != "/") {
+			this.mp.say(s,this.chan);
+			return;
+		}
+		var sp = s.indexOf(" ");
+		var arg = sp < 0 ? "" : StringTools.trim(HxOverrides.substr(s,sp + 1,null));
+		switch((sp < 0 ? s : HxOverrides.substr(s,0,sp)).toLowerCase()) {
+		case "/?":case "/aide":case "/ayuda":case "/help":
+			this.help();
+			break;
+		case "/m":
+			var i = arg.indexOf(" ");
+			if(i > 0) {
+				this.whisper(HxOverrides.substr(arg,0,i),StringTools.trim(HxOverrides.substr(arg,i + 1,null)));
+			} else {
+				this.info(Lang.t("mp.chat.help.m"));
 			}
-			this.onSend(2,HxOverrides.substr(rest,0,i),StringTools.trim(HxOverrides.substr(rest,i + 1,null)));
+			break;
+		case "/r":
+			if(this.replyTo == null) {
+				this.info(Lang.t("mp.chat.noreply"));
+			} else if(arg == "") {
+				this.info(Lang.t("mp.chat.help.r"));
+			} else {
+				this.whisper(this.replyTo,arg);
+			}
+			break;
+		default:
+			this.info(Lang.t("mp.chat.unknown"));
+		}
+	}
+	,help: function() {
+		this.addLine(ChatBox.span(15265529,Lang.t("mp.chat.help.title")));
+		var _g = 0;
+		var _g1 = ["tab","m","r","up","wheel","help"];
+		while(_g < _g1.length) {
+			var l = Lang.t("mp.chat.help." + _g1[_g++]);
+			var i = l.indexOf(":");
+			if(i > 0 && l.charAt(i - 1) == " ") {
+				--i;
+			}
+			this.addLine(i < 0 ? ChatBox.span(8819635,"  " + l) : ChatBox.span(15265529,"  " + HxOverrides.substr(l,0,i)) + ChatBox.span(8819635,HxOverrides.substr(l,i,null)));
+		}
+	}
+	,whisper: function(name,text) {
+		if(text == "") {
 			return;
 		}
-		this.onSend(this.chan,"",s);
+		var to = null;
+		var p = this.mp.players.iterator();
+		while(p.hasNext()) {
+			var p1 = p.next();
+			if(p1.name.toLowerCase() == name.toLowerCase()) {
+				to = p1;
+			}
+		}
+		if(to == null) {
+			this.info(Lang.t("mp.chat.nobody"));
+			return;
+		}
+		this.pending.push({ to : to.name, id : to.id, msg : SafeText.clean(text,200)});
+		if(this.pending.length > 8) {
+			this.pending.shift();
+		}
+		this.mp.say(text,2,to.id);
 	}
 	,update: function(dt) {
 		var _g = 0;
@@ -3990,6 +4261,7 @@ ChatBox.prototype = $extend(h2d_Object.prototype,{
 			l.age += dt;
 			l.t.alpha = this.typing ? 1 : l.age < 12. ? 1 : Math.max(0,(14. - l.age) / 2);
 		}
+		this.hint.set_visible(this.typing && this.input.text == "");
 		if(this.typing && !this.input.hasFocus()) {
 			this.input.focus();
 		}
@@ -4003,14 +4275,26 @@ var PlayerList = function(parent) {
 $hxClasses["PlayerList"] = PlayerList;
 PlayerList.__name__ = "PlayerList";
 PlayerList.placeName = function(place) {
-	if(place == "") {
+	var i = place.indexOf("|");
+	var at = i < 0 ? place : HxOverrides.substr(place,0,i);
+	if(at == "") {
 		return Lang.t("mp.place.space");
+	} else if(at == ClientPlace.code(1)) {
+		return Lang.t("mp.place.hangar");
+	} else if(at == ClientPlace.code(2)) {
+		return Lang.t("mp.place.mother");
+	} else {
+		return ExpOffline.biomeName(at);
 	}
-	var i = place.lastIndexOf("|");
-	if(i < 0) {
-		return "???";
+};
+PlayerList.placePid = function(place) {
+	var i = place.indexOf("|");
+	var pid = i < 0 ? null : Std.parseInt(HxOverrides.substr(place,i + 1,null));
+	if(pid == null) {
+		return -1;
+	} else {
+		return pid;
 	}
-	return Lang.t("mp.place.planet").split("%n%").join(HxOverrides.substr(place,0,i));
 };
 PlayerList.__super__ = h2d_Object;
 PlayerList.prototype = $extend(h2d_Object.prototype,{
@@ -4037,8 +4321,7 @@ PlayerList.prototype = $extend(h2d_Object.prototype,{
 		while(_g1 < _g.length) {
 			var p = _g[_g1];
 			++_g1;
-			var me = p.id == myId;
-			Theme.text(this,p.name + (me ? "  " + Lang.t("mp.you") : ""),1.7,me ? 16751135 : 15265529,280,yy);
+			Theme.text(this,p.name,1.7,ChatBox.roleColor(p.role,p.id == myId),280,yy);
 			var role = p.role == 2 ? Lang.t("mp.role.owner") : p.role == 1 ? Lang.t("mp.role.manager") : "";
 			if(role != "") {
 				Theme.text(this,role,1.5,5032432,560,yy + 3);
@@ -32603,6 +32886,38 @@ DateTools.__format = function(d,f) {
 DateTools.format = function(d,f) {
 	return DateTools.__format(d,f);
 };
+var DeathCause = {};
+DeathCause.$name = function(this1) {
+	return DeathCause.NAMES[this1];
+};
+DeathCause.key = function(this1,other,i) {
+	return "death." + DeathCause.NAMES[this1] + "." + (other ? "other" : "you") + (i + 1);
+};
+DeathCause.byName = function(n) {
+	var i = DeathCause.NAMES.indexOf(n);
+	if(i < 0) {
+		return null;
+	} else {
+		return i;
+	}
+};
+DeathCause.allKeys = function() {
+	var out = [];
+	var _g = 0;
+	while(_g < 9) {
+		var c = _g++;
+		out.push(DeathCause.key(c,false,0));
+		out.push(DeathCause.key(c,true,0));
+		out.push(DeathCause.key(c,false,1));
+		out.push(DeathCause.key(c,true,1));
+		out.push(DeathCause.key(c,false,2));
+		out.push(DeathCause.key(c,true,2));
+	}
+	return out;
+};
+DeathCause.isNotice = function(key) {
+	return StringTools.startsWith(key,"death.");
+};
 var DeathDrops = function() { };
 $hxClasses["DeathDrops"] = DeathDrops;
 DeathDrops.__name__ = "DeathDrops";
@@ -33730,16 +34045,50 @@ Dev.reached = function(app,g,what) {
 			} else {
 				return false;
 			}
-		} else if(StringTools.startsWith(what,"mpgrant")) {
-			if(app.mp != null) {
-				return app.mp.grants == Std.parseInt(HxOverrides.substr(what,7,null));
-			} else {
-				return false;
-			}
-		} else if(StringTools.startsWith(what,"mpon")) {
-			return app.playersOn(Std.parseInt(HxOverrides.substr(what,4,null))).length > 0;
 		} else {
-			return true;
+			var w = what;
+			if(StringTools.startsWith(w,"mpsaid")) {
+				if(app.mp != null) {
+					return Lambda.exists(app.mp.chat,function(c) {
+						return c.msg.indexOf(HxOverrides.substr(w,6,null)) >= 0;
+					});
+				} else {
+					return false;
+				}
+			} else if(StringTools.startsWith(what,"mpgrant")) {
+				if(app.mp != null) {
+					return app.mp.grants == Std.parseInt(HxOverrides.substr(what,7,null));
+				} else {
+					return false;
+				}
+			} else if(StringTools.startsWith(what,"mpon")) {
+				return app.playersOn(Std.parseInt(HxOverrides.substr(what,4,null))).length > 0;
+			} else {
+				var w1 = what;
+				if(StringTools.startsWith(w1,"mpat")) {
+					if(app.mp != null) {
+						return Lambda.exists(app.mp.players,function(p) {
+							var at = p.place.split("|")[0];
+							var want = HxOverrides.substr(w1,4,null);
+							if(p.id != app.mp.myId) {
+								if(want == "S") {
+									return at == "";
+								} else if(want == "P") {
+									return at.length > 1;
+								} else {
+									return at == want;
+								}
+							} else {
+								return false;
+							}
+						});
+					} else {
+						return false;
+					}
+				} else {
+					return true;
+				}
+			}
 		}
 	}
 };
@@ -34509,6 +34858,16 @@ Dev.prototype = {
 				case "devsaves":
 					app.devSaves(Std.parseInt(a[1]));
 					break;
+				case "die":
+					var c4 = a.length > 1 ? DeathCause.byName(a[1]) : 0;
+					if(c4 == null) {
+						Sys.println("die: causa desconocida " + a[1]);
+					} else if(g.creative) {
+						Sys.println("die: en creativo no se muere");
+					} else {
+						g.hit(g.life + 1,c4);
+					}
+					break;
 				case "dockp":
 					var x3 = g.ship.x;
 					var y3 = g.ship.y;
@@ -34545,10 +34904,10 @@ Dev.prototype = {
 						var _g27 = 0;
 						var _g28 = cs1.slice();
 						while(_g27 < _g28.length) {
-							var c4 = _g28[_g27];
+							var c5 = _g28[_g27];
 							++_g27;
-							if(c4.c == 3) {
-								HxOverrides.remove(cs1,c4);
+							if(c5.c == 3) {
+								HxOverrides.remove(cs1,c5);
 							}
 						}
 						if(Std.parseInt(a[2]) > 0) {
@@ -35080,9 +35439,9 @@ Dev.prototype = {
 						var _g_i = 0;
 						var _g_l = a2.length;
 						while(_g_i < _g_l) {
-							var c5 = a2[_g_i++];
-							if(((c5) instanceof Button)) {
-								(js_Boot.__cast(c5 , Button)).activate();
+							var c6 = a2[_g_i++];
+							if(((c6) instanceof Button)) {
+								(js_Boot.__cast(c6 , Button)).activate();
 								break;
 							}
 						}
@@ -35169,6 +35528,9 @@ Dev.prototype = {
 					break;
 				case "print":
 					this.print(a,g,app);
+					break;
+				case "pseudo":
+					Settings.pseudo = a[1];
 					break;
 				case "quit":
 					return true;
@@ -35338,8 +35700,8 @@ Dev.prototype = {
 									var z8 = _g85++;
 									var b6 = w[0].block(x13,y12,z8);
 									if(b6 != null && b6.type == BlockType.BTWater) {
-										var c6 = hist.h[z8];
-										hist.h[z8] = c6 == null ? 1 : c6 + 1;
+										var c7 = hist.h[z8];
+										hist.h[z8] = c7 == null ? 1 : c7 + 1;
 									}
 								}
 							}
@@ -35423,8 +35785,8 @@ Dev.prototype = {
 					this.storage(app,a);
 					break;
 				case "synth":
-					var c7 = g.ship.crafts[Std.parseInt(a[1])];
-					g.ship.activateCraft(c7.out.x + sdx,c7.out.y + sdy,c7.out.z + 130,g);
+					var c8 = g.ship.crafts[Std.parseInt(a[1])];
+					g.ship.activateCraft(c8.out.x + sdx,c8.out.y + sdy,c8.out.z + 130,g);
 					break;
 				case "talk":
 					var aimed = g.aimedMerchant();
@@ -35650,8 +36012,8 @@ Dev.prototype = {
 									continue;
 								}
 								var k7 = "z" + z11 + "/n" + w[0].waterLevelAt(x15,y14,z11);
-								var c8 = h_h[k7];
-								h_h[k7] = c8 == null ? 1 : c8 + 1;
+								var c9 = h_h[k7];
+								h_h[k7] = c9 == null ? 1 : c9 + 1;
 							}
 						}
 					}
@@ -35809,8 +36171,8 @@ Dev.prototype = {
 	,mpCommand: function(a,app) {
 		var rest = a.slice(2).join(" ");
 		switch(a[1]) {
-		case "access":
-			app.mp.client.send(ClientMsg.CAccess(Std.parseInt(a[2]),a[3] == "1",a.length > 4 && a[4] == "1",a.length > 5 && a[5] == "1",a.length > 6 ? Std.parseInt(a[6]) : 0));
+		case "accessopen":
+			app.openPlanetAccess();
 			break;
 		case "admin":
 			app.mp.client.send(ClientMsg.CAdmin(Std.parseInt(a[2]),Std.parseInt(a[3]),a.length > 4 ? a[4] : ""));
@@ -35829,7 +36191,7 @@ Dev.prototype = {
 			app.startMulti(m);
 			break;
 		case "invite":
-			app.mp.client.send(ClientMsg.CInvite(Std.parseInt(a[2]),Std.parseInt(a[3]),a.length > 4 ? Std.parseInt(a[4]) : 0));
+			app.mp.client.send(ClientMsg.CInvite(Std.parseInt(a[2]),Std.parseInt(a[3])));
 			break;
 		case "join":
 			var m = MultiSession.join("127.0.0.1",Std.parseInt(a[2]),a.length > 3 ? a[3] : "",null,0);
@@ -35855,6 +36217,9 @@ Dev.prototype = {
 			break;
 		case "say":
 			app.mp.say(rest);
+			break;
+		case "servervisit":
+			app.mp.client.send(ClientMsg.CAccess(Std.parseInt(a[2]),a[3] == "1"));
 			break;
 		default:
 			Sys.println("mp desconocido: " + a[1]);
@@ -35900,6 +36265,22 @@ Dev.prototype = {
 		}
 		if(a[1] == "remotes") {
 			Sys.println(g == null || g.net == null ? "remotos: sin partida multijugador" : g.net.devInfo());
+			return;
+		}
+		if(a[1] == "players") {
+			var tmp;
+			if(app.mp == null) {
+				tmp = "jugadores: sin multijugador";
+			} else {
+				var _g = [];
+				var p = app.mp.players.iterator();
+				while(p.hasNext()) {
+					var p1 = p.next();
+					_g.push(p1.name + " = " + PlayerList.placeName(p1.place) + " [" + p1.place + "]");
+				}
+				tmp = "jugadores: " + _g.join(", ");
+			}
+			Sys.println(tmp);
 			return;
 		}
 		if(a[1] == "mp") {
@@ -36000,6 +36381,21 @@ Dev.prototype = {
 		if(a[1] == "toast") {
 			var t = app.toast;
 			Sys.println("aviso: " + (t.visible ? t.text : "-"));
+			return;
+		}
+		if(a[1] == "chat") {
+			var c = app.chatBox;
+			var tmp;
+			if(c == null) {
+				tmp = "-";
+			} else {
+				var _g = [];
+				var _g1 = 0;
+				var _g2 = c.lines;
+				while(_g1 < _g2.length) _g.push(_g2[_g1++].t.text);
+				tmp = _g.join(" | ");
+			}
+			Sys.println("chat: " + tmp);
 			return;
 		}
 		if(a[1] == "licenses") {
@@ -39501,6 +39897,39 @@ ExpLayer.__name__ = "ExpLayer";
 ExpLayer.prototype = {
 	__class__: ExpLayer
 };
+var ExpSteps = function() {
+	this.at = -1;
+	this.pos = 0;
+	this.list = [];
+};
+$hxClasses["ExpSteps"] = ExpSteps;
+ExpSteps.__name__ = "ExpSteps";
+ExpSteps.prototype = {
+	add: function(f) {
+		if(this.at < 0) {
+			this.list.push(f);
+		} else {
+			this.list.splice(this.at++,0,f);
+		}
+	}
+	,done: function() {
+		return this.pos >= this.list.length;
+	}
+	,count: function() {
+		return this.list.length;
+	}
+	,step: function() {
+		var f = this.list[this.pos];
+		this.list[this.pos++] = null;
+		this.at = this.pos;
+		f();
+		this.at = -1;
+	}
+	,run: function() {
+		while(this.pos < this.list.length) this.step();
+	}
+	,__class__: ExpSteps
+};
 var ExpRoom = function(s,viewW,viewH) {
 	if(viewH == null) {
 		viewH = 450;
@@ -39542,6 +39971,29 @@ var ExpRoom = function(s,viewW,viewH) {
 };
 $hxClasses["ExpRoom"] = ExpRoom;
 ExpRoom.__name__ = "ExpRoom";
+ExpRoom.makeExitRing = function() {
+	var disc = new flash_display_Sprite();
+	disc.graphics.lineStyle(1,ExpRoom.REACTOR_COLOR,0.5);
+	disc.graphics.drawCircle(0,0,300.);
+	var bd = new flash_display_BitmapData(664,664,true,0);
+	var m = new flash_geom_Matrix();
+	m.translate(bd.width * 0.5,bd.height * 0.5);
+	bd.draw(disc,m);
+	var stripes = new flash_display_Sprite();
+	var g = stripes.graphics;
+	g.lineStyle(10,16777215,1);
+	var _g = 0;
+	while(_g < 100) {
+		var a = Math.PI * 2 * (_g++ / 100);
+		g.moveTo(332.,332.);
+		g.lineTo(332. + Math.cos(a) * 664 * 0.5,332. + Math.sin(a) * 664 * 0.5);
+	}
+	bd.draw(stripes,null,null,flash_display_BlendMode.ERASE);
+	var pt0 = new flash_geom_Point(0,0);
+	bd.applyFilter(bd,bd.rect,pt0,new flash_filters_GlowFilter(ExpRoom.REACTOR_COLOR,1,8,8,3,2));
+	bd.applyFilter(bd,bd.rect,pt0,new flash_filters_BlurFilter(2,2,2));
+	return bd;
+};
 ExpRoom.prototype = {
 	setSize: function(w,h) {
 		this.width = this.height = w;
@@ -39568,62 +40020,93 @@ ExpRoom.prototype = {
 		}
 	}
 	,initStars: function(density) {
-		this.initRandom();
+		var q = new ExpSteps();
+		this.starsSteps(density,q);
+		q.run();
+	}
+	,starsSteps: function(density,q) {
+		var _gthis = this;
+		var w = 450;
+		var zmax = 0.4;
 		var n = Math.ceil(6 * this.quality) | 0;
 		var zeds = [];
 		var _g = 0;
-		while(_g < n) zeds.push((Math.floor((0.1 + _g++ / (n - 1) * 0.30000000000000004) * 100 + 0.5) | 0) / 100);
+		while(_g < n) zeds.push((Math.floor((0.1 + _g++ / (n - 1) * (zmax - 0.1)) * 100 + 0.5) | 0) / 100);
+		q.add(function() {
+			_gthis.initRandom();
+		});
+		var layer = function(z) {
+			var bd = null;
+			var c = 0;
+			q.add(function() {
+				bd = new flash_display_BitmapData(w,w,true,0);
+				_gthis.makeStarfield(bd,density * (1.1 - z / zmax),Math.floor(2 * z / zmax + 0.5) | 0,4);
+				bd.colorTransform(bd.rect,new flash_geom_ColorTransform(1,1,1,z / (zmax * 1.3)));
+				var from = _gthis.bgColor;
+				var to = _gthis.starColor;
+				var from_r = from >> 16;
+				var from_g = from >> 8 & 255;
+				var from_b = from & 255;
+				var ratio = z / zmax;
+				ratio = Math.min(1,Math.max(0,ratio));
+				c = (from_r + ((to >> 16) - from_r) * ratio | 0) << 16 | (from_g + ((to >> 8 & 255) - from_g) * ratio | 0) << 8 | (from_b + ((to & 255) - from_b) * ratio | 0);
+				var ratioNewColor = 1;
+				var ratioOldColor = 0;
+				var r = ratioNewColor * (c >> 16) / 255;
+				var g = ratioNewColor * (c >> 8 & 255) / 255;
+				var b = ratioNewColor * (c & 255) / 255;
+				bd.applyFilter(bd,bd.rect,_gthis.pt0,new flash_filters_ColorMatrixFilter([ratioOldColor + r,r,r,0,0,g,ratioOldColor + g,g,0,0,b,b,ratioOldColor + b,0,0,0,0,0,1.0,0]));
+				bd.applyFilter(bd,bd.rect,_gthis.pt0,new flash_filters_GlowFilter(c,1,2,2,2,2));
+			});
+			q.add(function() {
+				bd.applyFilter(bd,bd.rect,_gthis.pt0,new flash_filters_GlowFilter(c,z / zmax,8,8,2,2));
+				new ExpLayer(_gthis,bd,z,true).additive = false;
+			});
+		};
 		var _g = 0;
-		while(_g < zeds.length) {
-			var z = zeds[_g];
-			++_g;
-			var sf = new flash_display_BitmapData(450,450,true,0);
-			this.makeStarfield(sf,density * (1.1 - z / 0.4),Math.floor(2 * z / 0.4 + 0.5) | 0,4);
-			sf.colorTransform(sf.rect,new flash_geom_ColorTransform(1,1,1,z / 0.52));
-			var from = this.bgColor;
-			var to = this.starColor;
-			var from_r = from >> 16;
-			var from_g = from >> 8 & 255;
-			var from_b = from & 255;
-			var ratio = z / 0.4;
-			ratio = Math.min(1,Math.max(0,ratio));
-			var c = (from_r + ((to >> 16) - from_r) * ratio | 0) << 16 | (from_g + ((to >> 8 & 255) - from_g) * ratio | 0) << 8 | (from_b + ((to & 255) - from_b) * ratio | 0);
-			var ratioNewColor = 1;
-			var ratioOldColor = 0;
-			var r = ratioNewColor * (c >> 16) / 255;
-			var g = ratioNewColor * (c >> 8 & 255) / 255;
-			var b = ratioNewColor * (c & 255) / 255;
-			sf.applyFilter(sf,sf.rect,this.pt0,new flash_filters_ColorMatrixFilter([ratioOldColor + r,r,r,0,0,g,ratioOldColor + g,g,0,0,b,b,ratioOldColor + b,0,0,0,0,0,1.0,0]));
-			sf.applyFilter(sf,sf.rect,this.pt0,new flash_filters_GlowFilter(c,1,2,2,2,2));
-			sf.applyFilter(sf,sf.rect,this.pt0,new flash_filters_GlowFilter(c,z / 0.4,8,8,2,2));
-			new ExpLayer(this,sf,z,true).additive = false;
-		}
+		while(_g < zeds.length) layer(zeds[_g++]);
 	}
 	,initClouds: function(col,zeds) {
-		this.initRandom(col);
-		var noise = new flash_display_BitmapData(450,450,true,0);
-		noise.noise(1,96,176,7,true);
-		var _this = this.rseed;
-		noise.colorTransform(noise.rect,new flash_geom_ColorTransform(1,1,1,0.15 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.15));
+		var q = new ExpSteps();
+		this.cloudsSteps(col,zeds,q);
+		q.run();
+	}
+	,cloudsSteps: function(col,zeds,q) {
+		var _gthis = this;
+		var w = 450;
+		var noise = null;
+		q.add(function() {
+			_gthis.initRandom(col);
+			noise = new flash_display_BitmapData(w,w,true,0);
+			noise.noise(1,96,176,7,true);
+			var _this = _gthis.rseed;
+			noise.colorTransform(noise.rect,new flash_geom_ColorTransform(1,1,1,0.15 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.15));
+		});
+		var layer = function(z) {
+			var perlin = null;
+			q.add(function() {
+				perlin = new flash_display_BitmapData(w,w,true,0);
+				var pw = w * 0.2 + w * 0.3 * z | 0;
+				var _this = _gthis.rseed;
+				perlin.perlinNoise(pw,pw,2,(((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 99999,true,true,1,true);
+				perlin.draw(noise,null,new flash_geom_ColorTransform(1,1,1,0.3));
+			});
+			q.add(function() {
+				perlin.threshold(perlin,perlin.rect,_gthis.pt0,"<=",-16777216 | (127.5 | 0) << 16 | 0 | 0,0,-65536,true);
+				perlin.colorTransform(perlin.rect,new flash_geom_ColorTransform(1,1,1,1,-127.5,-127.5,-127.5));
+				var ratioOldColor = 0;
+				var r = 0.5 * (col >> 16) / 255;
+				var g = 0.5 * (col >> 8 & 255) / 255;
+				var b = 0.5 * (col & 255) / 255;
+				perlin.applyFilter(perlin,perlin.rect,new flash_geom_Point(0,0),new flash_filters_ColorMatrixFilter([ratioOldColor + r,r,r,0,0,g,ratioOldColor + g,g,0,0,b,b,ratioOldColor + b,0,0,0,0,0,1.0,0]));
+				new ExpLayer(_gthis,perlin,z,true);
+			});
+		};
 		var _g = 0;
-		while(_g < zeds.length) {
-			var z = zeds[_g];
-			++_g;
-			var perlin = new flash_display_BitmapData(450,450,true,0);
-			var pw = 90. + 135. * z | 0;
-			var _this = this.rseed;
-			perlin.perlinNoise(pw,pw,2,(((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 99999,true,true,1,true);
-			perlin.draw(noise,null,new flash_geom_ColorTransform(1,1,1,0.3));
-			perlin.threshold(perlin,perlin.rect,this.pt0,"<=",-16777216 | (127.5 | 0) << 16 | 0 | 0,0,-65536,true);
-			perlin.colorTransform(perlin.rect,new flash_geom_ColorTransform(1,1,1,1,-127.5,-127.5,-127.5));
-			var ratioOldColor = 0;
-			var r = 0.5 * (col >> 16) / 255;
-			var g = 0.5 * (col >> 8 & 255) / 255;
-			var b = 0.5 * (col & 255) / 255;
-			perlin.applyFilter(perlin,perlin.rect,new flash_geom_Point(0,0),new flash_filters_ColorMatrixFilter([ratioOldColor + r,r,r,0,0,g,ratioOldColor + g,g,0,0,b,b,ratioOldColor + b,0,0,0,0,0,1.0,0]));
-			new ExpLayer(this,perlin,z,true);
-		}
-		noise.dispose();
+		while(_g < zeds.length) layer(zeds[_g++]);
+		q.add(function() {
+			noise.dispose();
+		});
 	}
 	,safePerlinSeed: function(rseed) {
 		var bug = [346,514,1155,1519,1690,1977,2327,2337,2399,2860,2999,3099,4777,4952,5673,6265,7185,7259,7371,7383,7717,7847,8032,8350,8676,8963,8997,9080,9403,9615,9685];
@@ -39635,65 +40118,92 @@ ExpRoom.prototype = {
 		return s;
 	}
 	,makeGalaxyCloud: function(size) {
+		var q = new ExpSteps();
+		var galaxy = null;
+		this.galaxyCloudSteps(size,q,function(g) {
+			galaxy = g;
+		});
+		q.run();
+		return galaxy;
+	}
+	,galaxyCloudSteps: function(size,q,done) {
+		var _gthis = this;
 		var w = Math.ceil(500 * size) | 0;
 		var h = Math.ceil(500 * size) | 0;
-		var _this = this.rseed;
-		var disp = size * ((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 64 + 64) | 0;
-		var galaxy = new flash_display_BitmapData(w,h,true,0);
-		var s = this.safePerlinSeed(this.rseed);
-		var _this = this.rseed;
-		var pw = size * ((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 32 + 16);
-		galaxy.perlinNoise(pw,pw,3,s,false,true,7,true);
-		var distort = new flash_display_BitmapData(w,h,false,16777215);
-		var _this = this.rseed;
-		var pw = size * ((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 16 + 32);
-		distort.perlinNoise(pw,pw,1,this.safePerlinSeed(this.rseed),false,true,7,true);
-		var _this = this.rseed;
-		var _this1 = this.rseed;
-		galaxy.applyFilter(galaxy,galaxy.rect,new flash_geom_Point(0,0),new flash_filters_DisplacementMapFilter(distort,this.pt0,1,1,(((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 32,(((_this1.seed = _this1.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 32,"wrap"));
-		distort.dispose();
-		var mask = new flash_display_BitmapData(w,h,true,0);
-		var sp = new flash_display_Sprite();
-		var g = sp.graphics;
-		var _this = this.rseed;
-		var blur = size * ((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 48 + 16) | 0;
-		var margin = 0.5 * (blur + disp) | 0;
-		var _g = 0;
-		var _g1 = Math.ceil(size * 15) | 0;
-		while(_g < _g1) {
-			++_g;
-			g.clear();
-			var _this = this.rseed;
-			g.beginFill(16777215,0.2 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.8);
-			var _this1 = this.rseed;
-			var r = Math.ceil(size * ((((_this1.seed = _this1.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 16 + 32)) | 0;
-			var _this2 = this.rseed;
-			var _this3 = this.rseed;
-			g.drawCircle(margin + r + (((_this2.seed = _this2.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % (mask.width - r * 2 - margin * 2),margin + r + (((_this3.seed = _this3.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % (mask.height - r * 2 - margin * 2),r);
-			mask.draw(sp);
-		}
-		mask.applyFilter(mask,mask.rect,this.pt0,new flash_filters_BlurFilter(blur,blur,2));
-		var distort = new flash_display_BitmapData(w,h,false,16777215);
-		var _this = this.rseed;
-		var pw = size * ((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 16 + 32);
-		distort.perlinNoise(pw,pw,1,this.safePerlinSeed(this.rseed),false,true,7,true);
-		mask.applyFilter(mask,mask.rect,new flash_geom_Point(0,0),new flash_filters_DisplacementMapFilter(distort,this.pt0,1,1,disp,disp,"wrap"));
-		distort.dispose();
-		galaxy.copyChannel(mask,mask.rect,this.pt0,8,8);
-		mask.dispose();
-		var noise = new flash_display_BitmapData(w,h,true,0);
-		noise.noise(1,96,176,7,true);
-		var _this = this.rseed;
-		noise.colorTransform(noise.rect,new flash_geom_ColorTransform(1,1,1,0.15 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.15));
-		galaxy.copyPixels(noise,galaxy.rect,this.pt0,galaxy,this.pt0,true);
-		noise.dispose();
-		var _this = this.rseed;
-		var gcol = this.galaxyColors.splice((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % this.galaxyColors.length,1)[0];
-		var r = 0.6 * (gcol >> 16) / 255;
-		var g = 0.6 * (gcol >> 8 & 255) / 255;
-		var b = 0.6 * (gcol & 255) / 255;
-		galaxy.applyFilter(galaxy,galaxy.rect,this.pt0,new flash_filters_ColorMatrixFilter([0.4 + r,r,r,0,0,g,0.4 + g,g,0,0,b,b,0.4 + b,0,0,0,0,0,1.0,0]));
-		return galaxy;
+		var disp = 0;
+		var blur = 0;
+		var galaxy = null;
+		var mask = null;
+		q.add(function() {
+			var _this = _gthis.rseed;
+			disp = size * ((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 64 + 64) | 0;
+			galaxy = new flash_display_BitmapData(w,h,true,0);
+			var s = _gthis.safePerlinSeed(_gthis.rseed);
+			var _this = _gthis.rseed;
+			var pw = size * ((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 32 + 16);
+			galaxy.perlinNoise(pw,pw,3,s,false,true,7,true);
+			var distort = new flash_display_BitmapData(w,h,false,16777215);
+			var _this = _gthis.rseed;
+			var pw = size * ((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 16 + 32);
+			distort.perlinNoise(pw,pw,1,_gthis.safePerlinSeed(_gthis.rseed),false,true,7,true);
+			var _this = _gthis.rseed;
+			var _this1 = _gthis.rseed;
+			galaxy.applyFilter(galaxy,galaxy.rect,new flash_geom_Point(0,0),new flash_filters_DisplacementMapFilter(distort,_gthis.pt0,1,1,(((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 32,(((_this1.seed = _this1.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 32,"wrap"));
+			distort.dispose();
+		});
+		q.add(function() {
+			mask = new flash_display_BitmapData(w,h,true,0);
+			var sp = new flash_display_Sprite();
+			var g = sp.graphics;
+			var _this = _gthis.rseed;
+			blur = size * ((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 48 + 16) | 0;
+			var margin = 0.5 * (blur + disp) | 0;
+			var _g = 0;
+			var _g1 = Math.ceil(size * 15) | 0;
+			while(_g < _g1) {
+				++_g;
+				g.clear();
+				var _this = _gthis.rseed;
+				g.beginFill(16777215,0.2 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.8);
+				var _this1 = _gthis.rseed;
+				var r = Math.ceil(size * ((((_this1.seed = _this1.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 16 + 32)) | 0;
+				var _this2 = _gthis.rseed;
+				var n = mask.width - r * 2 - margin * 2;
+				var _this3 = _gthis.rseed;
+				var n1 = mask.height - r * 2 - margin * 2;
+				g.drawCircle(margin + r + (((_this2.seed = _this2.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % n,margin + r + (((_this3.seed = _this3.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % n1,r);
+				mask.draw(sp);
+			}
+		});
+		q.add(function() {
+			mask.applyFilter(mask,mask.rect,_gthis.pt0,new flash_filters_BlurFilter(blur,blur,2));
+		});
+		q.add(function() {
+			var distort = new flash_display_BitmapData(w,h,false,16777215);
+			var _this = _gthis.rseed;
+			var pw = size * ((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 16 + 32);
+			distort.perlinNoise(pw,pw,1,_gthis.safePerlinSeed(_gthis.rseed),false,true,7,true);
+			mask.applyFilter(mask,mask.rect,new flash_geom_Point(0,0),new flash_filters_DisplacementMapFilter(distort,_gthis.pt0,1,1,disp,disp,"wrap"));
+			distort.dispose();
+		});
+		q.add(function() {
+			galaxy.copyChannel(mask,mask.rect,_gthis.pt0,8,8);
+			mask.dispose();
+			var noise = new flash_display_BitmapData(w,h,true,0);
+			noise.noise(1,96,176,7,true);
+			var _this = _gthis.rseed;
+			noise.colorTransform(noise.rect,new flash_geom_ColorTransform(1,1,1,0.15 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.15));
+			galaxy.copyPixels(noise,galaxy.rect,_gthis.pt0,galaxy,_gthis.pt0,true);
+			noise.dispose();
+			var _this = _gthis.rseed;
+			var n = _gthis.galaxyColors.length;
+			var gcol = _gthis.galaxyColors.splice((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % n,1)[0];
+			var r = 0.6 * (gcol >> 16) / 255;
+			var g = 0.6 * (gcol >> 8 & 255) / 255;
+			var b = 0.6 * (gcol & 255) / 255;
+			galaxy.applyFilter(galaxy,galaxy.rect,_gthis.pt0,new flash_filters_ColorMatrixFilter([0.4 + r,r,r,0,0,g,0.4 + g,g,0,0,b,b,0.4 + b,0,0,0,0,0,1.0,0]));
+			done(galaxy);
+		});
 	}
 	,generateSectorBackground: function(widthCells,heightCells) {
 		if(heightCells == null) {
@@ -39832,10 +40342,18 @@ ExpRoom.prototype = {
 		return l;
 	}
 	,generateSolarStars: function() {
-		this.exitDist = -1;
-		this.initRandom();
-		this.initStars(0.4);
-		this.initClouds(this.bgColor,[0.7,0.3]);
+		var q = new ExpSteps();
+		this.solarStarsSteps(q);
+		q.run();
+	}
+	,solarStarsSteps: function(q) {
+		var _gthis = this;
+		q.add(function() {
+			_gthis.exitDist = -1;
+			_gthis.initRandom();
+		});
+		this.starsSteps(0.4,q);
+		this.cloudsSteps(this.bgColor,[0.7,0.3],q);
 	}
 	,frameBmp: function(x,y,w,h,padding) {
 		if(padding == null) {
@@ -39845,63 +40363,77 @@ ExpRoom.prototype = {
 		bd.copyPixels(ExpRoom.tiles,new flash_geom_Rectangle(x,y,w,h),new flash_geom_Point(padding,padding),null,null,true);
 		return bd;
 	}
-	,makeSunBitmap: function(col,size) {
+	,sunBitmapSteps: function(col,size,q,done) {
+		var _gthis = this;
 		var wid = Math.ceil(size * 80) | 0;
 		var filterRadius = Math.ceil(size * 96) | 0;
 		var totalWid = wid + filterRadius * 2;
-		var core = new flash_display_Sprite();
-		core.graphics.beginFill(0,1);
-		core.graphics.drawCircle(filterRadius + wid * 0.5,filterRadius + wid * 0.5,wid * 0.5);
-		var sun = new flash_display_BitmapData(totalWid,totalWid,true,0);
-		sun.draw(core);
-		var disp = new flash_display_BitmapData(totalWid,totalWid,true,0);
-		disp.perlinNoise(6,6,2,this.safePerlinSeed(this.rseed),false,true,7,true);
-		var mask = new flash_display_BitmapData(totalWid,totalWid,true,0);
-		mask.draw(core);
-		mask.applyFilter(mask,mask.rect,this.pt0,new flash_filters_BlurFilter(8,8,2));
-		mask.applyFilter(mask,mask.rect,this.pt0,new flash_filters_DisplacementMapFilter(disp,this.pt0,1,0,size * 10,size * 10));
-		var tex = new flash_display_BitmapData(totalWid,totalWid,true,0);
-		tex.perlinNoise(size * 8,size * 8,1,this.safePerlinSeed(this.rseed),false,false,7,true);
-		tex.copyChannel(mask,mask.rect,this.pt0,8,8);
-		sun.fillRect(sun.rect,-1);
-		sun.copyChannel(mask,mask.rect,this.pt0,8,8);
-		var from_r = col >> 16;
-		var from_g = col >> 8 & 255;
-		var from_b = col & 255;
-		var to = mt_deepnight_Color.WHITE;
-		var ratio = 0.4;
-		ratio = Math.min(1,Math.max(0,0.4));
-		sun.applyFilter(sun,sun.rect,this.pt0,new flash_filters_GlowFilter((from_r + (to.r - from_r) * ratio | 0) << 16 | (from_g + (to.g - from_g) * ratio | 0) << 8 | (from_b + (to.b - from_b) * ratio | 0),1,size * 32,size * 32,1,1,true));
-		var _this = this.rseed;
-		sun.draw(tex,null,new flash_geom_ColorTransform(1,1,1,0.05 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.15),flash_display_BlendMode.NORMAL);
-		var from_r = col >> 16;
-		var from_g = col >> 8 & 255;
-		var from_b = col & 255;
-		var to = mt_deepnight_Color.WHITE;
-		var ratio = 0.4;
-		ratio = Math.min(1,Math.max(0,0.4));
-		sun.applyFilter(sun,sun.rect,this.pt0,new flash_filters_GlowFilter((from_r + (to.r - from_r) * ratio | 0) << 16 | (from_g + (to.g - from_g) * ratio | 0) << 8 | (from_b + (to.b - from_b) * ratio | 0),0.7,size * 16,size * 16,1,2));
-		var from_r = col >> 16;
-		var from_g = col >> 8 & 255;
-		var from_b = col & 255;
-		var to = mt_deepnight_Color.WHITE;
-		var ratio = 0.4;
-		ratio = Math.min(1,Math.max(0,0.4));
-		sun.applyFilter(sun,sun.rect,this.pt0,new flash_filters_GlowFilter((from_r + (to.r - from_r) * ratio | 0) << 16 | (from_g + (to.g - from_g) * ratio | 0) << 8 | (from_b + (to.b - from_b) * ratio | 0),1,size * 96,size * 96,2,2));
-		sun.applyFilter(sun,sun.rect,this.pt0,ExpColor.getContrastFilter(0.2));
-		disp.dispose();
-		mask.dispose();
-		tex.dispose();
-		return sun;
+		var sun = null;
+		var mask = null;
+		q.add(function() {
+			var core = new flash_display_Sprite();
+			core.graphics.beginFill(0,1);
+			core.graphics.drawCircle(filterRadius + wid * 0.5,filterRadius + wid * 0.5,wid * 0.5);
+			sun = new flash_display_BitmapData(totalWid,totalWid,true,0);
+			sun.draw(core);
+			var disp = new flash_display_BitmapData(totalWid,totalWid,true,0);
+			disp.perlinNoise(6,6,2,_gthis.safePerlinSeed(_gthis.rseed),false,true,7,true);
+			mask = new flash_display_BitmapData(totalWid,totalWid,true,0);
+			mask.draw(core);
+			mask.applyFilter(mask,mask.rect,_gthis.pt0,new flash_filters_BlurFilter(8,8,2));
+			mask.applyFilter(mask,mask.rect,_gthis.pt0,new flash_filters_DisplacementMapFilter(disp,_gthis.pt0,1,0,size * 10,size * 10));
+			disp.dispose();
+		});
+		q.add(function() {
+			var tex = new flash_display_BitmapData(totalWid,totalWid,true,0);
+			tex.perlinNoise(size * 8,size * 8,1,_gthis.safePerlinSeed(_gthis.rseed),false,false,7,true);
+			tex.copyChannel(mask,mask.rect,_gthis.pt0,8,8);
+			sun.fillRect(sun.rect,-1);
+			sun.copyChannel(mask,mask.rect,_gthis.pt0,8,8);
+			mask.dispose();
+			var from_r = col >> 16;
+			var from_g = col >> 8 & 255;
+			var from_b = col & 255;
+			var to = mt_deepnight_Color.WHITE;
+			var ratio = 0.4;
+			ratio = Math.min(1,Math.max(0,0.4));
+			sun.applyFilter(sun,sun.rect,_gthis.pt0,new flash_filters_GlowFilter((from_r + (to.r - from_r) * ratio | 0) << 16 | (from_g + (to.g - from_g) * ratio | 0) << 8 | (from_b + (to.b - from_b) * ratio | 0),1,size * 32,size * 32,1,1,true));
+			var _this = _gthis.rseed;
+			sun.draw(tex,null,new flash_geom_ColorTransform(1,1,1,0.05 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.15),flash_display_BlendMode.NORMAL);
+			tex.dispose();
+		});
+		q.add(function() {
+			var from_r = col >> 16;
+			var from_g = col >> 8 & 255;
+			var from_b = col & 255;
+			var to = mt_deepnight_Color.WHITE;
+			var ratio = 0.4;
+			ratio = Math.min(1,Math.max(0,0.4));
+			sun.applyFilter(sun,sun.rect,_gthis.pt0,new flash_filters_GlowFilter((from_r + (to.r - from_r) * ratio | 0) << 16 | (from_g + (to.g - from_g) * ratio | 0) << 8 | (from_b + (to.b - from_b) * ratio | 0),0.7,size * 16,size * 16,1,2));
+			var from_r = col >> 16;
+			var from_g = col >> 8 & 255;
+			var from_b = col & 255;
+			var to = mt_deepnight_Color.WHITE;
+			var ratio = 0.4;
+			ratio = Math.min(1,Math.max(0,0.4));
+			sun.applyFilter(sun,sun.rect,_gthis.pt0,new flash_filters_GlowFilter((from_r + (to.r - from_r) * ratio | 0) << 16 | (from_g + (to.g - from_g) * ratio | 0) << 8 | (from_b + (to.b - from_b) * ratio | 0),1,size * 96,size * 96,2,2));
+		});
+		q.add(function() {
+			sun.applyFilter(sun,sun.rect,_gthis.pt0,ExpColor.getContrastFilter(0.2));
+			done(sun);
+		});
 	}
-	,makeSun: function(col,size,z) {
+	,sunSteps: function(col,size,z,q,done) {
+		var _gthis = this;
 		this.initRandom(col + size);
-		var l = new ExpLayer(this,this.makeSunBitmap(col,size),z,false);
-		l.xOffset = this.center.x;
-		l.yOffset = this.center.y;
-		l.additive = false;
-		l.screen = true;
-		return l;
+		this.sunBitmapSteps(col,size,q,function(bd) {
+			var l = new ExpLayer(_gthis,bd,z,false);
+			l.xOffset = _gthis.center.x;
+			l.yOffset = _gthis.center.y;
+			l.additive = false;
+			l.screen = true;
+			done(l);
+		});
 	}
 	,addRocks: function(n,size,color,posFunc) {
 		if(color == null) {
@@ -40161,146 +40693,167 @@ ExpRoom.prototype = {
 		return bd;
 	}
 	,generateSolarSystem: function(infos) {
-		this.exitDist = 500;
-		var _this = this.rseed;
-		var a = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * Math.PI * 2;
-		this.entrance = new flash_geom_Point(this.center.x + 200 * Math.cos(a),this.center.y + 200 * Math.sin(a));
-		var _this = this.rseed;
-		var hue = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0;
-		var _this = this.rseed;
-		var saturation = 0.25 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.35;
-		var _this = this.rseed;
-		var luminosity = 0.15 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.4;
-		if(luminosity == null) {
-			luminosity = 1.0;
-		}
-		if(saturation == null) {
-			saturation = 1.0;
-		}
-		var hsl = { h : hue, s : saturation, l : luminosity};
-		var c_r = 0;
-		var c_g = 0;
-		var c_b = 0;
-		var r = 0.;
-		var g = 0.;
-		var b = 0.;
-		if(hsl.s == 0) {
-			c_b = Math.floor(hsl.l * 255 + 0.5) | 0;
-			c_g = c_b;
-			c_r = c_g;
-		} else {
-			var h = hsl.h * 6;
-			var i = Math.floor(h) | 0;
-			var c1 = hsl.l * (1 - hsl.s);
-			var c2 = hsl.l * (1 - hsl.s * (h - i));
-			var c3 = hsl.l * (1 - hsl.s * (1 - (h - i)));
-			if(i == 0) {
-				r = hsl.l;
-				g = c3;
-				b = c1;
-			} else if(i == 1) {
-				r = c2;
-				g = hsl.l;
-				b = c1;
-			} else if(i == 2) {
-				r = c1;
-				g = hsl.l;
-				b = c3;
-			} else if(i == 3) {
-				r = c1;
-				g = c2;
-				b = hsl.l;
-			} else if(i == 4) {
-				r = c3;
-				g = c1;
-				b = hsl.l;
+		var q = new ExpSteps();
+		this.solarSystemSteps(infos,q);
+		q.run();
+	}
+	,solarSystemSteps: function(infos,q) {
+		var _gthis = this;
+		var nsuns = 0;
+		q.add(function() {
+			_gthis.exitDist = 500;
+			var _this = _gthis.rseed;
+			var a = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * Math.PI * 2;
+			_gthis.entrance = new flash_geom_Point(_gthis.center.x + 200 * Math.cos(a),_gthis.center.y + 200 * Math.sin(a));
+			var _this = _gthis.rseed;
+			var hue = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0;
+			var _this = _gthis.rseed;
+			var saturation = 0.25 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.35;
+			var _this = _gthis.rseed;
+			var luminosity = 0.15 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.4;
+			if(luminosity == null) {
+				luminosity = 1.0;
+			}
+			if(saturation == null) {
+				saturation = 1.0;
+			}
+			var hsl = { h : hue, s : saturation, l : luminosity};
+			var c_r = 0;
+			var c_g = 0;
+			var c_b = 0;
+			var r = 0.;
+			var g = 0.;
+			var b = 0.;
+			if(hsl.s == 0) {
+				c_b = Math.floor(hsl.l * 255 + 0.5) | 0;
+				c_g = c_b;
+				c_r = c_g;
 			} else {
-				r = hsl.l;
-				g = c1;
-				b = c2;
+				var h = hsl.h * 6;
+				var i = Math.floor(h) | 0;
+				var c1 = hsl.l * (1 - hsl.s);
+				var c2 = hsl.l * (1 - hsl.s * (h - i));
+				var c3 = hsl.l * (1 - hsl.s * (1 - (h - i)));
+				if(i == 0) {
+					r = hsl.l;
+					g = c3;
+					b = c1;
+				} else if(i == 1) {
+					r = c2;
+					g = hsl.l;
+					b = c1;
+				} else if(i == 2) {
+					r = c1;
+					g = hsl.l;
+					b = c3;
+				} else if(i == 3) {
+					r = c1;
+					g = c2;
+					b = hsl.l;
+				} else if(i == 4) {
+					r = c3;
+					g = c1;
+					b = hsl.l;
+				} else {
+					r = hsl.l;
+					g = c1;
+					b = c2;
+				}
+				c_r = Math.floor(r * 255 + 0.5) | 0;
+				c_g = Math.floor(g * 255 + 0.5) | 0;
+				c_b = Math.floor(b * 255 + 0.5) | 0;
 			}
-			c_r = Math.floor(r * 255 + 0.5) | 0;
-			c_g = Math.floor(g * 255 + 0.5) | 0;
-			c_b = Math.floor(b * 255 + 0.5) | 0;
-		}
-		this.bgColor = c_r << 16 | c_g << 8 | c_b;
-		var _this = this.rseed;
-		this.sunColor = ExpRoom.SUN_COLORS[(((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % ExpRoom.SUN_COLORS.length];
-		var _this = this.rseed;
-		this.sunLayer = this.makeSun(this.sunColor,0.6 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.9,0.85);
-		var extraSuns = new mt_deepnight_RandList();
-		extraSuns.add(0,150);
-		extraSuns.add(1,45);
-		extraSuns.add(2,10);
-		extraSuns.add(3,1);
-		extraSuns.add(4,1);
-		var nsuns = extraSuns.draw(($_=this.rseed,$bind($_,$_.random)));
-		var _g = 0;
-		while(_g < nsuns) {
-			++_g;
-			var _this = this.rseed;
-			var z = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.4 + 0.4;
-			var _this1 = this.rseed;
-			var _this2 = this.rseed;
-			var s = this.makeSun(ExpRoom.SUN_COLORS[(((_this1.seed = _this1.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % ExpRoom.SUN_COLORS.length],z * ((((_this2.seed = _this2.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.2 + 0.4),z);
-			var _this3 = this.rseed;
-			var a = (((_this3.seed = _this3.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * Math.PI * 2;
-			var _this4 = this.rseed;
-			var d = (((_this4.seed = _this4.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 350 + 100;
-			s.xOffset = this.center.x + Math.cos(a) * d;
-			s.yOffset = this.center.y + Math.sin(a) * d;
-		}
-		var _g = 0;
-		var _g1 = infos.planets;
-		while(_g < _g1.length) this.addPlanet(_g1[_g++]);
-		this.initRandom();
-		var _this = this.rseed;
-		if((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 100 < 50) {
-			var _this = this.rseed;
-			this.makeRockCloud((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 60 + 20);
-		}
-		this.initRandom();
-		var _this = this.rseed;
-		if((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 100 < 70) {
-			var size = this.quality * 0.8 + 0.2;
-			var _this = this.rseed;
-			var scale = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 + 0.50;
-			scale += 1 / size - 1;
-			var _this = this.rseed;
-			var bz = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.4 + 0.2;
-			var _this = this.rseed;
-			var _this1 = this.rseed;
-			var pt_x = this.center.x + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 100 * ((((_this1.seed = _this1.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 2 * 2 - 1);
-			var _this = this.rseed;
-			var _this1 = this.rseed;
-			var pt_y = this.center.y + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 100 * ((((_this1.seed = _this1.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 2 * 2 - 1);
-			var zeds = nsuns < 2 ? [bz + 0.15,bz] : [bz];
-			this.galaxyColors = [];
-			var c = this.bgColor;
-			var c1 = mt_deepnight_Color.saturation({ r : c >> 16, g : c >> 8 & 255, b : c & 255},0.3);
-			var base = c1.r << 16 | c1.g << 8 | c1.b;
+			_gthis.bgColor = c_r << 16 | c_g << 8 | c_b;
+			var _this = _gthis.rseed;
+			_gthis.sunColor = ExpRoom.SUN_COLORS[(((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % ExpRoom.SUN_COLORS.length];
+			var _this = _gthis.rseed;
+			_gthis.sunSteps(_gthis.sunColor,0.6 + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.9,0.85,q,function(l) {
+				_gthis.sunLayer = l;
+				var extraSuns = new mt_deepnight_RandList();
+				extraSuns.add(0,150);
+				extraSuns.add(1,45);
+				extraSuns.add(2,10);
+				extraSuns.add(3,1);
+				extraSuns.add(4,1);
+				nsuns = extraSuns.draw(($_=_gthis.rseed,$bind($_,$_.random)));
+				var _g = 0;
+				var _g1 = nsuns;
+				while(_g < _g1) {
+					++_g;
+					q.add(function() {
+						var _this = _gthis.rseed;
+						var z = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.4 + 0.4;
+						var _this = _gthis.rseed;
+						var _this1 = _gthis.rseed;
+						_gthis.sunSteps(ExpRoom.SUN_COLORS[(((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % ExpRoom.SUN_COLORS.length],z * ((((_this1.seed = _this1.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.2 + 0.4),z,q,function(s) {
+							var _this = _gthis.rseed;
+							var a = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * Math.PI * 2;
+							var _this = _gthis.rseed;
+							var d = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 350 + 100;
+							s.xOffset = _gthis.center.x + Math.cos(a) * d;
+							s.yOffset = _gthis.center.y + Math.sin(a) * d;
+						});
+					});
+				}
+			});
+		});
+		q.add(function() {
 			var _g = 0;
-			var _g1 = zeds.length;
-			while(_g < _g1) {
-				++_g;
-				var tmp = this.galaxyColors;
-				var _this = this.rseed;
-				var _this1 = this.rseed;
-				var f = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.3 * ((((_this1.seed = _this1.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 2 * 2 - 1);
-				var c = mt_deepnight_Color.hue({ r : base >> 16, g : base >> 8 & 255, b : base & 255},f);
-				tmp.push(c.r << 16 | c.g << 8 | c.b);
+			var _g1 = infos.planets;
+			while(_g < _g1.length) _gthis.addPlanet(_g1[_g++]);
+			_gthis.initRandom();
+			var _this = _gthis.rseed;
+			if((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 100 < 50) {
+				var _this = _gthis.rseed;
+				_gthis.makeRockCloud((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 60 + 20);
 			}
-			var _g = 0;
-			while(_g < zeds.length) {
-				var z = zeds[_g++];
-				var g = this.makeGalaxyCloud(size);
-				g.colorTransform(g.rect,new flash_geom_ColorTransform(1,1,1,0.5));
-				var l = new ExpLayer(this,g,z,false,scale);
-				l.xOffset = pt_x;
-				l.yOffset = pt_y;
+		});
+		q.add(function() {
+			_gthis.initRandom();
+			var _this = _gthis.rseed;
+			if((((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 100 < 70) {
+				var size = _gthis.quality * 0.8 + 0.2;
+				var _this = _gthis.rseed;
+				var scale = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 + 0.50;
+				scale += 1 / size - 1;
+				var _this = _gthis.rseed;
+				var bz = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.4 + 0.2;
+				var pt_y;
+				var pt_x;
+				var _this = _gthis.rseed;
+				var _this1 = _gthis.rseed;
+				pt_x = _gthis.center.x + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 100 * ((((_this1.seed = _this1.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 2 * 2 - 1);
+				var _this = _gthis.rseed;
+				var _this1 = _gthis.rseed;
+				pt_y = _gthis.center.y + (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 100 * ((((_this1.seed = _this1.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 2 * 2 - 1);
+				var zeds = nsuns < 2 ? [bz + 0.15,bz] : [bz];
+				_gthis.galaxyColors = [];
+				var c = _gthis.bgColor;
+				var c1 = mt_deepnight_Color.saturation({ r : c >> 16, g : c >> 8 & 255, b : c & 255},0.3);
+				var base = c1.r << 16 | c1.g << 8 | c1.b;
+				var _g = 0;
+				var _g1 = zeds.length;
+				while(_g < _g1) {
+					++_g;
+					var _gthis1 = _gthis.galaxyColors;
+					var _this = _gthis.rseed;
+					var _this1 = _gthis.rseed;
+					var f = (((_this.seed = _this.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 10007 / 10007.0 * 0.3 * ((((_this1.seed = _this1.seed * 16807.0 % 2147483647.0) | 0) & 1073741823) % 2 * 2 - 1);
+					var c = mt_deepnight_Color.hue({ r : base >> 16, g : base >> 8 & 255, b : base & 255},f);
+					_gthis1.push(c.r << 16 | c.g << 8 | c.b);
+				}
+				var _g = 0;
+				while(_g < zeds.length) _gthis.galaxyCloudSteps(size,q,(function(z) {
+					return function(g) {
+						g.colorTransform(g.rect,new flash_geom_ColorTransform(1,1,1,0.5));
+						var l = new ExpLayer(_gthis,g,z[0],false,scale);
+						l.xOffset = pt_x;
+						l.yOffset = pt_y;
+					};
+				})([zeds[_g++]]));
 			}
-		}
-		this.finalizeSolar();
+		});
+		q.add($bind(this,this.finalizeSolar));
 	}
 	,finalizeSolar: function() {
 		var last = -1;
@@ -40316,26 +40869,10 @@ ExpRoom.prototype = {
 			this.exitDist = (160 + last * 80 + this.randValues[last] * 20 | 0) + 100;
 		}
 		if(this.exitDist > 0) {
-			var disc = new flash_display_Sprite();
-			disc.graphics.lineStyle(1,ExpRoom.REACTOR_COLOR,0.5);
-			disc.graphics.drawCircle(0,0,300.);
-			var bd = new flash_display_BitmapData(664,664,true,0);
-			var m = new flash_geom_Matrix();
-			m.translate(bd.width * 0.5,bd.height * 0.5);
-			bd.draw(disc,m);
-			var stripes = new flash_display_Sprite();
-			var g = stripes.graphics;
-			g.lineStyle(10,16777215,1);
-			var _g = 0;
-			while(_g < 100) {
-				var a = Math.PI * 2 * (_g++ / 100);
-				g.moveTo(332.,332.);
-				g.lineTo(332. + Math.cos(a) * 664 * 0.5,332. + Math.sin(a) * 664 * 0.5);
+			if(ExpRoom.exitRing == null) {
+				ExpRoom.exitRing = ExpRoom.makeExitRing();
 			}
-			bd.draw(stripes,null,null,flash_display_BlendMode.ERASE);
-			bd.applyFilter(bd,bd.rect,this.pt0,new flash_filters_GlowFilter(ExpRoom.REACTOR_COLOR,1,8,8,3,2));
-			bd.applyFilter(bd,bd.rect,this.pt0,new flash_filters_BlurFilter(2,2,2));
-			var l = new ExpLayer(this,bd,1,false,this.exitDist * 2 / 600);
+			var l = new ExpLayer(this,ExpRoom.exitRing,1,false,this.exitDist * 2 / 600);
 			l.xOffset = this.center.x;
 			l.yOffset = this.center.y;
 		}
@@ -40997,19 +41534,41 @@ Explorer.hadesTop = function() {
 	return Explorer.hadesCache = { tile : tile, len : Math.max(w,h), angle : angle};
 };
 Explorer.generateSystem = function(si,job) {
-	var room = new ExpRoom(si.seed,900,450);
-	room.generateSolarSystem(si);
-	var stars = new ExpRoom(si.seed,900,450);
-	stars.bgColor = room.bgColor;
-	stars.generateSolarStars();
-	job.roomPx = Explorer.convertLayers(room);
-	job.starsPx = Explorer.convertLayers(stars);
-	job.room = room;
-	job.stars = stars;
-	job.done = true;
+	Explorer.systemSteps(si,job).run();
 };
-Explorer.background = function(f) {
-	haxe_Timer.delay(f,0);
+Explorer.systemSteps = function(si,job) {
+	var q = new ExpSteps();
+	var room = new ExpRoom(si.seed,900,450);
+	room.solarSystemSteps(si,q);
+	q.add(function() {
+		var stars = new ExpRoom(si.seed,900,450);
+		stars.bgColor = room.bgColor;
+		stars.solarStarsSteps(q);
+		q.add(function() {
+			job.roomPx = [];
+			job.starsPx = [];
+			var _g = 0;
+			var _g1 = room.layers;
+			while(_g < _g1.length) q.add((function(l) {
+				return function() {
+					job.roomPx.push(Explorer.toPixels(l[0].bd,l[0].screen));
+				};
+			})([_g1[_g++]]));
+			var _g = 0;
+			var _g1 = stars.layers;
+			while(_g < _g1.length) q.add((function(l) {
+				return function() {
+					job.starsPx.push(Explorer.toPixels(l[0].bd,l[0].screen));
+				};
+			})([_g1[_g++]]));
+			q.add(function() {
+				job.room = room;
+				job.stars = stars;
+				job.done = true;
+			});
+		});
+	});
+	return q;
 };
 Explorer.newSystemJob = function() {
 	return { room : null, stars : null, roomPx : null, starsPx : null, done : false};
@@ -41039,6 +41598,11 @@ Explorer.prototype = $extend(h2d_Object.prototype,{
 		return false;
 	}
 	,onAbandon: function(p,s) {
+	}
+	,canGiveUp: function(p) {
+		return false;
+	}
+	,onGiveUp: function(p) {
 	}
 	,isMain: function(p) {
 		return false;
@@ -41877,11 +42441,15 @@ Explorer.prototype = $extend(h2d_Object.prototype,{
 			}
 		}
 		this.jobs.remove(si.id);
+		var t1 = HxOverrides.now() / 1000;
 		var room = job.room;
 		this.solar = this.makeView(room);
 		this.solarStars = this.makeView(job.stars);
 		this.buildLayers(this.solarStars,job.starsPx);
 		this.buildLayers(this.solar,job.roomPx);
+		if(Dev.trace) {
+			Sys.println("tiempos: texturas del sistema=" + ((HxOverrides.now() / 1000 - t1) * 1000 | 0) + "ms");
+		}
 		this.content.addChildAt(this.solarStars.root,this.content.getChildIndex(this.sector.root) + 1);
 		this.content.addChildAt(this.solar.root,this.content.getChildIndex(this.solarStars.root) + 1);
 		this.worldSolar = new h2d_Object(this.content);
@@ -41916,13 +42484,42 @@ Explorer.prototype = $extend(h2d_Object.prototype,{
 		}
 		var job = Explorer.newSystemJob();
 		this.jobs.h[si.id] = job;
-		Explorer.background(function() {
-			var t0 = HxOverrides.now() / 1000;
-			Explorer.generateSystem(si,job);
-			if(Dev.trace) {
-				Sys.println("tiempos: sistema generado en segundo plano en " + ((HxOverrides.now() / 1000 - t0) * 1000 | 0) + "ms");
+		if(this.webJob != null && !this.webJob.job.done && this.jobs.h[this.webJob.id] == this.webJob.job) {
+			this.jobs.remove(this.webJob.id);
+		}
+		this.webJob = { id : si.id, job : job, steps : Explorer.systemSteps(si,job), start : HxOverrides.now() / 1000, frames : 0, longest : 0.};
+	}
+	,pumpWebJob: function() {
+		var w = this.webJob;
+		if(w == null) {
+			return;
+		}
+		if(this.jobs.h[w.id] != w.job) {
+			this.webJob = null;
+			return;
+		}
+		var budget = this.spinner.visible ? 0.030 : 0.006;
+		var t0 = HxOverrides.now() / 1000;
+		w.frames++;
+		while(true) {
+			var ts = HxOverrides.now() / 1000;
+			w.steps.step();
+			var d = HxOverrides.now() / 1000 - ts;
+			if(d > w.longest) {
+				w.longest = d;
 			}
-		});
+			var _this = w.steps;
+			if(!(_this.pos < _this.list.length && HxOverrides.now() / 1000 - t0 < budget)) {
+				break;
+			}
+		}
+		var _this = w.steps;
+		if(_this.pos >= _this.list.length) {
+			if(Dev.trace) {
+				Sys.println("tiempos: sistema generado en " + w.frames + " imagenes (" + w.steps.list.length + " pasos, " + ((HxOverrides.now() / 1000 - w.start) * 1000 | 0) + "ms), paso mas largo " + (w.longest * 1000 | 0) + "ms");
+			}
+			this.webJob = null;
+		}
 	}
 	,finishSolar: function(si) {
 		this.sector.root.set_visible(false);
@@ -42535,6 +43132,8 @@ Explorer.prototype = $extend(h2d_Object.prototype,{
 		}
 		var abandon = this.canAbandon(p) ? { label : Lang.t("exp.abandon"), cb : function() {
 			_gthis.onAbandon(p,_gthis.curSystem);
+		}} : this.canGiveUp(p) ? { label : Lang.t("exp.giveup"), cb : function() {
+			_gthis.onGiveUp(p);
 		}} : null;
 		switch(p.status._hx_index) {
 		case 0:
@@ -42976,6 +43575,7 @@ Explorer.prototype = $extend(h2d_Object.prototype,{
 		if(this.getScene() != null) {
 			this.layout();
 		}
+		this.pumpWebJob();
 		this.tw.update(tmod);
 		ExpPart.updateAll(tmod);
 		if(this.spinner.visible && this.spinner.alpha > 0) {
@@ -43341,6 +43941,7 @@ Explorer.prototype = $extend(h2d_Object.prototype,{
 		sys_io_File.saveBytes(path,BmpPng.encode(sheet));
 	}
 	,dispose: function() {
+		this.webJob = null;
 		this.tw.clear();
 		ExpPart.clearAll();
 		this.disposeView(this.common);
@@ -43393,6 +43994,37 @@ ForeignMap.abandonable = function(mapId,uni) {
 		}
 	}
 	return t.pid;
+};
+ForeignMap.guestOf = function(mapId,list) {
+	var t = ForeignMap.targets.h[mapId];
+	if(t == null || t.mine || list == null) {
+		return null;
+	}
+	var _g = 0;
+	while(_g < list.length) {
+		var f = list[_g];
+		++_g;
+		if(f.pub == t.pub) {
+			var _g1 = 0;
+			var _g2 = f.planets;
+			while(_g1 < _g2.length) {
+				var p = _g2[_g1];
+				++_g1;
+				if(p.pid == t.pid && p.guest) {
+					return t;
+				}
+			}
+		}
+	}
+	return null;
+};
+ForeignMap.planetName = function(mapId) {
+	var t = ForeignMap.targets.h[mapId];
+	if(t == null) {
+		return "?";
+	} else {
+		return new StarNames(t.sector).planet(t.pid / 10 | 0,t.pid % 10);
+	}
 };
 ForeignMap.inject = function(d,list) {
 	ForeignMap.targets = new haxe_ds_IntMap();
@@ -43473,13 +44105,6 @@ var hxsl_Shader = function() {
 };
 $hxClasses["hxsl.Shader"] = hxsl_Shader;
 hxsl_Shader.__name__ = "hxsl.Shader";
-hxsl_Shader.getClassShader = function(cl) {
-	if(Object.prototype.hasOwnProperty.call(cl,"_SHADER")) {
-		return cl._SHADER;
-	} else {
-		return null;
-	}
-};
 hxsl_Shader.prototype = {
 	initialize: function() {
 		this.constModified = true;
@@ -43487,14 +44112,14 @@ hxsl_Shader.prototype = {
 			return;
 		}
 		var cl = js_Boot.getClass(this);
-		this.shader = Object.prototype.hasOwnProperty.call(cl,"_SHADER") ? cl._SHADER : null;
+		this.shader = cl._SHADER;
 		if(this.shader == null) {
 			var curClass = cl;
 			while(curClass != null && curClass.SRC == null) curClass = curClass.__super__;
 			if(curClass == null) {
 				throw haxe_Exception.thrown(cl.__name__ + " has no shader source");
 			}
-			this.shader = Object.prototype.hasOwnProperty.call(curClass,"_SHADER") ? curClass._SHADER : null;
+			this.shader = curClass._SHADER;
 			if(this.shader == null) {
 				this.shader = new hxsl_SharedShader(curClass.SRC,curClass._MODULE);
 				curClass._SHADER = this.shader;
@@ -45808,6 +46433,17 @@ Lambda.count = function(it,pred) {
 	}
 	return n;
 };
+Lambda.indexOf = function(it,v) {
+	var i = 0;
+	var v2 = $getIterator(it);
+	while(v2.hasNext()) {
+		if(v == v2.next()) {
+			return i;
+		}
+		++i;
+	}
+	return -1;
+};
 Lambda.find = function(it,f) {
 	var v = $getIterator(it);
 	while(v.hasNext()) {
@@ -45837,6 +46473,7 @@ var GalaxyApp = function() {
 	this.loadStarted = 0.;
 	this.loadSteps = [];
 	this.computerPilot = false;
+	this.computerPlanet = null;
 	this.takeoffSave = 0.;
 	this.foreignStale = false;
 	this.mapForeign = "";
@@ -45844,9 +46481,21 @@ var GalaxyApp = function() {
 	this.pendingExplorer = 0;
 	this.upgradeButtons = new haxe_ds_StringMap();
 	this.releaseRows = [];
+	this.accessDirty = false;
+	this.accessShown = "";
 	this.accessName = "";
 	this.accessPid = -1;
 	this.mpRights = 0;
+	this.mpOptionKeys = [];
+	this.admHistSeq = 0;
+	this.admHistPlayer = "";
+	this.admHistPeriod = 0;
+	this.admHistBiome = 0;
+	this.admHistAnomaly = 0;
+	this.admRowKeys = [];
+	this.admSeq = 0;
+	this.admFilter = 0;
+	this.admSearch = "";
 	this.listStamp = -1.;
 	this.chatWasTyping = false;
 	this.tabHeld = 0.;
@@ -45868,10 +46517,13 @@ var GalaxyApp = function() {
 	this.shotScreen = "main";
 	this.shotSeed = 1234;
 	this.shotPath = null;
+	this.lockMissing = 0.;
+	this.lockAfterEsc = -1.;
 	this.captured = false;
 	this.frames = 0;
 	this.autosaveTimer = 0.;
 	this.orbit = 0.;
+	this.toastFrame = -1;
 	this.toastTime = 0.;
 	this.helmetFrom = 0.;
 	this.helmetT = 0.;
@@ -45904,6 +46556,25 @@ $hxClasses["GalaxyApp"] = GalaxyApp;
 GalaxyApp.__name__ = "GalaxyApp";
 GalaxyApp.soloNote = function(n) {
 	return Lang.t("web.solo.listnote") + "   " + n + " / " + 3;
+};
+GalaxyApp.admDate = function(t) {
+	return DateTools.format(new Date(t * 1000),"%d/%m/%Y %H:%M");
+};
+GalaxyApp.admTime = function(secs) {
+	if(secs < 3600) {
+		return Lang.t("adm.minutes").split("%n%").join("" + (Math.floor(secs / 60) | 0));
+	} else {
+		return Lang.t("adm.hours").split("%n%").join(GalaxyApp.admNum(Math.floor(secs / 3600) | 0));
+	}
+};
+GalaxyApp.admNum = function(v) {
+	var s = Std.string(Math.floor(Math.abs(v) + 0.5) | 0);
+	var out = "";
+	while(s.length > 3) {
+		out = " " + HxOverrides.substr(s,s.length - 3,null) + out;
+		s = HxOverrides.substr(s,0,s.length - 3);
+	}
+	return (v < 0 ? "-" : "") + s + out;
 };
 GalaxyApp.serverDir = function(info) {
 	return SaveData.serverDir(info.id);
@@ -46100,6 +46771,12 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			}
 			return null;
 		};
+		window.document.addEventListener("pointerlockchange",function(_) {
+			var d = window.document;
+			if(d.pointerLockElement != null && hxd_Window.getInstance().mouseMode._hx_index == 0) {
+				d.exitPointerLock();
+			}
+		});
 		this.s2d.set_scaleMode(h2d_ScaleMode.LetterBox(1280,720));
 		this.engine.backgroundColor = -16447731;
 		this.atlas = Atlas.build(Res.bytes("texture.png"));
@@ -46184,6 +46861,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		this.modeHud = Theme.text(this.s2d,"",1.6,5032432,14,50);
 		this.modeHud.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9};
 		this.modeHud.set_visible(false);
+		this.lockHint = Theme.text(this.s2d,"",2.2,16777215,0,0);
+		this.lockHint.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9};
+		this.lockHint.set_visible(false);
 		this.msgText = Theme.text(this.s2d,"",2.2,16777215,0,0);
 		this.msgText.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9};
 		this.msgText.set_textAlign(h2d_Align.Center);
@@ -46268,6 +46948,18 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		var s = this.screens.h[name];
 		if(s == null) {
 			switch(name) {
+			case "admin":
+				s = this.buildAdmin();
+				break;
+			case "adminhistory":
+				s = this.buildAdminHistory();
+				break;
+			case "adminrights":
+				s = this.buildAdminRights();
+				break;
+			case "adminstats":
+				s = this.buildAdminStats();
+				break;
 			case "computer":
 				s = this.buildComputer();
 				break;
@@ -46734,26 +47426,33 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		if(!(_this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying)) {
 			return;
 		}
+		this.mpWhere();
 		while(this.mp.notices.length > 0) {
 			var n = this.mp.notices.shift();
-			var tmp = n.args.length > 1 ? n.args[1] : "";
-			this.showToast(Lang.t(n.key).split("%n%").join(n.args.length > 0 ? n.args[0] : "").split("%b%").join(tmp),5);
+			var text = n.args.length > 1 ? n.args[1] : "";
+			var text1 = Lang.t(n.key).split("%n%").join(n.args.length > 0 ? n.args[0] : "").split("%b%").join(text);
+			if(DeathCause.isNotice(n.key)) {
+				if(this.chatBox != null) {
+					this.chatBox.notice(text1,16735324);
+				}
+				if(n.args.length > 0 && n.args[0] == this.mp.myName) {
+					continue;
+				}
+			}
+			this.showToast(text1,5);
 		}
 		if(this.chatShown < this.mp.chatBase) {
 			this.chatShown = this.mp.chatBase;
 		}
 		while(this.chatShown < this.mp.chatBase + this.mp.chat.length) {
 			var c = this.mp.chat[this.chatShown - this.mp.chatBase];
-			if(c.chan != 3 && this.chatBox == null) {
+			if(this.chatBox == null) {
 				break;
 			}
 			this.chatShown++;
-			if(c.chan == 3) {
-				if((c.msg == "join" || c.msg == "leave") && c.name != this.mp.myName) {
-					this.showToast(Lang.t("mp." + c.msg).split("%n%").join(c.name),4);
-				}
-			} else if(this.chatBox != null) {
-				this.chatBox.add((c.chan == 1 ? "[" + Lang.t("mp.chat.planet") + "] " : c.chan == 2 ? "[" + Lang.t("mp.chat.private") + "] " : "") + c.name + " : " + c.msg,c.chan == 2 ? 16751135 : c.chan == 1 ? 5032432 : 15265529);
+			this.chatBox.addTalk(c);
+			if((c.chan == 0 || c.chan == 1) && c.from >= 0 && this.game != null && this.game.net != null) {
+				this.game.net.remotes.say(c.from,c.msg);
 			}
 		}
 		if(this.joining != null && this.mp.fingerprint != null && this.joining.fp != this.mp.fingerprint) {
@@ -46800,15 +47499,14 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		}
 	}
 	,mpOverlay: function(dt) {
-		var _gthis = this;
-		var on;
+		var tmp;
 		if(this.mp != null) {
 			var _this = this.mp;
-			on = _this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying;
+			tmp = !(_this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying);
 		} else {
-			on = false;
+			tmp = true;
 		}
-		if(!(on && (this.state == State.Playing || this.state == State.Exploring || this.state == State.Paused))) {
+		if(tmp || this.chatBox != null && this.chatBox.mp != this.mp) {
 			if(this.chatBox != null) {
 				var _this = this.chatBox;
 				if(_this != null && _this.parent != null) {
@@ -46826,37 +47524,18 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			return;
 		}
 		if(this.chatBox == null) {
-			this.chatBox = new ChatBox(this.s2d);
-			this.chatBox.onSend = function(chan,to,text) {
-				var tmp;
-				if(_gthis.mp != null) {
-					var _this = _gthis.mp;
-					tmp = !(_this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying);
-				} else {
-					tmp = true;
-				}
-				if(tmp) {
-					return;
-				}
-				if(chan == 2) {
-					var id = -1;
-					var p = _gthis.mp.players.iterator();
-					while(p.hasNext()) {
-						var p1 = p.next();
-						if(p1.name.toLowerCase() == to.toLowerCase()) {
-							id = p1.id;
-						}
-					}
-					if(id < 0) {
-						_gthis.showToast(Lang.t("mp.chat.nobody"),3);
-						return;
-					}
-					_gthis.mp.say(text,2,id);
-				} else {
-					_gthis.mp.say(text,chan);
-				}
-			};
+			this.chatBox = new ChatBox(this.s2d,this.mp);
 			this.playerList = new PlayerList(this.s2d);
+		}
+		if(this.state != State.Playing && this.state != State.Exploring && this.state != State.Paused) {
+			if(this.chatBox.typing) {
+				this.chatBox.close();
+			}
+			this.chatWasTyping = false;
+			this.chatBox.set_visible(false);
+			this.playerList.set_visible(false);
+			this.tabHeld = 0;
+			return;
 		}
 		this.chatBox.set_visible(this.state != State.Paused);
 		this.chatBox.update(dt);
@@ -46906,6 +47585,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		}
 		var _this = this.mp;
 		var manager = _this.role == 1 || _this.role == 2;
+		var admin = this.mp.role == 2;
 		var _g = [];
 		var p = this.mp.players.iterator();
 		while(p.hasNext()) _g.push(p.next());
@@ -46916,14 +47596,19 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 				return Reflect.compare(a.name.toLowerCase(),b.name.toLowerCase());
 			}
 		});
+		var _g1 = [];
+		var _g2 = 0;
+		while(_g2 < _g.length) _g1.push("p" + _g[_g2++].id);
+		this.mpOptionKeys = _g1;
 		var _g1 = 0;
 		while(_g1 < _g.length) {
 			var p = _g[_g1];
 			++_g1;
 			var me = p.id == this.mp.myId;
-			var acts = !manager || me || p.role == 2 ? [] : [p.role == 1 ? "demote" : "promote","kick","ban"];
-			if(acts.length > 0) {
-				acts.splice(1,0,"rights");
+			var acts = !manager || me || p.role == 2 ? [] : ["kick","ban"];
+			if(admin && acts.length > 0) {
+				acts.splice(0,0,"rights");
+				acts.splice(0,0,p.role == 1 ? "demote" : "promote");
 			}
 			var tags = [p.role == 2 ? Lang.t("mp.role.owner") : p.role == 1 ? Lang.t("mp.role.manager") : Lang.t("mp.role.player")];
 			if((p.grants & 1) != 0) {
@@ -46935,7 +47620,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			if(p.bonus > 0) {
 				tags.push(Lang.t("mp.bonus.tag").split("%b%").join("" + p.bonus));
 			}
-			var row = new ServerRow(s,p.name + (me ? "  " + Lang.t("mp.you") : ""),tags.join("  ·  "),acts,false);
+			var row = new ServerRow(s,p.name,tags.join("  ·  "),acts,false);
+			row.setTitleColor(ServerRow.playerColor(p.role,me));
+			row.clickSelects = true;
 			row.setInfo(PlayerList.placeName(p.place),8819635);
 			s.rows.push(row);
 			s.add(row,s.listX,s.listY);
@@ -46963,16 +47650,64 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 						})(id));
 						break;
 					case "demote":case "promote":
-						_gthis.mp.client.send(ClientMsg.CAdmin(a == "promote" ? 0 : 1,id[0],""));
-						haxe_Timer.delay($bind(_gthis,_gthis.reopenMpOptions),400);
+						_gthis.askConfirm(s,Lang.t("mp.admin." + a + ".ask").split("%n%").join(name[0]),"",a == "promote" ? 16751135 : 16735324,(function(id) {
+							return function() {
+								if(_gthis.mp != null) {
+									_gthis.mp.client.send(ClientMsg.CAdmin(a == "promote" ? 0 : 1,id[0],""));
+								}
+								haxe_Timer.delay($bind(_gthis,_gthis.reopenMpOptions),400);
+							};
+						})(id));
 						break;
 					case "rights":
-						_gthis.askRights(s,id[0],name[0],grants[0],bonus[0]);
+						_gthis.askRights(s,name[0],grants[0],bonus[0],(function(id) {
+							return function(op,arg) {
+								_gthis.mp.client.send(ClientMsg.CAdmin(op,id[0],arg));
+							};
+						})(id),(function() {
+							return function() {
+								haxe_Timer.delay($bind(_gthis,_gthis.reopenMpOptions),300);
+							};
+						})());
 						break;
 					default:
 					}
 				};
 			})([p.bonus],[p.grants],[p.name],[p.id]);
+		}
+		var banned = manager && this.mp.serverInfo != null ? this.mp.serverInfo.banned : [];
+		var _g = 0;
+		while(_g < banned.length) {
+			var b = banned[_g];
+			++_g;
+			var row = new ServerRow(s,b.name,Lang.t("mp.role.banned"),["unban"],false);
+			row.clickSelects = true;
+			row.setInfo("",8819635);
+			s.rows.push(row);
+			s.add(row,s.listX,s.listY);
+			this.mpOptionKeys.push("b" + b.uid);
+			row.onAction = (function(name,uid) {
+				return function(a) {
+					var tmp;
+					if(_gthis.mp != null) {
+						var _this = _gthis.mp;
+						tmp = !(_this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying);
+					} else {
+						tmp = true;
+					}
+					if(tmp || a != "unban") {
+						return;
+					}
+					_gthis.askConfirm(s,Lang.t("mp.admin.unban.ask").split("%n%").join(name[0]),"",16751135,(function(uid) {
+						return function() {
+							if(_gthis.mp != null) {
+								_gthis.mp.client.send(ClientMsg.CAdmin(11,0,uid[0]));
+							}
+							haxe_Timer.delay($bind(_gthis,_gthis.reopenMpOptions),400);
+						};
+					})(uid));
+				};
+			})([b.name],[b.uid]);
 		}
 		s.layout();
 		if((this.mp.grants & 1) != 0) {
@@ -46983,35 +47718,17 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 				haxe_Timer.delay($bind(_gthis,_gthis.reopenMpOptions),400);
 			};
 		}
-		if(manager) {
-			var info = this.mp.serverInfo;
-			var name = new TextField(s,Lang.t("mp.create.name"),info != null ? info.name : this.mp.serverName,680,48,320);
-			name.maxLen = 48;
-			s.add(name,490,430.);
-			name.onEnter = function() {
-				if(_gthis.mp != null) {
-					_gthis.mp.client.send(ClientMsg.CAdmin(5,0,StringTools.trim(name.get_text())));
-				}
-			};
-			var drop = new CheckBox(s,Lang.t("deathdrop.option"),info == null || info.deathDrop,510,48);
-			s.add(drop,130,486.);
-			drop.onChange = function(v) {
-				if(_gthis.mp != null) {
-					_gthis.mp.client.send(ClientMsg.CAdmin(7,0,v ? "1" : "0"));
-				}
-			};
-		}
 		var back = new Button(s,Lang.t("back"),300,48);
 		s.add(back,490.,622);
 		back.onActivate = function() {
-			_gthis.show("pause");
+			_gthis.show(manager ? "admin" : _gthis.pauseScreen());
 		};
 		s.onBack = function() {
-			_gthis.show("pause");
+			_gthis.show(manager ? "admin" : _gthis.pauseScreen());
 		};
 		return s;
 	}
-	,askRights: function(parent,id,name,grants,bonus) {
+	,askRights: function(parent,name,grants,bonus,send,after) {
 		var _gthis = this;
 		if(this.modal != null && this.modal.parent != null || this.mp == null) {
 			return;
@@ -47037,7 +47754,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			y += 56;
 			c.onChange = function(v) {
 				if(_gthis.mp != null) {
-					_gthis.mp.client.send(ClientMsg.CAdmin(op,id,v ? "1" : "0"));
+					send(op,v ? "1" : "0");
 				}
 			};
 		};
@@ -47060,7 +47777,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 				return;
 			}
 			sent = n;
-			_gthis.mp.client.send(ClientMsg.CAdmin(10,id,"" + n));
+			send(10,"" + n);
 		};
 		field.onEnter = apply;
 		var back = new Button(m,Lang.t("back"),250,52);
@@ -47071,12 +47788,571 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 				m.parent.removeChild(m);
 			}
 			parent.set_active(true);
-			haxe_Timer.delay($bind(_gthis,_gthis.reopenMpOptions),300);
+			after();
 		};
 		back.onActivate = close;
 		m.onBack = close;
 		m.setFocus(0);
 		this.modal = m;
+	}
+	,openAdmin: function(name,query) {
+		if(query == null) {
+			query = true;
+		}
+		var old = this.screens.h[name];
+		var _this = this.screens;
+		if(Object.prototype.hasOwnProperty.call(_this.h,name)) {
+			delete(_this.h[name]);
+		}
+		if(old != null) {
+			if(old != null && old.parent != null) {
+				old.parent.removeChild(old);
+			}
+		}
+		this.show(name);
+		var tmp;
+		if(!(!query || this.mp == null)) {
+			var _this = this.mp;
+			tmp = !(_this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying);
+		} else {
+			tmp = true;
+		}
+		if(tmp) {
+			return;
+		}
+		switch(name) {
+		case "adminhistory":
+			this.adminQueryHistory();
+			break;
+		case "adminrights":
+			this.adminQueryPlayers();
+			break;
+		case "adminstats":
+			this.mp.client.send(ClientMsg.CAdminQuery(1,""));
+			break;
+		default:
+		}
+	}
+	,buildAdmin: function() {
+		var _gthis = this;
+		var s = this.panelFor(560,458,Lang.t("adm.title"));
+		var items = [["adm.rights","adminrights"],["adm.stats","adminstats"],["adm.history","adminhistory"],["adm.players","mpoptions"]];
+		var _g = 0;
+		var _g1 = items.length;
+		while(_g < _g1) {
+			var i = _g++;
+			var b = new Button(s,Lang.t(items[i][0]));
+			s.add(b,410.,246. + i * 62);
+			b.onActivate = (function(to) {
+				return function() {
+					_gthis.openAdmin(to[0]);
+				};
+			})([items[i][1]]);
+		}
+		var back = new Button(s,Lang.t("back"));
+		s.add(back,410.,246. + items.length * 62);
+		back.onActivate = function() {
+			_gthis.show(_gthis.pauseScreen());
+		};
+		s.onBack = function() {
+			_gthis.show(_gthis.pauseScreen());
+		};
+		return s;
+	}
+	,pauseScreen: function() {
+		if(this.state == State.Exploring) {
+			return "mappause";
+		} else {
+			return "pause";
+		}
+	}
+	,adminQueryPlayers: function() {
+		var tmp;
+		if(this.mp != null) {
+			var _this = this.mp;
+			tmp = !(_this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying);
+		} else {
+			tmp = true;
+		}
+		if(tmp) {
+			return;
+		}
+		this.mp.client.send(ClientMsg.CAdminQuery(0,"f=" + ["r","t","b"][this.admFilter] + "|s=" + this.admSearch));
+	}
+	,buildAdminRights: function() {
+		var _gthis = this;
+		var s = new ServerListScreen(this.ui);
+		s.listY = 196;
+		s.VISIBLE = 4;
+		var bg = new h2d_Graphics(s);
+		Theme.fullRect(bg,0,0.4);
+		Theme.rect(bg,110,30,1060,660,922918,0.96);
+		Theme.rect(bg,110,30,1060,4,16751135);
+		var t = Theme.text(s,Lang.t("adm.rights"),3.0,15265529,0,44);
+		var v = (1280 - t.get_textWidth() * t.scaleX) * 0.5;
+		t.posChanged = true;
+		t.x = v;
+		var search = new TextField(s,Lang.t("adm.search"),this.admSearch,560,48,330);
+		search.maxLen = 24;
+		s.add(search,130,104);
+		search.onType = function(v) {
+			_gthis.admSearch = StringTools.trim(v);
+			var seq = ++_gthis.admSeq;
+			haxe_Timer.delay(function() {
+				if(seq == _gthis.admSeq) {
+					_gthis.adminQueryPlayers();
+				}
+			},250);
+		};
+		search.onEnter = $bind(this,this.adminQueryPlayers);
+		var filter = new Selector(s,Lang.t("adm.filter"),[Lang.t("adm.filter.recent"),Lang.t("adm.filter.team"),Lang.t("adm.filter.banned")],450,48);
+		filter.set_index(this.admFilter);
+		s.add(filter,700,104);
+		filter.onChange = function(i) {
+			_gthis.admFilter = i;
+			_gthis.adminQueryPlayers();
+		};
+		this.admInfo = Theme.text(s,Lang.t("adm.loading"),1.5,8819635,134,164);
+		var back = new Button(s,Lang.t("back"),300,48);
+		s.add(back,490.,622);
+		back.onActivate = function() {
+			_gthis.show("admin");
+		};
+		s.onBack = function() {
+			_gthis.show("admin");
+		};
+		this.admRowKeys = [];
+		s.layout();
+		return s;
+	}
+	,refreshAdminRights: function() {
+		var value = this.screens.h["adminrights"];
+		var s = ((value) instanceof ServerListScreen) ? value : null;
+		var data = this.mp == null ? null : this.mp.adminPlayers;
+		if(s == null || data == null) {
+			return;
+		}
+		var keepRow = s.focus < s.rows.length ? this.admRowKeys[s.focus] : null;
+		var keepWidget = keepRow == null && s.focus < s.widgets.length ? s.widgets[s.focus] : null;
+		var _g = 0;
+		var _g1 = s.rows;
+		while(_g < _g1.length) {
+			var r = _g1[_g];
+			++_g;
+			if(r != null && r.parent != null) {
+				r.parent.removeChild(r);
+			}
+			HxOverrides.remove(s.widgets,r);
+		}
+		var admin = this.mp.role == 2;
+		var rows = [];
+		this.admRowKeys = [];
+		var _g = 0;
+		var _g1 = data.list;
+		while(_g < _g1.length) {
+			var p = _g1[_g];
+			++_g;
+			var me = p.online && p.name == this.mp.myName;
+			var acts = [];
+			if(!me && p.role != 2) {
+				if(admin) {
+					acts.push(p.role == 1 ? "demote" : "promote");
+					acts.push("rights");
+				}
+				if(p.online) {
+					acts.push("kick");
+				}
+				acts.push(p.banned ? "unban" : "ban");
+			}
+			var tags = [p.role == 2 ? Lang.t("mp.role.owner") : p.role == 1 ? Lang.t("mp.role.manager") : Lang.t("mp.role.player")];
+			if((p.grants & 1) != 0) {
+				tags.push(Lang.t("mp.grant.creative"));
+			}
+			if((p.grants & 2) != 0) {
+				tags.push(Lang.t("mp.grant.licenses"));
+			}
+			if(p.bonus > 0) {
+				tags.push(Lang.t("mp.bonus.tag").split("%b%").join("" + p.bonus));
+			}
+			if(p.banned) {
+				tags.push(Lang.t("mp.role.banned"));
+			}
+			var row = new ServerRow(s,p.name,tags.join("  ·  "),acts,false);
+			row.setTitleColor(ServerRow.playerColor(p.role,me));
+			row.clickSelects = true;
+			row.setInfo(p.online ? Lang.t("adm.online") : Lang.t("adm.seen").split("%d%").join(GalaxyApp.admDate(p.last)),p.online ? 7266426 : 8819635);
+			s.add(row,s.listX,s.listY);
+			rows.push(row);
+			this.admRowKeys.push(p.uid);
+			row.onAction = this.adminRowAction(s,p);
+		}
+		var _g = 0;
+		while(_g < rows.length) HxOverrides.remove(s.widgets,rows[_g++]);
+		var _g = 0;
+		var _g1 = rows.length;
+		while(_g < _g1) {
+			var i = _g++;
+			s.widgets.splice(i,0,rows[i]);
+		}
+		s.rows = rows;
+		var shown = rows.length;
+		this.admInfo.set_text(data.total == 0 ? Lang.t("adm.none") : shown < data.total ? Lang.t("adm.count.some").split("%n%").join("" + shown).split("%t%").join("" + data.total) : data.total == 1 ? Lang.t("adm.count.one") : Lang.t("adm.count").split("%n%").join("" + data.total));
+		s.top = Math.max(0,Math.min(s.top,rows.length - s.VISIBLE)) | 0;
+		var f = keepRow != null ? this.admRowKeys.indexOf(keepRow) : keepWidget != null ? s.widgets.indexOf(keepWidget) : -1;
+		if(f < 0 && keepRow != null) {
+			f = Math.min(rows.length,s.widgets.length - 1) | 0;
+		}
+		if(f >= 0) {
+			s.setFocus(f);
+		}
+		s.layout();
+		if(this.currentName == "adminrights") {
+			s.holdHover();
+		}
+	}
+	,adminRowAction: function(s,p) {
+		var _gthis = this;
+		return function(a) {
+			var tmp;
+			if(_gthis.mp != null) {
+				var _this = _gthis.mp;
+				tmp = !(_this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying);
+			} else {
+				tmp = true;
+			}
+			if(tmp) {
+				return;
+			}
+			var uid = p.uid;
+			var send = function(op,arg) {
+				if(_gthis.mp != null) {
+					_gthis.mp.client.send(ClientMsg.CAdminUid(op,uid,arg));
+				}
+			};
+			switch(a) {
+			case "rights":
+				_gthis.askRights(s,p.name,p.grants,p.bonus,send,function() {
+					haxe_Timer.delay($bind(_gthis,_gthis.adminQueryPlayers),300);
+				});
+				break;
+			case "ban":case "demote":case "kick":case "promote":case "unban":
+				var op;
+				switch(a) {
+				case "ban":
+					op = 3;
+					break;
+				case "demote":
+					op = 1;
+					break;
+				case "kick":
+					op = 2;
+					break;
+				case "promote":
+					op = 0;
+					break;
+				default:
+					op = 11;
+				}
+				_gthis.askConfirm(s,Lang.t("mp.admin." + a + ".ask").split("%n%").join(p.name),"",a == "promote" || a == "unban" ? 16751135 : 16735324,function() {
+					send(op,"");
+					haxe_Timer.delay($bind(_gthis,_gthis.adminQueryPlayers),400);
+				});
+				break;
+			default:
+			}
+		};
+	}
+	,buildAdminStats: function() {
+		var _gthis = this;
+		var s = new Screen(this.ui);
+		var bg = new h2d_Graphics(s);
+		Theme.fullRect(bg,0,0.4);
+		Theme.rect(bg,110,30,1060,660,922918,0.96);
+		Theme.rect(bg,110,30,1060,4,16751135);
+		var t = Theme.text(s,Lang.t("adm.stats"),3.0,15265529,0,44);
+		var v = (1280 - t.get_textWidth() * t.scaleX) * 0.5;
+		t.posChanged = true;
+		t.x = v;
+		var list = this.mp == null ? null : this.mp.adminStats;
+		var back = new Button(s,Lang.t("back"),300,48);
+		var again = new Button(s,Lang.t("adm.refresh"),300,48);
+		s.add(again,320.,622);
+		s.add(back,660.,622);
+		again.onActivate = function() {
+			_gthis.openAdmin("adminstats");
+		};
+		back.onActivate = function() {
+			_gthis.show("admin");
+		};
+		s.onBack = function() {
+			_gthis.show("admin");
+		};
+		if(list == null) {
+			Theme.text(s,Lang.t("adm.loading"),1.8,8819635,134,120);
+			return s;
+		}
+		var v_h = Object.create(null);
+		var daysL = [];
+		var biomesL = [];
+		var topPlay = [];
+		var topFinds = [];
+		var _g = 0;
+		while(_g < list.length) {
+			var st = list[_g];
+			++_g;
+			var k = st.k;
+			if(StringTools.startsWith(k,"day:")) {
+				daysL.push({ k : HxOverrides.substr(k,4,null), v : st.v});
+			} else if(StringTools.startsWith(k,"biome:")) {
+				biomesL.push({ k : HxOverrides.substr(k,6,null), v : st.v});
+			} else if(StringTools.startsWith(k,"top.play:")) {
+				topPlay.push({ k : HxOverrides.substr(k,9,null), v : st.v});
+			} else if(StringTools.startsWith(k,"top.finds:")) {
+				topFinds.push({ k : HxOverrides.substr(k,10,null), v : st.v});
+			} else {
+				v_h[k] = st.v;
+			}
+		}
+		var cols = [134.,484.,834.];
+		var ys = [104.,104.,104.];
+		var line = function(c,text,col,scale) {
+			if(scale == null) {
+				scale = 1.45;
+			}
+			var tx = Theme.text(s,text,scale,col,cols[c],ys[c]);
+			tx.set_maxWidth(330 / scale);
+			ys[c] += tx.get_textHeight() * scale + 4;
+		};
+		var head = function(c,key) {
+			if(ys[c] > 110) {
+				ys[c] += 10;
+			}
+			line(c,Lang.t(key),16751135,1.75);
+		};
+		var stat = function(c,key,n) {
+			line(c,Lang.t(key).split("%n%").join(n),15265529);
+		};
+		head(0,"adm.st.players");
+		stat(0,"adm.st.total",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"players.total") ? v_h["players.total"] : 0.));
+		stat(0,"adm.st.online",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"players.online") ? v_h["players.online"] : 0.));
+		stat(0,"adm.st.today",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"players.today") ? v_h["players.today"] : 0.));
+		stat(0,"adm.st.avg7",Std.string((Math.floor((Object.prototype.hasOwnProperty.call(v_h,"players.avg7") ? v_h["players.avg7"] : 0.) * 10 + 0.5) | 0) / 10));
+		stat(0,"adm.st.avg30",Std.string((Math.floor((Object.prototype.hasOwnProperty.call(v_h,"players.avg30") ? v_h["players.avg30"] : 0.) * 10 + 0.5) | 0) / 10));
+		stat(0,"adm.st.peak",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"players.peak") ? v_h["players.peak"] : 0.));
+		stat(0,"adm.st.play",GalaxyApp.admTime(Object.prototype.hasOwnProperty.call(v_h,"players.play") ? v_h["players.play"] : 0.));
+		head(0,"adm.st.days");
+		var _g = 0;
+		var _g1 = Math.min(7,daysL.length) | 0;
+		while(_g < _g1) {
+			var i = _g++;
+			var d = daysL[i].k.split("-");
+			line(0,d[2] + "/" + d[1] + "  ·  " + GalaxyApp.admNum(daysL[i].v),15265529,1.35);
+		}
+		head(1,"adm.st.explore");
+		stat(1,"adm.st.planets",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"planets") ? v_h["planets"] : 0.));
+		stat(1,"adm.st.comets",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"comets") ? v_h["comets"] : 0.));
+		stat(1,"adm.st.generated",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.generated") ? v_h["anoms.generated"] : 0.) + "  (" + Lang.t("adm.st.on").split("%n%").join(GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.counted") ? v_h["anoms.counted"] : 0.)) + ")");
+		stat(1,"adm.st.found",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.found") ? v_h["anoms.found"] : 0.));
+		stat(1,"adm.st.entries",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.entries") ? v_h["anoms.entries"] : 0.));
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = KubData.get().anomalies;
+		while(_g1 < _g2.length) {
+			var a = _g2[_g1];
+			++_g1;
+			if(!a.byBlocks) {
+				_g.push(a);
+			}
+		}
+		var types = _g.length;
+		stat(1,"adm.st.types",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.types") ? v_h["anoms.types"] : 0.) + " / " + types);
+		head(1,"adm.st.biomes");
+		var _g = 0;
+		while(_g < biomesL.length) {
+			var b = biomesL[_g];
+			++_g;
+			line(1,ExpOffline.biomeName(b.k) + "  ·  " + GalaxyApp.admNum(b.v),15265529,1.35);
+		}
+		head(2,"adm.st.activity");
+		stat(2,"adm.st.place",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"place") ? v_h["place"] : 0.));
+		stat(2,"adm.st.break",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"break") ? v_h["break"] : 0.));
+		stat(2,"adm.st.walk",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"walk") ? v_h["walk"] : 0.));
+		stat(2,"adm.st.ship",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"ship") ? v_h["ship"] : 0.));
+		stat(2,"adm.st.buy",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"buy") ? v_h["buy"] : 0.));
+		stat(2,"adm.st.sell",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"sell") ? v_h["sell"] : 0.));
+		stat(2,"adm.st.spent",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"spent") ? v_h["spent"] : 0.));
+		stat(2,"adm.st.earned",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"earned") ? v_h["earned"] : 0.));
+		head(2,"adm.st.best");
+		var _g = 0;
+		while(_g < topPlay.length) {
+			var p = topPlay[_g];
+			++_g;
+			line(2,Lang.t("adm.st.bestplay").split("%p%").join(p.k).split("%n%").join(GalaxyApp.admTime(p.v)),15265529,1.35);
+		}
+		var _g = 0;
+		while(_g < topFinds.length) {
+			var p = topFinds[_g];
+			++_g;
+			line(2,Lang.t("adm.st.bestfinds").split("%p%").join(p.k).split("%n%").join(GalaxyApp.admNum(p.v)),15265529,1.35);
+		}
+		Theme.text(s,Lang.t("adm.st.since").split("%d%").join(GalaxyApp.admDate(Object.prototype.hasOwnProperty.call(v_h,"since") ? v_h["since"] : 0.)),1.3,8819635,134,590).set_maxWidth(769.23076923076917);
+		return s;
+	}
+	,admAnomalies: function() {
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = KubData.get().anomalies;
+		while(_g1 < _g2.length) {
+			var a = _g2[_g1];
+			++_g1;
+			if(!a.byBlocks) {
+				_g.push(a.id);
+			}
+		}
+		_g.sort(function(a,b) {
+			return Reflect.compare(KubData.get().anomalyName(a).toLowerCase(),KubData.get().anomalyName(b).toLowerCase());
+		});
+		_g.unshift("");
+		return _g;
+	}
+	,admBiomes: function() {
+		var l = gen_Structures.PLANET_BIOMES.slice();
+		l.unshift("");
+		return l;
+	}
+	,adminQueryHistory: function() {
+		var tmp;
+		if(this.mp != null) {
+			var _this = this.mp;
+			tmp = !(_this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying);
+		} else {
+			tmp = true;
+		}
+		if(tmp) {
+			return;
+		}
+		var a = this.admAnomalies()[this.admHistAnomaly];
+		var b = this.admBiomes()[this.admHistBiome];
+		this.mp.client.send(ClientMsg.CAdminQuery(2,"a=" + a + "|b=" + b + "|d=" + GalaxyApp.ADM_PERIODS[this.admHistPeriod] + "|p=" + this.admHistPlayer));
+	}
+	,buildAdminHistory: function() {
+		var _gthis = this;
+		var s = new Screen(this.ui);
+		var bg = new h2d_Graphics(s);
+		Theme.fullRect(bg,0,0.4);
+		Theme.rect(bg,110,30,1060,660,922918,0.96);
+		Theme.rect(bg,110,30,1060,4,16751135);
+		var t = Theme.text(s,Lang.t("adm.history"),3.0,15265529,0,44);
+		var v = (1280 - t.get_textWidth() * t.scaleX) * 0.5;
+		t.posChanged = true;
+		t.x = v;
+		var anoms = this.admAnomalies();
+		var biomes = this.admBiomes();
+		var an = Lang.t("adm.h.anomaly");
+		var _g = [];
+		var _g1 = 0;
+		while(_g1 < anoms.length) {
+			var a = anoms[_g1];
+			++_g1;
+			_g.push(a == "" ? Lang.t("adm.h.all") : KubData.get().anomalyName(a));
+		}
+		var an1 = new Selector(s,an,_g,500,44);
+		an1.set_index(this.admHistAnomaly);
+		s.add(an1,134,100);
+		an1.onChange = function(i) {
+			_gthis.admHistAnomaly = i;
+			_gthis.adminQueryHistory();
+		};
+		var bi = Lang.t("adm.h.biome");
+		var _g = [];
+		var _g1 = 0;
+		while(_g1 < biomes.length) {
+			var b = biomes[_g1];
+			++_g1;
+			_g.push(b == "" ? Lang.t("adm.h.all") : ExpOffline.biomeName(b));
+		}
+		var bi1 = new Selector(s,bi,_g,500,44);
+		bi1.set_index(this.admHistBiome);
+		s.add(bi1,646,100);
+		bi1.onChange = function(i) {
+			_gthis.admHistBiome = i;
+			_gthis.adminQueryHistory();
+		};
+		var pe = Lang.t("adm.h.period");
+		var _g = [];
+		_g.push(Lang.t("adm.h.always"));
+		_g.push(Lang.t("adm.h.today"));
+		_g.push(Lang.t("adm.h.week"));
+		_g.push(Lang.t("adm.h.month"));
+		var pe1 = new Selector(s,pe,_g,500,44);
+		pe1.set_index(this.admHistPeriod);
+		s.add(pe1,134,150);
+		pe1.onChange = function(i) {
+			_gthis.admHistPeriod = i;
+			_gthis.adminQueryHistory();
+		};
+		var who = new TextField(s,Lang.t("adm.h.player"),this.admHistPlayer,500,44,260);
+		who.maxLen = 24;
+		s.add(who,646,150);
+		who.onType = function(v) {
+			_gthis.admHistPlayer = StringTools.trim(v);
+			var seq = ++_gthis.admHistSeq;
+			haxe_Timer.delay(function() {
+				if(seq == _gthis.admHistSeq) {
+					_gthis.adminQueryHistory();
+				}
+			},250);
+		};
+		who.onEnter = $bind(this,this.adminQueryHistory);
+		this.admHistInfo = Theme.text(s,Lang.t("adm.loading"),1.5,8819635,134,204);
+		this.admHistList = new KubScroll(s,1012,372);
+		var _this = this.admHistList;
+		_this.posChanged = true;
+		_this.x = 134;
+		var _this = this.admHistList;
+		_this.posChanged = true;
+		_this.y = 236;
+		var back = new Button(s,Lang.t("back"),300,48);
+		s.add(back,490.,622);
+		back.onActivate = function() {
+			_gthis.show("admin");
+		};
+		s.onBack = function() {
+			_gthis.show("admin");
+		};
+		this.refreshAdminHistory(s);
+		return s;
+	}
+	,refreshAdminHistory: function(s) {
+		if(s == null && this.currentName != "adminhistory") {
+			return;
+		}
+		var data = this.mp == null ? null : this.mp.adminHistory;
+		if(this.admHistList == null || data == null) {
+			return;
+		}
+		this.admHistList.clear();
+		this.admHistInfo.set_text(data.total == 0 ? Lang.t("adm.h.none") : data.list.length < data.total ? Lang.t("adm.h.some").split("%n%").join("" + data.list.length).split("%t%").join(GalaxyApp.admNum(data.total)) : data.total == 1 ? Lang.t("adm.h.one") : Lang.t("adm.h.count").split("%n%").join(GalaxyApp.admNum(data.total)));
+		var rowH = 31.;
+		this.admHistList.itemH = rowH;
+		var _g = 0;
+		var _g1 = data.list.length;
+		while(_g < _g1) {
+			var i = [_g++];
+			this.admHistList.lazy(0,i[0] * rowH,(function(f,i) {
+				return function(o) {
+					if(i[0] % 2 == 0) {
+						Theme.rect(new h2d_Graphics(o),0,0,990,rowH - 2,16777215,0.04);
+					}
+					Theme.text(o,GalaxyApp.admDate(f[0].t),1.35,8819635,8,5);
+					Theme.text(o,f[0].name,1.35,15265529,230,5);
+					Theme.text(o,KubData.get().anomalyName(f[0].anomaly),1.35,5032432,480,5);
+					Theme.text(o,ExpOffline.biomeName(f[0].biome),1.35,8819635,790,5);
+				};
+			})([data.list[i[0]]],i));
+		}
+		this.admHistList.contentH = data.list.length * rowH;
+		this.admHistList.done();
 	}
 	,changeHostPort: function(text) {
 		if(this.mp == null || this.mp.server == null) {
@@ -47100,7 +48376,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		if(this.currentName != "mpoptions") {
 			return;
 		}
-		var old = this.screens.h["mpoptions"];
+		var value = this.screens.h["mpoptions"];
+		var old = ((value) instanceof ServerListScreen) ? value : null;
+		var oldKeys = this.mpOptionKeys;
 		var _this = this.screens;
 		if(Object.prototype.hasOwnProperty.call(_this.h,"mpoptions")) {
 			delete(_this.h["mpoptions"]);
@@ -47111,9 +48389,23 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			}
 		}
 		this.show("mpoptions");
+		var value = this.current;
+		var s = ((value) instanceof ServerListScreen) ? value : null;
+		if(old == null || s == null) {
+			return;
+		}
+		var f = old.focus < old.rows.length ? this.mpOptionKeys.indexOf(oldKeys[old.focus]) : s.rows.length + old.focus - old.rows.length;
+		if(f < 0 && old.focus < old.rows.length && s.rows.length > 0) {
+			f = Math.min(old.focus,s.rows.length - 1) | 0;
+		}
+		s.top = Math.max(0,Math.min(old.top,s.rows.length - s.VISIBLE)) | 0;
+		if(f >= 0 && f < s.widgets.length) {
+			s.setFocus(f);
+		}
+		s.layout();
+		s.holdHover();
 	}
 	,openAccess: function(pid,name,back) {
-		var _gthis = this;
 		var tmp;
 		if(this.mp != null) {
 			var _this = this.mp;
@@ -47126,9 +48418,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		}
 		this.accessPid = pid;
 		this.accessName = name;
-		this.accessBack = back != null ? back : function() {
-			_gthis.show("licenses");
-		};
+		this.accessBack = back != null ? back : $bind(this,this.showComputer);
 		this.accessState = null;
 		this.mp.client.send(ClientMsg.CGetAccess(pid));
 		this.reopenAccess(true);
@@ -47140,7 +48430,13 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		if(!force && this.currentName != "mpaccess") {
 			return;
 		}
+		if(!force && this.modal != null && this.modal.parent != null) {
+			this.accessDirty = true;
+			return;
+		}
+		this.accessDirty = false;
 		var old = this.screens.h["mpaccess"];
+		var focus = old != null && !force ? old.focus : 0;
 		var _this = this.screens;
 		if(Object.prototype.hasOwnProperty.call(_this.h,"mpaccess")) {
 			delete(_this.h["mpaccess"]);
@@ -47151,14 +48447,29 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			}
 		}
 		this.show("mpaccess");
+		if(focus > 0 && this.current != null && this.current.widgets.length > 0) {
+			this.current.setFocus(Math.min(focus,this.current.widgets.length - 1) | 0);
+		}
+	}
+	,otherPlayers: function() {
+		var _g = [];
+		var p = this.mp.players.iterator();
+		while(p.hasNext()) {
+			var p1 = p.next();
+			if(p1.id != this.mp.myId) {
+				_g.push(p1);
+			}
+		}
+		_g.sort(function(a,b) {
+			return Reflect.compare(a.name.toLowerCase(),b.name.toLowerCase());
+		});
+		return _g;
 	}
 	,buildMpAccess: function() {
 		var _gthis = this;
 		var s = new ServerListScreen(this.ui);
 		this.hud.set_visible(false);
 		this.msgText.set_visible(false);
-		s.listY = 380;
-		s.VISIBLE = 2;
 		var bg = new h2d_Graphics(s);
 		Theme.fullRect(bg,0,0.4);
 		Theme.rect(bg,110,30,1060,660,922918,0.96);
@@ -47183,182 +48494,126 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			return s;
 		}
 		var pid = a.pid;
-		var send = function(open,allV,serverV,vr) {
-			if(_gthis.mp != null) {
-				_gthis.mp.client.send(ClientMsg.CAccess(pid,open,allV,serverV,vr));
-			}
-		};
-		Theme.text(s,Lang.t("mp.access.help.explorer"),1.4,8819635,132,92);
-		Theme.text(s,Lang.t("mp.access.help.visitor"),1.4,8819635,132,116);
-		var open = new CheckBox(s,Lang.t("mp.access.open"),a.open,510,48);
-		var allV = new CheckBox(s,Lang.t("mp.access.allvisitors"),a.allVisitors,510,48);
-		s.add(open,130,148);
-		s.add(allV,660,148);
-		var serverV = null;
+		var main = Licenses.isMain(this.universe(),pid);
+		Theme.text(s,Lang.t("mp.access.help"),1.5,8819635,132,100);
 		var _this = this.mp;
-		if(_this.role == 1 || _this.role == 2) {
-			serverV = new CheckBox(s,Lang.t("mp.access.servervisit"),a.serverVisit,510,48);
-			s.add(serverV,130,202);
-			var note = Theme.text(s,Lang.t("mp.access.servervisit.note"),1.3,8819635,662,204);
-			note.set_maxWidth(490 / note.scaleX);
-		}
-		Theme.text(s,Lang.t("mp.access.visitors"),1.6,5032432,132,260);
-		var rc = new CheckBox(s,Lang.t("mp.access.chests"),(a.vr & 4) != 0,340,46);
-		var ra = new CheckBox(s,Lang.t("mp.access.activate"),(a.vr & 8) != 0,340,46);
-		var rp = new CheckBox(s,Lang.t("mp.access.pickup"),(a.vr & 16) != 0,340,46);
-		s.add(rc,130,286);
-		s.add(ra,480,286);
-		s.add(rp,830,286);
-		var vr = function() {
-			return (rc.checked ? 4 : 0) | (ra.checked ? 8 : 0) | (rp.checked ? 16 : 0);
-		};
-		var apply = function(_) {
-			send(open.checked,allV.checked,serverV != null ? serverV.checked : a.serverVisit,vr());
-		};
-		open.onChange = apply;
-		allV.onChange = apply;
-		rc.onChange = apply;
-		ra.onChange = apply;
-		rp.onChange = apply;
-		if(serverV != null) {
-			serverV.onChange = apply;
-		}
-		Theme.text(s,Lang.t("mp.access.guests").split("%n%").join("" + a.guests.length),1.8,15265529,132,344);
-		var _g = 0;
-		var _g1 = a.guests;
-		while(_g < _g1.length) {
-			var g = _g1[_g];
-			++_g;
-			var row = new ServerRow(s,g.name,Lang.t(g.role == 1 ? "mp.access.role.visitor" : "mp.access.role.explorer"),[g.role == 1 ? "explorer" : "visitor","remove"],false,250);
-			row.setInfo(a.allVisitors && g.role != 1 ? Lang.t("mp.access.asvisitor") : "",8819635);
+		var manager = _this.role == 1 || _this.role == 2;
+		s.listY = manager ? 206 : 150;
+		s.VISIBLE = 4;
+		var others = this.otherPlayers();
+		var _g = [];
+		var _g1 = 0;
+		while(_g1 < others.length) _g.push(others[_g1++].id);
+		this.accessShown = _g.join(",");
+		var rows = [];
+		var addRow = function(name,guest,id,pub) {
+			var acts = [guest ? "remove" : "give"];
+			if(id > 0 && !main) {
+				acts.push("transfer");
+			}
+			var row = new ServerRow(s,name,Lang.t(guest ? "mp.access.has" : "mp.access.none"),acts,false,250);
 			s.rows.push(row);
 			s.add(row,s.listX,s.listY);
-			row.onAction = (function(gname,pub) {
-				return function(act) {
-					if(_gthis.mp == null) {
-						return;
-					}
-					if(act == "remove") {
-						_gthis.askConfirm(s,Lang.t("mp.access.remove.ask").split("%n%").join(gname[0]),"",16735324,(function(pub) {
-							return function() {
-								if(_gthis.mp != null) {
-									_gthis.mp.client.send(ClientMsg.CGuest(pid,pub[0],-1));
-								}
-							};
-						})(pub));
-					} else {
-						_gthis.mp.client.send(ClientMsg.CGuest(pid,pub[0],act == "visitor" ? 1 : 0));
-					}
-				};
-			})([g.name],[g.pub]);
-		}
-		s.layout();
-		var inv = new Button(s,Lang.t("mp.access.invite"),300,48);
-		var give = new Button(s,Lang.t("mp.access.transfer"),300,48);
-		s.add(inv,130,620);
-		s.add(give,450,620);
-		s.add(back,770,620);
-		inv.onActivate = function() {
-			_gthis.askPickPlayer(s,Lang.t("mp.access.invite"),true,function(id,role) {
-				if(_gthis.mp != null) {
-					_gthis.mp.client.send(ClientMsg.CInvite(pid,id,role));
+			rows.push({ row : row, id : id});
+			row.onAction = function(act) {
+				if(_gthis.mp == null) {
+					return;
 				}
-			});
-		};
-		give.onActivate = function() {
-			if(Licenses.isMain(_gthis.universe(),pid)) {
-				_gthis.showToast(Lang.t("mp.transfer.main"),5);
-			} else {
-				_gthis.askPickPlayer(s,Lang.t("mp.access.transfer"),false,function(id,_) {
-					var name = "";
-					if(_gthis.mp != null) {
-						var p = _gthis.mp.players.iterator();
-						while(p.hasNext()) {
-							var p1 = p.next();
-							if(p1.id == id) {
-								name = p1.name;
-							}
+				switch(act) {
+				case "give":
+					_gthis.mp.client.send(ClientMsg.CInvite(pid,id));
+					break;
+				case "remove":
+					_gthis.askConfirm(s,Lang.t("mp.access.remove.ask").split("%n%").join(name),"",16735324,function() {
+						if(_gthis.mp != null) {
+							_gthis.mp.client.send(ClientMsg.CRemoveGuest(pid,pub));
 						}
-					}
+					});
+					break;
+				case "transfer":
 					_gthis.askConfirm(s,Lang.t("mp.access.transfer.ask").split("%n%").join(name),Lang.t("mp.access.transfer.warn"),16735324,function() {
 						if(_gthis.mp != null) {
 							_gthis.mp.client.send(ClientMsg.CTransfer(pid,id));
 						}
 						_gthis.accessBack();
 					});
-				});
-			}
-		};
-		return s;
-	}
-	,askPickPlayer: function(parent,title,withRole,onPick) {
-		if(this.modal != null && this.modal.parent != null || this.mp == null) {
-			return;
-		}
-		var _g = [];
-		var p = this.mp.players.iterator();
-		while(p.hasNext()) {
-			var p1 = p.next();
-			if(p1.id != this.mp.myId) {
-				_g.push(p1);
-			}
-		}
-		var others = _g;
-		if(others.length == 0) {
-			this.showToast(Lang.t("mp.access.nobody"),3);
-			return;
-		}
-		parent.set_active(false);
-		var m = new Screen(this.ui);
-		var bg = new h2d_Graphics(m);
-		Theme.fullRect(bg,0,0.55);
-		Theme.rect(bg,290,210,700,withRole ? 340 : 300,922918,1);
-		Theme.rect(bg,290,210,700,4,16751135);
-		var t = Theme.text(m,title,2.4,15265529,0,236);
-		var v = (1280 - t.get_textWidth() * t.scaleX) * 0.5;
-		t.posChanged = true;
-		t.x = v;
-		var m1 = m;
-		var who = Lang.t("mp.access.player");
-		var _g = [];
-		var _g1 = 0;
-		while(_g1 < others.length) _g.push(others[_g1++].name);
-		var who1 = new Selector(m1,who,_g,620,54);
-		var role = new Selector(m,Lang.t("mp.access.role"),[Lang.t("mp.access.explorer"),Lang.t("mp.access.visitor")],620,54);
-		var cancel = new Button(m,Lang.t("cancel"),250,52);
-		var ok = new Button(m,Lang.t("accept"),250,52);
-		m.add(who1,330,290);
-		var by = 430;
-		if(withRole) {
-			m.add(role,330,350);
-			var help = Theme.text(m,"",1.3,8819635,334,412);
-			help.set_maxWidth(620 / help.scaleX);
-			var showHelp = function(i) {
-				help.set_text(Lang.t(i == 1 ? "mp.access.help.visitor" : "mp.access.help.explorer"));
+					break;
+				}
 			};
-			showHelp(role.index);
-			role.onChange = showHelp;
-			by = 470;
-		} else {
-			role.set_visible(false);
+		};
+		var _g = 0;
+		var _g1 = a.guests;
+		while(_g < _g1.length) {
+			var g = _g1[_g];
+			++_g;
+			addRow(g.name,true,g.id,g.pub);
 		}
-		m.add(cancel,380,by);
-		m.add(ok,650,by);
-		var close = function() {
-			if(m != null && m.parent != null) {
-				m.parent.removeChild(m);
+		var _g = 0;
+		while(_g < others.length) {
+			var p = [others[_g]];
+			++_g;
+			if(!Lambda.exists(a.guests,(function(p) {
+				return function(g) {
+					return g.id == p[0].id;
+				};
+			})(p))) {
+				addRow(p[0].name,false,p[0].id,"");
 			}
-			parent.set_active(true);
+		}
+		s.layout();
+		if(rows.length == 0) {
+			var none = Theme.text(s,Lang.t("mp.access.nobody"),2.0,8819635,0,330);
+			var v = (1280 - none.get_textWidth() * none.scaleX) * 0.5;
+			none.posChanged = true;
+			none.x = v;
+		}
+		if(manager) {
+			var sv = new CheckBox(s,Lang.t("mp.access.servervisit"),a.serverVisit,510,48);
+			s.add(sv,130,140);
+			var note = Theme.text(s,Lang.t("mp.access.servervisit.note"),1.3,8819635,662,154);
+			note.set_maxWidth(490 / note.scaleX);
+			sv.onChange = function(v) {
+				if(_gthis.mp != null) {
+					_gthis.mp.client.send(ClientMsg.CAccess(pid,v));
+				}
+			};
+		}
+		s.add(back,490.,620);
+		var place = this.mp.myName + "|" + pid;
+		var tick = function(_) {
+			if(_gthis.mp == null) {
+				return;
+			}
+			if(_gthis.accessDirty && (_gthis.modal == null || _gthis.modal.parent == null)) {
+				_gthis.reopenAccess();
+				return;
+			}
+			var _g = [];
+			var _g1 = 0;
+			var _g2 = _gthis.otherPlayers();
+			while(_g1 < _g2.length) _g.push(_g2[_g1++].id);
+			var ids = _g.join(",");
+			if(ids != _gthis.accessShown) {
+				_gthis.accessShown = ids;
+				_gthis.mp.client.send(ClientMsg.CGetAccess(pid));
+			}
+			var _g = 0;
+			while(_g < rows.length) {
+				var r = rows[_g];
+				++_g;
+				var p = r.id > 0 ? _gthis.mp.players.h[r.id] : null;
+				if(p == null) {
+					r.row.setInfo(Lang.t("mp.access.offline"),8819635);
+				} else if(p.place == place) {
+					r.row.setInfo(Lang.t("mp.access.here"),16751135);
+				} else {
+					r.row.setInfo("",8819635);
+				}
+			}
 		};
-		ok.onActivate = function() {
-			var id = others[who1.index].id;
-			close();
-			onPick(id,role.index);
-		};
-		cancel.onActivate = close;
-		m.onBack = close;
-		m.setFocus(0);
-		this.modal = m;
+		tick(0);
+		s.onTick = tick;
+		return s;
 	}
 	,closeMulti: function() {
 		if(this.mp == null) {
@@ -48402,7 +49657,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		var mother = GameView.editMother;
 		var pilotOk = this.pilotOffered();
 		this.computerPilot = pilotOk;
-		var n = 6 + (pilotOk ? 1 : 0) + (mother ? 1 : 0);
+		var planetBtn = this.planetButton();
+		this.computerPlanet = planetBtn;
+		var n = 6 + (pilotOk ? 1 : 0) + (mother ? 1 : 0) + (planetBtn != null ? 1 : 0);
 		var step = n > 8 ? 44 : n > 7 ? 48 : n > 6 ? 56 : 62;
 		var bh = Math.min(54,step - 2) | 0;
 		var h = 312 + n * step;
@@ -48435,6 +49692,14 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			};
 		}
 		rows = rows.concat([edit,storageBtn,escorp,database,licenses]);
+		if(planetBtn != null) {
+			var pb = new Button(s,Lang.t("computer." + planetBtn),460,bh);
+			rows.push(pb);
+			pb.onActivate = planetBtn == "access" ? $bind(this,this.openPlanetAccess) : function() {
+				var id = _gthis.game.info.uni.planetId;
+				_gthis.askGiveUp(id,ForeignMap.planetName(id),s);
+			};
+		}
 		if(mother) {
 			var visit = new Button(s,Lang.t("computer.mothership"),460,bh);
 			rows.push(visit);
@@ -48591,22 +49856,6 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 				y += 62;
 			}
 		}
-		var tmp;
-		if(this.mp != null) {
-			var _this = this.mp;
-			tmp = _this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying;
-		} else {
-			tmp = false;
-		}
-		if(tmp && (this.mpRights & 32) != 0 && Licenses.has(uni,here)) {
-			y += 6;
-			var ab = new Button(s,Lang.t("mp.access.button"),PW - 80,54);
-			ab.onActivate = function() {
-				_gthis.openAccess(here,planets.h.hasOwnProperty(here) ? planets.h[here].name : "?");
-			};
-			s.add(ab,px,y);
-			y += 62;
-		}
 		y += 6;
 		var rb = new Button(s,Lang.t("licenses.release"),PW - 80,54);
 		rb.set_enabled(Licenses.releasable(uni).length > 0);
@@ -48752,17 +50001,24 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		if(tmp) {
 			return [];
 		}
-		var place = this.mp.myName + "|" + pid;
 		var _g = [];
 		var p = this.mp.players.iterator();
 		while(p.hasNext()) {
 			var p1 = p.next();
-			if(p1.id != this.mp.myId && p1.place == place) {
+			if(p1.id != this.mp.myId && PlayerList.placePid(p1.place) == pid) {
 				_g.push(p1.name);
 			}
 		}
 		_g.sort(Reflect.compare);
 		return _g;
+	}
+	,mpWhere: function() {
+		var w = this.game == null ? 0 : this.game.info.mothership == true ? 2 : this.game.info.hangar == true ? 1 : 0;
+		if(w == this.mp.whereSent) {
+			return;
+		}
+		this.mp.whereSent = w;
+		this.mp.client.send(ClientMsg.CWhere(w));
 	}
 	,occupiedToast: function(pid) {
 		var who = this.playersOn(pid);
@@ -49148,6 +50404,34 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			}
 		});
 	}
+	,askGiveUp: function(mapId,name,parent,onClose) {
+		var _gthis = this;
+		var t = this.mp == null ? null : ForeignMap.guestOf(mapId,this.mp.foreign);
+		if(t == null || this.modal != null && this.modal.parent != null) {
+			return;
+		}
+		if(parent == null && this.explorer != null) {
+			this.explorer.paused = true;
+		}
+		this.askConfirm(parent,Lang.t("mp.giveup.ask").split("%name%").join(name),Lang.t("mp.giveup.warn").split("%n%").join(t.owner),16735324,function() {
+			var tmp;
+			if(_gthis.mp != null) {
+				var _this = _gthis.mp;
+				tmp = !(_this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying);
+			} else {
+				tmp = true;
+			}
+			if(tmp) {
+				return;
+			}
+			if(parent == null && _gthis.explorer != null) {
+				_gthis.explorer.closeWindow();
+			} else {
+				_gthis.resume();
+			}
+			_gthis.mp.client.send(ClientMsg.CLeaveAccess(t.pub,t.pid));
+		},onClose);
+	}
 	,releaseLicense: function(pid) {
 		if(this.mp != null) {
 			var _this = this.mp;
@@ -49515,6 +50799,20 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		};
 		this.explorer.addComet();
 		this.explorer.onAbandon = $bind(this,this.askAbandon);
+		this.explorer.canGiveUp = function(p) {
+			if(_gthis.mp != null) {
+				return ForeignMap.guestOf(p.id,_gthis.mp.foreign) != null;
+			} else {
+				return false;
+			}
+		};
+		this.explorer.onGiveUp = function(p) {
+			_gthis.askGiveUp(p.id,p.name,null,function() {
+				if(_gthis.explorer != null) {
+					_gthis.explorer.paused = false;
+				}
+			});
+		};
 		this.explorer.set_tutoTarget(this.space.tutorial ? 0 : -1);
 		this.explorer.onUnlock = ($_=this.space,$bind($_,$_.unlock));
 		this.explorer.onPause = $bind(this,this.openMapPause);
@@ -49831,9 +51129,45 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			return false;
 		}
 	}
+	,planetButton: function() {
+		var tmp;
+		var tmp1;
+		if(!(this.game == null || this.game.net == null || this.mp == null)) {
+			var _this = this.mp;
+			tmp1 = !(_this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying);
+		} else {
+			tmp1 = true;
+		}
+		if(!(tmp1 || this.game.info.uni == null || this.game.info.mothership == true)) {
+			var info = this.game.info;
+			tmp = info != null && info.tuto != null;
+		} else {
+			tmp = true;
+		}
+		if(tmp) {
+			return null;
+		}
+		var here = this.game.info.uni.planetId;
+		if((this.mpRights & 32) != 0 && Licenses.has(this.game.info.uni,here)) {
+			return "access";
+		}
+		if(ForeignMap.guestOf(here,this.mp.foreign) != null) {
+			return "giveup";
+		} else {
+			return null;
+		}
+	}
+	,openPlanetAccess: function() {
+		if(this.game == null || this.game.info.uni == null) {
+			return;
+		}
+		var here = this.game.info.uni.planetId;
+		var planets = Licenses.planets(this.game.info.uni);
+		this.openAccess(here,planets.h.hasOwnProperty(here) ? planets.h[here].name : "?");
+	}
 	,showComputer: function() {
 		var old = this.screens.h["computer"];
-		var rebuild = old != null && this.computerPilot != this.pilotOffered();
+		var rebuild = old != null && (this.computerPilot != this.pilotOffered() || this.computerPlanet != this.planetButton());
 		if(rebuild) {
 			if(old != null && old.parent != null) {
 				old.parent.removeChild(old);
@@ -49868,7 +51202,14 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		var _gthis = this;
 		var info = this.spaceInfo;
 		var tuto = info != null && info.tuto != null;
-		var h = tuto ? 370 : 308;
+		var online;
+		if(this.mp != null) {
+			var _this = this.mp;
+			online = _this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying;
+		} else {
+			online = false;
+		}
+		var h = 308 + (tuto ? 62 : 0) + (online ? 62 : 0);
 		var s = this.panelFor(560,h,Lang.t("pause.title"));
 		var y = (720 - h) * 0.5 + 92;
 		var res = new Button(s,Lang.t("resume"));
@@ -49877,11 +51218,22 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		s.add(res,410.,y);
 		s.add(op,410.,y + 62);
 		s.add(mm,410.,y + 124);
+		var next = y + 186;
 		if(tuto) {
 			var skip = new Button(s,TutoText.get("skip"));
-			s.add(skip,410.,y + 186);
+			s.add(skip,410.,next);
 			skip.onActivate = function() {
 				_gthis.askSkip(s);
+			};
+			next += 62;
+		}
+		if(online) {
+			var _this = this.mp;
+			var staff = _this.role == 1 || _this.role == 2;
+			var mo = new Button(s,Lang.t(staff ? "adm.title" : "adm.players"));
+			s.add(mo,410.,next);
+			mo.onActivate = function() {
+				_gthis.openAdmin(staff ? "admin" : "mpoptions");
 			};
 		}
 		res.onActivate = $bind(this,this.closeMapPause);
@@ -49932,20 +51284,12 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			next += 62;
 		}
 		if(online) {
-			var mo = new Button(s,Lang.t("mp.options"));
+			var _this = this.mp;
+			var staff = _this.role == 1 || _this.role == 2;
+			var mo = new Button(s,Lang.t(staff ? "adm.title" : "adm.players"));
 			s.add(mo,410.,next);
 			mo.onActivate = function() {
-				var old = _gthis.screens.h["mpoptions"];
-				var _this = _gthis.screens;
-				if(Object.prototype.hasOwnProperty.call(_this.h,"mpoptions")) {
-					delete(_this.h["mpoptions"]);
-				}
-				if(old != null) {
-					if(old != null && old.parent != null) {
-						old.parent.removeChild(old);
-					}
-				}
-				_gthis.show("mpoptions");
+				_gthis.openAdmin(staff ? "admin" : "mpoptions");
 			};
 		}
 		res.onActivate = function() {
@@ -50180,6 +51524,10 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			_gthis.showToast(msg,4);
 			_gthis.onUpgradeChanged();
 		};
+		this.game.onDeath = function(c) {
+			var line = Lang.t(DeathCause.key(c,false,Std.random(3)));
+			_gthis.showToast(_gthis.toastFrame == hxd_Timer.frameCount && _gthis.toast.visible ? line + "\n" + _gthis.toast.text : line,6);
+		};
 		this.game.onChest = $bind(this,this.openChest);
 		this.game.onChestBreak = function(t) {
 			if(_gthis.chest != null && _gthis.chest.box == t) {
@@ -50279,6 +51627,10 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		if(GalaxyApp.TEST_RUN) {
 			return;
 		}
+		this.lockAfterEsc = on && hxd_Key.isDown(27) ? 0 : -1;
+		if(this.lockAfterEsc >= 0) {
+			return;
+		}
 		hxd_Window.getInstance().set_mouseMode(on ? hxd_impl_MouseMode.Relative($bind(this,this.onMouse),true) : hxd_impl_MouseMode.Absolute);
 	}
 	,onWindowEvent: function(e) {
@@ -50291,6 +51643,18 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		}
 		if(this.state == State.Menu && this.current != null && this.current.active && ((this.current) instanceof LoadScreen)) {
 			(js_Boot.__cast(this.current , LoadScreen)).scroll(e.wheelDelta > 0 ? 1 : -1);
+			return;
+		}
+		if(this.chatBox != null && this.chatBox.typing) {
+			this.chatBox.wheel(e.wheelDelta);
+			return;
+		}
+		if(this.current != null && this.current.active && (this.currentName == "adminrights" || this.currentName == "mpoptions") && ((this.current) instanceof ServerListScreen)) {
+			(js_Boot.__cast(this.current , ServerListScreen)).scroll(e.wheelDelta > 0 ? 1 : -1);
+			return;
+		}
+		if(this.current != null && this.current.active && this.currentName == "adminhistory" && this.admHistList != null) {
+			this.admHistList.scroll(e.wheelDelta);
 			return;
 		}
 		if(this.game == null || this.state != State.Playing) {
@@ -50851,7 +52215,11 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			this.startGame(old);
 			break;
 		case 18:
-			this.accessState = { pid : m.pid, open : m.open, allVisitors : m.allVisitors, serverVisit : m.serverVisit, vr : m.visitorRights, guests : m.guests};
+			var _g = m.pid;
+			if(_g != this.accessPid) {
+				return;
+			}
+			this.accessState = { pid : _g, serverVisit : m.serverVisit, guests : m.guests};
 			this.reopenAccess();
 			break;
 		case 19:
@@ -50860,17 +52228,21 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			}
 			break;
 		case 20:
+			var _g = m.reason;
 			this.mpHeld = [];
-			this.showToast(Lang.t(m.reason));
 			if(this.pendingLand != null) {
 				var old = this.pendingLand;
 				this.pendingLand = null;
 				old.uni.space = true;
 				this.spaceInfo = old;
+				this.mapToast = Lang.t(_g);
 				this.startExplorer();
 			} else if(this.game != null && this.game.hangar == null && this.game.info.mothership != true) {
 				this.game.info.uni.space = true;
+				this.mapToast = Lang.t(_g);
 				this.startExplorer();
+			} else {
+				this.showToast(Lang.t(_g));
 			}
 			break;
 		case 21:
@@ -50936,6 +52308,17 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			break;
 		case 35:
 			EditorKubes.useServer(this.mp.kubes,m.n);
+			break;
+		case 36:
+			this.refreshAdminRights();
+			break;
+		case 37:
+			if(this.currentName == "adminstats") {
+				this.openAdmin("adminstats",false);
+			}
+			break;
+		case 38:
+			this.refreshAdminHistory();
 			break;
 		default:
 			if(this.game != null && this.game.net != null) {
@@ -51374,6 +52757,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		this.toast.set_visible(true);
 		this.toast.alpha = 1;
 		this.toastTime = time;
+		this.toastFrame = hxd_Timer.frameCount;
 		if(this.state == State.Menu && this.toast.parent != null) {
 			this.toast.parent.addChild(this.toast);
 		}
@@ -51615,6 +52999,15 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		this.profUpdateStart = tp0;
 		if(this.mp != null) {
 			this.mp.pump(this.state == State.Paused && !this.mpLive() ? 0 : dt);
+		}
+		if(this.lockAfterEsc >= 0) {
+			this.lockAfterEsc += dt;
+			if(!this.captured) {
+				this.lockAfterEsc = -1;
+			} else if(!hxd_Key.isDown(27) || this.lockAfterEsc > 1) {
+				this.lockAfterEsc = -1;
+				hxd_Window.getInstance().set_mouseMode(hxd_impl_MouseMode.Relative($bind(this,this.onMouse),true));
+			}
 		}
 		var tp1 = HxOverrides.now() / 1000;
 		this.mpWatch();
@@ -51972,6 +53365,19 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			var _this = this.modeHud;
 			_this.posChanged = true;
 			_this.y = 50 + this.hudShake;
+		}
+		var noLock = this.captured && this.state == State.Playing && this.game != null && this.lockAfterEsc < 0 && window.document.pointerLockElement == null;
+		this.lockMissing = noLock ? this.lockMissing + dt : 0;
+		this.lockHint.set_visible(this.lockMissing > 0.4);
+		if(this.lockHint.visible) {
+			this.lockHint.set_text(Lang.t("web.clicktoplay"));
+			var _this = this.lockHint;
+			var v = (1280 - this.lockHint.get_textWidth() * this.lockHint.scaleX) * 0.5 | 0;
+			_this.posChanged = true;
+			_this.x = v;
+			var _this = this.lockHint;
+			_this.posChanged = true;
+			_this.y = 400;
 		}
 		if(this.game != null && (this.state == State.Playing || this.state == State.Paused) && Keys.pressed("screenshot") && !this.choosingKey()) {
 			this.takeScreen();
@@ -52635,6 +54041,7 @@ var Session = function(id,t) {
 	this.shipDX = 0;
 	this.ack = 0;
 	this.rights = 0;
+	this.clientPlace = 0;
 	this.where = "";
 	this.stallSince = HxOverrides.now() / 1000;
 	this.sentMark = 0;
@@ -52713,6 +54120,8 @@ var GameServer = function(dir,store,name) {
 	this.maxPendingPerIp = 8;
 	this.maxPending = 64;
 	this.genBudgetMs = 4.;
+	this.fixedOptions = false;
+	this.adventureGrants = false;
 	this.adventureWorld = false;
 	this.stopped = false;
 	this.port = 0;
@@ -52728,6 +54137,7 @@ var GameServer = function(dir,store,name) {
 	this.files.names = ($_=this.db,$bind($_,$_.displayOf));
 	this.keys = this.files.serverKeys();
 	this.fingerprint = Handshake.fingerprint(this.keys.pk);
+	this.stats = new ServerStats(this.db);
 	this.worlds = new ServerWorlds(this,this.db);
 	this.kubes = new ServerKubes(this.files);
 	this.dir = dir;
@@ -52980,6 +54390,14 @@ GameServer.prototype = {
 			haxe_NativeStackTrace.lastError = _g;
 			this.error("the server files",haxe_Exception.caught(_g).unwrap());
 		}
+		try {
+			this.stats.tick(dt);
+		} catch( _g ) {
+			haxe_NativeStackTrace.lastError = _g;
+			var _g1 = haxe_Exception.caught(_g).unwrap();
+			this.db.rollback();
+			this.error("the statistics",_g1);
+		}
 		var _g = 0;
 		var _g1 = this.sessions.slice();
 		while(_g < _g1.length) {
@@ -53150,6 +54568,10 @@ GameServer.prototype = {
 		case 18:
 			return s.heavyRate.take();
 		case 35:
+			return s.heavyRate.take();
+		case 40:
+			return s.heavyRate.take();
+		case 41:
 			return s.heavyRate.take();
 		default:
 			return true;
@@ -53354,6 +54776,13 @@ GameServer.prototype = {
 			this.files.log("server error [saving at stop]: " + Std.string(_g1));
 		}
 		try {
+			this.stats.flush();
+		} catch( _g ) {
+			haxe_NativeStackTrace.lastError = _g;
+			var _g1 = haxe_Exception.caught(_g).unwrap();
+			this.files.log("server error [saving the statistics]: " + Std.string(_g1));
+		}
+		try {
 			this.db.close();
 		} catch( _g ) {
 			haxe_NativeStackTrace.lastError = _g;
@@ -53372,7 +54801,7 @@ GameServer.prototype = {
 				var _g1 = m.version;
 				var _g2 = m.content;
 				var _g3 = m.eph;
-				if(_g != 15 || _g1 != "1.0" || _g2 != GameVersion.contentHash()) {
+				if(_g != 18 || _g1 != "1.0" || _g2 != GameVersion.contentHash()) {
 					s.send(ServerMsg.SRefuse(0,"1.0"));
 					this.files.log("connection " + s.id + " refused: version " + _g1 + " (protocol " + _g + ", content " + _g2 + ")");
 					this.close(s);
@@ -53434,6 +54863,20 @@ GameServer.prototype = {
 				break;
 			case 6:
 				this.leave(s,"left");
+				break;
+			case 37:
+				this.adminUid(s,m.op,m.uid,m.arg);
+				break;
+			case 38:
+				this.adminQuery(s,m.q,m.arg);
+				break;
+			case 41:
+				var _g = m.w;
+				if(_g == s.clientPlace) {
+					return;
+				}
+				s.clientPlace = _g;
+				this.whereChanged(s);
 				break;
 			default:
 				if(s.state == _$GameServer_SessionState.SPlay && this.worlds.handle(s,m)) {
@@ -53563,6 +55006,7 @@ GameServer.prototype = {
 		var tmp2 = this.isOperator(s) ? " (operator)" : "";
 		tmp.log(tmp1 + (first ? " for the first time" : "") + tmp2);
 		this.files.chat("--- " + s.display + " (" + uid + ") joins");
+		this.stats.login(uid,this.playersOnline(),this.isOperator(s));
 		if(!needGame) {
 			this.worlds.onLogin(s);
 		}
@@ -53576,13 +55020,11 @@ GameServer.prototype = {
 	}
 	,placeFor: function(p,viewer) {
 		var inst = p.instance;
-		if(inst == null) {
-			return "";
+		var code = p.clientPlace != 0 ? ClientPlace.code(p.clientPlace) : inst == null ? "" : inst.row.biome;
+		if(inst != null && inst.row.galaxy == viewer.uid) {
+			code += "|" + inst.row.pid;
 		}
-		if(p != viewer && (this.worlds.rightsFor(viewer.uid,inst.row) & 1) == 0) {
-			return "?";
-		}
-		return this.db.displayOf(inst.row.owner) + "|" + inst.row.pid;
+		return code;
 	}
 	,whereChanged: function(p) {
 		var _g = 0;
@@ -53636,10 +55078,10 @@ GameServer.prototype = {
 		}
 	}
 	,grantsOf: function(uid) {
-		if(this.adventureWorld) {
+		if(this.adventureWorld && !this.adventureGrants) {
 			return 0;
 		}
-		if(uid == this.files.ownerUid) {
+		if(uid == this.files.ownerUid && !this.adventureWorld) {
 			return 3;
 		}
 		var g = this.files.grants.h[uid];
@@ -53763,7 +55205,18 @@ GameServer.prototype = {
 	}
 	,serverInfo: function() {
 		var o = this.files.options;
-		return ServerMsg.SServerInfo(o.name,o.lanVisible,o.deathDrop,this.files.options.passwordHash != "");
+		var _g = [];
+		var u_keys = Object.keys(this.files.banned.h);
+		var u_length = u_keys.length;
+		var u_current = 0;
+		while(u_current < u_length) {
+			var u = u_keys[u_current++];
+			_g.push({ uid : u, name : SafeText.cut(this.files.nameOf(u),32)});
+		}
+		_g.sort(function(a,b) {
+			return Reflect.compare(a.name.toLowerCase(),b.name.toLowerCase());
+		});
+		return ServerMsg.SServerInfo(o.name,o.lanVisible,o.deathDrop,this.files.options.passwordHash != "",_g);
 	}
 	,byId: function(id) {
 		var _g = 0;
@@ -53782,88 +55235,61 @@ GameServer.prototype = {
 			s.send(ServerMsg.SNotice("mp.admin.denied",[]));
 			return;
 		}
-		var t = this.byId(target);
 		switch(op) {
-		case 0:case 1:case 2:case 3:
-			if(t == null) {
-				return;
-			}
-			if(t.role == 2) {
-				s.send(ServerMsg.SNotice("mp.admin.owner",[]));
-				return;
-			}
-			switch(op) {
-			case 0:
-				this.files.setManager(t.uid,true);
-				this.files.log(s.display + " makes " + t.display + " a manager");
-				break;
-			case 1:
-				this.files.setManager(t.uid,false);
-				this.files.log(s.display + " demotes " + t.display);
-				break;
-			case 2:
-				this.files.log(s.display + " kicks " + t.display);
-				this.drop(t,5,s.display);
-				break;
-			case 3:
-				this.files.setBanned(t.uid,true);
-				this.files.log(s.display + " bans " + t.display);
-				this.drop(t,1,s.display);
-				break;
-			default:
-			}
-			this.applyFiles();
-			break;
 		case 4:
-			this.files.setPassword(arg);
-			this.files.log(s.display + (arg == "" ? " removes the password" : " changes the password"));
+			if(this.fixedOptions) {
+				return;
+			} else {
+				this.files.setPassword(arg);
+				this.files.log(s.display + (arg == "" ? " removes the password" : " changes the password"));
+			}
 			break;
 		case 5:
-			this.files.options.name = ServerFiles.cleanName(arg);
-			this.files.saveOptions();
-			this.files.log(s.display + " renames the server \"" + this.files.options.name + "\"");
+			if(this.fixedOptions) {
+				return;
+			} else {
+				this.files.options.name = ServerFiles.cleanName(arg);
+				this.files.saveOptions();
+				this.files.log(s.display + " renames the server \"" + this.files.options.name + "\"");
+			}
 			break;
 		case 6:
-			this.files.options.lanVisible = arg == "1";
-			this.files.saveOptions();
-			this.closeLan();
-			this.openLan();
+			if(this.fixedOptions) {
+				return;
+			} else {
+				this.files.options.lanVisible = arg == "1";
+				this.files.saveOptions();
+				this.closeLan();
+				this.openLan();
+			}
 			break;
 		case 7:
-			this.files.options.deathDrop = arg == "1";
-			this.files.saveOptions();
-			var _g = 0;
-			var _g1 = this.sessions;
-			while(_g < _g1.length) {
-				var o = _g1[_g];
-				++_g;
-				if(o.state == _$GameServer_SessionState.SPlay && o.record != null) {
-					this.worlds.syncDropOption(o);
-					o.send(ServerMsg.SPatch("dropOnDeath",JSON.stringify(this.files.options.deathDrop)));
+			if(this.fixedOptions) {
+				return;
+			} else {
+				this.files.options.deathDrop = arg == "1";
+				this.files.saveOptions();
+				var _g = 0;
+				var _g1 = this.sessions;
+				while(_g < _g1.length) {
+					var o = _g1[_g];
+					++_g;
+					if(o.state == _$GameServer_SessionState.SPlay && o.record != null) {
+						this.worlds.syncDropOption(o);
+						o.send(ServerMsg.SPatch("dropOnDeath",JSON.stringify(this.files.options.deathDrop)));
+					}
 				}
 			}
 			break;
-		case 8:case 9:
-			if(t == null) {
-				return;
+		case 0:case 1:case 2:case 3:case 8:case 9:case 10:
+			var t = this.byId(target);
+			if(t != null) {
+				this.adminUid(s,op,t.uid,arg);
 			}
-			if(t.role == 2) {
-				s.send(ServerMsg.SNotice("mp.admin.owner",[]));
-				return;
-			}
-			var g = op == 8 ? 1 : 2;
-			if((s.grants & g) == 0) {
-				s.send(ServerMsg.SNotice("mp.admin.nogrant",[]));
-				return;
-			}
-			var on = arg == "1";
-			this.files.setGrant(t.uid,g,on);
-			this.files.log(s.display + (on ? " gives " : " takes ") + (g == 1 ? "creative mode" : "unlimited licenses") + (on ? " to " : " from ") + t.display);
-			this.applyFiles();
-			break;
-		case 10:
-			this.licenseBonus(s,t,arg);
-			break;
+			return;
+		case 11:
+			this.adminUid(s,op,arg,"");
+			return;
 		}
 		var _g = 0;
 		var _g1 = this.sessions;
@@ -53875,6 +55301,272 @@ GameServer.prototype = {
 			}
 		}
 		s.send(ServerMsg.SNotice("mp.admin.done",[]));
+	}
+	,adminUid: function(s,op,uid,arg) {
+		if(!(s.role == 1 || s.role == 2)) {
+			s.send(ServerMsg.SNotice("mp.admin.denied",[]));
+			return;
+		}
+		if(uid == s.uid) {
+			if(op == 10) {
+				s.send(ServerMsg.SNotice("mp.bonus.self",[]));
+			}
+			return;
+		}
+		if(this.db.displayOf(uid) == null) {
+			return;
+		}
+		var t = Lambda.find(this.sessions,function(o) {
+			if(o.uid == uid) {
+				return o.state == _$GameServer_SessionState.SPlay;
+			} else {
+				return false;
+			}
+		});
+		var name = t != null ? t.display : this.files.nameOf(uid);
+		switch(op) {
+		case 0:case 1:case 8:case 9:case 10:
+			if(s.role != 2) {
+				s.send(ServerMsg.SNotice("mp.admin.adminonly",[]));
+				return;
+			}
+			break;
+		default:
+		}
+		if((uid == this.files.ownerUid || (t != null ? t.role == 2 : this.stats.wasOperator(uid))) && op != 11) {
+			s.send(ServerMsg.SNotice("mp.admin.owner",[]));
+			return;
+		}
+		switch(op) {
+		case 0:
+			this.files.setManager(uid,true);
+			this.files.log(s.display + " makes " + name + " a manager");
+			break;
+		case 1:
+			this.files.setManager(uid,false);
+			this.files.log(s.display + " demotes " + name);
+			break;
+		case 2:
+			if(t == null) {
+				return;
+			}
+			this.files.log(s.display + " kicks " + name);
+			this.drop(t,5,s.display);
+			break;
+		case 3:
+			this.files.setBanned(uid,true);
+			this.files.log(s.display + " bans " + name);
+			if(t != null) {
+				this.drop(t,1,s.display);
+			}
+			break;
+		case 8:case 9:
+			var g = op == 8 ? 1 : 2;
+			if((s.grants & g) == 0) {
+				s.send(ServerMsg.SNotice("mp.admin.nogrant",[]));
+				return;
+			}
+			var on = arg == "1";
+			this.files.setGrant(uid,g,on);
+			this.files.log(s.display + (on ? " gives " : " takes ") + (g == 1 ? "creative mode" : "unlimited licenses") + (on ? " to " : " from ") + name);
+			break;
+		case 10:
+			if(t != null) {
+				this.licenseBonus(s,t,arg);
+			} else {
+				this.offlineBonus(s,uid,name,arg);
+			}
+			break;
+		case 11:
+			if(!Object.prototype.hasOwnProperty.call(this.files.banned.h,uid)) {
+				return;
+			}
+			this.files.setBanned(uid,false);
+			this.files.log(s.display + " unbans " + name + " (" + uid + ")");
+			break;
+		default:
+			return;
+		}
+		this.applyFiles();
+		var _g = 0;
+		var _g1 = this.sessions;
+		while(_g < _g1.length) {
+			var o = _g1[_g];
+			++_g;
+			if(o.state == _$GameServer_SessionState.SPlay && (o.role == 1 || o.role == 2)) {
+				o.send(this.serverInfo());
+			}
+		}
+		s.send(ServerMsg.SNotice("mp.admin.done",[]));
+	}
+	,offlineBonus: function(s,uid,name,arg) {
+		var n = Std.parseInt(arg);
+		if(n == null) {
+			return;
+		}
+		n = Licenses.clampBonus(n);
+		var p = this.db.getPlayer(uid);
+		var info = null;
+		if(p != null && p.record != "") {
+			try {
+				info = SaveData.parse(JSON.parse(p.record),uid);
+			} catch( _g ) {
+				haxe_NativeStackTrace.lastError = _g;
+				info = null;
+			}
+		}
+		if(info == null || info.uni == null) {
+			s.send(ServerMsg.SNotice("mp.bonus.nogame",[name]));
+			return;
+		}
+		var before = Licenses.bonus(info.uni);
+		if(n == before) {
+			return;
+		}
+		info.uni.licenseBonus = n == 0 ? null : n;
+		this.db.begin();
+		this.db.setRecord(uid,JSON.stringify(info));
+		this.db.commit();
+		this.files.log(s.display + " sets the license bonus of " + name + " to " + n + " (was " + before + ", offline)");
+	}
+	,adminQuery: function(s,q,arg) {
+		if(!(s.role == 1 || s.role == 2)) {
+			s.send(ServerMsg.SNotice("mp.admin.denied",[]));
+			return;
+		}
+		var f_h = Object.create(null);
+		var _g = 0;
+		var _g1 = arg.split("|");
+		while(_g < _g1.length) {
+			var part = _g1[_g];
+			++_g;
+			var i = part.indexOf("=");
+			if(i > 0) {
+				f_h[HxOverrides.substr(part,0,i)] = HxOverrides.substr(part,i + 1,null);
+			}
+		}
+		switch(q) {
+		case 0:
+			s.send(this.adminPlayers(Object.prototype.hasOwnProperty.call(f_h,"f") ? f_h["f"] : "",StringTools.trim(Object.prototype.hasOwnProperty.call(f_h,"s") ? f_h["s"] : "")));
+			break;
+		case 1:
+			var play = new haxe_ds_StringMap();
+			var online_h = Object.create(null);
+			var _g = 0;
+			var _g1 = this.sessions;
+			while(_g < _g1.length) {
+				var o = _g1[_g];
+				++_g;
+				if(o.state == _$GameServer_SessionState.SPlay && o.record != null) {
+					online_h[o.uid] = o;
+				}
+			}
+			var re = new EReg("\"playSeconds\":\\s*([0-9.eE+-]+)","");
+			var _g = 0;
+			var _g1 = this.db.playerInfos();
+			while(_g < _g1.length) {
+				var p = _g1[_g];
+				++_g;
+				var o = online_h[p.uid];
+				if(o != null) {
+					play.h[p.uid] = o.record.playSeconds;
+				} else {
+					var row = this.db.getPlayer(p.uid);
+					if(row != null && re.match(row.record)) {
+						var v = parseFloat(re.matched(1));
+						if(!isNaN(v)) {
+							play.h[p.uid] = v;
+						}
+					}
+				}
+			}
+			s.send(ServerMsg.SAdminStats(this.stats.report(this.playersOnline(),play)));
+			break;
+		case 2:
+			var d = Std.parseInt(Object.prototype.hasOwnProperty.call(f_h,"d") ? f_h["d"] : "");
+			var h = this.stats;
+			var h1 = Object.prototype.hasOwnProperty.call(f_h,"a") ? f_h["a"] : "";
+			var h2 = Object.prototype.hasOwnProperty.call(f_h,"b") ? f_h["b"] : "";
+			var h3 = Object.prototype.hasOwnProperty.call(f_h,"p") ? f_h["p"] : "";
+			var h4 = h.history(h1,h2,d == null ? 0 : d,h3);
+			s.send(ServerMsg.SAdminHistory(h4.total,h4.list));
+			break;
+		}
+	}
+	,adminPlayers: function(filter,search) {
+		var who = ServerStats.fold(search);
+		var online_h = Object.create(null);
+		var _g = 0;
+		var _g1 = this.sessions;
+		while(_g < _g1.length) {
+			var o = _g1[_g];
+			++_g;
+			if(o.state == _$GameServer_SessionState.SPlay) {
+				online_h[o.uid] = o;
+			}
+		}
+		var rows = [];
+		var _g = 0;
+		var _g1 = this.db.playerInfos();
+		while(_g < _g1.length) {
+			var p = _g1[_g];
+			++_g;
+			var name = p.display == null ? "?" : p.display;
+			var o = online_h[p.uid];
+			var role = o != null ? o.role : p.uid == this.files.ownerUid || this.stats.wasOperator(p.uid) ? 2 : Object.prototype.hasOwnProperty.call(this.files.managers.h,p.uid) ? 1 : 0;
+			var banned = Object.prototype.hasOwnProperty.call(this.files.banned.h,p.uid);
+			if(filter == "t" && role == 0 || filter == "b" && !banned) {
+				continue;
+			}
+			var fn = ServerStats.fold(name);
+			if(who != "" && fn.indexOf(who) < 0) {
+				continue;
+			}
+			rows.push({ uid : p.uid, name : name, last : p.last, o : o, role : role, banned : banned, first : who != "" && StringTools.startsWith(fn,who)});
+		}
+		rows.sort(function(a,b) {
+			if(a.first != b.first) {
+				if(a.first) {
+					return -1;
+				} else {
+					return 1;
+				}
+			}
+			if(a.o != null != (b.o != null)) {
+				if(a.o != null) {
+					return -1;
+				} else {
+					return 1;
+				}
+			}
+			if(a.last < b.last) {
+				return 1;
+			} else if(a.last > b.last) {
+				return -1;
+			} else {
+				return 0;
+			}
+		});
+		var reBonus = new EReg("\"licenseBonus\":\\s*([0-9]+)","");
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = rows.slice(0,who == "" && filter != "t" && filter != "b" ? 20 : 50);
+		while(_g1 < _g2.length) {
+			var r = _g2[_g1];
+			++_g1;
+			var bonus = 0;
+			if(r.o != null) {
+				bonus = r.o.record == null ? 0 : Licenses.bonus(r.o.record.uni);
+			} else {
+				var row = this.db.getPlayer(r.uid);
+				if(row != null && reBonus.match(row.record)) {
+					bonus = Licenses.clampBonus(Std.parseInt(reBonus.matched(1)));
+				}
+			}
+			var grants = r.o != null ? r.o.grants : r.role == 2 && this.stats.wasOperator(r.uid) ? 3 : this.grantsOf(r.uid);
+			_g.push({ uid : r.uid, name : SafeText.cut(r.name,32), role : r.role, grants : grants, bonus : bonus, banned : r.banned, online : r.o != null, last : r.last});
+		}
+		return ServerMsg.SAdminPlayers(rows.length,_g);
 	}
 	,applyFiles: function() {
 		var _g = 0;
@@ -54405,6 +56097,21 @@ GameView.damageOf = function(b,max) {
 		}
 	}
 	return max;
+};
+GameView.blockCause = function(b) {
+	if(b.hasFlag(BlockFlag.BFIsLava)) {
+		return 2;
+	}
+	switch(b.k._hx_index) {
+	case 97:
+		return 3;
+	case 166:
+		return 6;
+	case 186:case 188:case 369:
+		return 7;
+	default:
+		return 0;
+	}
 };
 GameView.angleDiff = function(a) {
 	a %= Math.PI * 2;
@@ -55078,7 +56785,10 @@ GameView.prototype = {
 		this.laserCharge = null;
 		return true;
 	}
-	,hit: function(dmg) {
+	,hit: function(dmg,cause) {
+		if(cause == null) {
+			cause = 0;
+		}
 		if(this.creative || this.hangar != null || this.fadeFX != null && this.fadeFX.lock) {
 			return;
 		}
@@ -55086,7 +56796,7 @@ GameView.prototype = {
 		this.stun = 10;
 		if(this.life <= 0) {
 			this.life = 0;
-			this.returnToShip(false);
+			this.die(cause);
 		} else if(this.fadeFX == null) {
 			var pow = dmg / 100;
 			this.fadeFX = { t : 0., col : 16711680, speed : 3 + 10 * (1 - pow), alpha : function(t) {
@@ -55126,6 +56836,15 @@ GameView.prototype = {
 				DeathDropsPlay.spawn(_gthis,left);
 			}
 		}};
+	}
+	,die: function(cause) {
+		this.returnToShip(false);
+		this.onDeath(cause);
+		if(this.net != null) {
+			this.net.sentDied(cause);
+		}
+	}
+	,onDeath: function(cause) {
 	}
 	,onEquipmentLeft: function() {
 	}
@@ -55231,12 +56950,13 @@ GameView.prototype = {
 			var _g = 0;
 			while(_g < side.length) maxHit = GameView.damageOf(side[_g++],maxHit);
 			if(maxHit > 0) {
-				this.hit(maxHit);
+				this.hit(maxHit,this.damageCause(maxHit,side));
 				this.damageRecover = 10.;
 			}
 			if(this.swimming && this.oxygen <= 0) {
 				this.damageRecover = 4;
-				this.hit(1);
+				var eyes = this.world.block(Math.floor(this.px) | 0,Math.floor(this.py) | 0,this.pz + this.viewZ | 0);
+				this.hit(1,eyes != null && eyes.k == BlockKind.BMarsQuickSand ? 5 : 4);
 			}
 		}
 		if(this.healRecover > 0) {
@@ -55247,6 +56967,29 @@ GameView.prototype = {
 			var _g = 0;
 			while(_g < side.length) this.healFrom(side[_g++]);
 		}
+	}
+	,damageCause: function(dmg,side) {
+		var feet = this.world.block(Math.floor(this.px) | 0,Math.floor(this.py) | 0,this.pz + 0.1 | 0);
+		var head = this.world.block(Math.floor(this.px) | 0,Math.floor(this.py) | 0,this.pz + this.viewZ + 0.15 | 0);
+		var b = this.standingBlock;
+		if(GameView.damageOf(b,0.) == dmg) {
+			return GameView.blockCause(b);
+		}
+		if(GameView.damageOf(feet,0.) == dmg) {
+			return GameView.blockCause(feet);
+		}
+		if(GameView.damageOf(head,0.) == dmg) {
+			return GameView.blockCause(head);
+		}
+		var _g = 0;
+		while(_g < side.length) {
+			var b = side[_g];
+			++_g;
+			if(GameView.damageOf(b,0.) == dmg) {
+				return GameView.blockCause(b);
+			}
+		}
+		return 0;
 	}
 	,healFrom: function(b) {
 		if(b == null) {
@@ -55336,7 +57079,7 @@ GameView.prototype = {
 			if(dmg > this.life) {
 				dmg = this.life;
 			}
-			this.hit(dmg);
+			this.hit(dmg,1);
 			return dmg;
 		}
 		if(hitPow > 0.4) {
@@ -55395,7 +57138,7 @@ GameView.prototype = {
 				this.gravity = 0;
 			}
 			if(this.world.block(Math.floor(this.px) | 0,Math.floor(this.py) | 0,this.pz + this.viewZ | 0) == waterBlock && Std.random(20) == 0) {
-				this.hit(dt * 5);
+				this.hit(dt * 5,5);
 			}
 			dt *= 0.3;
 			speed *= 0.6;
@@ -56024,7 +57767,7 @@ GameView.prototype = {
 		}
 		var prev = this.fadeFX != null && this.fadeFX == this.bombFade ? this.fadeFX : null;
 		var dying = this.fadeFX != null && this.fadeFX.lock;
-		this.hit(dmg);
+		this.hit(dmg,8);
 		if(!dying) {
 			this.bombFlash(Math.max(0,Math.min(1,(dmg - 20) / 130)),prev);
 		}
@@ -56038,7 +57781,7 @@ GameView.prototype = {
 		if(dmg > 0) {
 			var prev = this.fadeFX != null && this.fadeFX == this.bombFade ? this.fadeFX : null;
 			var dying = this.fadeFX != null && this.fadeFX.lock;
-			this.hit(dmg);
+			this.hit(dmg,8);
 			if(!dying) {
 				this.bombFlash(pow,prev);
 			}
@@ -71763,6 +73506,17 @@ var AdminOp = {};
 var Grant = {};
 var EconOp = {};
 var Rights = {};
+var AdminQuery = {};
+var ClientPlace = {};
+ClientPlace.code = function(w) {
+	if(w == 1) {
+		return "H";
+	} else if(w == 2) {
+		return "M";
+	} else {
+		return "";
+	}
+};
 var ClientMsg = $hxEnums["ClientMsg"] = { __ename__:"ClientMsg",__constructs__:null
 	,CHello: ($_=function(proto,version,content,eph) { return {_hx_index:0,proto:proto,version:version,content:content,eph:eph,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CHello",$_.__params__ = ["proto","version","content","eph"],$_)
 	,CLogin: ($_=function(pk,sig,pseudo,password,tuto) { return {_hx_index:1,pk:pk,sig:sig,pseudo:pseudo,password:password,tuto:tuto,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CLogin",$_.__params__ = ["pk","sig","pseudo","password","tuto"],$_)
@@ -71778,9 +73532,9 @@ var ClientMsg = $hxEnums["ClientMsg"] = { __ename__:"ClientMsg",__constructs__:n
 	,CBreak: ($_=function(seq,x,y,z,gi) { return {_hx_index:11,seq:seq,x:x,y:y,z:z,gi:gi,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CBreak",$_.__params__ = ["seq","x","y","z","gi"],$_)
 	,CPlace: ($_=function(seq,x,y,z,gi,level,slot) { return {_hx_index:12,seq:seq,x:x,y:y,z:z,gi:gi,level:level,slot:slot,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CPlace",$_.__params__ = ["seq","x","y","z","gi","level","slot"],$_)
 	,CSaveRecord: ($_=function(data) { return {_hx_index:13,data:data,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CSaveRecord",$_.__params__ = ["data"],$_)
-	,CAccess: ($_=function(pid,open,allVisitors,serverVisit,visitorRights) { return {_hx_index:14,pid:pid,open:open,allVisitors:allVisitors,serverVisit:serverVisit,visitorRights:visitorRights,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CAccess",$_.__params__ = ["pid","open","allVisitors","serverVisit","visitorRights"],$_)
-	,CInvite: ($_=function(pid,target,role) { return {_hx_index:15,pid:pid,target:target,role:role,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CInvite",$_.__params__ = ["pid","target","role"],$_)
-	,CGuest: ($_=function(pid,pub,role) { return {_hx_index:16,pid:pid,pub:pub,role:role,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CGuest",$_.__params__ = ["pid","pub","role"],$_)
+	,CAccess: ($_=function(pid,serverVisit) { return {_hx_index:14,pid:pid,serverVisit:serverVisit,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CAccess",$_.__params__ = ["pid","serverVisit"],$_)
+	,CInvite: ($_=function(pid,target) { return {_hx_index:15,pid:pid,target:target,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CInvite",$_.__params__ = ["pid","target"],$_)
+	,CRemoveGuest: ($_=function(pid,pub) { return {_hx_index:16,pid:pid,pub:pub,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CRemoveGuest",$_.__params__ = ["pid","pub"],$_)
 	,CTransfer: ($_=function(pid,target) { return {_hx_index:17,pid:pid,target:target,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CTransfer",$_.__params__ = ["pid","target"],$_)
 	,CAbandon: ($_=function(pid) { return {_hx_index:18,pid:pid,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CAbandon",$_.__params__ = ["pid"],$_)
 	,CGetAccess: ($_=function(pid) { return {_hx_index:19,pid:pid,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CGetAccess",$_.__params__ = ["pid"],$_)
@@ -71801,8 +73555,13 @@ var ClientMsg = $hxEnums["ClientMsg"] = { __ename__:"ClientMsg",__constructs__:n
 	,CStorage: ($_=function(seq,store,inv) { return {_hx_index:34,seq:seq,store:store,inv:inv,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CStorage",$_.__params__ = ["seq","store","inv"],$_)
 	,CSaveShip: ($_=function(seq,ship,inv) { return {_hx_index:35,seq:seq,ship:ship,inv:inv,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CSaveShip",$_.__params__ = ["seq","ship","inv"],$_)
 	,CShipMove: ($_=function(x,y) { return {_hx_index:36,x:x,y:y,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CShipMove",$_.__params__ = ["x","y"],$_)
+	,CAdminUid: ($_=function(op,uid,arg) { return {_hx_index:37,op:op,uid:uid,arg:arg,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CAdminUid",$_.__params__ = ["op","uid","arg"],$_)
+	,CAdminQuery: ($_=function(q,arg) { return {_hx_index:38,q:q,arg:arg,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CAdminQuery",$_.__params__ = ["q","arg"],$_)
+	,CDied: ($_=function(cause) { return {_hx_index:39,cause:cause,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CDied",$_.__params__ = ["cause"],$_)
+	,CLeaveAccess: ($_=function(galaxy,pid) { return {_hx_index:40,galaxy:galaxy,pid:pid,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CLeaveAccess",$_.__params__ = ["galaxy","pid"],$_)
+	,CWhere: ($_=function(w) { return {_hx_index:41,w:w,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CWhere",$_.__params__ = ["w"],$_)
 };
-ClientMsg.__constructs__ = [ClientMsg.CHello,ClientMsg.CLogin,ClientMsg.CPing,ClientMsg.CTalk,ClientMsg.CAdmin,ClientMsg.CSetMode,ClientMsg.CBye,ClientMsg.CNewGame,ClientMsg.CLand,ClientMsg.CTakeoff,ClientMsg.CState,ClientMsg.CBreak,ClientMsg.CPlace,ClientMsg.CSaveRecord,ClientMsg.CAccess,ClientMsg.CInvite,ClientMsg.CGuest,ClientMsg.CTransfer,ClientMsg.CAbandon,ClientMsg.CGetAccess,ClientMsg.CCharge,ClientMsg.CPick,ClientMsg.CThrow,ClientMsg.CInvLayout,ClientMsg.CDeath,ClientMsg.CCreative,ClientMsg.CChestOpen,ClientMsg.CChestMove,ClientMsg.CChestClose,ClientMsg.CActivate,ClientMsg.CEcon,ClientMsg.CShipOffset,ClientMsg.CShipSet,ClientMsg.CShipCraft,ClientMsg.CStorage,ClientMsg.CSaveShip,ClientMsg.CShipMove];
+ClientMsg.__constructs__ = [ClientMsg.CHello,ClientMsg.CLogin,ClientMsg.CPing,ClientMsg.CTalk,ClientMsg.CAdmin,ClientMsg.CSetMode,ClientMsg.CBye,ClientMsg.CNewGame,ClientMsg.CLand,ClientMsg.CTakeoff,ClientMsg.CState,ClientMsg.CBreak,ClientMsg.CPlace,ClientMsg.CSaveRecord,ClientMsg.CAccess,ClientMsg.CInvite,ClientMsg.CRemoveGuest,ClientMsg.CTransfer,ClientMsg.CAbandon,ClientMsg.CGetAccess,ClientMsg.CCharge,ClientMsg.CPick,ClientMsg.CThrow,ClientMsg.CInvLayout,ClientMsg.CDeath,ClientMsg.CCreative,ClientMsg.CChestOpen,ClientMsg.CChestMove,ClientMsg.CChestClose,ClientMsg.CActivate,ClientMsg.CEcon,ClientMsg.CShipOffset,ClientMsg.CShipSet,ClientMsg.CShipCraft,ClientMsg.CStorage,ClientMsg.CSaveShip,ClientMsg.CShipMove,ClientMsg.CAdminUid,ClientMsg.CAdminQuery,ClientMsg.CDied,ClientMsg.CLeaveAccess,ClientMsg.CWhere];
 ClientMsg.__empty_constructs__ = [ClientMsg.CBye,ClientMsg.CTakeoff,ClientMsg.CChestClose];
 var ServerMsg = $hxEnums["ServerMsg"] = { __ename__:"ServerMsg",__constructs__:null
 	,SServerHello: ($_=function(name,pk,eph,sig,password) { return {_hx_index:0,name:name,pk:pk,eph:eph,sig:sig,password:password,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SServerHello",$_.__params__ = ["name","pk","eph","sig","password"],$_)
@@ -71823,7 +73582,7 @@ var ServerMsg = $hxEnums["ServerMsg"] = { __ename__:"ServerMsg",__constructs__:n
 	,SStates: ($_=function(list) { return {_hx_index:15,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SStates",$_.__params__ = ["list"],$_)
 	,SGone: ($_=function(id) { return {_hx_index:16,id:id,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SGone",$_.__params__ = ["id"],$_)
 	,SReduceWater: {_hx_name:"SReduceWater",_hx_index:17,__enum__:"ServerMsg",toString:$estr}
-	,SAccess: ($_=function(pid,open,allVisitors,serverVisit,visitorRights,guests) { return {_hx_index:18,pid:pid,open:open,allVisitors:allVisitors,serverVisit:serverVisit,visitorRights:visitorRights,guests:guests,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAccess",$_.__params__ = ["pid","open","allVisitors","serverVisit","visitorRights","guests"],$_)
+	,SAccess: ($_=function(pid,serverVisit,guests) { return {_hx_index:18,pid:pid,serverVisit:serverVisit,guests:guests,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAccess",$_.__params__ = ["pid","serverVisit","guests"],$_)
 	,SForeign: ($_=function(list) { return {_hx_index:19,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SForeign",$_.__params__ = ["list"],$_)
 	,SPlanetLost: ($_=function(reason) { return {_hx_index:20,reason:reason,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SPlanetLost",$_.__params__ = ["reason"],$_)
 	,SRights: ($_=function(rights) { return {_hx_index:21,rights:rights,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SRights",$_.__params__ = ["rights"],$_)
@@ -71837,12 +73596,15 @@ var ServerMsg = $hxEnums["ServerMsg"] = { __ename__:"ServerMsg",__constructs__:n
 	,SBomb: ($_=function(x,y,z) { return {_hx_index:29,x:x,y:y,z:z,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SBomb",$_.__params__ = ["x","y","z"],$_)
 	,SPatch: ($_=function(key,json) { return {_hx_index:30,key:key,json:json,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SPatch",$_.__params__ = ["key","json"],$_)
 	,SShipCells: ($_=function(list) { return {_hx_index:31,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SShipCells",$_.__params__ = ["list"],$_)
-	,SServerInfo: ($_=function(name,lan,deathDrop,password) { return {_hx_index:32,name:name,lan:lan,deathDrop:deathDrop,password:password,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SServerInfo",$_.__params__ = ["name","lan","deathDrop","password"],$_)
+	,SServerInfo: ($_=function(name,lan,deathDrop,password,banned) { return {_hx_index:32,name:name,lan:lan,deathDrop:deathDrop,password:password,banned:banned,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SServerInfo",$_.__params__ = ["name","lan","deathDrop","password","banned"],$_)
 	,SShipMove: ($_=function(x,y) { return {_hx_index:33,x:x,y:y,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SShipMove",$_.__params__ = ["x","y"],$_)
 	,SKubeDef: ($_=function(i,k) { return {_hx_index:34,i:i,k:k,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SKubeDef",$_.__params__ = ["i","k"],$_)
 	,SKubesEnd: ($_=function(n) { return {_hx_index:35,n:n,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SKubesEnd",$_.__params__ = ["n"],$_)
+	,SAdminPlayers: ($_=function(total,list) { return {_hx_index:36,total:total,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAdminPlayers",$_.__params__ = ["total","list"],$_)
+	,SAdminStats: ($_=function(list) { return {_hx_index:37,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAdminStats",$_.__params__ = ["list"],$_)
+	,SAdminHistory: ($_=function(total,list) { return {_hx_index:38,total:total,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAdminHistory",$_.__params__ = ["total","list"],$_)
 };
-ServerMsg.__constructs__ = [ServerMsg.SServerHello,ServerMsg.SWelcome,ServerMsg.SRefuse,ServerMsg.SPong,ServerMsg.SPlayers,ServerMsg.SUserJoin,ServerMsg.SUserLeave,ServerMsg.STalk,ServerMsg.SNotice,ServerMsg.SMode,ServerMsg.SKicked,ServerMsg.SRecord,ServerMsg.SPlanetData,ServerMsg.SChanges,ServerMsg.SSetResult,ServerMsg.SStates,ServerMsg.SGone,ServerMsg.SReduceWater,ServerMsg.SAccess,ServerMsg.SForeign,ServerMsg.SPlanetLost,ServerMsg.SRights,ServerMsg.SInventory,ServerMsg.SAddLoot,ServerMsg.SDeleteLoot,ServerMsg.SLootCount,ServerMsg.SLootRest,ServerMsg.SChest,ServerMsg.SHit,ServerMsg.SBomb,ServerMsg.SPatch,ServerMsg.SShipCells,ServerMsg.SServerInfo,ServerMsg.SShipMove,ServerMsg.SKubeDef,ServerMsg.SKubesEnd];
+ServerMsg.__constructs__ = [ServerMsg.SServerHello,ServerMsg.SWelcome,ServerMsg.SRefuse,ServerMsg.SPong,ServerMsg.SPlayers,ServerMsg.SUserJoin,ServerMsg.SUserLeave,ServerMsg.STalk,ServerMsg.SNotice,ServerMsg.SMode,ServerMsg.SKicked,ServerMsg.SRecord,ServerMsg.SPlanetData,ServerMsg.SChanges,ServerMsg.SSetResult,ServerMsg.SStates,ServerMsg.SGone,ServerMsg.SReduceWater,ServerMsg.SAccess,ServerMsg.SForeign,ServerMsg.SPlanetLost,ServerMsg.SRights,ServerMsg.SInventory,ServerMsg.SAddLoot,ServerMsg.SDeleteLoot,ServerMsg.SLootCount,ServerMsg.SLootRest,ServerMsg.SChest,ServerMsg.SHit,ServerMsg.SBomb,ServerMsg.SPatch,ServerMsg.SShipCells,ServerMsg.SServerInfo,ServerMsg.SShipMove,ServerMsg.SKubeDef,ServerMsg.SKubesEnd,ServerMsg.SAdminPlayers,ServerMsg.SAdminStats,ServerMsg.SAdminHistory];
 ServerMsg.__empty_constructs__ = [ServerMsg.SReduceWater];
 var NetWriter = function(size) {
 	if(size == null) {
@@ -72370,31 +74132,15 @@ Msg.encodeClient = function(m) {
 		break;
 	case 14:
 		w.uint(m.pid);
-		w.byte(m.open ? 1 : 0);
-		w.byte(m.allVisitors ? 1 : 0);
 		w.byte(m.serverVisit ? 1 : 0);
-		w.uint(m.visitorRights);
 		break;
 	case 15:
 		w.uint(m.pid);
 		w.uint(m.target);
-		w.uint(m.role);
 		break;
 	case 16:
-		var _g = m.role;
 		w.uint(m.pid);
 		w.string(m.pub);
-		var z = _g << 1 ^ _g >> 31;
-		if(w.length + 5 > w.buf.length) {
-			var nb = new haxe_io_Bytes(new ArrayBuffer(Math.max(w.buf.length * 2,w.length + 5) | 0));
-			nb.blit(0,w.buf,0,w.length);
-			w.buf = nb;
-		}
-		while((z & -128) != 0) {
-			w.buf.b[w.length++] = z & 127 | 128;
-			z >>>= 7;
-		}
-		w.buf.b[w.length++] = z;
 		break;
 	case 17:
 		w.uint(m.pid);
@@ -72511,6 +74257,25 @@ Msg.encodeClient = function(m) {
 		w.uint(m.x);
 		w.uint(m.y);
 		break;
+	case 37:
+		w.uint(m.op);
+		w.string(m.uid);
+		w.string(m.arg);
+		break;
+	case 38:
+		w.uint(m.q);
+		w.string(m.arg);
+		break;
+	case 39:
+		w.uint(m.cause);
+		break;
+	case 40:
+		w.string(m.galaxy);
+		w.uint(m.pid);
+		break;
+	case 41:
+		w.uint(m.w);
+		break;
 	}
 	return w.getBytes();
 };
@@ -72532,7 +74297,7 @@ Msg.decodeClient = function(b) {
 		m = ClientMsg.CTalk(r.uintIn(0,3),r.int(),r.string(200));
 		break;
 	case 4:
-		m = ClientMsg.CAdmin(r.uintIn(0,10),r.int(),r.string(64));
+		m = ClientMsg.CAdmin(r.uintIn(0,11),r.int(),r.string(64));
 		break;
 	case 5:
 		m = ClientMsg.CSetMode(r.bool());
@@ -72562,13 +74327,13 @@ Msg.decodeClient = function(b) {
 		m = ClientMsg.CSaveRecord(r.bytes(1048576));
 		break;
 	case 14:
-		m = ClientMsg.CAccess(r.uintIn(0,1048576),r.bool(),r.bool(),r.bool(),r.uintIn(0,255));
+		m = ClientMsg.CAccess(r.uintIn(0,1048576),r.bool());
 		break;
 	case 15:
-		m = ClientMsg.CInvite(r.uintIn(0,1048576),r.uint(),r.uintIn(0,1));
+		m = ClientMsg.CInvite(r.uintIn(0,1048576),r.uint());
 		break;
 	case 16:
-		m = ClientMsg.CGuest(r.uintIn(0,1048576),r.string(16),r.intIn(-1,1));
+		m = ClientMsg.CRemoveGuest(r.uintIn(0,1048576),r.string(16));
 		break;
 	case 17:
 		m = ClientMsg.CTransfer(r.uintIn(0,1048576),r.uint());
@@ -72629,6 +74394,21 @@ Msg.decodeClient = function(b) {
 		break;
 	case 36:
 		m = ClientMsg.CShipMove(r.uintIn(0,4096),r.uintIn(0,4096));
+		break;
+	case 37:
+		m = ClientMsg.CAdminUid(r.uintIn(0,11),r.string(16),r.string(64));
+		break;
+	case 38:
+		m = ClientMsg.CAdminQuery(r.uintIn(0,2),r.string(80));
+		break;
+	case 39:
+		m = ClientMsg.CDied(r.uintIn(0,8));
+		break;
+	case 40:
+		m = ClientMsg.CLeaveAccess(r.string(16),r.uintIn(0,1048576));
+		break;
+	case 41:
+		m = ClientMsg.CWhere(r.uintIn(0,2));
 		break;
 	default:
 		throw haxe_Exception.thrown(new NetError("unknown client message " + _g));
@@ -72774,10 +74554,7 @@ Msg.encodeServer = function(m) {
 	case 18:
 		var _g = m.guests;
 		w.uint(m.pid);
-		w.byte(m.open ? 1 : 0);
-		w.byte(m.allVisitors ? 1 : 0);
 		w.byte(m.serverVisit ? 1 : 0);
-		w.uint(m.visitorRights);
 		w.uint(_g.length);
 		var _g1 = 0;
 		while(_g1 < _g.length) {
@@ -72785,7 +74562,7 @@ Msg.encodeServer = function(m) {
 			++_g1;
 			w.string(g.pub);
 			w.string(g.name);
-			w.uint(g.role);
+			w.uint(g.id);
 		}
 		break;
 	case 19:
@@ -72835,6 +74612,7 @@ Msg.encodeServer = function(m) {
 				++_g4;
 				w.uint(p.pid);
 				w.uint(p.status);
+				w.byte(p.guest ? 1 : 0);
 			}
 		}
 		break;
@@ -72909,10 +74687,19 @@ Msg.encodeServer = function(m) {
 		}
 		break;
 	case 32:
+		var _g = m.banned;
 		w.string(m.name);
 		w.byte(m.lan ? 1 : 0);
 		w.byte(m.deathDrop ? 1 : 0);
 		w.byte(m.password ? 1 : 0);
+		w.uint(_g.length);
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var b = _g[_g1];
+			++_g1;
+			w.string(b.uid);
+			w.string(b.name);
+		}
 		break;
 	case 33:
 		w.uint(m.x);
@@ -72952,6 +74739,49 @@ Msg.encodeServer = function(m) {
 		break;
 	case 35:
 		w.uint(m.n);
+		break;
+	case 36:
+		var _g = m.list;
+		w.uint(m.total);
+		w.uint(_g.length);
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var p = _g[_g1];
+			++_g1;
+			w.string(p.uid);
+			w.string(p.name);
+			w.uint(p.role);
+			w.uint(p.grants);
+			w.uint(p.bonus);
+			w.byte(p.banned ? 1 : 0);
+			w.byte(p.online ? 1 : 0);
+			w.double(p.last);
+		}
+		break;
+	case 37:
+		var _g = m.list;
+		w.uint(_g.length);
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var st = _g[_g1];
+			++_g1;
+			w.string(st.k);
+			w.double(st.v);
+		}
+		break;
+	case 38:
+		var _g = m.list;
+		w.uint(m.total);
+		w.uint(_g.length);
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var f = _g[_g1];
+			++_g1;
+			w.double(f.t);
+			w.string(f.name);
+			w.string(f.anomaly);
+			w.string(f.biome);
+		}
 		break;
 	}
 	return w.getBytes();
@@ -73046,18 +74876,15 @@ Msg.decodeServer = function(b) {
 		break;
 	case 18:
 		var pid = r.uintIn(0,1048576);
-		var open = r.bool();
-		var av = r.bool();
 		var sv = r.bool();
-		var vr = r.uintIn(0,255);
 		var n = r.count(4096,3);
 		var _g1 = [];
 		var _g2 = 0;
 		while(_g2 < n) {
 			++_g2;
-			_g1.push({ pub : r.string(16), name : r.string(32), role : r.uintIn(0,1)});
+			_g1.push({ pub : r.string(16), name : r.string(32), id : r.uint()});
 		}
-		m = ServerMsg.SAccess(pid,open,av,sv,vr,_g1);
+		m = ServerMsg.SAccess(pid,sv,_g1);
 		break;
 	case 19:
 		var n = r.count(4096,8);
@@ -73078,12 +74905,12 @@ Msg.decodeServer = function(b) {
 				++_g4;
 				_g3.push(r.uint());
 			}
-			var np = r.count(1024,2);
+			var np = r.count(1024,3);
 			var _g5 = [];
 			var _g6 = 0;
 			while(_g6 < np) {
 				++_g6;
-				_g5.push({ pid : r.uint(), status : r.uintIn(0,15)});
+				_g5.push({ pid : r.uint(), status : r.uintIn(0,15), guest : r.bool()});
 			}
 			_g1.push({ pub : pub, owner : owner, seed : seed, startSeed : ss, startBiome : sb, startSize : sz, gone : _g3, planets : _g5});
 		}
@@ -73133,7 +74960,18 @@ Msg.decodeServer = function(b) {
 		m = ServerMsg.SShipCells(_g1);
 		break;
 	case 32:
-		m = ServerMsg.SServerInfo(r.string(48),r.bool(),r.bool(),r.bool());
+		var name = r.string(48);
+		var lan = r.bool();
+		var dd = r.bool();
+		var pw = r.bool();
+		var n = r.count(4096,2);
+		var _g1 = [];
+		var _g2 = 0;
+		while(_g2 < n) {
+			++_g2;
+			_g1.push({ uid : r.string(16), name : r.string(32)});
+		}
+		m = ServerMsg.SServerInfo(name,lan,dd,pw,_g1);
 		break;
 	case 33:
 		m = ServerMsg.SShipMove(r.uintIn(0,4096),r.uintIn(0,4096));
@@ -73182,6 +75020,38 @@ Msg.decodeServer = function(b) {
 		break;
 	case 35:
 		m = ServerMsg.SKubesEnd(r.uintIn(0,128));
+		break;
+	case 36:
+		var total = r.uint();
+		var n = r.count(50,12);
+		var _g1 = [];
+		var _g2 = 0;
+		while(_g2 < n) {
+			++_g2;
+			_g1.push({ uid : r.string(16), name : r.string(32), role : r.uintIn(0,2), grants : r.uintIn(0,3), bonus : r.uintIn(0,9999), banned : r.bool(), online : r.bool(), last : r.double()});
+		}
+		m = ServerMsg.SAdminPlayers(total,_g1);
+		break;
+	case 37:
+		var n = r.count(400,9);
+		var _g1 = [];
+		var _g2 = 0;
+		while(_g2 < n) {
+			++_g2;
+			_g1.push({ k : r.string(80), v : r.double()});
+		}
+		m = ServerMsg.SAdminStats(_g1);
+		break;
+	case 38:
+		var total = r.uint();
+		var n = r.count(100,11);
+		var _g1 = [];
+		var _g2 = 0;
+		while(_g2 < n) {
+			++_g2;
+			_g1.push({ t : r.double(), name : r.string(32), anomaly : r.string(32), biome : r.string(32)});
+		}
+		m = ServerMsg.SAdminHistory(total,_g1);
 		break;
 	default:
 		throw haxe_Exception.thrown(new NetError("unknown server message " + _g));
@@ -73283,6 +75153,7 @@ var ServerRow = function(parent,title,address,actions,lanTag,bw) {
 	if(bw == null) {
 		bw = 150;
 	}
+	this.clickSelects = false;
 	this.action = 0;
 	this.bw = 0;
 	var _gthis = this;
@@ -73290,7 +75161,7 @@ var ServerRow = function(parent,title,address,actions,lanTag,bw) {
 	this.bw = bw;
 	this.actions = actions;
 	this.label.set_visible(false);
-	Theme.text(this,title,2.3,15265529,22,10);
+	this.title = Theme.text(this,title,2.3,15265529,22,10);
 	Theme.text(this,(lanTag ? Lang.t("mp.lan") + "  ·  " : "") + address,1.6,5032432,22,46);
 	this.status = Theme.text(this,Lang.t("mp.status.wait"),1.5,8819635,22,68);
 	this.acts = new h2d_Object(this);
@@ -73354,6 +75225,9 @@ var ServerRow = function(parent,title,address,actions,lanTag,bw) {
 			if(_gthis.onPress != null) {
 				_gthis.onPress(_gthis);
 			}
+			if(_gthis.clickSelects) {
+				return;
+			}
 			_gthis.set_action(0);
 			_gthis.activate();
 		}
@@ -73362,9 +75236,23 @@ var ServerRow = function(parent,title,address,actions,lanTag,bw) {
 };
 $hxClasses["ServerRow"] = ServerRow;
 ServerRow.__name__ = "ServerRow";
+ServerRow.playerColor = function(role,me) {
+	if(me) {
+		return 7266426;
+	} else if(role == 2) {
+		return 16751135;
+	} else if(role == 1) {
+		return 16767050;
+	} else {
+		return 16777215;
+	}
+};
 ServerRow.__super__ = Widget;
 ServerRow.prototype = $extend(Widget.prototype,{
-	setInfo: function(text,col) {
+	setTitleColor: function(c) {
+		this.title.set_textColor(c);
+	}
+	,setInfo: function(text,col) {
 		this.status.set_text(text);
 		this.status.set_textColor(col);
 	}
@@ -73503,6 +75391,7 @@ ServerListScreen.prototype = $extend(Screen.prototype,{
 });
 var MultiSession = function() {
 	this.foreign = [];
+	this.whereSent = 0;
 	this.kubes = [];
 	this.notices = [];
 	this.closedHere = false;
@@ -73692,7 +75581,7 @@ MultiSession.prototype = {
 					this.grants = _g1.grants;
 				}
 				if(!known) {
-					this.addChat({ from : -1, name : _g1.name, chan : 3, msg : "join"});
+					this.addChat(-1,_g1.name,3,"join");
 				}
 				break;
 			case 6:
@@ -73700,12 +75589,12 @@ MultiSession.prototype = {
 				var p = this.players.h[_g1];
 				this.players.remove(_g1);
 				if(p != null) {
-					this.addChat({ from : -1, name : p.name, chan : 3, msg : "leave"});
+					this.addChat(-1,p.name,3,"leave");
 				}
 				break;
 			case 7:
 				var _g1 = _g.from;
-				this.addChat({ from : _g1, name : _g1 < 0 ? Lang.t("mp.chat.server") : _g.name, chan : _g.chan, msg : _g.msg});
+				this.addChat(_g1,_g1 < 0 ? Lang.t("mp.chat.server") : _g.name,_g.chan,_g.msg);
 				break;
 			case 8:
 				this.notices.push({ key : _g.key, args : _g.args});
@@ -73717,10 +75606,19 @@ MultiSession.prototype = {
 				this.foreign = _g.list;
 				break;
 			case 32:
-				this.serverInfo = { name : _g.name, lan : _g.lan, deathDrop : _g.deathDrop, password : _g.password};
+				this.serverInfo = { name : _g.name, lan : _g.lan, deathDrop : _g.deathDrop, password : _g.password, banned : _g.banned};
 				break;
 			case 34:
 				this.kubes[_g.i] = _g.k;
+				break;
+			case 36:
+				this.adminPlayers = { total : _g.total, list : _g.list};
+				break;
+			case 37:
+				this.adminStats = _g.list;
+				break;
+			case 38:
+				this.adminHistory = { total : _g.total, list : _g.list};
 				break;
 			default:
 			}
@@ -73738,8 +75636,8 @@ MultiSession.prototype = {
 		this.ended = key;
 		this.endReason = r;
 	}
-	,addChat: function(c) {
-		this.chat.push(c);
+	,addChat: function(from,name,chan,msg) {
+		this.chat.push({ from : from, name : name, chan : chan, msg : msg, at : new Date().getTime()});
 		if(this.chat.length > 200) {
 			var n = this.chat.length - 200;
 			this.chat.splice(0,n);
@@ -77634,7 +79532,7 @@ NetClient.prototype = {
 	,start: function(t) {
 		this.channel = new Channel(t);
 		this.eph = Handshake.ephemeral();
-		this.channel.send(Msg.encodeClient(ClientMsg.CHello(15,"1.0",GameVersion.contentHash(),this.eph.pk)));
+		this.channel.send(Msg.encodeClient(ClientMsg.CHello(18,"1.0",GameVersion.contentHash(),this.eph.pk)));
 		this.channel.flush();
 		this.state = _$NetClient_ClientState.CHelloSent;
 	}
@@ -77980,6 +79878,9 @@ NetGame.prototype = {
 		this.predicted = [];
 		this.g.inv.select(0);
 		this.g.inv.display();
+	}
+	,sentDied: function(cause) {
+		this.mp.client.send(ClientMsg.CDied(cause));
 	}
 	,sentCreative: function(slot,b,n) {
 		this.mp.client.send(ClientMsg.CCreative(++this.seq,slot,b.index,n));
@@ -81611,12 +83512,16 @@ var _$C = $hxEnums["_C"] = { __ename__:"_C",__constructs__:null
 _$C.__constructs__ = [_$C.SOk,_$C.SMult,_$C.SRedir,_$C.SUploadPlanet,_$C.SChunk,_$C.SReduceWater,_$C.SLoadModule,_$C.SExitModule,_$C.SSetInventory,_$C.SSetPos,_$C.SAddLoot,_$C.SResult,_$C.SGotoShip,_$C.SMessage,_$C.SToraResult,_$C.SChanges,_$C.SUserJoin,_$C.SUserLeave,_$C.SConnect,_$C.STalk,_$C.SDeleteLoot,_$C.SSetResult];
 _$C.__empty_constructs__ = [_$C.SOk,_$C.SReduceWater,_$C.SExitModule,_$C.SGotoShip];
 var _$RemotePlayers_Remote = function() {
+	this.fog = 1.;
 	this.fresh = true;
 	this.yaw = 0.;
 	this.z = 0.;
 	this.y = 0.;
 	this.x = 0.;
 	this.beamId = -1;
+	this.bubbleHalf = 0;
+	this.bubbleH = 0;
+	this.bubbleLife = 0.;
 	this.id = 0;
 };
 $hxClasses["_RemotePlayers.Remote"] = _$RemotePlayers_Remote;
@@ -81666,6 +83571,7 @@ RemotePlayers.prototype = {
 		mat.set_receiveShadows(false);
 		mat.passes.set_enableLights(false);
 		mat.passes.set_culling(h3d_mat_Face.None);
+		mat.passes.addShader(this.g.world.sky.fog);
 		new h3d_scene_Mesh(prim,mat,r.root);
 		var prim = this.base;
 		var mat = h3d_mat_Material.create(this.tex);
@@ -81673,6 +83579,7 @@ RemotePlayers.prototype = {
 		mat.set_receiveShadows(false);
 		mat.passes.set_enableLights(false);
 		mat.passes.set_culling(h3d_mat_Face.None);
+		mat.passes.addShader(this.g.world.sky.fog);
 		new h3d_scene_Mesh(prim,mat,r.root);
 		r.label = new h2d_Text(hxd_res_DefaultFont.get(),this.s2d);
 		r.label.set_textAlign(h2d_Align.Center);
@@ -81707,11 +83614,58 @@ RemotePlayers.prototype = {
 		if(_this != null && _this.parent != null) {
 			_this.parent.removeChild(_this);
 		}
+		if(r.bubble != null) {
+			var _this = r.bubble;
+			if(_this != null && _this.parent != null) {
+				_this.parent.removeChild(_this);
+			}
+		}
 		var _this = r.beam.root;
 		if(_this != null && _this.parent != null) {
 			_this.parent.removeChild(_this);
 		}
 		this.remotes.remove(id);
+	}
+	,say: function(id,text) {
+		var r = this.remotes.h[id];
+		if(r == null) {
+			return;
+		}
+		if(r.bubble != null) {
+			var _this = r.bubble;
+			if(_this != null && _this.parent != null) {
+				_this.parent.removeChild(_this);
+			}
+		}
+		r.bubble = new h2d_Object();
+		this.s2d.addChildAt(r.bubble,this.s2d.getChildIndex(r.label));
+		r.bubble.set_visible(false);
+		var bg = new h2d_Graphics(r.bubble);
+		var t = new h2d_Text(hxd_res_DefaultFont.get(),r.bubble);
+		t.set_maxWidth(190);
+		t.set_textColor(16777215);
+		t.posChanged = true;
+		t.scaleX = 1.3;
+		t.posChanged = true;
+		t.scaleY = 1.3;
+		t.set_text(text);
+		var w = Math.ceil(t.get_textWidth() * 1.3) | 0;
+		var h = Math.ceil(t.get_textHeight() * 1.3) | 0;
+		var top = -h - 12 - 7;
+		t.posChanged = true;
+		t.x = -(w >> 1);
+		t.posChanged = true;
+		t.y = top + 6;
+		bg.beginFill(922918,0.82);
+		bg.drawRect(-(w >> 1) - 6,top,w + 12,h + 12);
+		bg.flush();
+		bg.addVertex(-7,-7,bg.curR,bg.curG,bg.curB,bg.curA,-7 * bg.ma + -7 * bg.mc + bg.mx,-7 * bg.mb + -7 * bg.md + bg.my);
+		bg.addVertex(7,-7,bg.curR,bg.curG,bg.curB,bg.curA,7 * bg.ma + -7 * bg.mc + bg.mx,7 * bg.mb + -7 * bg.md + bg.my);
+		bg.addVertex(0,0,bg.curR,bg.curG,bg.curB,bg.curA,0 * bg.ma + 0 * bg.mc + bg.mx,0 * bg.mb + 0 * bg.md + bg.my);
+		bg.endFill();
+		r.bubbleLife = Math.min(10,4 + text.length * 0.05);
+		r.bubbleH = -top;
+		r.bubbleHalf = (w >> 1) + 6;
 	}
 	,dispose: function() {
 		var _g = 0;
@@ -81733,8 +83687,12 @@ RemotePlayers.prototype = {
 		var tmod = dt * 32;
 		this.time += tmod;
 		var k = Math.pow(0.5,tmod);
-		var curve = 1.2 / this.g.world.size;
+		var fog = this.g.world.sky.fog;
+		var curve = fog.curve__;
 		var cam = this.g.s3d.camera;
+		var cx = cam.pos.x;
+		var cy = cam.pos.y;
+		var cz = cam.pos.z;
 		var w = this.s2d.getScene() == null ? 1280. : this.s2d.getScene().width;
 		var h = this.s2d.getScene() == null ? 720. : this.s2d.getScene().height;
 		var r = this.remotes.iterator();
@@ -81766,10 +83724,15 @@ RemotePlayers.prototype = {
 				r1.z = r1.z * k + t.z * (1 - k);
 				r1.yaw = t.yaw;
 			}
-			var hidden = (t.flags & 2) != 0 || r1.z >= 129;
-			var dx = r1.x - this.g.px;
-			var dy = r1.y - this.g.py;
+			var dx = r1.x - cx;
+			var dy = r1.y - cy;
 			var drop = (dx * dx + dy * dy) * curve;
+			var fz = r1.z + 0.65 - drop - cz;
+			r1.fog = 1 - (Math.sqrt(dx * dx + dy * dy + fz * fz) - 10) * fog.fogK__;
+			if(r1.fog > 1) {
+				r1.fog = 1;
+			}
+			var hidden = (t.flags & 2) != 0 || r1.z >= 129 || r1.fog <= 0;
 			var _this = r1.root;
 			if(!hidden) {
 				_this.flags |= 2;
@@ -81779,7 +83742,7 @@ RemotePlayers.prototype = {
 			var _this1 = r1.root;
 			var x = r1.x;
 			var y = r1.y;
-			var z = r1.z - drop;
+			var z = r1.z;
 			if(_this1.x != x) {
 				_this1.flags |= 1;
 				if((_this1.flags & 131072) != 0) {
@@ -81807,14 +83770,15 @@ RemotePlayers.prototype = {
 				name = "?";
 			}
 			var p = cam.project(r1.x,r1.y,r1.z + 1.75 - drop,w,h,true,this.proj);
-			var size = 3 / Math.sqrt(Math.max(0.01,Math.sqrt(dx * dx + dy * dy + (r1.z - this.g.pz) * (r1.z - this.g.pz))));
+			var dz = r1.z - this.g.pz;
+			var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+			var size = 3 / Math.sqrt(Math.max(0.01,dist));
 			var shown = name;
 			if(size > 2) {
 				size = 2;
 			}
-			if(size < 0.8) {
-				size = 0.8;
-				shown = "?";
+			if(size < 1) {
+				size = 1;
 			}
 			if(hidden || (p.z < 0 || p.z > 1)) {
 				r1.label.set_visible(false);
@@ -81837,6 +83801,7 @@ RemotePlayers.prototype = {
 				}
 				r1.label.set_visible(true);
 				r1.label.set_text(shown);
+				r1.label.alpha = Math.min(1,r1.fog * 2);
 				var _this2 = r1.label;
 				_this2.posChanged = true;
 				_this2.scaleX = size;
@@ -81850,6 +83815,26 @@ RemotePlayers.prototype = {
 				_this3.posChanged = true;
 				_this3.y = y1;
 			}
+			if(r1.bubble != null) {
+				r1.bubbleLife -= dt;
+				if(r1.bubbleLife <= 0) {
+					var _this4 = r1.bubble;
+					if(_this4 != null && _this4.parent != null) {
+						_this4.parent.removeChild(_this4);
+					}
+					r1.bubble = null;
+				} else {
+					r1.bubble.set_visible(r1.label.visible && shown == name && dist < 14);
+					r1.bubble.alpha = Math.min(1,r1.bubbleLife * 2);
+					var bx = Math.min(Math.max(p.x,r1.bubbleHalf + 4),w - r1.bubbleHalf - 4);
+					var _this5 = r1.bubble;
+					var y2 = Math.max(r1.label.y - 2,r1.bubbleH + 4) | 0;
+					_this5.posChanged = true;
+					_this5.x = bx | 0;
+					_this5.posChanged = true;
+					_this5.y = y2;
+				}
+			}
 			if(!hidden && (t.flags & 1) != 0) {
 				var id = t.charge < 0 ? 0 : 1 + t.charge;
 				if(id > 3) {
@@ -81860,13 +83845,13 @@ RemotePlayers.prototype = {
 					r1.beam.mesh.material.set_texture(r1.beam.tex[id]);
 				}
 				var x2 = r1.x + Math.cos(r1.yaw) * 0.3;
-				var y2 = r1.y + Math.sin(r1.yaw) * 0.3;
+				var y3 = r1.y + Math.sin(r1.yaw) * 0.3;
 				var z1 = r1.z + 1.3 - drop;
 				if(z1 == null) {
 					z1 = 0.;
 				}
-				if(y2 == null) {
-					y2 = 0.;
+				if(y3 == null) {
+					y3 = 0.;
 				}
 				if(x2 == null) {
 					x2 = 0.;
@@ -81877,21 +83862,38 @@ RemotePlayers.prototype = {
 				var v5 = t.hy;
 				var s5 = this.g.world.size;
 				var ey = v5 + s5 * (Math.floor((this.g.py - v5) / s5 + 0.5) | 0);
-				var edx = ex - this.g.px;
-				var edy = ey - this.g.py;
+				var edx = ex - cx;
+				var edy = ey - cy;
 				var x3 = ex;
-				var y3 = ey;
+				var y4 = ey;
 				var z2 = t.hz - (edx * edx + edy * edy) * curve;
 				if(z2 == null) {
 					z2 = 0.;
 				}
 				if(ey == null) {
-					y3 = 0.;
+					y4 = 0.;
 				}
 				if(ex == null) {
 					x3 = 0.;
 				}
-				Fx.placeBeam(r1.beam.root,r1.beam.mesh,r1.beam.uv,id,new h3d_VectorImpl(x2,y2,z1),new h3d_VectorImpl(x3,y3,z2),this.time);
+				Fx.placeBeam(r1.beam.root,r1.beam.mesh,r1.beam.uv,id,new h3d_VectorImpl(x2,y3,z1),new h3d_VectorImpl(x3,y4,z2),this.time);
+				var _this6 = r1.beam.mesh.material.mshader.color__;
+				var x4 = r1.fog;
+				var y5 = r1.fog;
+				var z3 = r1.fog;
+				if(z3 == null) {
+					z3 = 0.;
+				}
+				if(y5 == null) {
+					y5 = 0.;
+				}
+				if(x4 == null) {
+					x4 = 0.;
+				}
+				_this6.x = x4;
+				_this6.y = y5;
+				_this6.z = z3;
+				_this6.w = 1;
 			} else {
 				r1.beam.root.flags &= -3;
 			}
@@ -81905,7 +83907,7 @@ RemotePlayers.prototype = {
 		var r = this.remotes.iterator();
 		while(r.hasNext()) {
 			var r1 = r.next();
-			_g.push(r1.id + "@" + (Math.floor(r1.x * 10 + 0.5) | 0) / 10 + "," + (Math.floor(r1.y * 10 + 0.5) | 0) / 10 + "," + (Math.floor(r1.z * 10 + 0.5) | 0) / 10 + ((r1.root.flags & 2) != 0 ? "" : "(oculto)") + ((r1.beam.root.flags & 2) != 0 ? " laser" : ""));
+			_g.push(r1.id + "@" + (Math.floor(r1.x * 10 + 0.5) | 0) / 10 + "," + (Math.floor(r1.y * 10 + 0.5) | 0) / 10 + "," + (Math.floor(r1.z * 10 + 0.5) | 0) / 10 + ((r1.root.flags & 2) != 0 ? "" : "(oculto)") + ((r1.beam.root.flags & 2) != 0 ? " laser" : "") + (r1.fog < 1 ? " niebla " + (Math.floor(Math.max(0,r1.fog) * 100 + 0.5) | 0) / 100 : "") + (r1.label.visible ? " nombre=" + r1.label.text : ""));
 		}
 		_g.sort(Reflect.compare);
 		return "remotos " + _g.length + ": " + _g.join(" ");
@@ -85755,6 +87757,9 @@ ServerDb.prototype = {
 	,playerCount: function() {
 		return this.store.playerCount();
 	}
+	,playerInfos: function() {
+		return this.store.playerInfos();
+	}
 	,getPlanet: function(gkey) {
 		return ServerDb.knownBiome(this.store.getPlanet(gkey));
 	}
@@ -86090,6 +88095,8 @@ ServerEcon.prototype = {
 		} else {
 			inv.addBlocks(w.block,r.n);
 		}
+		this.server.stats.add("buy",r.n);
+		this.server.stats.add("spent",r.cost);
 		return true;
 	}
 	,sell: function(s,inv,key,n) {
@@ -86108,6 +88115,8 @@ ServerEcon.prototype = {
 		}
 		ShopRules.take(inv,w,r.n);
 		info.credits = (info.credits == null ? 200 : info.credits) + r.gain;
+		this.server.stats.add("sell",r.n);
+		this.server.stats.add("earned",r.gain);
 		return true;
 	}
 	,market: function(s) {
@@ -87231,6 +89240,16 @@ ServerItems.prototype = {
 		this.sendInv(s);
 		s.send(ServerMsg.SPatch("escorp",JSON.stringify(EscorpUpgrades.state(info))));
 	}
+	,died: function(s,cause) {
+		if(s.creative || !s.chatRate.take()) {
+			return;
+		}
+		var key = DeathCause.key(cause,true,Std.random(3));
+		this.server.files.log(s.display + " dies (" + DeathCause.NAMES[cause] + ")");
+		var _g = 0;
+		var _g1 = this.server.playing();
+		while(_g < _g1.length) _g1[_g++].send(ServerMsg.SNotice(key,[s.display]));
+	}
 	,dropAll: function(s,inst,p,manual) {
 		var i = s.record.inv;
 		var _g = [];
@@ -87579,6 +89598,9 @@ ServerItems.prototype = {
 			break;
 		case 35:
 			ServerShip.saveShip(s,this.worlds,m.seq,m.ship,m.inv);
+			break;
+		case 39:
+			this.died(s,m.cause);
 			break;
 		default:
 			return false;
@@ -88515,6 +90537,461 @@ ServerShip.prototype = {
 	}
 	,__class__: ServerShip
 };
+var ServerStats = function(db) {
+	this.flushIn = 60.;
+	this.dirty = new haxe_ds_StringMap();
+	this.operators = new haxe_ds_StringMap();
+	this.seen = new haxe_ds_StringMap();
+	this.finds = new haxe_ds_StringMap();
+	this.db = db;
+	this.counters = this.readJson("stats");
+	if(this.counters == null) {
+		this.counters = { };
+		this.counters["since"] = Sys.time();
+		this.dirty.h["stats"] = true;
+	}
+	this.days = this.readJson("days");
+	if(this.days == null) {
+		this.days = { };
+	}
+	this.today = this.readJson("today");
+	this.anoms = this.readJson("anoms");
+	if(this.anoms == null) {
+		this.anoms = { };
+	}
+	var _g = 0;
+	var _g1 = db.playerInfos();
+	while(_g < _g1.length) {
+		var p = _g1[_g];
+		++_g;
+		if(db.meta("operator:" + p.uid) == "1") {
+			this.operators.h[p.uid] = true;
+		}
+		var l = this.readJson("finds:" + p.uid);
+		if(l == null) {
+			continue;
+		}
+		var _g2 = [];
+		var _g3 = 0;
+		while(_g3 < l.length) {
+			var f = l[_g3];
+			++_g3;
+			_g2.push({ t : f[0], uid : p.uid, gkey : f[1], i : f[2], a : f[3], b : f[4]});
+		}
+		this.finds.h[p.uid] = _g2;
+		var _g4 = 0;
+		while(_g4 < _g2.length) {
+			var f1 = _g2[_g4];
+			++_g4;
+			this.seen.h[p.uid + "|" + f1.gkey + "|" + f1.i] = true;
+		}
+	}
+};
+$hxClasses["ServerStats"] = ServerStats;
+ServerStats.__name__ = "ServerStats";
+ServerStats.dayKey = function(t) {
+	return DateTools.format(new Date(t * 1000),"%Y-%m-%d");
+};
+ServerStats.wrap = function(d,size) {
+	d %= size;
+	if((d < 0 ? -d : d) > size * 0.5) {
+		d += d < 0 ? size : -size;
+	}
+	return d;
+};
+ServerStats.fold = function(s) {
+	var out_b = "";
+	s = s.toLowerCase();
+	var _g = 0;
+	var _g1 = s.length;
+	while(_g < _g1) {
+		var c = s.charAt(_g++);
+		var i = "àáâãäåçèéêëìíîïñòóôõöùúûüýÿ".indexOf(c);
+		out_b += Std.string(i >= 0 ? "aaaaaaceeeeiiiinooooouuuuyy".charAt(i) : c);
+	}
+	return out_b;
+};
+ServerStats.stat = function(k,v) {
+	return { k : k, v : v};
+};
+ServerStats.prototype = {
+	readJson: function(k) {
+		var v = this.db.meta(k);
+		if(v == null || v == "") {
+			return null;
+		}
+		try {
+			return JSON.parse(v);
+		} catch( _g ) {
+			haxe_NativeStackTrace.lastError = _g;
+			return null;
+		}
+	}
+	,count: function(k) {
+		if(Object.prototype.hasOwnProperty.call(this.counters,k)) {
+			return this.counters[k];
+		} else {
+			return 0;
+		}
+	}
+	,add: function(k,n) {
+		if(!(n > 0) || !isFinite(n)) {
+			return;
+		}
+		this.counters[k] = this.count(k) + n;
+		this.dirty.h["stats"] = true;
+	}
+	,login: function(uid,online,isOp) {
+		var d = ServerStats.dayKey(Sys.time());
+		if(this.today == null || this.today.d != d) {
+			this.today = { d : d, u : []};
+		}
+		if(this.today.u.indexOf(uid) < 0) {
+			this.today.u.push(uid);
+		}
+		var e = this.days[d];
+		if(e == null) {
+			e = [0,0];
+		}
+		e[0] = this.today.u.length;
+		if(online > e[1]) {
+			e[1] = online;
+		}
+		this.days[d] = e;
+		if(online > this.count("peak")) {
+			this.counters["peak"] = online;
+		}
+		this.dirty.h["today"] = true;
+		this.dirty.h["days"] = true;
+		this.dirty.h["stats"] = true;
+		if(isOp != Object.prototype.hasOwnProperty.call(this.operators.h,uid)) {
+			if(isOp) {
+				this.operators.h[uid] = true;
+			} else {
+				var _this = this.operators;
+				if(Object.prototype.hasOwnProperty.call(_this.h,uid)) {
+					delete(_this.h[uid]);
+				}
+			}
+			this.dirty.h["operator:" + uid] = true;
+		}
+	}
+	,wasOperator: function(uid) {
+		return Object.prototype.hasOwnProperty.call(this.operators.h,uid);
+	}
+	,planetReady: function(gkey,n) {
+		if(Object.prototype.hasOwnProperty.call(this.anoms,gkey)) {
+			return;
+		}
+		this.anoms[gkey] = n;
+		this.dirty.h["anoms"] = true;
+	}
+	,planetCounted: function(gkey) {
+		return Object.prototype.hasOwnProperty.call(this.anoms,gkey);
+	}
+	,check: function(uid,gkey,biome,size,list,x,y,z) {
+		var _g = 0;
+		var _g1 = list.length;
+		while(_g < _g1) {
+			var i = _g++;
+			var a = list[i];
+			var key = uid + "|" + gkey + "|" + i;
+			if(Object.prototype.hasOwnProperty.call(this.seen.h,key)) {
+				continue;
+			}
+			var b = a.box;
+			var dx = ServerStats.wrap(x - a.x,size);
+			var dy = ServerStats.wrap(y - a.y,size);
+			if(dx >= b[0] - 12 && dx <= b[3] + 1 + 12 && dy >= b[1] - 12 && dy <= b[4] + 1 + 12 && z >= b[2] - 12 && z <= b[5] + 1 + 12) {
+				this.seen.h[key] = true;
+				var f = { t : Sys.time(), uid : uid, gkey : gkey, i : i, a : a.n, b : biome};
+				var l = this.finds.h[uid];
+				if(l == null) {
+					l = [];
+					this.finds.h[uid] = l;
+				}
+				l.push(f);
+				this.dirty.h["finds:" + uid] = true;
+				return f;
+			}
+		}
+		return null;
+	}
+	,walked: function(ax,ay,az,bx,by,bz,size) {
+		var dx = ServerStats.wrap(bx - ax,size);
+		var dy = ServerStats.wrap(by - ay,size);
+		var dz = bz - az;
+		var d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		if(d > 0.01 && d < 4) {
+			this.add("walk",d);
+		}
+	}
+	,tick: function(dt) {
+		if((this.flushIn -= dt) <= 0) {
+			this.flush();
+		}
+	}
+	,flush: function() {
+		this.flushIn = 60.;
+		if(0 >= Object.keys(this.dirty.h).length) {
+			return;
+		}
+		var _g = [];
+		var k_keys = Object.keys(this.dirty.h);
+		var k_length = k_keys.length;
+		var k_current = 0;
+		while(k_current < k_length) _g.push(k_keys[k_current++]);
+		this.dirty = new haxe_ds_StringMap();
+		this.db.begin();
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var k = _g[_g1];
+			++_g1;
+			var v;
+			switch(k) {
+			case "anoms":
+				v = JSON.stringify(this.anoms);
+				break;
+			case "days":
+				v = JSON.stringify(this.days);
+				break;
+			case "stats":
+				v = JSON.stringify(this.counters);
+				break;
+			case "today":
+				v = JSON.stringify(this.today);
+				break;
+			default:
+				if(StringTools.startsWith(k,"finds:")) {
+					var l = this.finds.h[HxOverrides.substr(k,6,null)];
+					var v1;
+					if(l == null) {
+						v1 = [];
+					} else {
+						var _g2 = [];
+						var _g3 = 0;
+						while(_g3 < l.length) {
+							var f = l[_g3];
+							++_g3;
+							_g2.push([f.t,f.gkey,f.i,f.a,f.b]);
+						}
+						v1 = _g2;
+					}
+					v = JSON.stringify(v1);
+				} else {
+					v = StringTools.startsWith(k,"operator:") ? Object.prototype.hasOwnProperty.call(this.operators.h,HxOverrides.substr(k,9,null)) ? "1" : "0" : null;
+				}
+			}
+			if(v != null) {
+				this.db.setMeta(k,v);
+			}
+		}
+		this.db.commit();
+	}
+	,nameOf: function(uid) {
+		var n = this.db.displayOf(uid);
+		if(n == null) {
+			return "?";
+		} else {
+			return n;
+		}
+	}
+	,report: function(online,playTime) {
+		var _gthis = this;
+		var out = [];
+		var now = Sys.time();
+		out.push(ServerStats.stat("since",this.count("since")));
+		out.push(ServerStats.stat("players.total",this.db.playerCount()));
+		out.push(ServerStats.stat("players.online",online));
+		var d0 = ServerStats.dayKey(now);
+		var e = this.days[d0];
+		out.push(ServerStats.stat("players.today",e == null ? 0 : e[0]));
+		var avg = function(n) {
+			var sum = 0;
+			var k = 0;
+			var _g = 0;
+			while(_g < n) {
+				var e = _gthis.days[ServerStats.dayKey(now - _g++ * 86400)];
+				if(e != null) {
+					sum += e[0];
+					++k;
+				}
+			}
+			if(k == 0) {
+				return 0.;
+			} else {
+				return sum / k;
+			}
+		};
+		out.push(ServerStats.stat("players.avg7",avg(7)));
+		out.push(ServerStats.stat("players.avg30",avg(30)));
+		out.push(ServerStats.stat("players.peak",this.count("peak")));
+		var total = 0.;
+		var h = playTime.h;
+		var t_keys = Object.keys(h);
+		var t_length = t_keys.length;
+		var t_current = 0;
+		while(t_current < t_length) total += h[t_keys[t_current++]];
+		out.push(ServerStats.stat("players.play",total));
+		var _g = 0;
+		while(_g < 14) {
+			var d = ServerStats.dayKey(now - _g++ * 86400);
+			var e = this.days[d];
+			out.push(ServerStats.stat("day:" + d,e == null ? 0 : e[0]));
+		}
+		var biomes_h = Object.create(null);
+		var planets = 0;
+		var comets = 0;
+		var counted = 0;
+		var generated = 0;
+		var _g = 0;
+		var _g1 = this.db.allPlanets();
+		while(_g < _g1.length) {
+			var p = _g1[_g];
+			++_g;
+			if(CometRules.isComet(p.biome)) {
+				++comets;
+			} else {
+				++planets;
+			}
+			biomes_h[p.biome] = (Object.prototype.hasOwnProperty.call(biomes_h,p.biome) ? biomes_h[p.biome] : 0) + 1;
+			if(Object.prototype.hasOwnProperty.call(this.anoms,p.gkey)) {
+				++counted;
+				generated += this.anoms[p.gkey];
+			}
+		}
+		out.push(ServerStats.stat("planets",planets));
+		out.push(ServerStats.stat("comets",comets));
+		out.push(ServerStats.stat("anoms.generated",generated));
+		out.push(ServerStats.stat("anoms.counted",counted));
+		var distinct = new haxe_ds_StringMap();
+		var types = new haxe_ds_StringMap();
+		var entries = 0;
+		var perPlayer = [];
+		var h = this.finds.h;
+		var _g_keys = Object.keys(h);
+		var _g_length = _g_keys.length;
+		var _g_current = 0;
+		while(_g_current < _g_length) {
+			var key = _g_keys[_g_current++];
+			var _g_value = h[key];
+			var _g = 0;
+			while(_g < _g_value.length) {
+				var f = _g_value[_g];
+				++_g;
+				distinct.h[f.gkey + "|" + f.i] = true;
+				types.h[f.a] = true;
+			}
+			entries += _g_value.length;
+			if(_g_value.length > 0) {
+				perPlayer.push({ uid : key, n : _g_value.length});
+			}
+		}
+		out.push(ServerStats.stat("anoms.found",Lambda.count(distinct)));
+		out.push(ServerStats.stat("anoms.entries",entries));
+		out.push(ServerStats.stat("anoms.types",Lambda.count(types)));
+		var _g = [];
+		var _g_keys = Object.keys(biomes_h);
+		var _g_length = _g_keys.length;
+		var _g_current = 0;
+		while(_g_current < _g_length) {
+			var key = _g_keys[_g_current++];
+			_g.push({ b : key, n : biomes_h[key]});
+		}
+		_g.sort(function(a,b) {
+			return b.n - a.n;
+		});
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var b = _g[_g1];
+			++_g1;
+			out.push(ServerStats.stat("biome:" + b.b,b.n));
+		}
+		out.push(ServerStats.stat("place",this.count("place")));
+		out.push(ServerStats.stat("break",this.count("break")));
+		out.push(ServerStats.stat("walk",this.count("walk")));
+		out.push(ServerStats.stat("ship",this.count("ship")));
+		out.push(ServerStats.stat("buy",this.count("buy")));
+		out.push(ServerStats.stat("sell",this.count("sell")));
+		out.push(ServerStats.stat("spent",this.count("spent")));
+		out.push(ServerStats.stat("earned",this.count("earned")));
+		var _g = [];
+		var h = playTime.h;
+		var _g_keys = Object.keys(h);
+		var _g_length = _g_keys.length;
+		var _g_current = 0;
+		while(_g_current < _g_length) {
+			var key = _g_keys[_g_current++];
+			_g.push({ uid : key, n : h[key]});
+		}
+		_g.sort(function(a,b) {
+			if(a.n < b.n) {
+				return 1;
+			} else if(a.n > b.n) {
+				return -1;
+			} else {
+				return 0;
+			}
+		});
+		var _g1 = 0;
+		var _g2 = Math.min(5,_g.length) | 0;
+		while(_g1 < _g2) {
+			var i = _g1++;
+			out.push(ServerStats.stat("top.play:" + this.nameOf(_g[i].uid),_g[i].n));
+		}
+		perPlayer.sort(function(a,b) {
+			return b.n - a.n;
+		});
+		var _g = 0;
+		var _g1 = Math.min(5,perPlayer.length) | 0;
+		while(_g < _g1) {
+			var i = _g++;
+			out.push(ServerStats.stat("top.finds:" + this.nameOf(perPlayer[i].uid),perPlayer[i].n));
+		}
+		return out;
+	}
+	,history: function(anomaly,biome,daysBack,player) {
+		var since = daysBack > 0 ? Sys.time() - daysBack * 86400. : 0.;
+		var who = ServerStats.fold(player);
+		var names_h = Object.create(null);
+		var all = [];
+		var h = this.finds.h;
+		var _g_keys = Object.keys(h);
+		var _g_length = _g_keys.length;
+		var _g_current = 0;
+		while(_g_current < _g_length) {
+			var key = _g_keys[_g_current++];
+			var _g_value = h[key];
+			var name = names_h[key];
+			if(name == null) {
+				name = this.nameOf(key);
+				names_h[key] = name;
+			}
+			if(who != "" && ServerStats.fold(name).indexOf(who) < 0) {
+				continue;
+			}
+			var _g = 0;
+			while(_g < _g_value.length) {
+				var f = _g_value[_g];
+				++_g;
+				if(f.t >= since && (anomaly == "" || f.a == anomaly) && (biome == "" || f.b == biome)) {
+					all.push({ t : f.t, name : name, anomaly : f.a, biome : f.b});
+				}
+			}
+		}
+		all.sort(function(a,b) {
+			if(a.t < b.t) {
+				return 1;
+			} else if(a.t > b.t) {
+				return -1;
+			} else {
+				return 0;
+			}
+		});
+		return { total : all.length, list : all.slice(0,100)};
+	}
+	,__class__: ServerStats
+};
 var ServerStore = function() { };
 $hxClasses["ServerStore"] = ServerStore;
 ServerStore.__name__ = "ServerStore";
@@ -88559,29 +91036,39 @@ ServerWorlds.isComet = function(inst) {
 	}
 };
 ServerWorlds.readAccess = function(j) {
-	var a = { open : false, allVisitors : false, serverVisit : false, vr : 0, guests : []};
+	var a = { serverVisit : false, guests : []};
 	if(j == null || j == "") {
 		return a;
 	}
 	try {
 		var o = JSON.parse(j);
-		a.open = o.open == true;
-		a.allVisitors = o.allVisitors == true;
+		var old = o.v != 2;
+		if(old && o.open != true) {
+			return a;
+		}
 		a.serverVisit = o.serverVisit == true;
-		a.vr = (o.vr | 0) & 28;
 		if(o.guests != null) {
 			var _g = 0;
 			var _g1 = o.guests;
 			while(_g < _g1.length) {
 				var g = _g1[_g];
 				++_g;
-				a.guests.push({ uid : Std.string(g.uid), role : (g.role | 0) == 1 ? 1 : 0});
+				if(old && (o.allVisitors == true || (g.role | 0) == 1)) {
+					continue;
+				}
+				var uid = Std.string(old ? g.uid : g);
+				if(a.guests.indexOf(uid) < 0) {
+					a.guests.push(uid);
+				}
 			}
 		}
 	} catch( _g ) {
 		haxe_NativeStackTrace.lastError = _g;
 	}
 	return a;
+};
+ServerWorlds.writeAccess = function(a) {
+	return JSON.stringify({ v : 2, serverVisit : a.serverVisit, guests : a.guests});
 };
 ServerWorlds.prototype = {
 	onLogin: function(s) {
@@ -88823,6 +91310,10 @@ ServerWorlds.prototype = {
 			ru.pos = u.pos;
 			ru.robot = u.robot;
 			ru.ship = u.ship;
+			var dt = (u.traveled == null ? 0. : u.traveled) - (ru.traveled == null ? 0. : ru.traveled);
+			if(dt < 1e6) {
+				this.server.stats.add("ship",dt);
+			}
 			ru.traveled = u.traveled;
 			ru.space = s.instance != null && s.instance.row.galaxy != s.uid ? true : u.space;
 			var kept_h = { };
@@ -89213,26 +91704,16 @@ ServerWorlds.prototype = {
 			return 63;
 		}
 		var a = ServerWorlds.readAccess(row.access);
-		if(!a.open) {
-			return 0;
-		}
-		var _g = 0;
-		var _g1 = a.guests;
-		while(_g < _g1.length) {
-			var g = _g1[_g];
-			++_g;
-			if(g.uid == uid) {
-				if(a.allVisitors || g.role == 1) {
-					return 65 | a.vr;
-				} else {
-					return 31;
-				}
-			}
+		if(a.guests.indexOf(uid) >= 0) {
+			return 31;
 		}
 		if(a.serverVisit) {
-			return 65 | a.vr;
+			return 1 | 64;
 		}
 		return 0;
+	}
+	,isGuest: function(uid,row) {
+		return ServerWorlds.readAccess(row.access).guests.indexOf(uid) >= 0;
 	}
 	,ownedPlanet: function(s,pid) {
 		var row = this.db.getPlanet(s.uid + ":" + pid);
@@ -89307,7 +91788,7 @@ ServerWorlds.prototype = {
 		if(before == null) {
 			before = Reflect.copy(row);
 		}
-		row.access = JSON.stringify(a);
+		row.access = JSON.stringify({ v : 2, serverVisit : a.serverVisit, guests : a.guests});
 		this.db.begin();
 		this.db.putPlanet(row);
 		this.db.commit();
@@ -89327,7 +91808,7 @@ ServerWorlds.prototype = {
 				++_g;
 				var r = this.rightsFor(p.uid,row);
 				if((r & 1) == 0) {
-					this.expel(p,ServerWorlds.readAccess(row.access).open ? "mp.planet.removed" : "mp.planet.closed");
+					this.expel(p,"mp.planet.removed");
 				} else if(r != p.rights) {
 					p.rights = r;
 					p.send(ServerMsg.SRights(r));
@@ -89358,11 +91839,16 @@ ServerWorlds.prototype = {
 		var _g1 = 0;
 		var _g2 = a.guests;
 		while(_g1 < _g2.length) {
-			var g = _g2[_g1];
+			var uid = [_g2[_g1]];
 			++_g1;
-			_g.push({ pub : this.db.pubOf(g.uid), name : this.db.displayOf(g.uid), role : g.role});
+			var o = Lambda.find(this.server.playing(),(function(uid) {
+				return function(p) {
+					return p.uid == uid[0];
+				};
+			})(uid));
+			_g.push({ pub : this.db.pubOf(uid[0]), name : this.db.displayOf(uid[0]), id : o == null ? 0 : o.id});
 		}
-		s.send(ServerMsg.SAccess(row.pid,a.open,a.allVisitors,a.serverVisit,a.vr,_g));
+		s.send(ServerMsg.SAccess(row.pid,a.serverVisit,_g));
 	}
 	,sendForeign: function(s) {
 		if(s.record == null) {
@@ -89430,11 +91916,13 @@ ServerWorlds.prototype = {
 						};
 					})(p));
 					var status = ExpPlanetStatus.PForbidden;
+					var guest = false;
 					if(row != null) {
 						var r = this.rightsFor(s.uid,row);
 						status = (r & 32) != 0 ? ExpPlanetStatus.PActive : (r & 64) != 0 ? ExpPlanetStatus.PVisit : ExpPlanetStatus.PInvited;
+						guest = (r & 32) == 0 && this.isGuest(s.uid,row);
 					}
-					planets.push({ pid : p[0].id, status : status._hx_index});
+					planets.push({ pid : p[0].id, status : status._hx_index, guest : guest});
 				}
 			}
 			out.push({ pub : this.db.pubOf(key), owner : gx.display, seed : seed, startSeed : start == null ? 0 : start.seed, startBiome : start == null ? "" : start.biome, startSize : start == null ? 0 : start.size, gone : gone, planets : planets});
@@ -89517,69 +92005,33 @@ ServerWorlds.prototype = {
 				return;
 			}
 			var a = ServerWorlds.readAccess(row.access);
-			a.open = m.open;
-			a.allVisitors = m.allVisitors;
 			a.serverVisit = m.serverVisit && (s.role == 1 || s.role == 2);
-			a.vr = m.visitorRights & 28;
 			this.saveAccess(row,a);
 			this.sendAccess(s,row);
 			break;
 		case 15:
-			var _g = m.role;
 			var row = this.ownedPlanet(s,m.pid);
 			var t = this.server.sessionById(m.target);
 			if(row == null || t == null || t.uid == s.uid) {
 				return;
 			}
 			var a = ServerWorlds.readAccess(row.access);
-			var _this = a.guests;
-			var _g1 = [];
-			var _g2 = 0;
-			while(_g2 < _this.length) {
-				var v = _this[_g2];
-				++_g2;
-				if(v.uid != t.uid) {
-					_g1.push(v);
-				}
+			if(a.guests.indexOf(t.uid) < 0) {
+				a.guests.push(t.uid);
+				this.saveAccess(row,a);
+				t.send(ServerMsg.SNotice("mp.invited",[s.display]));
+				this.server.files.log(s.display + " invites " + t.display + " to " + row.gkey);
 			}
-			a.guests = _g1;
-			a.guests.push({ uid : t.uid, role : _g});
-			this.saveAccess(row,a);
 			this.sendAccess(s,row);
-			t.send(ServerMsg.SNotice("mp.invited",[s.display]));
-			this.server.files.log(s.display + " invites " + t.display + " to " + row.gkey + (_g == 1 ? " (visitor)" : ""));
 			break;
 		case 16:
-			var _g = m.role;
 			var row = this.ownedPlanet(s,m.pid);
 			var uid = this.db.uidOfPub(m.pub);
 			if(row == null || uid == null) {
 				return;
 			}
 			var a = ServerWorlds.readAccess(row.access);
-			if(_g < 0) {
-				var _this = a.guests;
-				var _g1 = [];
-				var _g2 = 0;
-				while(_g2 < _this.length) {
-					var v = _this[_g2];
-					++_g2;
-					if(v.uid != uid) {
-						_g1.push(v);
-					}
-				}
-				a.guests = _g1;
-			} else {
-				var _g1 = 0;
-				var _g2 = a.guests;
-				while(_g1 < _g2.length) {
-					var g = _g2[_g1];
-					++_g1;
-					if(g.uid == uid) {
-						g.role = _g;
-					}
-				}
-			}
+			HxOverrides.remove(a.guests,uid);
 			this.saveAccess(row,a);
 			this.sendAccess(s,row);
 			break;
@@ -89605,13 +92057,12 @@ ServerWorlds.prototype = {
 			while(_g2 < _this.length) {
 				var v = _this[_g2];
 				++_g2;
-				if(v.uid != t.uid && v.uid != s.uid) {
+				if(v != t.uid && v != s.uid) {
 					_g1.push(v);
 				}
 			}
 			a.guests = _g1;
-			a.guests.push({ uid : s.uid, role : 0});
-			a.open = true;
+			a.guests.push(s.uid);
 			var before = Reflect.copy(row);
 			row.owner = t.uid;
 			if(s.record.uni != null && row.galaxy == s.uid) {
@@ -89726,6 +92177,35 @@ ServerWorlds.prototype = {
 				this.sendAccess(s,row);
 			}
 			break;
+		case 40:
+			var g = this.db.uidOfPub(m.galaxy);
+			var row = g == null ? null : this.db.getPlanet(g + ":" + m.pid);
+			if(row == null || row.owner == s.uid || !this.isGuest(s.uid,row)) {
+				return;
+			}
+			var a = ServerWorlds.readAccess(row.access);
+			HxOverrides.remove(a.guests,s.uid);
+			var here = s.instance != null && s.instance.row.gkey == row.gkey;
+			if(here) {
+				this.leaveInstance(s);
+			}
+			this.saveAccess(row,a);
+			if(here) {
+				this.expel(s,"mp.giveup.done");
+			} else {
+				s.send(ServerMsg.SNotice("mp.giveup.done",[]));
+			}
+			var _g = 0;
+			var _g1 = this.server.playing();
+			while(_g < _g1.length) {
+				var o = _g1[_g];
+				++_g;
+				if(o.uid == row.owner) {
+					this.sendAccess(o,row);
+				}
+			}
+			this.server.files.log(s.display + " leaves " + row.gkey);
+			break;
 		default:
 		}
 	}
@@ -89786,6 +92266,7 @@ ServerWorlds.prototype = {
 			this.items.onBreak(inst,_g1,_g2,_g3,cur,s.creative);
 			inst.process.onSet(_g1,_g2,_g3,cur,null);
 			s.send(ServerMsg.SSetResult(_g,true,0));
+			this.server.stats.add("break",1);
 			break;
 		case 12:
 			var _g = m.seq;
@@ -89827,6 +92308,7 @@ ServerWorlds.prototype = {
 			if(!s.creative) {
 				this.items.sendInv(s);
 			}
+			this.server.stats.add("place",1);
 			break;
 		default:
 		}
@@ -89847,7 +92329,9 @@ ServerWorlds.prototype = {
 		case 10:
 			var _g = m.s;
 			_g.id = s.id;
+			var old = s.pos;
 			s.pos = _g;
+			this.moved(s,old,_g);
 			break;
 		case 11:
 			this.blockChange(s,m);
@@ -89915,6 +92399,11 @@ ServerWorlds.prototype = {
 				if(p != s) {
 					p.send(ServerMsg.SShipMove(_g % size,_g1 % size));
 				}
+			}
+			break;
+		case 40:
+			if(s.record != null) {
+				this.accessMessage(s,m);
 			}
 			break;
 		default:
@@ -90041,6 +92530,9 @@ ServerWorlds.prototype = {
 			if(!inst.isReady) {
 				continue;
 			}
+			if(!(inst != null && CometRules.isComet(inst.row.biome)) && !this.server.stats.planetCounted(inst.key)) {
+				this.server.stats.planetReady(inst.key,inst.world.anomalies().length);
+			}
 			var dropped = inst.tick(0.05);
 			this.items.tick(inst,0.05);
 			var ch = inst.takeChanges();
@@ -90087,6 +92579,23 @@ ServerWorlds.prototype = {
 					p1.send(ServerMsg.SStates(_g9));
 				}
 			}
+		}
+	}
+	,moved: function(s,old,p) {
+		var inst = s.instance;
+		if(inst == null || !inst.isReady || inst != null && CometRules.isComet(inst.row.biome) || (p.flags & 2) != 0 || p.z >= 130) {
+			return;
+		}
+		var size = inst.world.size;
+		if(old != null && (old.flags & 2) == 0 && old.z < 130) {
+			this.server.stats.walked(old.x,old.y,old.z,p.x,p.y,p.z,size);
+		}
+		if(s.creative) {
+			return;
+		}
+		var f = this.server.stats.check(s.uid,inst.key,inst.row.biome,size,inst.world.anomalies(),p.x,p.y,p.z);
+		if(f != null) {
+			this.server.files.log(s.display + " discovers the anomaly " + f.a + " (planet " + inst.key + ")");
 		}
 	}
 	,unload: function(inst) {
@@ -110815,6 +113324,12 @@ Xml.prototype = {
 		}
 		return new haxe_ds__$StringMap_StringMapKeyIterator(this.attributeMap.h);
 	}
+	,iterator: function() {
+		if(this.nodeType != Xml.Document && this.nodeType != Xml.Element) {
+			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (this.nodeType == null ? "null" : XmlType.toString(this.nodeType)));
+		}
+		return new haxe_iterators_ArrayIterator(this.children);
+	}
 	,elements: function() {
 		if(this.nodeType != Xml.Document && this.nodeType != Xml.Element) {
 			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (this.nodeType == null ? "null" : XmlType.toString(this.nodeType)));
@@ -110890,6 +113405,16 @@ Xml.prototype = {
 			return true;
 		}
 		return false;
+	}
+	,insertChild: function(x,pos) {
+		if(this.nodeType != Xml.Document && this.nodeType != Xml.Element) {
+			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (this.nodeType == null ? "null" : XmlType.toString(this.nodeType)));
+		}
+		if(x.parent != null) {
+			HxOverrides.remove(x.parent.children,x);
+		}
+		this.children.splice(pos,0,x);
+		x.parent = this;
 	}
 	,toString: function() {
 		return haxe_xml_Printer.print(this);
@@ -111694,43 +114219,92 @@ flash_display_BitmapData.prototype = {
 		if(channelOptions == null) {
 			channelOptions = 7;
 		}
+		var n = this.width * this.height;
+		var c0 = (channelOptions & 1) != 0;
+		var c1 = (channelOptions & 2) != 0;
+		var c2 = (channelOptions & 4) != 0;
+		var c3 = (channelOptions & 8) != 0;
+		var nch = grayScale ? 1 : 4;
 		var _g = [];
-		_g.push((channelOptions & 1) != 0);
-		_g.push((channelOptions & 2) != 0);
-		_g.push((channelOptions & 4) != 0);
-		_g.push((channelOptions & 8) != 0);
-		var _g1 = [];
-		var __zv = new Array(this.width * this.height);
-		var _g2 = 0;
-		var _g3 = __zv.length;
-		while(_g2 < _g3) __zv[_g2++] = 0.;
-		_g1.push(__zv);
-		var __zv = new Array(this.width * this.height);
-		var _g2 = 0;
-		var _g3 = __zv.length;
-		while(_g2 < _g3) __zv[_g2++] = 0.;
-		_g1.push(__zv);
-		var __zv = new Array(this.width * this.height);
-		var _g2 = 0;
-		var _g3 = __zv.length;
-		while(_g2 < _g3) __zv[_g2++] = 0.;
-		_g1.push(__zv);
-		var __zv = new Array(this.width * this.height);
-		var _g2 = 0;
-		var _g3 = __zv.length;
-		while(_g2 < _g3) __zv[_g2++] = 0.;
-		_g1.push(__zv);
-		var _g2 = 0;
-		var _g3 = grayScale ? 1 : 4;
-		while(_g2 < _g3) {
-			var c = _g2++;
-			if(!_g[c]) {
+		var tmp;
+		if(0 < nch && c0) {
+			var _g1 = [];
+			var _g2 = 0;
+			while(_g2 < n) {
+				++_g2;
+				_g1.push(0.);
+			}
+			tmp = _g1;
+		} else {
+			tmp = null;
+		}
+		_g.push(tmp);
+		var tmp;
+		if(1 < nch && c1) {
+			var _g1 = [];
+			var _g2 = 0;
+			while(_g2 < n) {
+				++_g2;
+				_g1.push(0.);
+			}
+			tmp = _g1;
+		} else {
+			tmp = null;
+		}
+		_g.push(tmp);
+		var tmp;
+		if(2 < nch && c2) {
+			var _g1 = [];
+			var _g2 = 0;
+			while(_g2 < n) {
+				++_g2;
+				_g1.push(0.);
+			}
+			tmp = _g1;
+		} else {
+			tmp = null;
+		}
+		_g.push(tmp);
+		var tmp;
+		if(3 < nch && c3) {
+			var _g1 = [];
+			var _g2 = 0;
+			while(_g2 < n) {
+				++_g2;
+				_g1.push(0.);
+			}
+			tmp = _g1;
+		} else {
+			tmp = null;
+		}
+		_g.push(tmp);
+		var __zv = new Array(this.width);
+		var _g1 = 0;
+		var _g2 = __zv.length;
+		while(_g1 < _g2) __zv[_g1++] = 0.;
+		var __zv1 = new Array(this.width);
+		var _g1 = 0;
+		var _g2 = __zv1.length;
+		while(_g1 < _g2) __zv1[_g1++] = 0.;
+		var __zv2 = new Array(this.width);
+		var _g1 = 0;
+		var _g2 = __zv2.length;
+		while(_g1 < _g2) __zv2[_g1++] = 0;
+		var __zv3 = new Array(this.width);
+		var _g1 = 0;
+		var _g2 = __zv3.length;
+		while(_g1 < _g2) __zv3[_g1++] = 0;
+		var _g1 = 0;
+		var _g2 = nch;
+		while(_g1 < _g2) {
+			var c = _g1++;
+			var out = _g[c];
+			if(out == null) {
 				continue;
 			}
-			var out = _g1[c];
-			var _g4 = 0;
-			while(_g4 < numOctaves) {
-				var o = _g4++;
+			var _g3 = 0;
+			while(_g3 < numOctaves) {
+				var o = _g3++;
 				var fx = (1 << o) / Math.max(1.,baseX);
 				var fy = (1 << o) / Math.max(1.,baseY);
 				var perX = Math.max(1,Math.floor(this.width * fx + 0.5) | 0) | 0;
@@ -111739,67 +114313,155 @@ flash_display_BitmapData.prototype = {
 				fy = perY / this.height;
 				var amp = 1. / (1 << o);
 				var seed = randomSeed * 31 + c * 977 + o * 7919;
-				var _g5 = 0;
-				var _g6 = this.height;
-				while(_g5 < _g6) {
-					var y = _g5++;
-					var _g7 = 0;
-					var _g8 = this.width;
-					while(_g7 < _g8) {
-						var x = _g7++;
-						var n = flash_display_BitmapData.gradNoise(x * fx,y * fy,perX,perY,seed);
-						out[x + y * this.width] += (fractalNoise ? n : Math.abs(n) * 2 - 0.5) * amp * flash_display_BitmapData.perlinGain;
+				if(perX * perY > n) {
+					var _g4 = 0;
+					var _g5 = this.height;
+					while(_g4 < _g5) {
+						var y = _g4++;
+						var _g6 = 0;
+						var _g7 = this.width;
+						while(_g6 < _g7) {
+							var x = _g6++;
+							var v = flash_display_BitmapData.gradNoise(x * fx,y * fy,perX,perY,seed);
+							out[x + y * this.width] += (fractalNoise ? v : Math.abs(v) * 2 - 0.5) * amp * flash_display_BitmapData.perlinGain;
+						}
+					}
+					continue;
+				}
+				var __zv4 = new Array(perX * perY);
+				var _g8 = 0;
+				var _g9 = __zv4.length;
+				while(_g8 < _g9) __zv4[_g8++] = 0.;
+				var __zv5 = new Array(perX * perY);
+				var _g10 = 0;
+				var _g11 = __zv5.length;
+				while(_g10 < _g11) __zv5[_g10++] = 0.;
+				var _g12 = 0;
+				while(_g12 < perY) {
+					var cy = _g12++;
+					var _g13 = 0;
+					while(_g13 < perX) {
+						var cx = _g13++;
+						var h = Math.imul(cx, 374761393) + Math.imul(cy, 668265263) + Math.imul(seed, 1274126177);
+						h = Math.imul((h ^ h >>> 13), 1274126177);
+						var a = ((h ^ h >>> 16) & 65535) / 65536 * Math.PI * 2;
+						__zv4[cx + cy * perX] = Math.cos(a);
+						__zv5[cx + cy * perX] = Math.sin(a);
+					}
+				}
+				var _g14 = 0;
+				var _g15 = this.width;
+				while(_g14 < _g15) {
+					var x1 = _g14++;
+					var xf = x1 * fx;
+					var x0 = Math.floor(xf) | 0;
+					var ix = x0 | 0;
+					__zv[x1] = xf - x0;
+					var t = xf - x0;
+					__zv1[x1] = t * t * t * (t * (t * 6 - 15) + 10);
+					__zv2[x1] = (ix % perX + perX) % perX;
+					__zv3[x1] = ((ix + 1) % perX + perX) % perX;
+				}
+				var _g16 = 0;
+				var _g17 = this.height;
+				while(_g16 < _g17) {
+					var y1 = _g16++;
+					var yf = y1 * fy;
+					var y0 = Math.floor(yf) | 0;
+					var iy = y0 | 0;
+					var ty = yf - y0;
+					var t1 = yf - y0;
+					var v1 = t1 * t1 * t1 * (t1 * (t1 * 6 - 15) + 10);
+					var r0 = (iy % perY + perY) % perY * perX;
+					var r1 = ((iy + 1) % perY + perY) % perY * perX;
+					var row = y1 * this.width;
+					var _g18 = 0;
+					var _g19 = this.width;
+					while(_g18 < _g19) {
+						var x2 = _g18++;
+						var tx = __zv[x2];
+						var k00 = __zv2[x2] + r0;
+						var k10 = __zv3[x2] + r0;
+						var k01 = __zv2[x2] + r1;
+						var k11 = __zv3[x2] + r1;
+						var n00 = __zv4[k00] * tx + __zv5[k00] * ty;
+						var n01 = __zv4[k01] * tx + __zv5[k01] * (ty - 1);
+						var u = __zv1[x2];
+						var a1 = n00 + (__zv4[k10] * (tx - 1) + __zv5[k10] * ty - n00) * u;
+						var nv = a1 + (n01 + (__zv4[k11] * (tx - 1) + __zv5[k11] * (ty - 1) - n01) * u - a1) * v1;
+						out[row + x2] += (fractalNoise ? nv : Math.abs(nv) * 2 - 0.5) * amp * flash_display_BitmapData.perlinGain;
 					}
 				}
 			}
 		}
-		var _g2 = 0;
-		var _g3 = this.width * this.height;
-		while(_g2 < _g3) {
-			var i = _g2++;
-			var v = [0,0,0,0];
-			var _g4 = 0;
-			while(_g4 < 4) {
-				var c = _g4++;
-				var src = grayScale && c < 3 ? 0 : c;
-				if(grayScale && c < 3) {
-					var tmp;
-					if(_g[0]) {
-						var v1 = (_g1[0][i] * 0.5 + 0.5) * 255;
-						tmp = v1 < 0 ? 0 : v1 > 255 ? 255 : v1 | 0;
-					} else {
-						tmp = 0;
-					}
-					v[c] = tmp;
-				} else if(_g[src]) {
-					var v2 = (_g1[src][i] * 0.5 + 0.5) * 255;
-					v[c] = v2 < 0 ? 0 : v2 > 255 ? 255 : v2 | 0;
-				} else {
-					v[c] = c == 3 ? 255 : 0;
-				}
-			}
+		var zero = 127.5 | 0;
+		var pr = _g[0];
+		var pg = _g[1];
+		var pb = _g[2];
+		var pa = _g[3];
+		var _g = 0;
+		while(_g < n) {
+			var i = _g++;
+			var r;
+			var g;
+			var b;
 			if(grayScale) {
-				var tmp1;
-				if(_g[3]) {
-					var v3 = (_g1[3][i] * 0.5 + 0.5) * 255;
-					tmp1 = v3 < 0 ? 0 : v3 > 255 ? 255 : v3 | 0;
-				} else {
-					tmp1 = 255;
-				}
-				v[3] = tmp1;
-			}
-			if(grayScale && !_g[0]) {
-				var _g5 = 1;
-				while(_g5 < 3) {
-					var c1 = _g5++;
-					if(_g[c1]) {
-						var v4 = (_g1[c1][i] * 0.5 + 0.5) * 255;
-						v[0] = v[1] = v[2] = v4 < 0 ? 0 : v4 > 255 ? 255 : v4 | 0;
-						break;
+				if(c0) {
+					if(pr == null) {
+						r = zero;
+					} else {
+						var v = (pr[i] * 0.5 + 0.5) * 255;
+						r = v < 0 ? 0 : v > 255 ? 255 : v | 0;
 					}
+				} else {
+					r = c1 || c2 ? zero : 0;
+				}
+				b = r;
+				g = b;
+			} else {
+				if(c0) {
+					if(pr == null) {
+						r = zero;
+					} else {
+						var v1 = (pr[i] * 0.5 + 0.5) * 255;
+						r = v1 < 0 ? 0 : v1 > 255 ? 255 : v1 | 0;
+					}
+				} else {
+					r = 0;
+				}
+				if(c1) {
+					if(pg == null) {
+						g = zero;
+					} else {
+						var v2 = (pg[i] * 0.5 + 0.5) * 255;
+						g = v2 < 0 ? 0 : v2 > 255 ? 255 : v2 | 0;
+					}
+				} else {
+					g = 0;
+				}
+				if(c2) {
+					if(pb == null) {
+						b = zero;
+					} else {
+						var v3 = (pb[i] * 0.5 + 0.5) * 255;
+						b = v3 < 0 ? 0 : v3 > 255 ? 255 : v3 | 0;
+					}
+				} else {
+					b = 0;
 				}
 			}
-			this.px[i] = this.transparent ? v[3] << 24 | v[0] << 16 | v[1] << 8 | v[2] : -16777216 | v[0] << 16 | v[1] << 8 | v[2];
+			var a;
+			if(c3) {
+				if(pa == null) {
+					a = zero;
+				} else {
+					var v4 = (pa[i] * 0.5 + 0.5) * 255;
+					a = v4 < 0 ? 0 : v4 > 255 ? 255 : v4 | 0;
+				}
+			} else {
+				a = 255;
+			}
+			this.px[i] = this.transparent ? a << 24 | r << 16 | g << 8 | b : -16777216 | r << 16 | g << 8 | b;
 		}
 	}
 	,applyFilter: function(src,srcRect,dest,filter) {
@@ -119588,6 +122250,1967 @@ h2d_Graphics.prototype = $extend(h2d_Drawable.prototype,{
 	}
 	,__class__: h2d_Graphics
 });
+var h2d_LineHeightMode = $hxEnums["h2d.LineHeightMode"] = { __ename__:"h2d.LineHeightMode",__constructs__:null
+	,Accurate: {_hx_name:"Accurate",_hx_index:0,__enum__:"h2d.LineHeightMode",toString:$estr}
+	,TextOnly: {_hx_name:"TextOnly",_hx_index:1,__enum__:"h2d.LineHeightMode",toString:$estr}
+	,Constant: {_hx_name:"Constant",_hx_index:2,__enum__:"h2d.LineHeightMode",toString:$estr}
+};
+h2d_LineHeightMode.__constructs__ = [h2d_LineHeightMode.Accurate,h2d_LineHeightMode.TextOnly,h2d_LineHeightMode.Constant];
+h2d_LineHeightMode.__empty_constructs__ = [h2d_LineHeightMode.Accurate,h2d_LineHeightMode.TextOnly,h2d_LineHeightMode.Constant];
+var h2d_ImageVerticalAlign = $hxEnums["h2d.ImageVerticalAlign"] = { __ename__:"h2d.ImageVerticalAlign",__constructs__:null
+	,Top: {_hx_name:"Top",_hx_index:0,__enum__:"h2d.ImageVerticalAlign",toString:$estr}
+	,Bottom: {_hx_name:"Bottom",_hx_index:1,__enum__:"h2d.ImageVerticalAlign",toString:$estr}
+	,Middle: {_hx_name:"Middle",_hx_index:2,__enum__:"h2d.ImageVerticalAlign",toString:$estr}
+};
+h2d_ImageVerticalAlign.__constructs__ = [h2d_ImageVerticalAlign.Top,h2d_ImageVerticalAlign.Bottom,h2d_ImageVerticalAlign.Middle];
+h2d_ImageVerticalAlign.__empty_constructs__ = [h2d_ImageVerticalAlign.Top,h2d_ImageVerticalAlign.Bottom,h2d_ImageVerticalAlign.Middle];
+var h2d_Text = function(font,parent) {
+	this.colorSegments = null;
+	this.realMaxWidth = -1;
+	this.constraintWidth = -1;
+	this.trimTrailingSpaces = true;
+	this.wordBreak = false;
+	this.lineBreak = true;
+	this.lineSpacing = 0;
+	this.letterSpacing = 0;
+	h2d_Drawable.call(this,parent);
+	this.set_font(this.resolveFont(font));
+	this.set_textAlign(h2d_Align.Left);
+	this.set_text("");
+	this.currentText = "";
+	this.set_textColor(16777215);
+};
+$hxClasses["h2d.Text"] = h2d_Text;
+h2d_Text.__name__ = "h2d.Text";
+h2d_Text.resolveSubFont = function(fnt,text) {
+	return fnt.subFonts[0];
+};
+h2d_Text.__super__ = h2d_Drawable;
+h2d_Text.prototype = $extend(h2d_Drawable.prototype,{
+	resolveFont: function(font) {
+		while(true) {
+			if(font == null || font.type != h2d_FontType.FontGroup) {
+				return font;
+			}
+			var sub = h2d_Text.resolveSubFont(font,this);
+			if(font == sub) {
+				throw haxe_Exception.thrown("Recursive font");
+			}
+			font = sub;
+		}
+	}
+	,set_font: function(font) {
+		font = this.resolveFont(font);
+		if(this.font == font) {
+			return font;
+		}
+		this.font = font;
+		if(font != null) {
+			var _g = font.type;
+			switch(_g._hx_index) {
+			case 0:
+				if(this.sdfShader != null) {
+					this.removeShader(this.sdfShader);
+					this.sdfShader = null;
+				}
+				break;
+			case 1:
+				var _g1 = _g.smoothing;
+				if(this.sdfShader == null) {
+					this.sdfShader = new h3d_shader_SignedDistanceField();
+					this.addShader(this.sdfShader);
+				}
+				if(this.smooth == null) {
+					this.smooth = true;
+				}
+				this.sdfShader.alphaCutoff__ = _g.alphaCutoff;
+				this.sdfShader.smoothing__ = _g1;
+				var _this = this.sdfShader;
+				_this.constModified = true;
+				_this.channel__ = _g.channel;
+				var _this = this.sdfShader;
+				_this.constModified = true;
+				_this.autoSmoothing__ = _g1 == -1;
+				break;
+			case 2:
+				throw haxe_Exception.thrown("assert");
+			}
+		}
+		if(this.glyphs != null) {
+			var _this = this.glyphs;
+			if(_this != null && _this.parent != null) {
+				_this.parent.removeChild(_this);
+			}
+		}
+		this.glyphs = new h2d_TileGroup(font == null ? null : font.tile,this);
+		this.glyphs.set_visible(false);
+		this.rebuild();
+		return font;
+	}
+	,set_textAlign: function(a) {
+		if(this.textAlign == a) {
+			return a;
+		}
+		this.textAlign = a;
+		this.rebuild();
+		return a;
+	}
+	,set_letterSpacing: function(s) {
+		if(this.letterSpacing == s) {
+			return s;
+		}
+		this.letterSpacing = s;
+		this.rebuild();
+		return s;
+	}
+	,set_lineSpacing: function(s) {
+		if(this.lineSpacing == s) {
+			return s;
+		}
+		this.lineSpacing = s;
+		this.rebuild();
+		return s;
+	}
+	,set_lineBreak: function(b) {
+		if(this.lineBreak == b) {
+			return b;
+		}
+		this.lineBreak = b;
+		this.rebuild();
+		return b;
+	}
+	,set_wordBreak: function(b) {
+		if(this.wordBreak == b) {
+			return b;
+		}
+		this.wordBreak = b;
+		this.rebuild();
+		return b;
+	}
+	,constraintSize: function(width,height) {
+		this.constraintWidth = width;
+		this.updateConstraint();
+	}
+	,onAdd: function() {
+		h2d_Drawable.prototype.onAdd.call(this);
+		this.rebuild();
+	}
+	,checkText: function() {
+		if(this.textChanged && this.text != this.currentText) {
+			this.textChanged = false;
+			this.currentText = this.text;
+			this.calcDone = false;
+			this.needsRebuild = true;
+		}
+	}
+	,sync: function(ctx) {
+		h2d_Drawable.prototype.sync.call(this,ctx);
+		if(this.textChanged && this.text != this.currentText) {
+			this.textChanged = false;
+			this.currentText = this.text;
+			this.calcDone = false;
+			this.needsRebuild = true;
+		}
+		if(this.needsRebuild) {
+			this.initGlyphs(this.currentText);
+		}
+	}
+	,draw: function(ctx) {
+		if(this.glyphs == null) {
+			this.emitTile(ctx,h2d_Tile.fromColor(16711935,16,16));
+			return;
+		}
+		if(this.textChanged && this.text != this.currentText) {
+			this.textChanged = false;
+			this.currentText = this.text;
+			this.calcDone = false;
+			this.needsRebuild = true;
+		}
+		if(this.needsRebuild) {
+			this.initGlyphs(this.currentText);
+		}
+		if(this.dropShadow != null) {
+			var oldX = this.absX;
+			var oldY = this.absY;
+			this.absX += this.dropShadow.dx * this.matA + this.dropShadow.dy * this.matC;
+			this.absY += this.dropShadow.dx * this.matB + this.dropShadow.dy * this.matD;
+			var oldR = this.color.x;
+			var oldG = this.color.y;
+			var oldB = this.color.z;
+			var oldA = this.color.w;
+			var _this = this.color;
+			var c = this.dropShadow.color;
+			_this.x = (c >> 16 & 255) / 255;
+			_this.y = (c >> 8 & 255) / 255;
+			_this.z = (c & 255) / 255;
+			_this.w = (c >>> 24) / 255;
+			this.color.w = this.dropShadow.alpha * oldA;
+			this.glyphs.drawWith(ctx,this);
+			this.absX = oldX;
+			this.absY = oldY;
+			var _this = this.color;
+			var x = oldR;
+			var y = oldG;
+			var z = oldB;
+			var w = oldA;
+			if(oldA == null) {
+				w = 1.;
+			}
+			if(oldB == null) {
+				z = 0.;
+			}
+			if(oldG == null) {
+				y = 0.;
+			}
+			if(oldR == null) {
+				x = 0.;
+			}
+			_this.x = x;
+			_this.y = y;
+			_this.z = z;
+			_this.w = w;
+		}
+		this.glyphs.drawWith(ctx,this);
+	}
+	,set_text: function(t) {
+		var t1 = t == null ? "null" : t;
+		if(t1 == this.text) {
+			return t1;
+		}
+		this.text = t1;
+		this.textChanged = true;
+		this.validateText();
+		if(this.parentContainer != null) {
+			this.parentContainer.contentChanged(this);
+		}
+		return t1;
+	}
+	,validateText: function() {
+	}
+	,rebuild: function() {
+		this.calcDone = false;
+		this.needsRebuild = true;
+		if(this.parentContainer != null) {
+			this.parentContainer.contentChanged(this);
+		}
+	}
+	,calcTextWidth: function(text) {
+		if(this.calcDone) {
+			var ow = this.calcWidth;
+			var oh = this.calcHeight;
+			var osh = this.calcSizeHeight;
+			var ox = this.calcXMin;
+			var oy = this.calcYMin;
+			this.initGlyphs(text,false);
+			var w = this.calcWidth;
+			this.calcWidth = ow;
+			this.calcHeight = oh;
+			this.calcSizeHeight = osh;
+			this.calcXMin = ox;
+			this.calcYMin = oy;
+			return w;
+		} else {
+			this.initGlyphs(text,false);
+			this.calcDone = false;
+			return this.calcWidth;
+		}
+	}
+	,splitText: function(text) {
+		return this.splitRawText(text,0,0);
+	}
+	,splitRawText: function(text,leftMargin,afterData,font,sizes,prevChar) {
+		if(prevChar == null) {
+			prevChar = -1;
+		}
+		if(afterData == null) {
+			afterData = 0.;
+		}
+		if(leftMargin == null) {
+			leftMargin = 0.;
+		}
+		var prevChar1 = prevChar != null ? prevChar : -1;
+		var maxWidth = this.realMaxWidth;
+		if(maxWidth < 0) {
+			if(sizes == null) {
+				return text;
+			} else {
+				maxWidth = Infinity;
+			}
+		} else {
+			maxWidth -= afterData;
+		}
+		if(font == null) {
+			font = this.font;
+		}
+		var lines = [];
+		var x = leftMargin;
+		var lastPos = 0;
+		var lastBreak = -1;
+		var lastBreakX = 0.;
+		var i = -1;
+		var maxLen = text.length;
+		while(++i < maxLen) {
+			var cc = text.charCodeAt(i);
+			if(cc == 10) {
+				lines.push(HxOverrides.substr(text,lastPos,i - lastPos));
+				lastPos = i;
+				if(sizes != null) {
+					sizes.push(x);
+				}
+				x = 0;
+				prevChar1 = -1;
+				lastBreak = -1;
+				leftMargin = 0;
+				++lastPos;
+				continue;
+			}
+			var startX = x;
+			if(lastPos < i) {
+				x += this.letterSpacing;
+			}
+			var c = font.glyphs.h[cc];
+			if(c == null) {
+				c = font.charset.resolveChar(cc,font.glyphs);
+				if(c == null) {
+					c = cc == 13 || cc == 10 ? font.nullChar : font.defaultChar;
+				}
+			}
+			var e = c;
+			x += e.width + e.getKerningOffset(prevChar1);
+			prevChar1 = cc;
+			if(this.lineBreak) {
+				if(x > maxWidth && lastBreak >= 0 && (!this.trimTrailingSpaces || !font.charset.isSpace(cc) || startX > maxWidth)) {
+					i = lastBreak;
+					x = lastBreakX;
+					var pos = i + 1;
+					lines.push(HxOverrides.substr(text,lastPos,pos - lastPos));
+					lastPos = pos;
+					if(sizes != null) {
+						sizes.push(x);
+					}
+					x = 0;
+					prevChar1 = -1;
+					lastBreak = -1;
+					leftMargin = 0;
+				} else if(font.charset.isBreakChar(cc) && (i + 1 == maxLen || !font.charset.isComplementChar(text.charCodeAt(i + 1)))) {
+					if(leftMargin > 0 && x > maxWidth) {
+						lines.push("");
+						if(sizes != null) {
+							sizes.push(leftMargin);
+						}
+						x -= leftMargin;
+					}
+					if(x > maxWidth && (!this.trimTrailingSpaces || !font.charset.isSpace(cc))) {
+						lastBreak = i - 1;
+						lastBreakX = startX;
+					} else {
+						lastBreak = i;
+						lastBreakX = x;
+					}
+				} else if(this.wordBreak && x > maxWidth && lastPos < i) {
+					x = startX;
+					lines.push(HxOverrides.substr(text,lastPos,i - lastPos));
+					lastPos = i;
+					if(sizes != null) {
+						sizes.push(startX);
+					}
+					x = 0;
+					prevChar1 = -1;
+					lastBreak = -1;
+					leftMargin = 0;
+					--i;
+				}
+			}
+		}
+		if(x > leftMargin) {
+			lines.push(HxOverrides.substr(text,lastPos,text.length - lastPos));
+			if(sizes != null) {
+				sizes.push(x);
+			}
+		}
+		return lines.join("\n");
+	}
+	,getTextProgress: function(text,progress) {
+		if(progress >= text.length) {
+			return text;
+		}
+		return HxOverrides.substr(text,0,progress | 0);
+	}
+	,initGlyphs: function(text,rebuild) {
+		if(rebuild == null) {
+			rebuild = true;
+		}
+		if(rebuild) {
+			this.glyphs.clear();
+		}
+		var x = 0.;
+		var y = 0.;
+		var xMax = 0.;
+		var xMin = 0.;
+		var yMin = 0.;
+		var yMax = 0.;
+		var prevChar = -1;
+		var linei = 0;
+		var align = this.textAlign;
+		var lines = [];
+		var dl = this.font.lineHeight + this.lineSpacing;
+		var t = this.splitRawText(text,0,0,null,lines);
+		var _g = 0;
+		while(_g < lines.length) {
+			var lw = lines[_g];
+			++_g;
+			if(lw > x) {
+				x = lw;
+			}
+		}
+		this.calcWidth = x;
+		switch(align._hx_index) {
+		case 0:
+			x = 0;
+			break;
+		case 1:case 2:case 3:case 4:
+			var max = align == h2d_Align.MultilineCenter || align == h2d_Align.MultilineRight ? Math.ceil(this.calcWidth) : this.realMaxWidth < 0 ? 0 : Math.ceil(this.realMaxWidth);
+			var k = align == h2d_Align.Center || align == h2d_Align.MultilineCenter ? 0.5 : 1;
+			var _g = 0;
+			var _g1 = lines.length;
+			while(_g < _g1) {
+				var i = _g++;
+				lines[i] = Math.floor((max - lines[i]) * k);
+			}
+			x = lines[0];
+			xMin = x;
+			break;
+		}
+		var colors = this.colorSegments;
+		var colorsPos = 0;
+		if(colors != null && colors.length == 0) {
+			colors = null;
+		}
+		if(rebuild) {
+			this.glyphs.setDefaultColor(16777215);
+		}
+		var _g = 0;
+		var _g1 = t.length;
+		while(_g < _g1) {
+			var i = _g++;
+			var cc = t.charCodeAt(i);
+			var _this = this.font;
+			var c = _this.glyphs.h[cc];
+			if(c == null) {
+				c = _this.charset.resolveChar(cc,_this.glyphs);
+				if(c == null) {
+					c = cc == 13 || cc == 10 ? _this.nullChar : _this.defaultChar;
+				}
+			}
+			var e = c;
+			var offs = e.getKerningOffset(prevChar);
+			var esize = e.width + offs;
+			if(rebuild && colors != null && colors[colorsPos] == i) {
+				var c1 = colors[colorsPos + 1];
+				this.glyphs.setDefaultColor(c1,(c1 >>> 24) / 255);
+				colorsPos += 2;
+				if(colorsPos >= colors.length) {
+					colors = null;
+				}
+			}
+			if(cc == 10) {
+				if(x > xMax) {
+					xMax = x;
+				}
+				switch(align._hx_index) {
+				case 0:
+					x = 0;
+					break;
+				case 1:case 2:case 3:case 4:
+					x = lines[++linei];
+					if(x < xMin) {
+						xMin = x;
+					}
+					break;
+				}
+				y += dl;
+				prevChar = -1;
+			} else {
+				if(e != null) {
+					if(rebuild) {
+						var _this1 = this.glyphs;
+						_this1.content.add(x + offs,y,_this1.curColor.x,_this1.curColor.y,_this1.curColor.z,_this1.curColor.w,e.t);
+					}
+					if(y == 0 && e.t.dy < yMin) {
+						yMin = e.t.dy;
+					}
+					var ty = y + e.t.dy + e.t.height;
+					if(ty > yMax) {
+						yMax = ty;
+					}
+					x += esize + this.letterSpacing;
+				}
+				prevChar = cc;
+			}
+		}
+		if(x > xMax) {
+			xMax = x;
+		}
+		this.calcXMin = xMin;
+		this.calcYMin = yMin;
+		this.calcWidth = xMax - xMin;
+		this.calcHeight = yMax - yMin;
+		this.calcSizeHeight = y + (this.font.baseLine > 0 ? this.font.baseLine : this.font.lineHeight);
+		this.calcDone = true;
+		if(rebuild) {
+			this.needsRebuild = false;
+		}
+	}
+	,updateSize: function() {
+		if(this.textChanged && this.text != this.currentText) {
+			this.textChanged = false;
+			this.currentText = this.text;
+			this.calcDone = false;
+			this.needsRebuild = true;
+		}
+		if(!this.calcDone) {
+			this.initGlyphs(this.text,this.needsRebuild);
+		}
+	}
+	,get_textHeight: function() {
+		if(this.textChanged && this.text != this.currentText) {
+			this.textChanged = false;
+			this.currentText = this.text;
+			this.calcDone = false;
+			this.needsRebuild = true;
+		}
+		if(!this.calcDone) {
+			this.initGlyphs(this.text,this.needsRebuild);
+		}
+		if(this.font.baseLine == 0) {
+			return this.calcSizeHeight;
+		} else {
+			return this.calcSizeHeight - this.font.baseLine + this.font.lineHeight;
+		}
+	}
+	,get_textWidth: function() {
+		if(this.textChanged && this.text != this.currentText) {
+			this.textChanged = false;
+			this.currentText = this.text;
+			this.calcDone = false;
+			this.needsRebuild = true;
+		}
+		if(!this.calcDone) {
+			this.initGlyphs(this.text,this.needsRebuild);
+		}
+		return this.calcWidth;
+	}
+	,set_maxWidth: function(w) {
+		if(this.maxWidth == w) {
+			return w;
+		}
+		this.maxWidth = w;
+		this.updateConstraint();
+		return w;
+	}
+	,updateConstraint: function() {
+		var old = this.realMaxWidth;
+		if(this.maxWidth == null) {
+			this.realMaxWidth = this.constraintWidth;
+		} else if(this.constraintWidth < 0) {
+			this.realMaxWidth = this.maxWidth;
+		} else {
+			var a = this.maxWidth;
+			var b = this.constraintWidth;
+			this.realMaxWidth = a > b ? b : a;
+		}
+		if(this.realMaxWidth != old) {
+			this.rebuild();
+		}
+	}
+	,set_textColor: function(c) {
+		if(this.textColor == c) {
+			return c;
+		}
+		this.textColor = c;
+		var a = this.color.w;
+		var _this = this.color;
+		_this.x = (c >> 16 & 255) / 255;
+		_this.y = (c >> 8 & 255) / 255;
+		_this.z = (c & 255) / 255;
+		_this.w = (c >>> 24) / 255;
+		this.color.w = a;
+		return c;
+	}
+	,setColorSegments: function(arr) {
+		this.colorSegments = arr;
+		this.needsRebuild = true;
+	}
+	,getBoundsRec: function(relativeTo,out,forSize) {
+		h2d_Drawable.prototype.getBoundsRec.call(this,relativeTo,out,forSize);
+		if(this.textChanged && this.text != this.currentText) {
+			this.textChanged = false;
+			this.currentText = this.text;
+			this.calcDone = false;
+			this.needsRebuild = true;
+		}
+		if(!this.calcDone) {
+			this.initGlyphs(this.text,this.needsRebuild);
+		}
+		var x;
+		var y;
+		var w;
+		var h;
+		if(forSize) {
+			x = this.calcXMin;
+			y = 0.;
+			w = this.calcWidth;
+			h = this.calcSizeHeight;
+		} else {
+			x = this.calcXMin;
+			y = this.calcYMin;
+			w = this.calcWidth;
+			h = this.calcHeight;
+		}
+		this.addBounds(relativeTo,out,x,y,w,h);
+	}
+	,__class__: h2d_Text
+	,__properties__: $extend(h2d_Drawable.prototype.__properties__,{set_wordBreak:"set_wordBreak",set_lineBreak:"set_lineBreak",set_lineSpacing:"set_lineSpacing",set_letterSpacing:"set_letterSpacing",set_textAlign:"set_textAlign",get_textHeight:"get_textHeight",get_textWidth:"get_textWidth",set_maxWidth:"set_maxWidth",set_textColor:"set_textColor",set_text:"set_text",set_font:"set_font"})
+});
+var h2d_HtmlText = function(font,parent) {
+	this.elements = [];
+	this.imageVerticalAlign = h2d_ImageVerticalAlign.Bottom;
+	this.lineHeightMode = h2d_LineHeightMode.Accurate;
+	this.imageSpacing = 1;
+	this.propagateInteractiveNode = false;
+	this.condenseWhite = true;
+	h2d_Text.call(this,font,parent);
+};
+$hxClasses["h2d.HtmlText"] = h2d_HtmlText;
+h2d_HtmlText.__name__ = "h2d.HtmlText";
+h2d_HtmlText.defaultLoadImage = function(url) {
+	return null;
+};
+h2d_HtmlText.defaultLoadFont = function(name) {
+	return null;
+};
+h2d_HtmlText.defaultFormatText = function(text) {
+	return text;
+};
+h2d_HtmlText.defineDefaultHtmlTag = function(name,fontColor,fontName) {
+	if(h2d_HtmlText.defaultHtmlTags == null) {
+		h2d_HtmlText.defaultHtmlTags = new haxe_ds_StringMap();
+	}
+	h2d_HtmlText.defaultHtmlTags.h[name] = { color : fontColor, font : fontName};
+};
+h2d_HtmlText.__super__ = h2d_Text;
+h2d_HtmlText.prototype = $extend(h2d_Text.prototype,{
+	draw: function(ctx) {
+		if(this.dropShadow != null) {
+			var oldX = this.absX;
+			var oldY = this.absY;
+			this.absX += this.dropShadow.dx * this.matA + this.dropShadow.dy * this.matC;
+			this.absY += this.dropShadow.dx * this.matB + this.dropShadow.dy * this.matD;
+			if(this.dropMatrix == null) {
+				this.dropMatrix = new h3d_shader_ColorMatrix();
+				this.addShader(this.dropMatrix);
+			}
+			var _this = this.dropMatrix;
+			_this.constModified = true;
+			_this.enabled__ = true;
+			var m = this.dropMatrix.matrix__;
+			m.zero();
+			m._41 = (this.dropShadow.color >> 16 & 255) / 255;
+			m._42 = (this.dropShadow.color >> 8 & 255) / 255;
+			m._43 = (this.dropShadow.color & 255) / 255;
+			m._44 = this.dropShadow.alpha;
+			this.glyphs.drawWith(ctx,this);
+			var _this = this.dropMatrix;
+			_this.constModified = true;
+			_this.enabled__ = false;
+			this.absX = oldX;
+			this.absY = oldY;
+		} else {
+			this.removeShader(this.dropMatrix);
+			this.dropMatrix = null;
+		}
+		this.glyphs.drawWith(ctx,this);
+	}
+	,getShader: function(stype) {
+		if(this.shaders != null) {
+			var last = null;
+			var _g_l = this.shaders;
+			while(_g_l != last) {
+				var s = _g_l.s;
+				_g_l = _g_l.next;
+				var c = ((s) instanceof h3d_shader_ColorMatrix) ? s : null;
+				if(c != null && !c.enabled__) {
+					continue;
+				}
+				var s1 = js_Boot.__downcastCheck(s,stype) ? s : null;
+				if(s1 != null) {
+					return s1;
+				}
+			}
+		}
+		return null;
+	}
+	,loadImage: function(url) {
+		return h2d_HtmlText.defaultLoadImage(url);
+	}
+	,loadFont: function(name) {
+		var f = h2d_HtmlText.defaultLoadFont(name);
+		if(f == null) {
+			return this.font;
+		}
+		return this.resolveFont(f);
+	}
+	,onHyperlink: function(url) {
+	}
+	,onOverHyperlink: function(url) {
+	}
+	,onOutHyperlink: function(url) {
+	}
+	,formatText: function(text) {
+		return h2d_HtmlText.defaultFormatText(text);
+	}
+	,defineHtmlTag: function(name,fontColor,fontName) {
+		if(this.htmlTags == null) {
+			this.htmlTags = new haxe_ds_StringMap();
+		}
+		this.htmlTags.h[name] = { color : fontColor, font : fontName};
+		this.rebuild();
+	}
+	,defineHtmlTags: function(tags) {
+		if(tags == null) {
+			if(this.htmlTags == null) {
+				return;
+			}
+			this.htmlTags = null;
+		} else {
+			this.htmlTags = new haxe_ds_StringMap();
+			var _g = 0;
+			while(_g < tags.length) {
+				var t = tags[_g];
+				++_g;
+				this.htmlTags.h[t.name] = { color : t.color, font : t.font};
+			}
+		}
+		this.rebuild();
+	}
+	,set_text: function(t) {
+		h2d_Text.prototype.set_text.call(this,this.formatText(t));
+		return t;
+	}
+	,parseText: function(text) {
+		try {
+			return Xml.parse(text);
+		} catch( _g ) {
+			haxe_NativeStackTrace.lastError = _g;
+			throw haxe_Exception.thrown("Could not parse " + text + " (" + Std.string(haxe_Exception.caught(_g).unwrap()) + ")");
+		}
+	}
+	,makeLineInfo: function(width,height,baseLine,offset) {
+		if(offset == null) {
+			offset = 0.;
+		}
+		return { width : width, height : height, baseLine : baseLine, baseLineOffset : offset};
+	}
+	,validateText: function() {
+		this.textXml = this.parseText(this.text);
+		this.validateNodes(this.textXml);
+	}
+	,resolveHtmlTag: function(name) {
+		if(this.htmlTags != null) {
+			var t = this.htmlTags.h[name];
+			if(t != null) {
+				return t;
+			}
+		}
+		if(h2d_HtmlText.defaultHtmlTags != null) {
+			var t = h2d_HtmlText.defaultHtmlTags.h[name];
+			if(t != null) {
+				return t;
+			}
+		}
+		return null;
+	}
+	,validateNodes: function(xml) {
+		switch(xml.nodeType) {
+		case 0:
+			if(xml.nodeType != Xml.Element) {
+				throw haxe_Exception.thrown("Bad node type, expected Element but found " + (xml.nodeType == null ? "null" : XmlType.toString(xml.nodeType)));
+			}
+			var nodeName = xml.nodeName.toLowerCase();
+			var t = this.resolveHtmlTag(nodeName);
+			if((t != null ? t.font : null) != null) {
+				this.loadFont(t.font);
+			}
+			switch(nodeName) {
+			case "b":case "bold":
+				if((t != null ? t.font : null) == null) {
+					this.loadFont("bold");
+				}
+				break;
+			case "font":
+				if(xml.exists("face")) {
+					this.loadFont(xml.get("face"));
+				}
+				break;
+			case "img":
+				this.loadImage(xml.get("src"));
+				break;
+			case "i":case "italic":
+				if((t != null ? t.font : null) == null) {
+					this.loadFont("italic");
+				}
+				break;
+			default:
+			}
+			if(xml.nodeType != Xml.Document && xml.nodeType != Xml.Element) {
+				throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (xml.nodeType == null ? "null" : XmlType.toString(xml.nodeType)));
+			}
+			var _this = xml.children;
+			var _g_current = 0;
+			while(_g_current < _this.length) this.validateNodes(_this[_g_current++]);
+			break;
+		case 6:
+			if(xml.nodeType != Xml.Document && xml.nodeType != Xml.Element) {
+				throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (xml.nodeType == null ? "null" : XmlType.toString(xml.nodeType)));
+			}
+			var _this = xml.children;
+			var _g_current = 0;
+			while(_g_current < _this.length) this.validateNodes(_this[_g_current++]);
+			break;
+		default:
+		}
+	}
+	,initGlyphs: function(text,rebuild) {
+		if(rebuild == null) {
+			rebuild = true;
+		}
+		if(rebuild) {
+			this.glyphs.clear();
+			var _g = 0;
+			var _g1 = this.elements;
+			while(_g < _g1.length) {
+				var e = _g1[_g];
+				++_g;
+				if(e != null && e.parent != null) {
+					e.parent.removeChild(e);
+				}
+			}
+			this.elements = [];
+		}
+		this.glyphs.setDefaultColor(this.textColor);
+		var doc;
+		if(this.textXml == null) {
+			doc = this.parseText(text);
+		} else {
+			doc = this.textXml;
+		}
+		this.yPos = 0;
+		this.xMax = 0;
+		this.xMin = Infinity;
+		this.sizePos = 0;
+		this.calcYMin = 0;
+		var metrics = [{ width : 0, height : this.font.lineHeight, baseLine : this.font.baseLine, baseLineOffset : 0.}];
+		this.prevChar = -1;
+		this.newLine = true;
+		var splitNode = { node : null, pos : 0, font : this.font, prevChar : -1, width : 0, height : 0, baseLine : 0, baseLineOffset : 0};
+		if(doc.nodeType != Xml.Document && doc.nodeType != Xml.Element) {
+			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (doc.nodeType == null ? "null" : XmlType.toString(doc.nodeType)));
+		}
+		var _this = doc.children;
+		var _g_current = 0;
+		while(_g_current < _this.length) this.buildSizes(_this[_g_current++],this.font,metrics,splitNode);
+		var max = 0.;
+		var _g = 0;
+		while(_g < metrics.length) {
+			var info = metrics[_g];
+			++_g;
+			if(info.width > max) {
+				max = info.width;
+			}
+		}
+		this.calcWidth = max;
+		this.prevChar = -1;
+		this.newLine = true;
+		var align = this.textAlign;
+		var size = metrics[0].width;
+		switch(align._hx_index) {
+		case 0:
+			this.xPos = 0;
+			if(this.xMin > 0) {
+				this.xMin = 0;
+			}
+			break;
+		case 1:case 2:case 3:case 4:
+			this.xPos = Math.floor(((align == h2d_Align.MultilineCenter || align == h2d_Align.MultilineRight ? Math.ceil(this.calcWidth) : this.calcWidth < 0 ? 0 : Math.ceil(this.realMaxWidth)) - size) * (align == h2d_Align.Center || align == h2d_Align.MultilineCenter ? 0.5 : 1));
+			if(this.xPos < this.xMin) {
+				this.xMin = this.xPos;
+			}
+			break;
+		}
+		if(doc.nodeType != Xml.Document && doc.nodeType != Xml.Element) {
+			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (doc.nodeType == null ? "null" : XmlType.toString(doc.nodeType)));
+		}
+		var _this = doc.children;
+		var _g_current = 0;
+		while(_g_current < _this.length) this.addNode(_this[_g_current++],this.font,this.textAlign,rebuild,metrics);
+		if(this.xPos > this.xMax) {
+			this.xMax = this.xPos;
+		}
+		this.textXml = null;
+		var y = this.yPos;
+		this.calcXMin = this.xMin;
+		this.calcWidth = this.xMax - this.xMin;
+		this.calcHeight = y + metrics[this.sizePos].height - this.calcYMin;
+		this.calcSizeHeight = y + metrics[this.sizePos].baseLine;
+		this.calcDone = true;
+		if(rebuild) {
+			this.needsRebuild = false;
+		}
+	}
+	,buildSizes: function(e,font,metrics,splitNode) {
+		var _gthis = this;
+		var wordSplit = function() {
+			var fnt = splitNode.font;
+			var _this = splitNode.node;
+			if(_this.nodeType == Xml.Document || _this.nodeType == Xml.Element) {
+				throw haxe_Exception.thrown("Bad node type, unexpected " + (_this.nodeType == null ? "null" : XmlType.toString(_this.nodeType)));
+			}
+			var str = _this.nodeValue;
+			var info = metrics[metrics.length - 1];
+			var w = info.width;
+			var cc = str.charCodeAt(splitNode.pos);
+			info.width = splitNode.width;
+			info.height = splitNode.height;
+			info.baseLine = splitNode.baseLine;
+			info.baseLineOffset = splitNode.baseLineOffset;
+			var c = fnt.glyphs.h[cc];
+			if(c == null) {
+				c = fnt.charset.resolveChar(cc,fnt.glyphs);
+				if(c == null) {
+					c = cc == 13 || cc == 10 ? fnt.nullChar : fnt.defaultChar;
+				}
+			}
+			var char = c;
+			if(_gthis.lineBreak && fnt.charset.isSpace(cc)) {
+				w -= splitNode.width + _gthis.letterSpacing + char.width + char.getKerningOffset(splitNode.prevChar);
+				var _this = splitNode.node;
+				var v = HxOverrides.substr(str,0,splitNode.pos) + "\n" + HxOverrides.substr(str,splitNode.pos + 1,null);
+				if(_this.nodeType == Xml.Document || _this.nodeType == Xml.Element) {
+					throw haxe_Exception.thrown("Bad node type, unexpected " + (_this.nodeType == null ? "null" : XmlType.toString(_this.nodeType)));
+				}
+				_this.nodeValue = v;
+			} else {
+				w -= splitNode.width + _gthis.letterSpacing + char.getKerningOffset(splitNode.prevChar);
+				var _this = splitNode.node;
+				var v = HxOverrides.substr(str,0,splitNode.pos + 1) + "\n" + HxOverrides.substr(str,splitNode.pos + 1,null);
+				if(_this.nodeType == Xml.Document || _this.nodeType == Xml.Element) {
+					throw haxe_Exception.thrown("Bad node type, unexpected " + (_this.nodeType == null ? "null" : XmlType.toString(_this.nodeType)));
+				}
+				_this.nodeValue = v;
+			}
+			splitNode.node = null;
+			return w;
+		};
+		if(e.nodeType == Xml.Element) {
+			if(e.nodeType != Xml.Element) {
+				throw haxe_Exception.thrown("Bad node type, expected Element but found " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+			}
+			var nodeName = e.nodeName.toLowerCase();
+			var tag = this.resolveHtmlTag(nodeName);
+			if((tag != null ? tag.font : null) != null) {
+				font = this.loadFont(tag.font);
+			}
+			switch(nodeName) {
+			case "b":case "bold":
+				if((tag != null ? tag.font : null) == null) {
+					font = this.loadFont("bold");
+				}
+				break;
+			case "br":
+				var fontInfo = _gthis.lineHeightMode == h2d_LineHeightMode.Constant ? _gthis.font : font;
+				metrics.push({ width : 0, height : fontInfo.lineHeight, baseLine : fontInfo.baseLine, baseLineOffset : 0.});
+				splitNode.node = null;
+				_gthis.newLine = true;
+				_gthis.prevChar = -1;
+				break;
+			case "font":
+				var a = e.attributes();
+				while(a.hasNext()) {
+					var a1 = a.next();
+					var v = e.get(a1);
+					if(a1.toLowerCase() == "face") {
+						font = this.loadFont(v);
+					}
+				}
+				break;
+			case "img":
+				var i = this.loadImage(e.get("src"));
+				if(i == null) {
+					i = h2d_Tile.fromColor(16711935,8,8);
+				}
+				var size = metrics[metrics.length - 1].width + i.width + this.imageSpacing;
+				if(this.realMaxWidth >= 0 && size > this.realMaxWidth && metrics[metrics.length - 1].width > 0) {
+					if(splitNode.node != null) {
+						size = wordSplit() + i.width + this.imageSpacing;
+						var info = metrics[metrics.length - 1];
+						if(this.lineHeightMode._hx_index == 0) {
+							var grow = i.height - i.dy - info.baseLine;
+							var h = info.height;
+							var bl = info.baseLine;
+							var offset = info.baseLineOffset;
+							if(grow > 0) {
+								h += grow;
+								bl += grow;
+							}
+							var offset1 = offset;
+							if(offset == null) {
+								offset1 = 0.;
+							}
+							metrics.push({ width : size, height : Math.max(h,bl + i.dy), baseLine : bl, baseLineOffset : offset1});
+						} else {
+							var offset = info.baseLineOffset;
+							if(offset == null) {
+								offset = 0.;
+							}
+							metrics.push({ width : size, height : info.height, baseLine : info.baseLine, baseLineOffset : offset});
+						}
+					}
+				} else {
+					var info = metrics[metrics.length - 1];
+					info.width = size;
+					if(this.lineHeightMode == h2d_LineHeightMode.Accurate) {
+						var grow = i.height - i.dy - info.height;
+						if(grow > 0) {
+							info.height += grow;
+							if(this.imageVerticalAlign == h2d_ImageVerticalAlign.Middle) {
+								info.baseLine += grow * 0.5;
+								info.baseLineOffset += grow * 0.5;
+							}
+						}
+						if(this.imageVerticalAlign == h2d_ImageVerticalAlign.Bottom) {
+							var grow = i.height - i.dy - info.baseLine;
+							if(grow > 0) {
+								info.baseLine += grow;
+							}
+						}
+					}
+				}
+				this.newLine = false;
+				this.prevChar = -1;
+				break;
+			case "i":case "italic":
+				if((tag != null ? tag.font : null) == null) {
+					font = this.loadFont("italic");
+				}
+				break;
+			case "p":
+				if(!this.newLine) {
+					var fontInfo = _gthis.lineHeightMode == h2d_LineHeightMode.Constant ? _gthis.font : font;
+					metrics.push({ width : 0, height : fontInfo.lineHeight, baseLine : fontInfo.baseLine, baseLineOffset : 0.});
+					splitNode.node = null;
+					_gthis.newLine = true;
+					_gthis.prevChar = -1;
+				}
+				break;
+			default:
+			}
+			if(e.nodeType != Xml.Document && e.nodeType != Xml.Element) {
+				throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+			}
+			var _this = e.children;
+			var _g_current = 0;
+			while(_g_current < _this.length) this.buildSizes(_this[_g_current++],font,metrics,splitNode);
+			if(nodeName == "p") {
+				if(!this.newLine) {
+					var fontInfo = _gthis.lineHeightMode == h2d_LineHeightMode.Constant ? _gthis.font : font;
+					metrics.push({ width : 0, height : fontInfo.lineHeight, baseLine : fontInfo.baseLine, baseLineOffset : 0.});
+					splitNode.node = null;
+					_gthis.newLine = true;
+					_gthis.prevChar = -1;
+				}
+			}
+		} else {
+			if(e.nodeType == Xml.Document || e.nodeType == Xml.Element) {
+				throw haxe_Exception.thrown("Bad node type, unexpected " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+			}
+			if(e.nodeValue.length != 0) {
+				this.newLine = false;
+				if(e.nodeType == Xml.Document || e.nodeType == Xml.Element) {
+					throw haxe_Exception.thrown("Bad node type, unexpected " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+				}
+				var text = this.htmlToText(e.nodeValue);
+				var fontInfo = _gthis.lineHeightMode == h2d_LineHeightMode.Constant ? _gthis.font : font;
+				var info = metrics.pop();
+				var leftMargin = info.width;
+				var maxWidth = this.realMaxWidth < 0 ? Infinity : this.realMaxWidth;
+				var textSplit = [];
+				var restPos = 0;
+				var x = leftMargin;
+				var breakChars = 0;
+				var _g = 0;
+				var _g1 = text.length;
+				while(_g < _g1) {
+					var i = _g++;
+					var cc = text.charCodeAt(i);
+					var c = font.glyphs.h[cc];
+					if(c == null) {
+						c = font.charset.resolveChar(cc,font.glyphs);
+						if(c == null) {
+							c = cc == 13 || cc == 10 ? font.nullChar : font.defaultChar;
+						}
+					}
+					var g = c;
+					var newline = cc == 10;
+					var esize = g.width + g.getKerningOffset(this.prevChar);
+					var isComplement = i < text.length - 1 && font.charset.isComplementChar(text.charCodeAt(i + 1));
+					if(this.lineBreak && font.charset.isBreakChar(cc) && !isComplement) {
+						if(x > maxWidth && textSplit.length == 0 && splitNode.node != null) {
+							var offset = info.baseLineOffset;
+							if(offset == null) {
+								offset = 0.;
+							}
+							metrics.push({ width : x, height : info.height, baseLine : info.baseLine, baseLineOffset : offset});
+							x = wordSplit();
+						}
+						var size = x + esize + this.letterSpacing;
+						var k = i + 1;
+						var max = text.length;
+						var prevChar = cc;
+						while(size <= maxWidth && k < max) {
+							var cc1 = text.charCodeAt(k++);
+							if(font.charset.isSpace(cc1) || cc1 == 10) {
+								break;
+							}
+							var c1 = font.glyphs.h[cc1];
+							if(c1 == null) {
+								c1 = font.charset.resolveChar(cc1,font.glyphs);
+								if(c1 == null) {
+									c1 = cc1 == 13 || cc1 == 10 ? font.nullChar : font.defaultChar;
+								}
+							}
+							var e1 = c1;
+							size += e1.width + this.letterSpacing + e1.getKerningOffset(prevChar);
+							prevChar = cc1;
+							if(font.charset.isBreakChar(cc1)) {
+								if(k >= text.length) {
+									break;
+								}
+								var nc = text.charCodeAt(k);
+								if(!font.charset.isComplementChar(nc)) {
+									break;
+								}
+							}
+						}
+						if(size > maxWidth && i != max - 1) {
+							newline = true;
+							if(font.charset.isSpace(cc)) {
+								textSplit.push(HxOverrides.substr(text,restPos,i - restPos));
+								g = null;
+							} else {
+								textSplit.push(HxOverrides.substr(text,restPos,i + 1 - restPos));
+								++breakChars;
+							}
+							splitNode.node = null;
+							restPos = i + 1;
+						} else {
+							splitNode.node = e;
+							splitNode.pos = i + breakChars;
+							splitNode.prevChar = this.prevChar;
+							splitNode.width = x;
+							splitNode.height = info.height;
+							splitNode.baseLine = info.baseLine;
+							splitNode.baseLineOffset = info.baseLineOffset;
+							splitNode.font = font;
+						}
+					}
+					if(g != null && cc != 10) {
+						x += esize + this.letterSpacing;
+					}
+					if(newline) {
+						var offset1 = info.baseLineOffset;
+						if(offset1 == null) {
+							offset1 = 0.;
+						}
+						metrics.push({ width : x, height : info.height, baseLine : info.baseLine, baseLineOffset : offset1});
+						info.height = fontInfo.lineHeight;
+						info.baseLine = fontInfo.baseLine;
+						x = 0;
+						this.prevChar = -1;
+						this.newLine = true;
+					} else {
+						this.prevChar = cc;
+						this.newLine = false;
+					}
+				}
+				if(restPos < text.length) {
+					if(x > maxWidth) {
+						if(splitNode.node != null && splitNode.node != e) {
+							var offset = info.baseLineOffset;
+							if(offset == null) {
+								offset = 0.;
+							}
+							metrics.push({ width : x, height : info.height, baseLine : info.baseLine, baseLineOffset : offset});
+							x = wordSplit();
+						}
+					}
+					textSplit.push(HxOverrides.substr(text,restPos,null));
+					var offset = info.baseLineOffset;
+					if(offset == null) {
+						offset = 0.;
+					}
+					metrics.push({ width : x, height : info.height, baseLine : info.baseLine, baseLineOffset : offset});
+				}
+				if(this.newLine || metrics.length == 0) {
+					metrics.push({ width : 0, height : fontInfo.lineHeight, baseLine : fontInfo.baseLine, baseLineOffset : 0.});
+					textSplit.push("");
+				}
+				var v = textSplit.join("\n");
+				if(e.nodeType == Xml.Document || e.nodeType == Xml.Element) {
+					throw haxe_Exception.thrown("Bad node type, unexpected " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+				}
+				e.nodeValue = v;
+			}
+		}
+	}
+	,htmlToText: function(t) {
+		if(this.condenseWhite) {
+			t = t.replace(h2d_HtmlText.REG_SPACES.r," ");
+		}
+		return t;
+	}
+	,nextLine: function(align,size) {
+		switch(align._hx_index) {
+		case 0:
+			this.xPos = 0;
+			if(this.xMin > 0) {
+				this.xMin = 0;
+			}
+			break;
+		case 1:case 2:case 3:case 4:
+			this.xPos = Math.floor(((align == h2d_Align.MultilineCenter || align == h2d_Align.MultilineRight ? Math.ceil(this.calcWidth) : this.calcWidth < 0 ? 0 : Math.ceil(this.realMaxWidth)) - size) * (align == h2d_Align.Center || align == h2d_Align.MultilineCenter ? 0.5 : 1));
+			if(this.xPos < this.xMin) {
+				this.xMin = this.xPos;
+			}
+			break;
+		}
+	}
+	,splitText: function(text) {
+		if(this.realMaxWidth < 0) {
+			return text;
+		}
+		this.yPos = 0;
+		this.xMax = 0;
+		this.sizePos = 0;
+		this.calcYMin = 0;
+		var doc = this.parseText(text);
+		var splitNode = { node : null, font : this.font, width : 0, height : 0, baseLine : 0, baseLineOffset : 0, pos : 0, prevChar : -1};
+		var metrics = [{ width : 0, height : this.font.lineHeight, baseLine : this.font.baseLine, baseLineOffset : 0.}];
+		this.prevChar = -1;
+		this.newLine = true;
+		if(doc.nodeType != Xml.Document && doc.nodeType != Xml.Element) {
+			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (doc.nodeType == null ? "null" : XmlType.toString(doc.nodeType)));
+		}
+		var _this = doc.children;
+		var _g_current = 0;
+		while(_g_current < _this.length) this.buildSizes(_this[_g_current++],this.font,metrics,splitNode);
+		this.xMax = 0;
+		var addBreaks = null;
+		addBreaks = function(e) {
+			if(e.nodeType == Xml.Element) {
+				if(e.nodeType != Xml.Document && e.nodeType != Xml.Element) {
+					throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+				}
+				var _this = e.children;
+				var _g_current = 0;
+				while(_g_current < _this.length) addBreaks(_this[_g_current++]);
+			} else {
+				if(e.nodeType == Xml.Document || e.nodeType == Xml.Element) {
+					throw haxe_Exception.thrown("Bad node type, unexpected " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+				}
+				var text = e.nodeValue;
+				var startI = 0;
+				var index = Lambda.indexOf(e.parent,e);
+				var _g = 0;
+				var _g1 = text.length;
+				while(_g < _g1) {
+					var i = _g++;
+					if(text.charCodeAt(i) == 10) {
+						var pre = text.substring(startI,i);
+						if(pre != "") {
+							e.parent.insertChild(Xml.createPCData(pre),index++);
+						}
+						e.parent.insertChild(Xml.createElement("br"),index++);
+						startI = i + 1;
+					}
+				}
+				if(startI < text.length) {
+					var v = HxOverrides.substr(text,startI,null);
+					if(e.nodeType == Xml.Document || e.nodeType == Xml.Element) {
+						throw haxe_Exception.thrown("Bad node type, unexpected " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+					}
+					e.nodeValue = v;
+				} else {
+					e.parent.removeChild(e);
+				}
+			}
+		};
+		if(doc.nodeType != Xml.Document && doc.nodeType != Xml.Element) {
+			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (doc.nodeType == null ? "null" : XmlType.toString(doc.nodeType)));
+		}
+		var _this = doc.children;
+		var _g_current = 0;
+		while(_g_current < _this.length) addBreaks(_this[_g_current++]);
+		return haxe_xml_Printer.print(doc);
+	}
+	,getTextProgress: function(text,progress) {
+		var _gthis = this;
+		if(progress >= text.length) {
+			return text;
+		}
+		var doc = this.parseText(text);
+		var progressRec = null;
+		progressRec = function(e) {
+			if(progress <= 0) {
+				e.parent.removeChild(e);
+				return;
+			}
+			if(e.nodeType == Xml.Element) {
+				var _g = 0;
+				var _g1 = [];
+				if(e.nodeType != Xml.Document && e.nodeType != Xml.Element) {
+					throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+				}
+				var _this = e.children;
+				var _g_current = 0;
+				while(_g_current < _this.length) _g1.push(_this[_g_current++]);
+				while(_g < _g1.length) progressRec(_g1[_g++]);
+			} else {
+				var _gthis1 = _gthis;
+				if(e.nodeType == Xml.Document || e.nodeType == Xml.Element) {
+					throw haxe_Exception.thrown("Bad node type, unexpected " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+				}
+				var text = _gthis1.htmlToText(e.nodeValue);
+				var len = text.length;
+				if(len > progress) {
+					text = HxOverrides.substr(text,0,progress | 0);
+					if(e.nodeType == Xml.Document || e.nodeType == Xml.Element) {
+						throw haxe_Exception.thrown("Bad node type, unexpected " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+					}
+					e.nodeValue = text;
+				}
+				progress -= len;
+			}
+		};
+		var _g = 0;
+		var _g1 = [];
+		if(doc.nodeType != Xml.Document && doc.nodeType != Xml.Element) {
+			throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (doc.nodeType == null ? "null" : XmlType.toString(doc.nodeType)));
+		}
+		var _this = doc.children;
+		var _g_current = 0;
+		while(_g_current < _this.length) _g1.push(_this[_g_current++]);
+		while(_g < _g1.length) progressRec(_g1[_g++]);
+		return haxe_xml_Printer.print(doc);
+	}
+	,addNode: function(e,font,align,rebuild,metrics) {
+		var _gthis = this;
+		var createInteractive = function() {
+			if(_gthis.aHrefs == null || _gthis.aHrefs.length == 0) {
+				return;
+			}
+			_gthis.aInteractive = new h2d_Interactive(0,metrics[_gthis.sizePos].baseLine,_gthis);
+			_gthis.aInteractive.propagateEvents = _gthis.propagateInteractiveNode;
+			var href = _gthis.aHrefs[_gthis.aHrefs.length - 1];
+			_gthis.aInteractive.onClick = function(event) {
+				_gthis.onHyperlink(href);
+			};
+			_gthis.aInteractive.onOver = function(event) {
+				_gthis.onOverHyperlink(href);
+			};
+			_gthis.aInteractive.onOut = function(event) {
+				_gthis.onOutHyperlink(href);
+			};
+			var _this = _gthis.aInteractive;
+			var v = _gthis.xPos;
+			_this.posChanged = true;
+			_this.x = v;
+			var _this = _gthis.aInteractive;
+			var v = _gthis.yPos;
+			_this.posChanged = true;
+			_this.y = v;
+			_gthis.elements.push(_gthis.aInteractive);
+		};
+		if(e.nodeType == Xml.Element) {
+			var prevColor = null;
+			var prevGlyphs = null;
+			var oldAlign = align;
+			if(e.nodeType != Xml.Element) {
+				throw haxe_Exception.thrown("Bad node type, expected Element but found " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+			}
+			var nodeName = e.nodeName.toLowerCase();
+			var tag = this.resolveHtmlTag(nodeName);
+			if(tag != null) {
+				if(tag.font != null) {
+					font = _gthis.loadFont(tag.font);
+					prevGlyphs = _gthis.glyphs;
+					var prev = _gthis.glyphs;
+					_gthis.glyphs = new h2d_TileGroup(font == null ? null : font.tile,_gthis);
+					if(font != null) {
+						var _g = font.type;
+						if(_g._hx_index == 1) {
+							var _g1 = _g.smoothing;
+							var shader = new h3d_shader_SignedDistanceField();
+							shader.constModified = true;
+							shader.channel__ = _g.channel;
+							shader.alphaCutoff__ = _g.alphaCutoff;
+							shader.smoothing__ = _g1;
+							shader.constModified = true;
+							shader.autoSmoothing__ = _g1 == -1;
+							_gthis.glyphs.smooth = _gthis.smooth;
+							_gthis.glyphs.addShader(shader);
+						}
+					}
+					var _this = _gthis.glyphs.curColor;
+					var v = prev.curColor;
+					_this.x = v.x;
+					_this.y = v.y;
+					_this.z = v.z;
+					_this.w = v.w;
+					_gthis.elements.push(_gthis.glyphs);
+				}
+				if(tag.color != null) {
+					var _this = this.glyphs.curColor;
+					var x = _this.x;
+					var y = _this.y;
+					var z = _this.z;
+					var w = _this.w;
+					if(w == null) {
+						w = 1.;
+					}
+					if(z == null) {
+						z = 0.;
+					}
+					if(y == null) {
+						y = 0.;
+					}
+					if(x == null) {
+						x = 0.;
+					}
+					prevColor = new h3d_Vector4Impl(x,y,z,w);
+					this.glyphs.setDefaultColor(tag.color);
+				}
+			}
+			switch(nodeName) {
+			case "a":
+				if(e.exists("href")) {
+					if(_gthis.aInteractive != null) {
+						_gthis.aInteractive.width = _gthis.xPos - _gthis.aInteractive.x;
+						_gthis.aInteractive = null;
+					}
+					if(this.aHrefs == null) {
+						this.aHrefs = [];
+					}
+					this.aHrefs.push(e.get("href"));
+					createInteractive();
+				}
+				break;
+			case "b":case "bold":
+				if((tag != null ? tag.font : null) == null) {
+					font = _gthis.loadFont("bold");
+					if(prevGlyphs == null) {
+						prevGlyphs = _gthis.glyphs;
+					}
+					var prev = _gthis.glyphs;
+					_gthis.glyphs = new h2d_TileGroup(font == null ? null : font.tile,_gthis);
+					if(font != null) {
+						var _g = font.type;
+						if(_g._hx_index == 1) {
+							var _g1 = _g.smoothing;
+							var shader = new h3d_shader_SignedDistanceField();
+							shader.constModified = true;
+							shader.channel__ = _g.channel;
+							shader.alphaCutoff__ = _g.alphaCutoff;
+							shader.smoothing__ = _g1;
+							shader.constModified = true;
+							shader.autoSmoothing__ = _g1 == -1;
+							_gthis.glyphs.smooth = _gthis.smooth;
+							_gthis.glyphs.addShader(shader);
+						}
+					}
+					var _this = _gthis.glyphs.curColor;
+					var v = prev.curColor;
+					_this.x = v.x;
+					_this.y = v.y;
+					_this.z = v.z;
+					_this.w = v.w;
+					_gthis.elements.push(_gthis.glyphs);
+				}
+				break;
+			case "br":
+				if(_gthis.aInteractive != null) {
+					_gthis.aInteractive.width = _gthis.xPos - _gthis.aInteractive.x;
+					_gthis.aInteractive = null;
+				}
+				if(_gthis.xPos > _gthis.xMax) {
+					_gthis.xMax = _gthis.xPos;
+				}
+				_gthis.yPos += metrics[_gthis.sizePos].height + _gthis.lineSpacing;
+				var size = metrics[++_gthis.sizePos].width;
+				switch(align._hx_index) {
+				case 0:
+					_gthis.xPos = 0;
+					if(_gthis.xMin > 0) {
+						_gthis.xMin = 0;
+					}
+					break;
+				case 1:case 2:case 3:case 4:
+					_gthis.xPos = Math.floor(((align == h2d_Align.MultilineCenter || align == h2d_Align.MultilineRight ? Math.ceil(_gthis.calcWidth) : _gthis.calcWidth < 0 ? 0 : Math.ceil(_gthis.realMaxWidth)) - size) * (align == h2d_Align.Center || align == h2d_Align.MultilineCenter ? 0.5 : 1));
+					if(_gthis.xPos < _gthis.xMin) {
+						_gthis.xMin = _gthis.xPos;
+					}
+					break;
+				}
+				createInteractive();
+				this.newLine = true;
+				this.prevChar = -1;
+				break;
+			case "font":
+				var a = e.attributes();
+				while(a.hasNext()) {
+					var a1 = a.next();
+					var v = e.get(a1);
+					switch(a1.toLowerCase()) {
+					case "color":
+						if(prevColor == null) {
+							var _this = this.glyphs.curColor;
+							var x = _this.x;
+							var y = _this.y;
+							var z = _this.z;
+							var w = _this.w;
+							if(w == null) {
+								w = 1.;
+							}
+							if(z == null) {
+								z = 0.;
+							}
+							if(y == null) {
+								y = 0.;
+							}
+							if(x == null) {
+								x = 0.;
+							}
+							prevColor = new h3d_Vector4Impl(x,y,z,w);
+						}
+						if(v.length == 4 && v.charCodeAt(0) == 35) {
+							v = "#" + v.charAt(1) + v.charAt(1) + v.charAt(2) + v.charAt(2) + v.charAt(3) + v.charAt(3);
+						}
+						this.glyphs.setDefaultColor(Std.parseInt("0x" + HxOverrides.substr(v,1,null)));
+						break;
+					case "face":
+						font = _gthis.loadFont(v);
+						if(prevGlyphs == null) {
+							prevGlyphs = _gthis.glyphs;
+						}
+						var prev = _gthis.glyphs;
+						_gthis.glyphs = new h2d_TileGroup(font == null ? null : font.tile,_gthis);
+						if(font != null) {
+							var _g = font.type;
+							if(_g._hx_index == 1) {
+								var _g1 = _g.smoothing;
+								var shader = new h3d_shader_SignedDistanceField();
+								shader.constModified = true;
+								shader.channel__ = _g.channel;
+								shader.alphaCutoff__ = _g.alphaCutoff;
+								shader.smoothing__ = _g1;
+								shader.constModified = true;
+								shader.autoSmoothing__ = _g1 == -1;
+								_gthis.glyphs.smooth = _gthis.smooth;
+								_gthis.glyphs.addShader(shader);
+							}
+						}
+						var _this1 = _gthis.glyphs.curColor;
+						var v1 = prev.curColor;
+						_this1.x = v1.x;
+						_this1.y = v1.y;
+						_this1.z = v1.z;
+						_this1.w = v1.w;
+						_gthis.elements.push(_gthis.glyphs);
+						break;
+					case "opacity":
+						if(prevColor == null) {
+							var _this2 = this.glyphs.curColor;
+							var x1 = _this2.x;
+							var y1 = _this2.y;
+							var z1 = _this2.z;
+							var w1 = _this2.w;
+							if(w1 == null) {
+								w1 = 1.;
+							}
+							if(z1 == null) {
+								z1 = 0.;
+							}
+							if(y1 == null) {
+								y1 = 0.;
+							}
+							if(x1 == null) {
+								x1 = 0.;
+							}
+							prevColor = new h3d_Vector4Impl(x1,y1,z1,w1);
+						}
+						this.glyphs.curColor.w *= parseFloat(v);
+						break;
+					default:
+					}
+				}
+				break;
+			case "img":
+				var i = this.loadImage(e.get("src"));
+				if(i == null) {
+					i = h2d_Tile.fromColor(16711935,8,8);
+				}
+				var py = this.yPos;
+				switch(this.imageVerticalAlign._hx_index) {
+				case 0:
+					break;
+				case 1:
+					py += metrics[this.sizePos].baseLine - i.height;
+					break;
+				case 2:
+					py += (metrics[this.sizePos].baseLine + metrics[this.sizePos].baseLineOffset - i.height) / 2;
+					break;
+				}
+				if(py + i.dy < this.calcYMin) {
+					this.calcYMin = py + i.dy;
+				}
+				if(rebuild) {
+					var b = new h2d_Bitmap(i,this);
+					b.posChanged = true;
+					b.x = this.xPos;
+					b.posChanged = true;
+					b.y = py;
+					this.elements.push(b);
+				}
+				this.newLine = false;
+				this.prevChar = -1;
+				this.xPos += i.width + this.imageSpacing;
+				break;
+			case "i":case "italic":
+				if((tag != null ? tag.font : null) == null) {
+					font = _gthis.loadFont("italic");
+					if(prevGlyphs == null) {
+						prevGlyphs = _gthis.glyphs;
+					}
+					var prev = _gthis.glyphs;
+					_gthis.glyphs = new h2d_TileGroup(font == null ? null : font.tile,_gthis);
+					if(font != null) {
+						var _g = font.type;
+						if(_g._hx_index == 1) {
+							var _g1 = _g.smoothing;
+							var shader = new h3d_shader_SignedDistanceField();
+							shader.constModified = true;
+							shader.channel__ = _g.channel;
+							shader.alphaCutoff__ = _g.alphaCutoff;
+							shader.smoothing__ = _g1;
+							shader.constModified = true;
+							shader.autoSmoothing__ = _g1 == -1;
+							_gthis.glyphs.smooth = _gthis.smooth;
+							_gthis.glyphs.addShader(shader);
+						}
+					}
+					var _this = _gthis.glyphs.curColor;
+					var v = prev.curColor;
+					_this.x = v.x;
+					_this.y = v.y;
+					_this.z = v.z;
+					_this.w = v.w;
+					_gthis.elements.push(_gthis.glyphs);
+				}
+				break;
+			case "p":
+				var a = e.attributes();
+				while(a.hasNext()) {
+					var a1 = a.next();
+					if(a1.toLowerCase() == "align") {
+						var v = e.get(a1);
+						if(v != null) {
+							switch(v.toLowerCase()) {
+							case "center":
+								align = h2d_Align.Center;
+								break;
+							case "left":
+								align = h2d_Align.Left;
+								break;
+							case "multiline-center":
+								align = h2d_Align.MultilineCenter;
+								break;
+							case "multiline-right":
+								align = h2d_Align.MultilineRight;
+								break;
+							case "right":
+								align = h2d_Align.Right;
+								break;
+							}
+						}
+					}
+				}
+				if(!this.newLine) {
+					if(_gthis.aInteractive != null) {
+						_gthis.aInteractive.width = _gthis.xPos - _gthis.aInteractive.x;
+						_gthis.aInteractive = null;
+					}
+					if(_gthis.xPos > _gthis.xMax) {
+						_gthis.xMax = _gthis.xPos;
+					}
+					_gthis.yPos += metrics[_gthis.sizePos].height + _gthis.lineSpacing;
+					var size = metrics[++_gthis.sizePos].width;
+					switch(align._hx_index) {
+					case 0:
+						_gthis.xPos = 0;
+						if(_gthis.xMin > 0) {
+							_gthis.xMin = 0;
+						}
+						break;
+					case 1:case 2:case 3:case 4:
+						_gthis.xPos = Math.floor(((align == h2d_Align.MultilineCenter || align == h2d_Align.MultilineRight ? Math.ceil(_gthis.calcWidth) : _gthis.calcWidth < 0 ? 0 : Math.ceil(_gthis.realMaxWidth)) - size) * (align == h2d_Align.Center || align == h2d_Align.MultilineCenter ? 0.5 : 1));
+						if(_gthis.xPos < _gthis.xMin) {
+							_gthis.xMin = _gthis.xPos;
+						}
+						break;
+					}
+					createInteractive();
+					this.newLine = true;
+					this.prevChar = -1;
+				} else {
+					var size = metrics[this.sizePos].width;
+					switch(align._hx_index) {
+					case 0:
+						this.xPos = 0;
+						if(this.xMin > 0) {
+							this.xMin = 0;
+						}
+						break;
+					case 1:case 2:case 3:case 4:
+						this.xPos = Math.floor(((align == h2d_Align.MultilineCenter || align == h2d_Align.MultilineRight ? Math.ceil(this.calcWidth) : this.calcWidth < 0 ? 0 : Math.ceil(this.realMaxWidth)) - size) * (align == h2d_Align.Center || align == h2d_Align.MultilineCenter ? 0.5 : 1));
+						if(this.xPos < this.xMin) {
+							this.xMin = this.xPos;
+						}
+						break;
+					}
+				}
+				break;
+			default:
+			}
+			if(e.nodeType != Xml.Document && e.nodeType != Xml.Element) {
+				throw haxe_Exception.thrown("Bad node type, expected Element or Document but found " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+			}
+			var _this = e.children;
+			var _g_current = 0;
+			while(_g_current < _this.length) this.addNode(_this[_g_current++],font,align,rebuild,metrics);
+			align = oldAlign;
+			switch(nodeName) {
+			case "a":
+				if(this.aHrefs.length > 0) {
+					if(_gthis.aInteractive != null) {
+						_gthis.aInteractive.width = _gthis.xPos - _gthis.aInteractive.x;
+						_gthis.aInteractive = null;
+					}
+					this.aHrefs.pop();
+					createInteractive();
+				}
+				break;
+			case "p":
+				if(this.newLine) {
+					var size = metrics[this.sizePos].width;
+					switch(oldAlign._hx_index) {
+					case 0:
+						this.xPos = 0;
+						if(this.xMin > 0) {
+							this.xMin = 0;
+						}
+						break;
+					case 1:case 2:case 3:case 4:
+						this.xPos = Math.floor(((oldAlign == h2d_Align.MultilineCenter || oldAlign == h2d_Align.MultilineRight ? Math.ceil(this.calcWidth) : this.calcWidth < 0 ? 0 : Math.ceil(this.realMaxWidth)) - size) * (oldAlign == h2d_Align.Center || oldAlign == h2d_Align.MultilineCenter ? 0.5 : 1));
+						if(this.xPos < this.xMin) {
+							this.xMin = this.xPos;
+						}
+						break;
+					}
+				} else if(this.sizePos < metrics.length - 2 || metrics[this.sizePos + 1].width != 0) {
+					if(_gthis.aInteractive != null) {
+						_gthis.aInteractive.width = _gthis.xPos - _gthis.aInteractive.x;
+						_gthis.aInteractive = null;
+					}
+					if(_gthis.xPos > _gthis.xMax) {
+						_gthis.xMax = _gthis.xPos;
+					}
+					_gthis.yPos += metrics[_gthis.sizePos].height + _gthis.lineSpacing;
+					var size = metrics[++_gthis.sizePos].width;
+					switch(oldAlign._hx_index) {
+					case 0:
+						_gthis.xPos = 0;
+						if(_gthis.xMin > 0) {
+							_gthis.xMin = 0;
+						}
+						break;
+					case 1:case 2:case 3:case 4:
+						_gthis.xPos = Math.floor(((oldAlign == h2d_Align.MultilineCenter || oldAlign == h2d_Align.MultilineRight ? Math.ceil(_gthis.calcWidth) : _gthis.calcWidth < 0 ? 0 : Math.ceil(_gthis.realMaxWidth)) - size) * (oldAlign == h2d_Align.Center || oldAlign == h2d_Align.MultilineCenter ? 0.5 : 1));
+						if(_gthis.xPos < _gthis.xMin) {
+							_gthis.xMin = _gthis.xPos;
+						}
+						break;
+					}
+					createInteractive();
+					this.newLine = true;
+					this.prevChar = -1;
+				}
+				break;
+			default:
+			}
+			if(prevGlyphs != null) {
+				this.glyphs = prevGlyphs;
+			}
+			if(prevColor != null) {
+				var _this = this.glyphs.curColor;
+				_this.x = prevColor.x;
+				_this.y = prevColor.y;
+				_this.z = prevColor.z;
+				_this.w = prevColor.w;
+			}
+		} else {
+			if(e.nodeType == Xml.Document || e.nodeType == Xml.Element) {
+				throw haxe_Exception.thrown("Bad node type, unexpected " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+			}
+			if(e.nodeValue.length != 0) {
+				this.newLine = false;
+				if(e.nodeType == Xml.Document || e.nodeType == Xml.Element) {
+					throw haxe_Exception.thrown("Bad node type, unexpected " + (e.nodeType == null ? "null" : XmlType.toString(e.nodeType)));
+				}
+				var t = e.nodeValue;
+				var dy = metrics[this.sizePos].baseLine - font.baseLine;
+				var _g = 0;
+				var _g1 = t.length;
+				while(_g < _g1) {
+					var cc = t.charCodeAt(_g++);
+					if(cc == 10) {
+						if(_gthis.aInteractive != null) {
+							_gthis.aInteractive.width = _gthis.xPos - _gthis.aInteractive.x;
+							_gthis.aInteractive = null;
+						}
+						if(_gthis.xPos > _gthis.xMax) {
+							_gthis.xMax = _gthis.xPos;
+						}
+						_gthis.yPos += metrics[_gthis.sizePos].height + _gthis.lineSpacing;
+						var size = metrics[++_gthis.sizePos].width;
+						switch(align._hx_index) {
+						case 0:
+							_gthis.xPos = 0;
+							if(_gthis.xMin > 0) {
+								_gthis.xMin = 0;
+							}
+							break;
+						case 1:case 2:case 3:case 4:
+							_gthis.xPos = Math.floor(((align == h2d_Align.MultilineCenter || align == h2d_Align.MultilineRight ? Math.ceil(_gthis.calcWidth) : _gthis.calcWidth < 0 ? 0 : Math.ceil(_gthis.realMaxWidth)) - size) * (align == h2d_Align.Center || align == h2d_Align.MultilineCenter ? 0.5 : 1));
+							if(_gthis.xPos < _gthis.xMin) {
+								_gthis.xMin = _gthis.xPos;
+							}
+							break;
+						}
+						createInteractive();
+						dy = metrics[this.sizePos].baseLine - font.baseLine;
+						this.prevChar = -1;
+						continue;
+					} else {
+						var c = font.glyphs.h[cc];
+						if(c == null) {
+							c = font.charset.resolveChar(cc,font.glyphs);
+							if(c == null) {
+								c = cc == 13 || cc == 10 ? font.nullChar : font.defaultChar;
+							}
+						}
+						var fc = c;
+						if(fc != null) {
+							this.xPos += fc.getKerningOffset(this.prevChar);
+							if(rebuild) {
+								var _this = this.glyphs;
+								_this.content.add(this.xPos,this.yPos + dy,_this.curColor.x,_this.curColor.y,_this.curColor.z,_this.curColor.w,fc.t);
+							}
+							if(this.yPos == 0 && fc.t.dy + dy < this.calcYMin) {
+								this.calcYMin = fc.t.dy + dy;
+							}
+							this.xPos += fc.width + this.letterSpacing;
+						}
+						this.prevChar = cc;
+					}
+				}
+			}
+		}
+	}
+	,set_imageSpacing: function(s) {
+		if(this.imageSpacing == s) {
+			return s;
+		}
+		this.imageSpacing = s;
+		this.rebuild();
+		return s;
+	}
+	,set_textColor: function(c) {
+		if(this.textColor == c) {
+			return c;
+		}
+		this.textColor = c;
+		this.rebuild();
+		return c;
+	}
+	,set_condenseWhite: function(value) {
+		if(this.condenseWhite != value) {
+			this.condenseWhite = value;
+			this.rebuild();
+		}
+		return value;
+	}
+	,set_propagateInteractiveNode: function(value) {
+		if(this.propagateInteractiveNode != value) {
+			this.propagateInteractiveNode = value;
+			this.rebuild();
+		}
+		return value;
+	}
+	,set_imageVerticalAlign: function(align) {
+		if(this.imageVerticalAlign != align) {
+			this.imageVerticalAlign = align;
+			this.rebuild();
+		}
+		return align;
+	}
+	,set_lineHeightMode: function(v) {
+		if(this.lineHeightMode != v) {
+			this.lineHeightMode = v;
+			this.rebuild();
+		}
+		return v;
+	}
+	,getBoundsRec: function(relativeTo,out,forSize) {
+		if(forSize) {
+			var _g = 0;
+			var _g1 = this.elements;
+			while(_g < _g1.length) {
+				var i = _g1[_g];
+				++_g;
+				if(((i) instanceof h2d_Bitmap) || ((i) instanceof h2d_Interactive)) {
+					i.set_visible(false);
+				}
+			}
+		}
+		h2d_Text.prototype.getBoundsRec.call(this,relativeTo,out,forSize);
+		if(forSize) {
+			var _g = 0;
+			var _g1 = this.elements;
+			while(_g < _g1.length) _g1[_g++].set_visible(true);
+		}
+	}
+	,__class__: h2d_HtmlText
+	,__properties__: $extend(h2d_Text.prototype.__properties__,{set_imageVerticalAlign:"set_imageVerticalAlign",set_lineHeightMode:"set_lineHeightMode",set_imageSpacing:"set_imageSpacing",set_propagateInteractiveNode:"set_propagateInteractiveNode",set_condenseWhite:"set_condenseWhite"})
+});
 var hxd_Interactive = function() { };
 $hxClasses["hxd.Interactive"] = hxd_Interactive;
 hxd_Interactive.__name__ = "hxd.Interactive";
@@ -123648,614 +128271,6 @@ var h2d_Align = $hxEnums["h2d.Align"] = { __ename__:"h2d.Align",__constructs__:n
 };
 h2d_Align.__constructs__ = [h2d_Align.Left,h2d_Align.Right,h2d_Align.Center,h2d_Align.MultilineRight,h2d_Align.MultilineCenter];
 h2d_Align.__empty_constructs__ = [h2d_Align.Left,h2d_Align.Right,h2d_Align.Center,h2d_Align.MultilineRight,h2d_Align.MultilineCenter];
-var h2d_Text = function(font,parent) {
-	this.colorSegments = null;
-	this.realMaxWidth = -1;
-	this.constraintWidth = -1;
-	this.trimTrailingSpaces = true;
-	this.wordBreak = false;
-	this.lineBreak = true;
-	this.lineSpacing = 0;
-	this.letterSpacing = 0;
-	h2d_Drawable.call(this,parent);
-	this.set_font(this.resolveFont(font));
-	this.set_textAlign(h2d_Align.Left);
-	this.set_text("");
-	this.currentText = "";
-	this.set_textColor(16777215);
-};
-$hxClasses["h2d.Text"] = h2d_Text;
-h2d_Text.__name__ = "h2d.Text";
-h2d_Text.resolveSubFont = function(fnt,text) {
-	return fnt.subFonts[0];
-};
-h2d_Text.__super__ = h2d_Drawable;
-h2d_Text.prototype = $extend(h2d_Drawable.prototype,{
-	resolveFont: function(font) {
-		while(true) {
-			if(font == null || font.type != h2d_FontType.FontGroup) {
-				return font;
-			}
-			var sub = h2d_Text.resolveSubFont(font,this);
-			if(font == sub) {
-				throw haxe_Exception.thrown("Recursive font");
-			}
-			font = sub;
-		}
-	}
-	,set_font: function(font) {
-		font = this.resolveFont(font);
-		if(this.font == font) {
-			return font;
-		}
-		this.font = font;
-		if(font != null) {
-			var _g = font.type;
-			switch(_g._hx_index) {
-			case 0:
-				if(this.sdfShader != null) {
-					this.removeShader(this.sdfShader);
-					this.sdfShader = null;
-				}
-				break;
-			case 1:
-				var _g1 = _g.smoothing;
-				if(this.sdfShader == null) {
-					this.sdfShader = new h3d_shader_SignedDistanceField();
-					this.addShader(this.sdfShader);
-				}
-				if(this.smooth == null) {
-					this.smooth = true;
-				}
-				this.sdfShader.alphaCutoff__ = _g.alphaCutoff;
-				this.sdfShader.smoothing__ = _g1;
-				var _this = this.sdfShader;
-				_this.constModified = true;
-				_this.channel__ = _g.channel;
-				var _this = this.sdfShader;
-				_this.constModified = true;
-				_this.autoSmoothing__ = _g1 == -1;
-				break;
-			case 2:
-				throw haxe_Exception.thrown("assert");
-			}
-		}
-		if(this.glyphs != null) {
-			var _this = this.glyphs;
-			if(_this != null && _this.parent != null) {
-				_this.parent.removeChild(_this);
-			}
-		}
-		this.glyphs = new h2d_TileGroup(font == null ? null : font.tile,this);
-		this.glyphs.set_visible(false);
-		this.rebuild();
-		return font;
-	}
-	,set_textAlign: function(a) {
-		if(this.textAlign == a) {
-			return a;
-		}
-		this.textAlign = a;
-		this.rebuild();
-		return a;
-	}
-	,set_letterSpacing: function(s) {
-		if(this.letterSpacing == s) {
-			return s;
-		}
-		this.letterSpacing = s;
-		this.rebuild();
-		return s;
-	}
-	,set_lineSpacing: function(s) {
-		if(this.lineSpacing == s) {
-			return s;
-		}
-		this.lineSpacing = s;
-		this.rebuild();
-		return s;
-	}
-	,set_lineBreak: function(b) {
-		if(this.lineBreak == b) {
-			return b;
-		}
-		this.lineBreak = b;
-		this.rebuild();
-		return b;
-	}
-	,set_wordBreak: function(b) {
-		if(this.wordBreak == b) {
-			return b;
-		}
-		this.wordBreak = b;
-		this.rebuild();
-		return b;
-	}
-	,constraintSize: function(width,height) {
-		this.constraintWidth = width;
-		this.updateConstraint();
-	}
-	,onAdd: function() {
-		h2d_Drawable.prototype.onAdd.call(this);
-		this.rebuild();
-	}
-	,checkText: function() {
-		if(this.textChanged && this.text != this.currentText) {
-			this.textChanged = false;
-			this.currentText = this.text;
-			this.calcDone = false;
-			this.needsRebuild = true;
-		}
-	}
-	,sync: function(ctx) {
-		h2d_Drawable.prototype.sync.call(this,ctx);
-		if(this.textChanged && this.text != this.currentText) {
-			this.textChanged = false;
-			this.currentText = this.text;
-			this.calcDone = false;
-			this.needsRebuild = true;
-		}
-		if(this.needsRebuild) {
-			this.initGlyphs(this.currentText);
-		}
-	}
-	,draw: function(ctx) {
-		if(this.glyphs == null) {
-			this.emitTile(ctx,h2d_Tile.fromColor(16711935,16,16));
-			return;
-		}
-		if(this.textChanged && this.text != this.currentText) {
-			this.textChanged = false;
-			this.currentText = this.text;
-			this.calcDone = false;
-			this.needsRebuild = true;
-		}
-		if(this.needsRebuild) {
-			this.initGlyphs(this.currentText);
-		}
-		if(this.dropShadow != null) {
-			var oldX = this.absX;
-			var oldY = this.absY;
-			this.absX += this.dropShadow.dx * this.matA + this.dropShadow.dy * this.matC;
-			this.absY += this.dropShadow.dx * this.matB + this.dropShadow.dy * this.matD;
-			var oldR = this.color.x;
-			var oldG = this.color.y;
-			var oldB = this.color.z;
-			var oldA = this.color.w;
-			var _this = this.color;
-			var c = this.dropShadow.color;
-			_this.x = (c >> 16 & 255) / 255;
-			_this.y = (c >> 8 & 255) / 255;
-			_this.z = (c & 255) / 255;
-			_this.w = (c >>> 24) / 255;
-			this.color.w = this.dropShadow.alpha * oldA;
-			this.glyphs.drawWith(ctx,this);
-			this.absX = oldX;
-			this.absY = oldY;
-			var _this = this.color;
-			var x = oldR;
-			var y = oldG;
-			var z = oldB;
-			var w = oldA;
-			if(oldA == null) {
-				w = 1.;
-			}
-			if(oldB == null) {
-				z = 0.;
-			}
-			if(oldG == null) {
-				y = 0.;
-			}
-			if(oldR == null) {
-				x = 0.;
-			}
-			_this.x = x;
-			_this.y = y;
-			_this.z = z;
-			_this.w = w;
-		}
-		this.glyphs.drawWith(ctx,this);
-	}
-	,set_text: function(t) {
-		var t1 = t == null ? "null" : t;
-		if(t1 == this.text) {
-			return t1;
-		}
-		this.text = t1;
-		this.textChanged = true;
-		this.validateText();
-		if(this.parentContainer != null) {
-			this.parentContainer.contentChanged(this);
-		}
-		return t1;
-	}
-	,validateText: function() {
-	}
-	,rebuild: function() {
-		this.calcDone = false;
-		this.needsRebuild = true;
-		if(this.parentContainer != null) {
-			this.parentContainer.contentChanged(this);
-		}
-	}
-	,calcTextWidth: function(text) {
-		if(this.calcDone) {
-			var ow = this.calcWidth;
-			var oh = this.calcHeight;
-			var osh = this.calcSizeHeight;
-			var ox = this.calcXMin;
-			var oy = this.calcYMin;
-			this.initGlyphs(text,false);
-			var w = this.calcWidth;
-			this.calcWidth = ow;
-			this.calcHeight = oh;
-			this.calcSizeHeight = osh;
-			this.calcXMin = ox;
-			this.calcYMin = oy;
-			return w;
-		} else {
-			this.initGlyphs(text,false);
-			this.calcDone = false;
-			return this.calcWidth;
-		}
-	}
-	,splitText: function(text) {
-		return this.splitRawText(text,0,0);
-	}
-	,splitRawText: function(text,leftMargin,afterData,font,sizes,prevChar) {
-		if(prevChar == null) {
-			prevChar = -1;
-		}
-		if(afterData == null) {
-			afterData = 0.;
-		}
-		if(leftMargin == null) {
-			leftMargin = 0.;
-		}
-		var prevChar1 = prevChar != null ? prevChar : -1;
-		var maxWidth = this.realMaxWidth;
-		if(maxWidth < 0) {
-			if(sizes == null) {
-				return text;
-			} else {
-				maxWidth = Infinity;
-			}
-		} else {
-			maxWidth -= afterData;
-		}
-		if(font == null) {
-			font = this.font;
-		}
-		var lines = [];
-		var x = leftMargin;
-		var lastPos = 0;
-		var lastBreak = -1;
-		var lastBreakX = 0.;
-		var i = -1;
-		var maxLen = text.length;
-		while(++i < maxLen) {
-			var cc = text.charCodeAt(i);
-			if(cc == 10) {
-				lines.push(HxOverrides.substr(text,lastPos,i - lastPos));
-				lastPos = i;
-				if(sizes != null) {
-					sizes.push(x);
-				}
-				x = 0;
-				prevChar1 = -1;
-				lastBreak = -1;
-				leftMargin = 0;
-				++lastPos;
-				continue;
-			}
-			var startX = x;
-			if(lastPos < i) {
-				x += this.letterSpacing;
-			}
-			var c = font.glyphs.h[cc];
-			if(c == null) {
-				c = font.charset.resolveChar(cc,font.glyphs);
-				if(c == null) {
-					c = cc == 13 || cc == 10 ? font.nullChar : font.defaultChar;
-				}
-			}
-			var e = c;
-			x += e.width + e.getKerningOffset(prevChar1);
-			prevChar1 = cc;
-			if(this.lineBreak) {
-				if(x > maxWidth && lastBreak >= 0 && (!this.trimTrailingSpaces || !font.charset.isSpace(cc) || startX > maxWidth)) {
-					i = lastBreak;
-					x = lastBreakX;
-					var pos = i + 1;
-					lines.push(HxOverrides.substr(text,lastPos,pos - lastPos));
-					lastPos = pos;
-					if(sizes != null) {
-						sizes.push(x);
-					}
-					x = 0;
-					prevChar1 = -1;
-					lastBreak = -1;
-					leftMargin = 0;
-				} else if(font.charset.isBreakChar(cc) && (i + 1 == maxLen || !font.charset.isComplementChar(text.charCodeAt(i + 1)))) {
-					if(leftMargin > 0 && x > maxWidth) {
-						lines.push("");
-						if(sizes != null) {
-							sizes.push(leftMargin);
-						}
-						x -= leftMargin;
-					}
-					if(x > maxWidth && (!this.trimTrailingSpaces || !font.charset.isSpace(cc))) {
-						lastBreak = i - 1;
-						lastBreakX = startX;
-					} else {
-						lastBreak = i;
-						lastBreakX = x;
-					}
-				} else if(this.wordBreak && x > maxWidth && lastPos < i) {
-					x = startX;
-					lines.push(HxOverrides.substr(text,lastPos,i - lastPos));
-					lastPos = i;
-					if(sizes != null) {
-						sizes.push(startX);
-					}
-					x = 0;
-					prevChar1 = -1;
-					lastBreak = -1;
-					leftMargin = 0;
-					--i;
-				}
-			}
-		}
-		if(x > leftMargin) {
-			lines.push(HxOverrides.substr(text,lastPos,text.length - lastPos));
-			if(sizes != null) {
-				sizes.push(x);
-			}
-		}
-		return lines.join("\n");
-	}
-	,getTextProgress: function(text,progress) {
-		if(progress >= text.length) {
-			return text;
-		}
-		return HxOverrides.substr(text,0,progress | 0);
-	}
-	,initGlyphs: function(text,rebuild) {
-		if(rebuild == null) {
-			rebuild = true;
-		}
-		if(rebuild) {
-			this.glyphs.clear();
-		}
-		var x = 0.;
-		var y = 0.;
-		var xMax = 0.;
-		var xMin = 0.;
-		var yMin = 0.;
-		var yMax = 0.;
-		var prevChar = -1;
-		var linei = 0;
-		var align = this.textAlign;
-		var lines = [];
-		var dl = this.font.lineHeight + this.lineSpacing;
-		var t = this.splitRawText(text,0,0,null,lines);
-		var _g = 0;
-		while(_g < lines.length) {
-			var lw = lines[_g];
-			++_g;
-			if(lw > x) {
-				x = lw;
-			}
-		}
-		this.calcWidth = x;
-		switch(align._hx_index) {
-		case 0:
-			x = 0;
-			break;
-		case 1:case 2:case 3:case 4:
-			var max = align == h2d_Align.MultilineCenter || align == h2d_Align.MultilineRight ? Math.ceil(this.calcWidth) : this.realMaxWidth < 0 ? 0 : Math.ceil(this.realMaxWidth);
-			var k = align == h2d_Align.Center || align == h2d_Align.MultilineCenter ? 0.5 : 1;
-			var _g = 0;
-			var _g1 = lines.length;
-			while(_g < _g1) {
-				var i = _g++;
-				lines[i] = Math.floor((max - lines[i]) * k);
-			}
-			x = lines[0];
-			xMin = x;
-			break;
-		}
-		var colors = this.colorSegments;
-		var colorsPos = 0;
-		if(colors != null && colors.length == 0) {
-			colors = null;
-		}
-		if(rebuild) {
-			this.glyphs.setDefaultColor(16777215);
-		}
-		var _g = 0;
-		var _g1 = t.length;
-		while(_g < _g1) {
-			var i = _g++;
-			var cc = t.charCodeAt(i);
-			var _this = this.font;
-			var c = _this.glyphs.h[cc];
-			if(c == null) {
-				c = _this.charset.resolveChar(cc,_this.glyphs);
-				if(c == null) {
-					c = cc == 13 || cc == 10 ? _this.nullChar : _this.defaultChar;
-				}
-			}
-			var e = c;
-			var offs = e.getKerningOffset(prevChar);
-			var esize = e.width + offs;
-			if(rebuild && colors != null && colors[colorsPos] == i) {
-				var c1 = colors[colorsPos + 1];
-				this.glyphs.setDefaultColor(c1,(c1 >>> 24) / 255);
-				colorsPos += 2;
-				if(colorsPos >= colors.length) {
-					colors = null;
-				}
-			}
-			if(cc == 10) {
-				if(x > xMax) {
-					xMax = x;
-				}
-				switch(align._hx_index) {
-				case 0:
-					x = 0;
-					break;
-				case 1:case 2:case 3:case 4:
-					x = lines[++linei];
-					if(x < xMin) {
-						xMin = x;
-					}
-					break;
-				}
-				y += dl;
-				prevChar = -1;
-			} else {
-				if(e != null) {
-					if(rebuild) {
-						var _this1 = this.glyphs;
-						_this1.content.add(x + offs,y,_this1.curColor.x,_this1.curColor.y,_this1.curColor.z,_this1.curColor.w,e.t);
-					}
-					if(y == 0 && e.t.dy < yMin) {
-						yMin = e.t.dy;
-					}
-					var ty = y + e.t.dy + e.t.height;
-					if(ty > yMax) {
-						yMax = ty;
-					}
-					x += esize + this.letterSpacing;
-				}
-				prevChar = cc;
-			}
-		}
-		if(x > xMax) {
-			xMax = x;
-		}
-		this.calcXMin = xMin;
-		this.calcYMin = yMin;
-		this.calcWidth = xMax - xMin;
-		this.calcHeight = yMax - yMin;
-		this.calcSizeHeight = y + (this.font.baseLine > 0 ? this.font.baseLine : this.font.lineHeight);
-		this.calcDone = true;
-		if(rebuild) {
-			this.needsRebuild = false;
-		}
-	}
-	,updateSize: function() {
-		if(this.textChanged && this.text != this.currentText) {
-			this.textChanged = false;
-			this.currentText = this.text;
-			this.calcDone = false;
-			this.needsRebuild = true;
-		}
-		if(!this.calcDone) {
-			this.initGlyphs(this.text,this.needsRebuild);
-		}
-	}
-	,get_textHeight: function() {
-		if(this.textChanged && this.text != this.currentText) {
-			this.textChanged = false;
-			this.currentText = this.text;
-			this.calcDone = false;
-			this.needsRebuild = true;
-		}
-		if(!this.calcDone) {
-			this.initGlyphs(this.text,this.needsRebuild);
-		}
-		if(this.font.baseLine == 0) {
-			return this.calcSizeHeight;
-		} else {
-			return this.calcSizeHeight - this.font.baseLine + this.font.lineHeight;
-		}
-	}
-	,get_textWidth: function() {
-		if(this.textChanged && this.text != this.currentText) {
-			this.textChanged = false;
-			this.currentText = this.text;
-			this.calcDone = false;
-			this.needsRebuild = true;
-		}
-		if(!this.calcDone) {
-			this.initGlyphs(this.text,this.needsRebuild);
-		}
-		return this.calcWidth;
-	}
-	,set_maxWidth: function(w) {
-		if(this.maxWidth == w) {
-			return w;
-		}
-		this.maxWidth = w;
-		this.updateConstraint();
-		return w;
-	}
-	,updateConstraint: function() {
-		var old = this.realMaxWidth;
-		if(this.maxWidth == null) {
-			this.realMaxWidth = this.constraintWidth;
-		} else if(this.constraintWidth < 0) {
-			this.realMaxWidth = this.maxWidth;
-		} else {
-			var a = this.maxWidth;
-			var b = this.constraintWidth;
-			this.realMaxWidth = a > b ? b : a;
-		}
-		if(this.realMaxWidth != old) {
-			this.rebuild();
-		}
-	}
-	,set_textColor: function(c) {
-		if(this.textColor == c) {
-			return c;
-		}
-		this.textColor = c;
-		var a = this.color.w;
-		var _this = this.color;
-		_this.x = (c >> 16 & 255) / 255;
-		_this.y = (c >> 8 & 255) / 255;
-		_this.z = (c & 255) / 255;
-		_this.w = (c >>> 24) / 255;
-		this.color.w = a;
-		return c;
-	}
-	,setColorSegments: function(arr) {
-		this.colorSegments = arr;
-		this.needsRebuild = true;
-	}
-	,getBoundsRec: function(relativeTo,out,forSize) {
-		h2d_Drawable.prototype.getBoundsRec.call(this,relativeTo,out,forSize);
-		if(this.textChanged && this.text != this.currentText) {
-			this.textChanged = false;
-			this.currentText = this.text;
-			this.calcDone = false;
-			this.needsRebuild = true;
-		}
-		if(!this.calcDone) {
-			this.initGlyphs(this.text,this.needsRebuild);
-		}
-		var x;
-		var y;
-		var w;
-		var h;
-		if(forSize) {
-			x = this.calcXMin;
-			y = 0.;
-			w = this.calcWidth;
-			h = this.calcSizeHeight;
-		} else {
-			x = this.calcXMin;
-			y = this.calcYMin;
-			w = this.calcWidth;
-			h = this.calcHeight;
-		}
-		this.addBounds(relativeTo,out,x,y,w,h);
-	}
-	,__class__: h2d_Text
-	,__properties__: $extend(h2d_Drawable.prototype.__properties__,{set_wordBreak:"set_wordBreak",set_lineBreak:"set_lineBreak",set_lineSpacing:"set_lineSpacing",set_letterSpacing:"set_letterSpacing",set_textAlign:"set_textAlign",get_textHeight:"get_textHeight",get_textWidth:"get_textWidth",set_maxWidth:"set_maxWidth",set_textColor:"set_textColor",set_text:"set_text",set_font:"set_font"})
-});
 var h2d_TextInput = function(font,parent) {
 	this.maxHistorySize = 100;
 	this.lastClick = 0.;
@@ -132375,25 +136390,6 @@ h3d__$Engine_TargetTmp.__name__ = "h3d._Engine.TargetTmp";
 h3d__$Engine_TargetTmp.prototype = {
 	__class__: h3d__$Engine_TargetTmp
 };
-var h3d__$Engine_ResCache = {};
-h3d__$Engine_ResCache._new = function() {
-	return new Map();
-};
-h3d__$Engine_ResCache.get = function(this1,k) {
-	return this1.get(k);
-};
-h3d__$Engine_ResCache.set = function(this1,k,v) {
-	this1.set(k,v);
-};
-h3d__$Engine_ResCache.exists = function(this1,k) {
-	return this1.has(k);
-};
-h3d__$Engine_ResCache.remove = function(this1,k) {
-	return this1.delete(k);
-};
-h3d__$Engine_ResCache.iterator = function(this1) {
-	return new js_lib_HaxeIterator(this1.values());
-};
 var h3d_DepthBinding = $hxEnums["h3d.DepthBinding"] = { __ename__:"h3d.DepthBinding",__constructs__:null
 	,ReadWrite: {_hx_name:"ReadWrite",_hx_index:0,__enum__:"h3d.DepthBinding",toString:$estr}
 	,ReadOnly: {_hx_name:"ReadOnly",_hx_index:1,__enum__:"h3d.DepthBinding",toString:$estr}
@@ -132403,7 +136399,7 @@ var h3d_DepthBinding = $hxEnums["h3d.DepthBinding"] = { __ename__:"h3d.DepthBind
 h3d_DepthBinding.__constructs__ = [h3d_DepthBinding.ReadWrite,h3d_DepthBinding.ReadOnly,h3d_DepthBinding.DepthOnly,h3d_DepthBinding.NotBound];
 h3d_DepthBinding.__empty_constructs__ = [h3d_DepthBinding.ReadWrite,h3d_DepthBinding.ReadOnly,h3d_DepthBinding.DepthOnly,h3d_DepthBinding.NotBound];
 var h3d_Engine = function() {
-	this.resCache = new Map();
+	this.resCache = new haxe_ds_ObjectMap();
 	this.ready = false;
 	this.inRender = false;
 	this.textureColorCache = new haxe_ds_IntMap();
@@ -132826,7 +136822,6 @@ h3d_Engine.prototype = {
 	}
 	,dispose: function() {
 		this.driver.dispose();
-		this.driver.removeEngine(this);
 		this.window.removeResizeEvent($bind(this,this.onWindowResize));
 		if(this.mem != null) {
 			this.mem.dispose();
@@ -153743,8 +157738,6 @@ h3d_impl_Driver.prototype = {
 	}
 	,dispose: function() {
 	}
-	,removeEngine: function(engine) {
-	}
 	,begin: function(frame) {
 	}
 	,log: function(str) {
@@ -159803,7 +163796,7 @@ h3d_mat_Texture.genTexture = function(mode,size,color,alpha) {
 	color = color & 16777215 | aval << 24;
 	var key = (size << 16 | mode) + "," + color;
 	var k = h3d_mat_Texture.genTextureKeys.h[key];
-	var t = k == null ? null : engine.resCache.get(k);
+	var t = k == null ? null : engine.resCache.h[k.__id__];
 	if(t != null) {
 		return t;
 	}
@@ -159836,7 +163829,7 @@ h3d_mat_Texture.drawGenTexture = function(t,color,mode) {
 };
 h3d_mat_Texture.defaultCubeTexture = function() {
 	var engine = h3d_Engine.CURRENT;
-	var t = engine.resCache.get(h3d_mat_Texture);
+	var t = engine.resCache.h[h3d_mat_Texture.__id__];
 	if(t != null) {
 		return t;
 	}
@@ -159848,13 +163841,10 @@ h3d_mat_Texture.defaultCubeTexture = function() {
 	engine.resCache.set(h3d_mat_Texture,t);
 	return t;
 };
-h3d_mat_Texture.getCubeFaceMatrix = function(face) {
-	return h3d_mat_Texture.cubeFaceMatrices[face];
-};
 h3d_mat_Texture.genChecker = function(size) {
 	var engine = h3d_Engine.CURRENT;
 	var k = h3d_mat_Texture.checkerTextureKeys.h[size];
-	var t = k == null ? null : engine.resCache.get(k);
+	var t = k == null ? null : engine.resCache.h[k.__id__];
 	if(t != null && !(t.t == null && (t.isDepth() || t.realloc == null))) {
 		return t;
 	}
@@ -159874,7 +163864,7 @@ h3d_mat_Texture.genChecker = function(size) {
 h3d_mat_Texture.genNoise = function(size) {
 	var engine = h3d_Engine.CURRENT;
 	var k = h3d_mat_Texture.noiseTextureKeys.h[size];
-	var t = k == null ? null : engine.resCache.get(k);
+	var t = k == null ? null : engine.resCache.h[k.__id__];
 	if(t != null && !(t.t == null && (t.isDepth() || t.realloc == null))) {
 		return t;
 	}
@@ -160414,7 +164404,7 @@ $hxClasses["h3d.mat.Texture3D"] = h3d_mat_Texture3D;
 h3d_mat_Texture3D.__name__ = "h3d.mat.Texture3D";
 h3d_mat_Texture3D.default3DTexture = function() {
 	var engine = h3d_Engine.CURRENT;
-	var t = engine.resCache.get(h3d_mat_Texture3D);
+	var t = engine.resCache.h[h3d_mat_Texture3D.__id__];
 	if(t != null) {
 		return t;
 	}
@@ -160453,7 +164443,7 @@ $hxClasses["h3d.mat.TextureArray"] = h3d_mat_TextureArray;
 h3d_mat_TextureArray.__name__ = "h3d.mat.TextureArray";
 h3d_mat_TextureArray.defaultArrayTexture = function() {
 	var engine = h3d_Engine.CURRENT;
-	var t = engine.resCache.get(h3d_mat_TextureArray);
+	var t = engine.resCache.h[h3d_mat_TextureArray.__id__];
 	if(t != null) {
 		return t;
 	}
@@ -160576,6 +164566,7 @@ var h3d_pass_Blur = function(radius,gain,linear,quality) {
 		radius = 1.;
 	}
 	this.additive = false;
+	this.cubeDir = [h3d_Matrix.L([0,0,-1,0,0,-1,0,0,1,0,0,0]),h3d_Matrix.L([0,0,1,0,0,-1,0,0,-1,0,0,0]),h3d_Matrix.L([1,0,0,0,0,0,1,0,0,1,0,0]),h3d_Matrix.L([1,0,0,0,0,0,-1,0,0,-1,0,0]),h3d_Matrix.L([1,0,0,0,0,-1,0,0,0,0,1,0]),h3d_Matrix.L([-1,0,0,0,0,-1,0,0,0,0,-1,0])];
 	h3d_pass_ScreenFx.call(this,new h3d_shader_Blur());
 	this.set_radius(radius);
 	this.set_quality(quality);
@@ -160740,7 +164731,7 @@ h3d_pass_Blur.prototype = $extend(h3d_pass_ScreenFx.prototype,{
 			var i = _g++;
 			this.get_engine().pushTarget(tmp,i);
 			if(isCube) {
-				this.shader.cubeDir__ = h3d_mat_Texture.getCubeFaceMatrix(i);
+				this.shader.cubeDir__ = this.cubeDir[i];
 			}
 			this.render();
 			this.get_engine().popTarget();
@@ -160766,7 +164757,7 @@ h3d_pass_Blur.prototype = $extend(h3d_pass_ScreenFx.prototype,{
 			var i = _g++;
 			this.get_engine().pushTarget(output,isCube ? i : layer);
 			if(isCube) {
-				this.shader.cubeDir__ = h3d_mat_Texture.getCubeFaceMatrix(i);
+				this.shader.cubeDir__ = this.cubeDir[i];
 			}
 			this.render();
 			this.get_engine().popTarget();
@@ -160860,7 +164851,7 @@ h3d_pass_ArrayCopy.run = function(from,fromLayer,to,blend,pass,layer) {
 	if(to != null && from != null && (blend == null || blend == h2d_BlendMode.None) && pass == null && engine.driver.copyTexture(from,to)) {
 		return;
 	}
-	var inst = engine.resCache.get(h3d_pass_ArrayCopy);
+	var inst = engine.resCache.h[h3d_pass_ArrayCopy.__id__];
 	if(inst == null) {
 		inst = new h3d_pass_ArrayCopy();
 		engine.resCache.set(h3d_pass_ArrayCopy,inst);
@@ -160965,7 +164956,7 @@ h3d_pass_Copy.run = function(from,to,blend,pass,layer,toMip,fromMip) {
 	if(to != null && from != null && (blend == null || blend == h2d_BlendMode.None) && pass == null && layer == null && toMip == null && fromMip == null && engine.driver.copyTexture(from,to)) {
 		return;
 	}
-	var inst = engine.resCache.get(h3d_pass_Copy);
+	var inst = engine.resCache.h[h3d_pass_Copy.__id__];
 	if(inst == null) {
 		inst = new h3d_pass_Copy();
 		engine.resCache.set(h3d_pass_Copy,inst);
@@ -161089,6 +165080,7 @@ h3d_pass__$CubeCopy_CubeCopyShader.prototype = $extend(h3d_shader_ScreenShader.p
 	,__properties__: $extend(h3d_shader_ScreenShader.prototype.__properties__,{set_mat:"set_mat",get_mat:"get_mat",set_texture:"set_texture",get_texture:"get_texture"})
 });
 var h3d_pass_CubeCopy = function() {
+	this.cubeDir = [h3d_Matrix.L([0,0,-1,0,0,-1,0,0,1,0,0,0]),h3d_Matrix.L([0,0,1,0,0,-1,0,0,-1,0,0,0]),h3d_Matrix.L([1,0,0,0,0,0,1,0,0,1,0,0]),h3d_Matrix.L([1,0,0,0,0,0,-1,0,0,-1,0,0]),h3d_Matrix.L([1,0,0,0,0,-1,0,0,0,0,1,0]),h3d_Matrix.L([-1,0,0,0,0,-1,0,0,0,0,-1,0])];
 	h3d_pass_ScreenFx.call(this,new h3d_pass__$CubeCopy_CubeCopyShader());
 };
 $hxClasses["h3d.pass.CubeCopy"] = h3d_pass_CubeCopy;
@@ -161101,7 +165093,7 @@ h3d_pass_CubeCopy.run = function(from,to,blend,mip) {
 	if(to != null && from != null && (blend == null || blend == h2d_BlendMode.None) && mip == 0 && engine.driver.copyTexture(from,to)) {
 		return;
 	}
-	var inst = engine.resCache.get(h3d_pass_CubeCopy);
+	var inst = engine.resCache.h[h3d_pass_CubeCopy.__id__];
 	if(inst == null) {
 		inst = new h3d_pass_CubeCopy();
 		engine.resCache.set(h3d_pass_CubeCopy,inst);
@@ -161118,7 +165110,7 @@ h3d_pass_CubeCopy.prototype = $extend(h3d_pass_ScreenFx.prototype,{
 		if(to != null) {
 			this.get_engine().pushTarget(to,0,mip);
 		}
-		this.shader.mat__ = h3d_mat_Texture.getCubeFaceMatrix(0);
+		this.shader.mat__ = this.cubeDir[0];
 		this.pass.setBlendMode(blend == null ? h2d_BlendMode.None : blend);
 		this.render();
 		if(to != null) {
@@ -161127,7 +165119,7 @@ h3d_pass_CubeCopy.prototype = $extend(h3d_pass_ScreenFx.prototype,{
 		if(to != null) {
 			this.get_engine().pushTarget(to,1,mip);
 		}
-		this.shader.mat__ = h3d_mat_Texture.getCubeFaceMatrix(1);
+		this.shader.mat__ = this.cubeDir[1];
 		this.pass.setBlendMode(blend == null ? h2d_BlendMode.None : blend);
 		this.render();
 		if(to != null) {
@@ -161136,7 +165128,7 @@ h3d_pass_CubeCopy.prototype = $extend(h3d_pass_ScreenFx.prototype,{
 		if(to != null) {
 			this.get_engine().pushTarget(to,2,mip);
 		}
-		this.shader.mat__ = h3d_mat_Texture.getCubeFaceMatrix(2);
+		this.shader.mat__ = this.cubeDir[2];
 		this.pass.setBlendMode(blend == null ? h2d_BlendMode.None : blend);
 		this.render();
 		if(to != null) {
@@ -161145,7 +165137,7 @@ h3d_pass_CubeCopy.prototype = $extend(h3d_pass_ScreenFx.prototype,{
 		if(to != null) {
 			this.get_engine().pushTarget(to,3,mip);
 		}
-		this.shader.mat__ = h3d_mat_Texture.getCubeFaceMatrix(3);
+		this.shader.mat__ = this.cubeDir[3];
 		this.pass.setBlendMode(blend == null ? h2d_BlendMode.None : blend);
 		this.render();
 		if(to != null) {
@@ -161154,7 +165146,7 @@ h3d_pass_CubeCopy.prototype = $extend(h3d_pass_ScreenFx.prototype,{
 		if(to != null) {
 			this.get_engine().pushTarget(to,4,mip);
 		}
-		this.shader.mat__ = h3d_mat_Texture.getCubeFaceMatrix(4);
+		this.shader.mat__ = this.cubeDir[4];
 		this.pass.setBlendMode(blend == null ? h2d_BlendMode.None : blend);
 		this.render();
 		if(to != null) {
@@ -161163,7 +165155,7 @@ h3d_pass_CubeCopy.prototype = $extend(h3d_pass_ScreenFx.prototype,{
 		if(to != null) {
 			this.get_engine().pushTarget(to,5,mip);
 		}
-		this.shader.mat__ = h3d_mat_Texture.getCubeFaceMatrix(5);
+		this.shader.mat__ = this.cubeDir[5];
 		this.pass.setBlendMode(blend == null ? h2d_BlendMode.None : blend);
 		this.render();
 		if(to != null) {
@@ -161199,7 +165191,6 @@ h3d_pass_Output.prototype = {
 	}
 	,setupShaders: function(passes) {
 		var lightInit = false;
-		var failed = false;
 		var _g_o = passes.current;
 		while(_g_o != null) {
 			var tmp = _g_o;
@@ -161213,21 +165204,8 @@ h3d_pass_Output.prototype = {
 				}
 				shaders = this.ctx.lightSystem.computeLight(tmp.obj,shaders);
 			}
+			tmp.shader = this.output.compileShaders(this.ctx.globals,shaders,tmp.pass.batchMode ? hxsl_LinkMode.Batch : hxsl_LinkMode.Default);
 			tmp.shaders = shaders;
-			if(h3d_pass_Output.onShaderError != null) {
-				try {
-					tmp.shader = this.output.compileShaders(this.ctx.globals,shaders,tmp.pass.batchMode ? hxsl_LinkMode.Batch : hxsl_LinkMode.Default);
-				} catch( _g ) {
-					var _g1 = haxe_Exception.caught(_g);
-					tmp.shader = null;
-					failed = true;
-					var tmp1 = _g1.get_message();
-					h3d_pass_Output.onShaderError(tmp1,tmp);
-					continue;
-				}
-			} else {
-				tmp.shader = this.output.compileShaders(this.ctx.globals,shaders,tmp.pass.batchMode ? hxsl_LinkMode.Batch : hxsl_LinkMode.Default);
-			}
 			var t = tmp.shader.fragment.textures;
 			if(t == null || t.type._hx_index == 15) {
 				tmp.texture = 0;
@@ -161248,40 +165226,6 @@ h3d_pass_Output.prototype = {
 				}
 				tmp.texture = t1 == null ? 0 : t1.id;
 			}
-		}
-		if(failed) {
-			var head = null;
-			var prev = null;
-			var disc = passes.discarded;
-			var discQueue = passes.lastDisc;
-			var cur = passes.current;
-			while(cur != null) {
-				if(cur.shader != null) {
-					if(head == null) {
-						prev = cur;
-						head = prev;
-					} else {
-						prev.next = cur;
-						prev = cur;
-					}
-				} else if(disc == null) {
-					discQueue = cur;
-					disc = discQueue;
-				} else {
-					discQueue.next = cur;
-					discQueue = cur;
-				}
-				cur = cur.next;
-			}
-			if(prev != null) {
-				prev.next = null;
-			}
-			if(discQueue != null) {
-				discQueue.next = null;
-			}
-			passes.current = head;
-			passes.discarded = disc;
-			passes.lastDisc = discQueue;
 		}
 	}
 	,log: function(str) {
@@ -161312,14 +165256,10 @@ h3d_pass_Output.prototype = {
 		}
 		var buf = this.ctx.shaderBuffers;
 		var prevShader = null;
-		var failedShader = null;
 		var _g_o = passes.current;
 		while(_g_o != null) {
 			var tmp = _g_o;
 			_g_o = _g_o.next;
-			if(tmp.shader == failedShader) {
-				continue;
-			}
 			var _this = this.ctx;
 			var tmp1 = tmp.obj.prevAbsPos;
 			_this.globals.map.h[_this.globalPreviousModelView_id] = tmp1 != null ? tmp1 : tmp.obj.absPos;
@@ -161336,9 +165276,7 @@ h3d_pass_Output.prototype = {
 					try {
 						this.ctx.engine.selectShader(tmp.shader);
 					} catch( _g ) {
-						var _g1 = haxe_Exception.caught(_g);
-						failedShader = tmp.shader;
-						var tmp2 = _g1.get_message();
+						var tmp2 = haxe_Exception.caught(_g).get_message();
 						h3d_pass_Output.onShaderError(tmp2,tmp);
 						continue;
 					}
@@ -161359,17 +165297,7 @@ h3d_pass_Output.prototype = {
 				this.ctx.currentObject = null;
 				this.ctx.engine.uploadInstanceShaderBuffers(buf);
 			}
-			if(h3d_pass_Output.onShaderError != null) {
-				try {
-					this.drawObject(tmp);
-				} catch( _g2 ) {
-					var tmp3 = haxe_Exception.caught(_g2).get_message();
-					h3d_pass_Output.onShaderError(tmp3,tmp);
-					continue;
-				}
-			} else {
-				this.drawObject(tmp);
-			}
+			this.drawObject(tmp);
 		}
 		this.ctx.engine.driver.endEvent();
 		var _this = this.ctx;
@@ -161773,7 +165701,7 @@ h3d_pass_DirShadowMap.prototype = $extend(h3d_pass_Shadows.prototype,{
 	set_mode: function(m) {
 		var _this = this.dshader;
 		_this.constModified = true;
-		_this.enable__ = m != h3d_pass_RenderMode.None && this.enabled;
+		_this.enable__ = m != h3d_pass_RenderMode.None;
 		return this.mode = m;
 	}
 	,set_enabled: function(b) {
@@ -165558,7 +169486,7 @@ $hxClasses["h3d.prim.Cube"] = h3d_prim_Cube;
 h3d_prim_Cube.__name__ = "h3d.prim.Cube";
 h3d_prim_Cube.defaultUnitCube = function() {
 	var engine = h3d_Engine.CURRENT;
-	var c = engine.resCache.get(h3d_prim_Cube);
+	var c = engine.resCache.h[h3d_prim_Cube.__id__];
 	if(c != null) {
 		return c;
 	}
@@ -166194,7 +170122,7 @@ h3d_prim_Cylinder.defaultUnitCylinder = function(segs) {
 		segs = 16;
 	}
 	var engine = h3d_Engine.CURRENT;
-	var c = engine.resCache.get(h3d_prim_Cylinder);
+	var c = engine.resCache.h[h3d_prim_Cylinder.__id__];
 	if(c != null) {
 		return c;
 	}
@@ -166291,7 +170219,7 @@ $hxClasses["h3d.prim.Disc"] = h3d_prim_Disc;
 h3d_prim_Disc.__name__ = "h3d.prim.Disc";
 h3d_prim_Disc.defaultUnitDisc = function() {
 	var engine = h3d_Engine.CURRENT;
-	var d = engine.resCache.get(h3d_prim_Disc);
+	var d = engine.resCache.h[h3d_prim_Disc.__id__];
 	if(d != null) {
 		return d;
 	}
@@ -167348,7 +171276,7 @@ $hxClasses["h3d.prim.Plane2D"] = h3d_prim_Plane2D;
 h3d_prim_Plane2D.__name__ = "h3d.prim.Plane2D";
 h3d_prim_Plane2D.get = function() {
 	var engine = h3d_Engine.CURRENT;
-	var inst = engine.resCache.get(h3d_prim_Plane2D);
+	var inst = engine.resCache.h[h3d_prim_Plane2D.__id__];
 	if(inst == null) {
 		inst = new h3d_prim_Plane2D();
 		engine.resCache.set(h3d_prim_Plane2D,inst);
@@ -167609,7 +171537,7 @@ $hxClasses["h3d.prim.Sphere"] = h3d_prim_Sphere;
 h3d_prim_Sphere.__name__ = "h3d.prim.Sphere";
 h3d_prim_Sphere.defaultUnitSphere = function() {
 	var engine = h3d_Engine.CURRENT;
-	var s = engine.resCache.get(h3d_prim_Sphere);
+	var s = engine.resCache.h[h3d_prim_Sphere.__id__];
 	if(s != null) {
 		return s;
 	}
@@ -185178,9 +189106,6 @@ hxd_Window.prototype = {
 		if(hxd_Window.inst == this) {
 			hxd_Window.inst = null;
 		}
-		window.removeEventListener("resize",$bind(this,this.checkResize));
-		window.removeEventListener("mousemove",$bind(this,this.onMouseMove));
-		window.document.removeEventListener("pointerlockchange",$bind(this,this.onPointerLockChange));
 		if(window.ResizeObserver != null) {
 			if(this.observer != null) {
 				this.observer.disconnect();
@@ -194259,63 +198184,13 @@ hxd_fmt_fbx_HMDOut.prototype = $extend(hxd_fmt_fbx_BaseLibrary.prototype,{
 		return true;
 	}
 	,buildTangents: function(geom) {
-		var verts = geom.getVertices();
-		var normals = geom.getNormals();
+		geom.getVertices();
+		geom.getNormals();
 		var uvs = geom.getUVs();
-		var index = geom.getIndexes();
-		if(index.vidx.length > 0 && uvs[0] == null) {
+		if(geom.getIndexes().vidx.length > 0 && uvs[0] == null) {
 			throw haxe_Exception.thrown("Need UVs to build tangents" + (geom.lib != null ? " in " + geom.lib.fileName : ""));
 		}
-		var count = index.vidx.length;
-		var buffer = new haxe_io_Bytes(new ArrayBuffer(count * 8 * 4));
-		var out = 0;
-		var _g = 0;
-		while(_g < count) {
-			var i = _g++;
-			var vidx = index.vidx[i];
-			buffer.setFloat(out,verts[vidx * 3]);
-			out += 4;
-			buffer.setFloat(out,verts[vidx * 3 + 1]);
-			out += 4;
-			buffer.setFloat(out,verts[vidx * 3 + 2]);
-			out += 4;
-			buffer.setFloat(out,normals[i * 3]);
-			out += 4;
-			buffer.setFloat(out,normals[i * 3 + 1]);
-			out += 4;
-			buffer.setFloat(out,normals[i * 3 + 2]);
-			out += 4;
-			var uidx = uvs[0].index[i];
-			buffer.setFloat(out,uvs[0].values[uidx * 2]);
-			out += 4;
-			buffer.setFloat(out,uvs[0].values[uidx * 2 + 1]);
-			out += 4;
-		}
-		var bytes;
-		try {
-			bytes = hxd_tools_MeshTools.mikktspace(buffer,count,8,0,3,6);
-		} catch( _g ) {
-			haxe_NativeStackTrace.lastError = _g;
-			var _g1 = haxe_Exception.caught(_g).unwrap();
-			if(typeof(_g1) == "string") {
-				throw haxe_Exception.thrown(_g1 + (this.filePath == null ? "" : " (" + this.filePath + ")"));
-			} else {
-				throw _g;
-			}
-		}
-		var size = count * 4;
-		var length = size;
-		if(size == null) {
-			length = 0;
-		}
-		var arr = hxd__$FloatBuffer_Float32Expand._new(length);
-		var _g = 0;
-		while(_g < size) {
-			var i = _g++;
-			var value = bytes.getFloat(i << 2);
-			arr.array[i] = value;
-		}
-		return arr;
+		throw haxe_Exception.thrown("Tangent generation is not supported on this platform");
 	}
 	,updateNormals: function(g,vbuf,idx) {
 		var stride = g.vertexFormat.stride;
@@ -194401,66 +198276,12 @@ hxd_fmt_fbx_HMDOut.prototype = $extend(hxd_fmt_fbx_BaseLibrary.prototype,{
 		}
 	}
 	,optimize: function(vbuf,vertexFormat,ibuf,startIndex,decimationFactor) {
-		if(decimationFactor < 0.) {
-			decimationFactor = 0.;
-		} else if(decimationFactor > 1.) {
-			decimationFactor = 1.;
-		}
-		var vertexSize = vertexFormat.stride << 2;
-		var vertexCount = vbuf.pos / vertexFormat.stride | 0;
-		var vertices = new haxe_io_Bytes(new ArrayBuffer(vertexCount * vertexSize));
-		var _g = 0;
-		var _g1 = vertexCount * vertexFormat.stride;
-		while(_g < _g1) {
-			var i = _g++;
-			vertices.setFloat(i << 2,vbuf.array[i]);
-		}
-		var indexCount = ibuf.length;
-		var indices = new haxe_io_Bytes(new ArrayBuffer(indexCount << 2));
-		var _g_current = 0;
-		while(_g_current < ibuf.length) {
-			var _g_value = ibuf[_g_current++];
-			indices.setInt32(_g_current - 1 << 2,_g_value);
-		}
-		var targetIndexCount = decimationFactor > 0.0 ? indexCount * (1.0 - decimationFactor) | 0 : -1;
-		var r;
-		try {
-			r = hxd_tools_MeshTools.optimize(vertices,vertexCount,vertexSize,indices,indexCount,targetIndexCount,decimationFactor);
-		} catch( _g ) {
-			haxe_NativeStackTrace.lastError = _g;
-			var _g1 = haxe_Exception.caught(_g).unwrap();
-			if(typeof(_g1) == "string") {
-				throw haxe_Exception.thrown(_g1 + (this.filePath == null ? "" : " (" + this.filePath + ")"));
-			} else {
-				throw _g;
+		if(!(decimationFactor < 0.)) {
+			if(decimationFactor > 1.) {
+				decimationFactor = 1.;
 			}
 		}
-		if(r == null) {
-			return vbuf;
-		}
-		var optimizedVbuf = hxd__$FloatBuffer_Float32Expand._new(0);
-		var v = r.vertexCount * vertexFormat.stride;
-		if(v > optimizedVbuf.array.length) {
-			var newArray = new Float32Array(v);
-			newArray.set(optimizedVbuf.array);
-			optimizedVbuf.array = newArray;
-		}
-		optimizedVbuf.pos = v;
-		var _g = 0;
-		var _g1 = r.vertexCount * vertexFormat.stride;
-		while(_g < _g1) {
-			var i = _g++;
-			var value = vertices.getFloat(i << 2);
-			optimizedVbuf.array[i] = value;
-		}
-		ibuf.length = r.indexCount;
-		var _g = 0;
-		var _g1 = r.indexCount;
-		while(_g < _g1) {
-			var i = _g++;
-			ibuf[i] = indices.getInt32(i << 2) + startIndex;
-		}
-		return optimizedVbuf;
+		return vbuf;
 	}
 	,buildGeom: function(geom,skin,dataOut,genTangents,decimationFactor) {
 		if(decimationFactor == null) {
@@ -194660,10 +198481,10 @@ hxd_fmt_fbx_HMDOut.prototype = $extend(hxd_fmt_fbx_BaseLibrary.prototype,{
 					tmpBuf[5] = nz;
 				}
 				if(tangents != null) {
-					tmpBuf[p++] = this.round(tangents.array[k * 4]);
-					tmpBuf[p++] = this.round(tangents.array[k * 4 + 1]);
-					tmpBuf[p++] = this.round(tangents.array[k * 4 + 2]);
-					if(tangents.array[k * 4 + 3] < 0) {
+					tmpBuf[p++] = this.round(tangents[k * 4]);
+					tmpBuf[p++] = this.round(tangents[k * 4 + 1]);
+					tmpBuf[p++] = this.round(tangents[k * 4 + 2]);
+					if(tangents[k * 4 + 3] < 0) {
 						tmpBuf[p - 3] *= 0.5;
 						tmpBuf[p - 2] *= 0.5;
 						tmpBuf[p - 1] *= 0.5;
@@ -196907,32 +200728,6 @@ hxd_fmt_fbx_HMDOut.prototype = $extend(hxd_fmt_fbx_BaseLibrary.prototype,{
 				}
 			}
 		}
-		var _g = 0;
-		var _g1 = this.d.models;
-		while(_g < _g1.length) {
-			var m = _g1[_g];
-			++_g;
-			if(m.lods == null || m.geometry < 0) {
-				continue;
-			}
-			var format = this.d.geometries[m.geometry].vertexFormat;
-			var _g2 = 0;
-			var _g3 = m.lods;
-			while(_g2 < _g3.length) {
-				var lod = this.d.models[_g3[_g2++]];
-				var lodFormat = this.d.geometries[lod.geometry].vertexFormat;
-				if(lodFormat != format) {
-					var inputs = function(f) {
-						var _g = [];
-						var _this = f.inputs;
-						var _g_current = 0;
-						while(_g_current < _this.length) _g.push(_this[_g_current++].name);
-						return _g.join(", ");
-					};
-					throw haxe_Exception.thrown("" + lod.name + " has a different vertex format than " + m.name + " : " + inputs(lodFormat) + " instead of " + inputs(format));
-				}
-			}
-		}
 		var rootIndex = -1;
 		var _this = this.d.models;
 		var _g_current = 0;
@@ -198268,7 +202063,7 @@ hxd_fmt_hmd_Collider.resolveColliderType = function(d,model,params,isDefaultPara
 				return hxd_fmt_hmd_ResolveResult.Empty;
 			}
 		}
-		if(collisionUseLowLod == true) {
+		if(collisionUseLowLod != null) {
 			if(model.lods != null && model.lods.length > 0) {
 				return hxd_fmt_hmd_ResolveResult.Mesh(d.models[model.lods[model.lods.length - 1]]);
 			}
@@ -198314,23 +202109,7 @@ var hxd_fmt_hmd_ConvexHullsCollider = function() {
 $hxClasses["hxd.fmt.hmd.ConvexHullsCollider"] = hxd_fmt_hmd_ConvexHullsCollider;
 hxd_fmt_hmd_ConvexHullsCollider.__name__ = "hxd.fmt.hmd.ConvexHullsCollider";
 hxd_fmt_hmd_ConvexHullsCollider.buildConvexHulls = function(vertices,indexes,params) {
-	var vCount = vertices.length / 3 | 0;
-	var triCount = indexes.length / 3 | 0;
-	var verticesBytes = new haxe_io_Bytes(new ArrayBuffer(vCount * 12));
-	var _g = 0;
-	var _g1 = vCount * 3;
-	while(_g < _g1) {
-		var i = _g++;
-		verticesBytes.setFloat(i << 2,vertices[i]);
-	}
-	var indexesBytes = new haxe_io_Bytes(new ArrayBuffer(triCount * 12));
-	var _g = 0;
-	var _g1 = triCount * 3;
-	while(_g < _g1) {
-		var i = _g++;
-		indexesBytes.setInt32(i << 2,indexes[i]);
-	}
-	return hxd_tools_MeshTools.convexHulls(verticesBytes,vCount,indexesBytes,triCount,params.maxConvexHulls,params.resolution);
+	return [];
 };
 hxd_fmt_hmd_ConvexHullsCollider.scale = function(vertices,indexes,f) {
 	var out = { vertices : vertices.slice(), indexes : indexes.slice()};
@@ -198372,6 +202151,9 @@ hxd_fmt_hmd_ConvexHullsCollider.scale = function(vertices,indexes,f) {
 		++idx;
 	}
 	return out;
+};
+hxd_fmt_hmd_ConvexHullsCollider.tmpFile = function(name) {
+	return null;
 };
 hxd_fmt_hmd_ConvexHullsCollider.__super__ = hxd_fmt_hmd_Collider;
 hxd_fmt_hmd_ConvexHullsCollider.prototype = $extend(hxd_fmt_hmd_Collider.prototype,{
@@ -201602,10 +205384,10 @@ $hxClasses["hxd.res.DefaultFont"] = hxd_res_DefaultFont;
 hxd_res_DefaultFont.__name__ = "hxd.res.DefaultFont";
 hxd_res_DefaultFont.get = function() {
 	var engine = h3d_Engine.CURRENT;
-	var fnt = engine.resCache.get(hxd_res_DefaultFont);
+	var fnt = engine.resCache.h[hxd_res_DefaultFont.__id__];
 	if(fnt == null) {
 		var BYTES = hxd_res_Any.fromBytes("hxd/res/defaultFont.png",haxe_Unserializer.run("s3196:iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAAAXNSR0IArs4c6QAACRdJREFUeJztnWuT5CoIhs2p:f9:OfvhTHpthssLYmISnqqtnbG9oCIiJj2tFa9ma621fd9H69mPuop7sG3:T9d:VwtSXMuf7udjFdP:m:Lz8buUrlmF3uxodVNZaB0zLA:tL5Xzk287ltI:Syrl1%qh7XImWZPHm::DH5rgRFIa78Rx%fo0TSGl8hlo7XCDjiqw1N8ez7hJdZntIltAX9lO0ijoirfKcQPUr4xN6aTVVgaSwkn9t5QzqsDDSs8pwKb8T9M0wbQVq5VD4KxDFprVOkDkRPustbcH%uZSptEtQFuJ2uTTSfNqMldfI3XuQl7E1FK0vVnLz6VTeRFLAvskzBxM9QEaWe3Wnpm9h2uKEDXHFK9sSNuWL6GBjK8ky688iAJw%z4yKJxwq8cLJGs1Ul4jy3cJj2vvA1hay:kAHsfOA2duPZ1cTcki%:gpcHEAD5Y3TvN5HDfkOOlBq0Pbi9Vz9:5z%O:iAZyP4fV5pPxZ9XwnvCQUfAcZT%NtoeCafIEsBVh9cFeX7zKoD3AwY8CQGLn1ubbPRvJLbUdi8dxxywqFR8t565Pk:ijA7Nh69gA1sD4rP03vQSbgLluLKLe1BXCRNel37TM02pZ9:Jk9OTMXiZZP%92FpQA0rNg32psWGrfWjnlIxOpteGMc2tHbpRDHFoCcy:sGJMXgBJ1lMrN8FuvOQIsdNLIQou1H4y9a7AKqs3cCLcdMakBzsDImW5IlS7E8PgD93OPYWvVElACVTSR6GdQL7fFWrfq4stGBvRNZ0U6uTpXDB4gMrKWBkTKSQkVZRWEQOTzbcBqSD8CZ8RnxeOvMbdVF86NmWbMqKabVKBfx9kfGXmzfcxfwdk:9UXjvAmryHwqqADX5D6V3AmkwpzGfcWmR:L3HT8t60qPl%nRJLktOqe8ISL5Rh9B9DMyIrUv5s2MDWWhRNOSUQ5UcPc7NOPaFyHgoVGNmB5cYwB:owkCVoC%fnU7l4:JPV4Cz2YSVKKX3aJNmTSpN9yhmlpXl0q36h54H8J7Dz0KarOjkz2a03aHykg%ANiwN9MEVA%vZi9vFk9:LcEn9njgAxyXhSwXO7KP5LWb1tXeUZyniJrXhiQNIg0UvcjLQLoeKb7xj:pXfcgL7iUDMqtcH0PJz7XHyIO1oSDF3re5MS6BZFo%fpd2riHPiuQsoHsRxF:C0Y%BqSCtyGUoB5rLUZHNQJ1CKcVOQPYtL95YrJjP6cigFjZQ9iVufUjzfD3DAXYRYlz1oOq2TeuKSLJo8SP7GnDq0tmkal3ckjBstt5Nxk:r%oX8zCO0IV2FkFWhxBfp5ND7uya:Jpt1yrmgBqDxmJLAfrDM6s%KgHXhv8ma0z7UXDYyp%a84Baw8%Q2Idkp5ZhOxNmb%K74fYLX7A5SNmP2z0fZ3Lb8K8m4gejT0gHRkJStx9R2HdMklzQ9cN7IFaM7SCJkOlGaiPXHzSP3cZ2fecUh91U5A34nKXYDlDWeXyyYq710IjzN6FxB1flZwmt7A8Dh7twAPK0y6R2HvypDsb:mWsDfhuscpBXgemoP7y0coBXgm8KUc9QHoUUQ7klj3Bg1Ip4JZlx5cLH:GQxeeYxjieUsrcobv4TkOQ9fB1uWMZ7CkttDjC73g8SqdVzarnsjkz7xA8t4ahrcAGsSwghGzo35WpFILkHjb6bFuFEdAZB4OzM3wAbjVg0beoqFSLUbvWdG9DFcHh6ToIM0zRP96ODowFtZ%10%wdvVJrUwEbfJ35l:fHpdXk1si6h80QAmGLQD9jqDR:Q5Ba4szeyN7Zl%W1iM5tVI9bVAOqQ10zD1hbTh9taeCowOtOaKaEqxMZPIb4vn36WfGARAnLWpqqcnmPud%lvIg9czGkjlFkenbwdxKihzzaH3csZHTTq:GT3OOCGgbZ12ApVmxrbX0V8OiZ:y7k9VPNLYwNMb1ath6eCwttXxhxZuhAFSYN6z%ltDPyBY7zEwnMHVfKebAvRtIod44GgxCA0cerPok%SN1Z4aPpbqy%hOZo9aIAnCTRs:PnPPBNTjrvK0pFdeepIjSSUQ6tdDPaFkJa:wy%hOdo48A9QURL4Q7BZhRIyN86opASXIp5bV7g4z0RlaYdsySVplUH1JuRrr1mfln47QOeMugZ1ctnzeKNxL18%I9l2eNX2SOPtzhkbC3HCMv4Q4KcHeWdrCuVgDPhY%WPys9Qu9le:yOJZCcwAakR8pIzhLKij4AcuRdVgmQvxuIeLtoGc%J4GksqQRXbwEIyw3ak7j6NpCzKNpNl3bezkgfQT1vM0j9zEq3PvuXsGgkcEYoufhh5ecBDm2syT%BFRWgJv5EMpzArCvN0XaKABkKMPOKVqvnbiypwFnHQE:ARbrY0S58sr109HMkiuh5LiBbCSJ9%sLzN4N2ZpWiq3h2uibrwZUPX6zygMwv0C%L9l51XoUl66ilsuqabcU4hsLd1vMAK%MNvIyEqkcfvkDTz5DxC%7lUG3yz3ZkNLkshUUejMhKz2xjpoy:6H0AZPKvsAqR:XPE9EfSs%vSSJ0D7itirNV0B6SVwJGVnlGX18JGZPyC8wEsc7sK1j6nbR%9t56RnlWXd5yHrQv9gxHuCi5k6:49kTMslnkM5M7C1DJwn2WlRznqkuqX5I%mZ9R1yVhurS17HVx8k%qHrXwdXHxDrVkqpQDrM9XHQd4O5tCOLyP7CY3he%rlPpfSsuS1yJJ5tB0R6%3gvnLJYeGiYbQM4qEeZbdukjSHk9YjxS48bVjyesmQ2ZILjXeIAl7hBNIGn3qUuwLIWTycQGoBqHm00puSLv3eyPm9tx5SW1H5POnIZxy0jDUus9Otfnwx8nZwFE2o2RctWn%svnL9njE%GcAynX0KGNqvLkKyYEi%5Rl9N:ANICtact6WR3o3sAHpb0MypauY:RDSM4FlDX6z2gLpj7LheaFPBPWVa%lRombyjIsSb185s3:2RZl2NQ31oy6D7gt60mGpy6D7k2KdSwHuDTfpLkWgkcD2ckfvddCnglvUlBT3pP%rYT1lBV7CHb4jqJhIKcDLKQV4OaUAL0cKBRcvAfmm0OLBSMfA4iVYt4FFURRFURRFURRFUTyHv88VVVfca9UIAAAAAElFTkSuQmCC"));
-		var bmp = new hxd_res_BitmapFont(hxd_res_Any.fromBytes("hxd/res/defaultFont.fnt",haxe_Unserializer.run("s14271:PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4NCjxGb250IHNpemU9IjEyIiBmYW1pbHk9IlBpeGVsIE9wZXJhdG9yIiBoZWlnaHQ9IjE2IiBzdHlsZT0iUmVndWxhciI%DQogPENoYXIgd2lkdGg9IjQiIG9mZnNldD0iMCAxMyIgcmVjdD0iMSAxMiAwIDAiIGNvZGU9IiAiLz4NCiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjIgMyAxIDkiIGNvZGU9IiEiLz4NCiA8Q2hhciB3aWR0aD0iNSIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjQgMyAzIDMiIGNvZGU9IiZxdW90OyIvPg0KIDxDaGFyIHdpZHRoPSI4IiBvZmZzZXQ9IjEgNCIgcmVjdD0iOCAzIDYgOSIgY29kZT0iIyIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMiIgcmVjdD0iMTUgMSA1IDEzIiBjb2RlPSIkIi8%DQogPENoYXIgd2lkdGg9IjkiIG9mZnNldD0iMSA0IiByZWN0PSIyMSAzIDcgOSIgY29kZT0iJSIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMjkgMyA1IDkiIGNvZGU9IiZhbXA7Ii8%DQogPENoYXIgd2lkdGg9IjMiIG9mZnNldD0iMSA0IiByZWN0PSIzNSAzIDEgMyIgY29kZT0iJyIvPg0KIDxDaGFyIHdpZHRoPSI1IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMzcgMyAzIDkiIGNvZGU9IigiLz4NCiA8Q2hhciB3aWR0aD0iNSIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjQxIDMgMyA5IiBjb2RlPSIpIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI0NSAzIDUgNSIgY29kZT0iKiIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iNTEgNSA1IDUiIGNvZGU9IisiLz4NCiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIwIDEyIiByZWN0PSI1NyAxMSAyIDMiIGNvZGU9IiwiLz4NCiA8Q2hhciB3aWR0aD0iNiIgb2Zmc2V0PSIxIDgiIHJlY3Q9IjYwIDcgNCAxIiBjb2RlPSItIi8%DQogPENoYXIgd2lkdGg9IjMiIG9mZnNldD0iMSAxMiIgcmVjdD0iNjUgMTEgMSAxIiBjb2RlPSIuIi8%DQogPENoYXIgd2lkdGg9IjUiIG9mZnNldD0iMSA0IiByZWN0PSI2NyAzIDMgOSIgY29kZT0iLyIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNzEgMyA1IDkiIGNvZGU9IjAiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9Ijc3IDMgNSA5IiBjb2RlPSIxIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI4MyAzIDUgOSIgY29kZT0iMiIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iODkgMyA1IDkiIGNvZGU9IjMiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9Ijk1IDMgNSA5IiBjb2RlPSI0Ii8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIxMDEgMyA1IDkiIGNvZGU9IjUiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEwNyAzIDUgOSIgY29kZT0iNiIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMTEzIDMgNSA5IiBjb2RlPSI3Ii8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIxMTkgMyA1IDkiIGNvZGU9IjgiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEgMTUgNSA5IiBjb2RlPSI5Ii8%DQogPENoYXIgd2lkdGg9IjMiIG9mZnNldD0iMSA2IiByZWN0PSI3IDE3IDEgNyIgY29kZT0iOiIvPg0KIDxDaGFyIHdpZHRoPSIzIiBvZmZzZXQ9IjAgNiIgcmVjdD0iOSAxNyAyIDkiIGNvZGU9IjsiLz4NCiA8Q2hhciB3aWR0aD0iNSIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjEyIDE3IDMgNSIgY29kZT0iJmx0OyIvPg0KIDxDaGFyIHdpZHRoPSI2IiBvZmZzZXQ9IjEgNyIgcmVjdD0iMTYgMTggNCAzIiBjb2RlPSI9Ii8%DQogPENoYXIgd2lkdGg9IjUiIG9mZnNldD0iMSA2IiByZWN0PSIyMSAxNyAzIDUiIGNvZGU9Ij4iLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjI1IDE1IDUgOSIgY29kZT0iPyIvPg0KIDxDaGFyIHdpZHRoPSI5IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMzEgMTUgNyA5IiBjb2RlPSJAIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIzOSAxNSA1IDkiIGNvZGU9IkEiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjQ1IDE1IDUgOSIgY29kZT0iQiIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNTEgMTUgNSA5IiBjb2RlPSJDIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI1NyAxNSA1IDkiIGNvZGU9IkQiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjYzIDE1IDUgOSIgY29kZT0iRSIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNjkgMTUgNSA5IiBjb2RlPSJGIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI3NSAxNSA1IDkiIGNvZGU9IkciLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjgxIDE1IDUgOSIgY29kZT0iSCIvPg0KIDxDaGFyIHdpZHRoPSIzIiBvZmZzZXQ9IjEgNCIgcmVjdD0iODcgMTUgMSA5IiBjb2RlPSJJIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI4OSAxNSA1IDkiIGNvZGU9IkoiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9Ijk1IDE1IDUgOSIgY29kZT0iSyIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMTAxIDE1IDUgOSIgY29kZT0iTCIvPg0KIDxDaGFyIHdpZHRoPSI5IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMTA3IDE1IDcgOSIgY29kZT0iTSIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMTE1IDE1IDUgOSIgY29kZT0iTiIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMTIxIDE1IDUgOSIgY29kZT0iTyIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMSAyNyA1IDkiIGNvZGU9IlAiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjcgMjcgNSA5IiBjb2RlPSJRIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIxMyAyNyA1IDkiIGNvZGU9IlIiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjE5IDI3IDUgOSIgY29kZT0iUyIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMjUgMjcgNSA5IiBjb2RlPSJUIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIzMSAyNyA1IDkiIGNvZGU9IlUiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjM3IDI3IDUgOSIgY29kZT0iViIvPg0KIDxDaGFyIHdpZHRoPSI5IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNDMgMjcgNyA5IiBjb2RlPSJXIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI1MSAyNyA1IDkiIGNvZGU9IlgiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjU3IDI3IDUgOSIgY29kZT0iWSIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNjMgMjcgNSA5IiBjb2RlPSJaIi8%DQogPENoYXIgd2lkdGg9IjUiIG9mZnNldD0iMSA0IiByZWN0PSI2OSAyNyAzIDkiIGNvZGU9IlsiLz4NCiA8Q2hhciB3aWR0aD0iNSIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjczIDI3IDMgOSIgY29kZT0iXCIvPg0KIDxDaGFyIHdpZHRoPSI1IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNzcgMjcgMyA5IiBjb2RlPSJdIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI4MSAyNyA1IDMiIGNvZGU9Il4iLz4NCiA8Q2hhciB3aWR0aD0iNSIgb2Zmc2V0PSIwIDE0IiByZWN0PSI4NyAzNyA1IDEiIGNvZGU9Il8iLz4NCiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIwIDQiIHJlY3Q9IjkzIDI3IDIgMiIgY29kZT0iYCIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iOTYgMjkgNSA3IiBjb2RlPSJhIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIxMDIgMjcgNSA5IiBjb2RlPSJiIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSIxMDggMjkgNSA3IiBjb2RlPSJjIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIxMTQgMjcgNSA5IiBjb2RlPSJkIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSIxMjAgMjkgNSA3IiBjb2RlPSJlIi8%DQogPENoYXIgd2lkdGg9IjYiIG9mZnNldD0iMSA0IiByZWN0PSIxIDM5IDUgOSIgY29kZT0iZiIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iNyA0MSA1IDkiIGNvZGU9ImciLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEzIDM5IDUgOSIgY29kZT0iaCIvPg0KIDxDaGFyIHdpZHRoPSIzIiBvZmZzZXQ9IjEgNCIgcmVjdD0iMTkgMzkgMSA5IiBjb2RlPSJpIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIyMSAzOSA1IDExIiBjb2RlPSJqIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIyNyAzOSA1IDkiIGNvZGU9ImsiLz4NCiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjMzIDM5IDEgOSIgY29kZT0ibCIvPg0KIDxDaGFyIHdpZHRoPSI5IiBvZmZzZXQ9IjEgNiIgcmVjdD0iMzUgNDEgNyA3IiBjb2RlPSJtIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSI0MyA0MSA1IDciIGNvZGU9Im4iLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjQ5IDQxIDUgNyIgY29kZT0ibyIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iNTUgNDEgNSA5IiBjb2RlPSJwIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSI2MSA0MSA1IDkiIGNvZGU9InEiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjY3IDQxIDUgNyIgY29kZT0iciIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iNzMgNDEgNSA3IiBjb2RlPSJzIi8%DQogPENoYXIgd2lkdGg9IjYiIG9mZnNldD0iMSA1IiByZWN0PSI3OSA0MCA1IDgiIGNvZGU9InQiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDYiIHJlY3Q9Ijg1IDQxIDUgNyIgY29kZT0idSIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iOTEgNDEgNSA3IiBjb2RlPSJ2Ii8%DQogPENoYXIgd2lkdGg9IjkiIG9mZnNldD0iMSA2IiByZWN0PSI5NyA0MSA3IDciIGNvZGU9InciLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjEwNSA0MSA1IDciIGNvZGU9IngiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjExMSA0MSA1IDkiIGNvZGU9InkiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjExNyA0MSA1IDciIGNvZGU9InoiLz4NCiA8Q2hhciB3aWR0aD0iNiIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEgNTQgNCA5IiBjb2RlPSJ7Ii8%DQogPENoYXIgd2lkdGg9IjMiIG9mZnNldD0iMSA0IiByZWN0PSI2IDU0IDEgOSIgY29kZT0ifCIvPg0KIDxDaGFyIHdpZHRoPSI2IiBvZmZzZXQ9IjEgNCIgcmVjdD0iOCA1NCA0IDkiIGNvZGU9In0iLz4NCiA8Q2hhciB3aWR0aD0iOCIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEzIDU0IDYgMiIgY29kZT0ifiIvPg0KIDxDaGFyIHdpZHRoPSIzIiBvZmZzZXQ9IjEgNiIgcmVjdD0iMjAgNTYgMSA5IiBjb2RlPSLCoSIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMjIgNTQgNSAxMSIgY29kZT0iwqIiLz4NCiA8Q2hhciB3aWR0aD0iOCIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjI4IDU0IDYgOSIgY29kZT0iwqMiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjM1IDU0IDUgOSIgY29kZT0iwqUiLz4NCiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjQxIDU0IDEgOSIgY29kZT0iwqYiLz4NCiA8Q2hhciB3aWR0aD0iNSIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjQzIDU0IDMgMSIgY29kZT0iwqgiLz4NCiA8Q2hhciB3aWR0aD0iOSIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjQ3IDU0IDcgOSIgY29kZT0iwqkiLz4NCiA8Q2hhciB3aWR0aD0iOCIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjU1IDU2IDYgNSIgY29kZT0iwqsiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDgiIHJlY3Q9IjYyIDU4IDUgMyIgY29kZT0iwqwiLz4NCiA8Q2hhciB3aWR0aD0iNiIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjY4IDU0IDQgNCIgY29kZT0iwrAiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjczIDU2IDUgNyIgY29kZT0iwrEiLz4NCiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIxIDQiIHJlY3Q9Ijc5IDU0IDIgMiIgY29kZT0iwrQiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjgyIDU2IDUgOSIgY29kZT0iwrUiLz4NCiA8Q2hhciB3aWR0aD0iOCIgb2Zmc2V0PSIxIDQiIHJlY3Q9Ijg4IDU0IDcgOSIgY29kZT0iwrYiLz4NCiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIxIDgiIHJlY3Q9Ijk2IDU4IDEgMSIgY29kZT0iwrciLz4NCiA8Q2hhciB3aWR0aD0iNSIgb2Zmc2V0PSIwIDEzIiByZWN0PSI5OCA2MyAzIDIiIGNvZGU9IsK4Ii8%DQogPENoYXIgd2lkdGg9IjgiIG9mZnNldD0iMSA2IiByZWN0PSIxMDIgNTYgNiA1IiBjb2RlPSLCuyIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iMTA5IDU2IDUgOSIgY29kZT0iwr8iLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDEiIHJlY3Q9IjExNSA1MSA1IDEyIiBjb2RlPSLDgCIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMSIgcmVjdD0iMTIxIDUxIDUgMTIiIGNvZGU9IsOBIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSIxIDY3IDUgMTIiIGNvZGU9IsOCIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSI3IDY3IDYgMTIiIGNvZGU9IsODIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAyIiByZWN0PSIxNCA2OCA1IDExIiBjb2RlPSLDhCIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMCIgcmVjdD0iMjAgNjYgNSAxMyIgY29kZT0iw4UiLz4NCiA8Q2hhciB3aWR0aD0iMTEiIG9mZnNldD0iMSA0IiByZWN0PSIyNiA3MCA5IDkiIGNvZGU9IsOGIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIzNiA3MCA1IDExIiBjb2RlPSLDhyIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMSIgcmVjdD0iNDIgNjcgNSAxMiIgY29kZT0iw4giLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDEiIHJlY3Q9IjQ4IDY3IDUgMTIiIGNvZGU9IsOJIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSI1NCA2NyA1IDEyIiBjb2RlPSLDiiIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMiIgcmVjdD0iNjAgNjggNSAxMSIgY29kZT0iw4siLz4NCiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIwIDEiIHJlY3Q9IjY2IDY3IDIgMTIiIGNvZGU9IsOMIi8%DQogPENoYXIgd2lkdGg9IjMiIG9mZnNldD0iMSAxIiByZWN0PSI2OSA2NyAyIDEyIiBjb2RlPSLDjSIvPg0KIDxDaGFyIHdpZHRoPSIzIiBvZmZzZXQ9IjAgMSIgcmVjdD0iNzIgNjcgMyAxMiIgY29kZT0iw44iLz4NCiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIwIDIiIHJlY3Q9Ijc2IDY4IDMgMTEiIGNvZGU9IsOPIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMCA0IiByZWN0PSI4MCA3MCA2IDkiIGNvZGU9IsOQIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSI4NyA2NyA2IDEyIiBjb2RlPSLDkSIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMSIgcmVjdD0iOTQgNjcgNSAxMiIgY29kZT0iw5IiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDEiIHJlY3Q9IjEwMCA2NyA1IDEyIiBjb2RlPSLDkyIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMSIgcmVjdD0iMTA2IDY3IDUgMTIiIGNvZGU9IsOUIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSIxMTIgNjcgNiAxMiIgY29kZT0iw5UiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDIiIHJlY3Q9IjExOSA2OCA1IDExIiBjb2RlPSLDliIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iMSA4NyA1IDUiIGNvZGU9IsOXIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMCA0IiByZWN0PSI3IDg1IDcgOSIgY29kZT0iw5giLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDEiIHJlY3Q9IjE1IDgyIDUgMTIiIGNvZGU9IsOZIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSIyMSA4MiA1IDEyIiBjb2RlPSLDmiIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMSIgcmVjdD0iMjcgODIgNSAxMiIgY29kZT0iw5siLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDIiIHJlY3Q9IjMzIDgzIDUgMTEiIGNvZGU9IsOcIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSIzOSA4MiA1IDEyIiBjb2RlPSLDnSIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNDUgODUgNSA5IiBjb2RlPSLDniIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNTEgODUgNSA5IiBjb2RlPSLDnyIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMyIgcmVjdD0iNTcgODQgNSAxMCIgY29kZT0iw6AiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDMiIHJlY3Q9IjYzIDg0IDUgMTAiIGNvZGU9IsOhIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAzIiByZWN0PSI2OSA4NCA1IDEwIiBjb2RlPSLDoiIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMyIgcmVjdD0iNzUgODQgNiAxMCIgY29kZT0iw6MiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjgyIDg1IDUgOSIgY29kZT0iw6QiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDIiIHJlY3Q9Ijg4IDgzIDUgMTEiIGNvZGU9IsOlIi8%DQogPENoYXIgd2lkdGg9IjExIiBvZmZzZXQ9IjEgNiIgcmVjdD0iOTQgODcgOSA3IiBjb2RlPSLDpiIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iMTA0IDg3IDUgOSIgY29kZT0iw6ciLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDMiIHJlY3Q9IjExMCA4NCA1IDEwIiBjb2RlPSLDqCIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMyIgcmVjdD0iMTE2IDg0IDUgMTAiIGNvZGU9IsOpIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAzIiByZWN0PSIxIDk3IDUgMTAiIGNvZGU9IsOqIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI3IDk4IDUgOSIgY29kZT0iw6siLz4NCiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIwIDMiIHJlY3Q9IjEzIDk3IDIgMTAiIGNvZGU9IsOsIi8%DQogPENoYXIgd2lkdGg9IjMiIG9mZnNldD0iMSAzIiByZWN0PSIxNiA5NyAyIDEwIiBjb2RlPSLDrSIvPg0KIDxDaGFyIHdpZHRoPSIzIiBvZmZzZXQ9IjAgMyIgcmVjdD0iMTkgOTcgMyAxMCIgY29kZT0iw64iLz4NCiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIwIDQiIHJlY3Q9IjIzIDk4IDMgOSIgY29kZT0iw68iLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjI3IDk4IDYgOSIgY29kZT0iw7AiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDMiIHJlY3Q9IjM0IDk3IDYgMTAiIGNvZGU9IsOxIi8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAzIiByZWN0PSI0MSA5NyA1IDEwIiBjb2RlPSLDsiIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMyIgcmVjdD0iNDcgOTcgNSAxMCIgY29kZT0iw7MiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDMiIHJlY3Q9IjUzIDk3IDUgMTAiIGNvZGU9IsO0Ii8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAzIiByZWN0PSI1OSA5NyA2IDEwIiBjb2RlPSLDtSIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNjYgOTggNSA5IiBjb2RlPSLDtiIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iNzIgMTAwIDUgNSIgY29kZT0iw7ciLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIwIDYiIHJlY3Q9Ijc4IDEwMCA3IDciIGNvZGU9IsO4Ii8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAzIiByZWN0PSI4NiA5NyA1IDEwIiBjb2RlPSLDuSIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMyIgcmVjdD0iOTIgOTcgNSAxMCIgY29kZT0iw7oiLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDMiIHJlY3Q9Ijk4IDk3IDUgMTAiIGNvZGU9IsO7Ii8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIxMDQgOTggNSA5IiBjb2RlPSLDvCIvPg0KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMyIgcmVjdD0iMTEwIDk3IDUgMTIiIGNvZGU9IsO9Ii8%DQogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIxMTYgOTggNSAxMSIgY29kZT0iw74iLz4NCiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEgMTEwIDUgMTEiIGNvZGU9IsO:Ii8%DQo8L0ZvbnQ%DQo")).entry);
+		var bmp = new hxd_res_BitmapFont(hxd_res_Any.fromBytes("hxd/res/defaultFont.fnt",haxe_Unserializer.run("s14031:PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPEZvbnQgc2l6ZT0iMTIiIGZhbWlseT0iUGl4ZWwgT3BlcmF0b3IiIGhlaWdodD0iMTYiIHN0eWxlPSJSZWd1bGFyIj4KIDxDaGFyIHdpZHRoPSI0IiBvZmZzZXQ9IjAgMTMiIHJlY3Q9IjEgMTIgMCAwIiBjb2RlPSIgIi8%CiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjIgMyAxIDkiIGNvZGU9IiEiLz4KIDxDaGFyIHdpZHRoPSI1IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNCAzIDMgMyIgY29kZT0iJnF1b3Q7Ii8%CiA8Q2hhciB3aWR0aD0iOCIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjggMyA2IDkiIGNvZGU9IiMiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMiIgcmVjdD0iMTUgMSA1IDEzIiBjb2RlPSIkIi8%CiA8Q2hhciB3aWR0aD0iOSIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjIxIDMgNyA5IiBjb2RlPSIlIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjI5IDMgNSA5IiBjb2RlPSImYW1wOyIvPgogPENoYXIgd2lkdGg9IjMiIG9mZnNldD0iMSA0IiByZWN0PSIzNSAzIDEgMyIgY29kZT0iJyIvPgogPENoYXIgd2lkdGg9IjUiIG9mZnNldD0iMSA0IiByZWN0PSIzNyAzIDMgOSIgY29kZT0iKCIvPgogPENoYXIgd2lkdGg9IjUiIG9mZnNldD0iMSA0IiByZWN0PSI0MSAzIDMgOSIgY29kZT0iKSIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI0NSAzIDUgNSIgY29kZT0iKiIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSI1MSA1IDUgNSIgY29kZT0iKyIvPgogPENoYXIgd2lkdGg9IjMiIG9mZnNldD0iMCAxMiIgcmVjdD0iNTcgMTEgMiAzIiBjb2RlPSIsIi8%CiA8Q2hhciB3aWR0aD0iNiIgb2Zmc2V0PSIxIDgiIHJlY3Q9IjYwIDcgNCAxIiBjb2RlPSItIi8%CiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIxIDEyIiByZWN0PSI2NSAxMSAxIDEiIGNvZGU9Ii4iLz4KIDxDaGFyIHdpZHRoPSI1IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNjcgMyAzIDkiIGNvZGU9Ii8iLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNzEgMyA1IDkiIGNvZGU9IjAiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNzcgMyA1IDkiIGNvZGU9IjEiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iODMgMyA1IDkiIGNvZGU9IjIiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iODkgMyA1IDkiIGNvZGU9IjMiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iOTUgMyA1IDkiIGNvZGU9IjQiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMTAxIDMgNSA5IiBjb2RlPSI1Ii8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEwNyAzIDUgOSIgY29kZT0iNiIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIxMTMgMyA1IDkiIGNvZGU9IjciLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMTE5IDMgNSA5IiBjb2RlPSI4Ii8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEgMTUgNSA5IiBjb2RlPSI5Ii8%CiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjcgMTcgMSA3IiBjb2RlPSI6Ii8%CiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIwIDYiIHJlY3Q9IjkgMTcgMiA5IiBjb2RlPSI7Ii8%CiA8Q2hhciB3aWR0aD0iNSIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjEyIDE3IDMgNSIgY29kZT0iJmx0OyIvPgogPENoYXIgd2lkdGg9IjYiIG9mZnNldD0iMSA3IiByZWN0PSIxNiAxOCA0IDMiIGNvZGU9Ij0iLz4KIDxDaGFyIHdpZHRoPSI1IiBvZmZzZXQ9IjEgNiIgcmVjdD0iMjEgMTcgMyA1IiBjb2RlPSI%Ii8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjI1IDE1IDUgOSIgY29kZT0iPyIvPgogPENoYXIgd2lkdGg9IjkiIG9mZnNldD0iMSA0IiByZWN0PSIzMSAxNSA3IDkiIGNvZGU9IkAiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMzkgMTUgNSA5IiBjb2RlPSJBIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjQ1IDE1IDUgOSIgY29kZT0iQiIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI1MSAxNSA1IDkiIGNvZGU9IkMiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNTcgMTUgNSA5IiBjb2RlPSJEIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjYzIDE1IDUgOSIgY29kZT0iRSIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI2OSAxNSA1IDkiIGNvZGU9IkYiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNzUgMTUgNSA5IiBjb2RlPSJHIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjgxIDE1IDUgOSIgY29kZT0iSCIvPgogPENoYXIgd2lkdGg9IjMiIG9mZnNldD0iMSA0IiByZWN0PSI4NyAxNSAxIDkiIGNvZGU9IkkiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iODkgMTUgNSA5IiBjb2RlPSJKIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9Ijk1IDE1IDUgOSIgY29kZT0iSyIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIxMDEgMTUgNSA5IiBjb2RlPSJMIi8%CiA8Q2hhciB3aWR0aD0iOSIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEwNyAxNSA3IDkiIGNvZGU9Ik0iLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMTE1IDE1IDUgOSIgY29kZT0iTiIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIxMjEgMTUgNSA5IiBjb2RlPSJPIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEgMjcgNSA5IiBjb2RlPSJQIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjcgMjcgNSA5IiBjb2RlPSJRIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEzIDI3IDUgOSIgY29kZT0iUiIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIxOSAyNyA1IDkiIGNvZGU9IlMiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMjUgMjcgNSA5IiBjb2RlPSJUIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjMxIDI3IDUgOSIgY29kZT0iVSIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIzNyAyNyA1IDkiIGNvZGU9IlYiLz4KIDxDaGFyIHdpZHRoPSI5IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNDMgMjcgNyA5IiBjb2RlPSJXIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjUxIDI3IDUgOSIgY29kZT0iWCIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI1NyAyNyA1IDkiIGNvZGU9IlkiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNjMgMjcgNSA5IiBjb2RlPSJaIi8%CiA8Q2hhciB3aWR0aD0iNSIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjY5IDI3IDMgOSIgY29kZT0iWyIvPgogPENoYXIgd2lkdGg9IjUiIG9mZnNldD0iMSA0IiByZWN0PSI3MyAyNyAzIDkiIGNvZGU9IlwiLz4KIDxDaGFyIHdpZHRoPSI1IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNzcgMjcgMyA5IiBjb2RlPSJdIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjgxIDI3IDUgMyIgY29kZT0iXiIvPgogPENoYXIgd2lkdGg9IjUiIG9mZnNldD0iMCAxNCIgcmVjdD0iODcgMzcgNSAxIiBjb2RlPSJfIi8%CiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIwIDQiIHJlY3Q9IjkzIDI3IDIgMiIgY29kZT0iYCIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSI5NiAyOSA1IDciIGNvZGU9ImEiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMTAyIDI3IDUgOSIgY29kZT0iYiIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSIxMDggMjkgNSA3IiBjb2RlPSJjIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjExNCAyNyA1IDkiIGNvZGU9ImQiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iMTIwIDI5IDUgNyIgY29kZT0iZSIvPgogPENoYXIgd2lkdGg9IjYiIG9mZnNldD0iMSA0IiByZWN0PSIxIDM5IDUgOSIgY29kZT0iZiIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSI3IDQxIDUgOSIgY29kZT0iZyIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIxMyAzOSA1IDkiIGNvZGU9ImgiLz4KIDxDaGFyIHdpZHRoPSIzIiBvZmZzZXQ9IjEgNCIgcmVjdD0iMTkgMzkgMSA5IiBjb2RlPSJpIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjIxIDM5IDUgMTEiIGNvZGU9ImoiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMjcgMzkgNSA5IiBjb2RlPSJrIi8%CiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjMzIDM5IDEgOSIgY29kZT0ibCIvPgogPENoYXIgd2lkdGg9IjkiIG9mZnNldD0iMSA2IiByZWN0PSIzNSA0MSA3IDciIGNvZGU9Im0iLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iNDMgNDEgNSA3IiBjb2RlPSJuIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjQ5IDQxIDUgNyIgY29kZT0ibyIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSI1NSA0MSA1IDkiIGNvZGU9InAiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iNjEgNDEgNSA5IiBjb2RlPSJxIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjY3IDQxIDUgNyIgY29kZT0iciIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSI3MyA0MSA1IDciIGNvZGU9InMiLz4KIDxDaGFyIHdpZHRoPSI2IiBvZmZzZXQ9IjEgNSIgcmVjdD0iNzkgNDAgNSA4IiBjb2RlPSJ0Ii8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDYiIHJlY3Q9Ijg1IDQxIDUgNyIgY29kZT0idSIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSI5MSA0MSA1IDciIGNvZGU9InYiLz4KIDxDaGFyIHdpZHRoPSI5IiBvZmZzZXQ9IjEgNiIgcmVjdD0iOTcgNDEgNyA3IiBjb2RlPSJ3Ii8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjEwNSA0MSA1IDciIGNvZGU9IngiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iMTExIDQxIDUgOSIgY29kZT0ieSIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSIxMTcgNDEgNSA3IiBjb2RlPSJ6Ii8%CiA8Q2hhciB3aWR0aD0iNiIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEgNTQgNCA5IiBjb2RlPSJ7Ii8%CiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjYgNTQgMSA5IiBjb2RlPSJ8Ii8%CiA8Q2hhciB3aWR0aD0iNiIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjggNTQgNCA5IiBjb2RlPSJ9Ii8%CiA8Q2hhciB3aWR0aD0iOCIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEzIDU0IDYgMiIgY29kZT0ifiIvPgogPENoYXIgd2lkdGg9IjMiIG9mZnNldD0iMSA2IiByZWN0PSIyMCA1NiAxIDkiIGNvZGU9IsKhIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjIyIDU0IDUgMTEiIGNvZGU9IsKiIi8%CiA8Q2hhciB3aWR0aD0iOCIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjI4IDU0IDYgOSIgY29kZT0iwqMiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMzUgNTQgNSA5IiBjb2RlPSLCpSIvPgogPENoYXIgd2lkdGg9IjMiIG9mZnNldD0iMSA0IiByZWN0PSI0MSA1NCAxIDkiIGNvZGU9IsKmIi8%CiA8Q2hhciB3aWR0aD0iNSIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjQzIDU0IDMgMSIgY29kZT0iwqgiLz4KIDxDaGFyIHdpZHRoPSI5IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNDcgNTQgNyA5IiBjb2RlPSLCqSIvPgogPENoYXIgd2lkdGg9IjgiIG9mZnNldD0iMSA2IiByZWN0PSI1NSA1NiA2IDUiIGNvZGU9IsKrIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDgiIHJlY3Q9IjYyIDU4IDUgMyIgY29kZT0iwqwiLz4KIDxDaGFyIHdpZHRoPSI2IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNjggNTQgNCA0IiBjb2RlPSLCsCIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSI3MyA1NiA1IDciIGNvZGU9IsKxIi8%CiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIxIDQiIHJlY3Q9Ijc5IDU0IDIgMiIgY29kZT0iwrQiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iODIgNTYgNSA5IiBjb2RlPSLCtSIvPgogPENoYXIgd2lkdGg9IjgiIG9mZnNldD0iMSA0IiByZWN0PSI4OCA1NCA3IDkiIGNvZGU9IsK2Ii8%CiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIxIDgiIHJlY3Q9Ijk2IDU4IDEgMSIgY29kZT0iwrciLz4KIDxDaGFyIHdpZHRoPSI1IiBvZmZzZXQ9IjAgMTMiIHJlY3Q9Ijk4IDYzIDMgMiIgY29kZT0iwrgiLz4KIDxDaGFyIHdpZHRoPSI4IiBvZmZzZXQ9IjEgNiIgcmVjdD0iMTAyIDU2IDYgNSIgY29kZT0iwrsiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iMTA5IDU2IDUgOSIgY29kZT0iwr8iLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMSIgcmVjdD0iMTE1IDUxIDUgMTIiIGNvZGU9IsOAIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDEiIHJlY3Q9IjEyMSA1MSA1IDEyIiBjb2RlPSLDgSIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSIxIDY3IDUgMTIiIGNvZGU9IsOCIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDEiIHJlY3Q9IjcgNjcgNiAxMiIgY29kZT0iw4MiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMiIgcmVjdD0iMTQgNjggNSAxMSIgY29kZT0iw4QiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMCIgcmVjdD0iMjAgNjYgNSAxMyIgY29kZT0iw4UiLz4KIDxDaGFyIHdpZHRoPSIxMSIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjI2IDcwIDkgOSIgY29kZT0iw4YiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMzYgNzAgNSAxMSIgY29kZT0iw4ciLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMSIgcmVjdD0iNDIgNjcgNSAxMiIgY29kZT0iw4giLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMSIgcmVjdD0iNDggNjcgNSAxMiIgY29kZT0iw4kiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMSIgcmVjdD0iNTQgNjcgNSAxMiIgY29kZT0iw4oiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMiIgcmVjdD0iNjAgNjggNSAxMSIgY29kZT0iw4siLz4KIDxDaGFyIHdpZHRoPSIzIiBvZmZzZXQ9IjAgMSIgcmVjdD0iNjYgNjcgMiAxMiIgY29kZT0iw4wiLz4KIDxDaGFyIHdpZHRoPSIzIiBvZmZzZXQ9IjEgMSIgcmVjdD0iNjkgNjcgMiAxMiIgY29kZT0iw40iLz4KIDxDaGFyIHdpZHRoPSIzIiBvZmZzZXQ9IjAgMSIgcmVjdD0iNzIgNjcgMyAxMiIgY29kZT0iw44iLz4KIDxDaGFyIHdpZHRoPSIzIiBvZmZzZXQ9IjAgMiIgcmVjdD0iNzYgNjggMyAxMSIgY29kZT0iw48iLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjAgNCIgcmVjdD0iODAgNzAgNiA5IiBjb2RlPSLDkCIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSI4NyA2NyA2IDEyIiBjb2RlPSLDkSIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSI5NCA2NyA1IDEyIiBjb2RlPSLDkiIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSIxMDAgNjcgNSAxMiIgY29kZT0iw5MiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMSIgcmVjdD0iMTA2IDY3IDUgMTIiIGNvZGU9IsOUIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDEiIHJlY3Q9IjExMiA2NyA2IDEyIiBjb2RlPSLDlSIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAyIiByZWN0PSIxMTkgNjggNSAxMSIgY29kZT0iw5YiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNiIgcmVjdD0iMSA4NyA1IDUiIGNvZGU9IsOXIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIwIDQiIHJlY3Q9IjcgODUgNyA5IiBjb2RlPSLDmCIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSIxNSA4MiA1IDEyIiBjb2RlPSLDmSIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSIyMSA4MiA1IDEyIiBjb2RlPSLDmiIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSIyNyA4MiA1IDEyIiBjb2RlPSLDmyIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAyIiByZWN0PSIzMyA4MyA1IDExIiBjb2RlPSLDnCIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAxIiByZWN0PSIzOSA4MiA1IDEyIiBjb2RlPSLDnSIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI0NSA4NSA1IDkiIGNvZGU9IsOeIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjUxIDg1IDUgOSIgY29kZT0iw58iLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMyIgcmVjdD0iNTcgODQgNSAxMCIgY29kZT0iw6AiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMyIgcmVjdD0iNjMgODQgNSAxMCIgY29kZT0iw6EiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMyIgcmVjdD0iNjkgODQgNSAxMCIgY29kZT0iw6IiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMyIgcmVjdD0iNzUgODQgNiAxMCIgY29kZT0iw6MiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iODIgODUgNSA5IiBjb2RlPSLDpCIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAyIiByZWN0PSI4OCA4MyA1IDExIiBjb2RlPSLDpSIvPgogPENoYXIgd2lkdGg9IjExIiBvZmZzZXQ9IjEgNiIgcmVjdD0iOTQgODcgOSA3IiBjb2RlPSLDpiIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA2IiByZWN0PSIxMDQgODcgNSA5IiBjb2RlPSLDpyIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAzIiByZWN0PSIxMTAgODQgNSAxMCIgY29kZT0iw6giLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgMyIgcmVjdD0iMTE2IDg0IDUgMTAiIGNvZGU9IsOpIi8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDMiIHJlY3Q9IjEgOTcgNSAxMCIgY29kZT0iw6oiLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iNyA5OCA1IDkiIGNvZGU9IsOrIi8%CiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIwIDMiIHJlY3Q9IjEzIDk3IDIgMTAiIGNvZGU9IsOsIi8%CiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIxIDMiIHJlY3Q9IjE2IDk3IDIgMTAiIGNvZGU9IsOtIi8%CiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIwIDMiIHJlY3Q9IjE5IDk3IDMgMTAiIGNvZGU9IsOuIi8%CiA8Q2hhciB3aWR0aD0iMyIgb2Zmc2V0PSIwIDQiIHJlY3Q9IjIzIDk4IDMgOSIgY29kZT0iw68iLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMjcgOTggNiA5IiBjb2RlPSLDsCIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAzIiByZWN0PSIzNCA5NyA2IDEwIiBjb2RlPSLDsSIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAzIiByZWN0PSI0MSA5NyA1IDEwIiBjb2RlPSLDsiIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAzIiByZWN0PSI0NyA5NyA1IDEwIiBjb2RlPSLDsyIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAzIiByZWN0PSI1MyA5NyA1IDEwIiBjb2RlPSLDtCIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSAzIiByZWN0PSI1OSA5NyA2IDEwIiBjb2RlPSLDtSIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSI2NiA5OCA1IDkiIGNvZGU9IsO2Ii8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDYiIHJlY3Q9IjcyIDEwMCA1IDUiIGNvZGU9IsO3Ii8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIwIDYiIHJlY3Q9Ijc4IDEwMCA3IDciIGNvZGU9IsO4Ii8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDMiIHJlY3Q9Ijg2IDk3IDUgMTAiIGNvZGU9IsO5Ii8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDMiIHJlY3Q9IjkyIDk3IDUgMTAiIGNvZGU9IsO6Ii8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDMiIHJlY3Q9Ijk4IDk3IDUgMTAiIGNvZGU9IsO7Ii8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDQiIHJlY3Q9IjEwNCA5OCA1IDkiIGNvZGU9IsO8Ii8%CiA8Q2hhciB3aWR0aD0iNyIgb2Zmc2V0PSIxIDMiIHJlY3Q9IjExMCA5NyA1IDEyIiBjb2RlPSLDvSIvPgogPENoYXIgd2lkdGg9IjciIG9mZnNldD0iMSA0IiByZWN0PSIxMTYgOTggNSAxMSIgY29kZT0iw74iLz4KIDxDaGFyIHdpZHRoPSI3IiBvZmZzZXQ9IjEgNCIgcmVjdD0iMSAxMTAgNSAxMSIgY29kZT0iw78iLz4KPC9Gb250Pgo")).entry);
 		bmp.loader = BYTES.loader;
 		fnt = bmp.toFont();
 		engine.resCache.set(hxd_res_DefaultFont,fnt);
@@ -204790,7 +208572,6 @@ hxd_res_Sound.prototype = $extend(hxd_res_Resource.prototype,{
 	,__class__: hxd_res_Sound
 });
 var hxd_res_TextureStream = function(image) {
-	this.canStream = false;
 	this.registered = false;
 	this.allocTime = 0.;
 	this.completedTime = 0.;
@@ -204836,9 +208617,6 @@ hxd_res_TextureStream.getBudget = function() {
 hxd_res_TextureStream.manageStreams = function() {
 	var frame = hxd_Timer.frameCount;
 	hxd_res_TextureStream.frameUnloads = 0;
-	if(!hxd_res_TextureStream.REDUCE_VISIBLE) {
-		hxd_res_TextureStream.maxVisibleSize = 0;
-	}
 	hxd_res_TextureStream.updateStreams(frame);
 	var excess = hxd_res_TextureStream.computeExcess(frame);
 	hxd_res_TextureStream.excessBytes = excess;
@@ -204858,10 +208636,6 @@ hxd_res_TextureStream.manageStreams = function() {
 			if(hxd_res_TextureStreamDebug.PROFILING) {
 				hxd_res_TextureStream.status = "over budget, waiting for " + waiting + " recently hidden textures";
 			}
-		} else if(!hxd_res_TextureStream.REDUCE_VISIBLE) {
-			if(hxd_res_TextureStreamDebug.PROFILING) {
-				hxd_res_TextureStream.status = "over budget, visible textures kept (REDUCE_VISIBLE disabled)";
-			}
 		} else {
 			hxd_res_TextureStream.lowerMaxSize(frame,maxSizeReady);
 		}
@@ -204875,25 +208649,16 @@ hxd_res_TextureStream.updateStreams = function(frame) {
 	var i = 0;
 	while(i < hxd_res_TextureStream.streams.length) {
 		var s = hxd_res_TextureStream.streams[i];
-		if(s.image.stream == s && s.canStream) {
-			if(s.mipStreaming) {
-				if(!hxd_res_TextureStream.ENABLED || s.image.disableStreaming) {
-					s.stopStreaming(s.image.tex.visibleFrame >= frame - 1 ? s.image.tex.residentMip : 0.);
-				}
-			} else if(hxd_res_TextureStream.ENABLED) {
-				s.update();
-			}
-		}
-		if(s.image.stream != s || !s.canStream) {
+		if(!s.mipStreaming || s.image.stream != s) {
 			s.registered = false;
 			hxd_res_TextureStream.streams.splice(i,1);
 			continue;
 		}
 		++i;
-		if(s.image.tex.t == null || !s.mipStreaming) {
+		if(s.image.tex.t == null) {
 			continue;
 		}
-		if(s.image.tex.visibleFrame >= frame - 1 && !(!hxd_res_TextureStream.ENABLED || s.image.disableStreaming)) {
+		if(s.image.tex.visibleFrame >= frame - 1) {
 			hxd_res_TextureStream.updateVisible(s);
 		}
 		total += s.getResidentBytes();
@@ -204971,7 +208736,7 @@ hxd_res_TextureStream.getRaiseCost = function(frame,up) {
 		var s = _g1[_g];
 		++_g;
 		var t = s.image.tex;
-		if(t.t == null || s.image.tex.visibleFrame < frame - 1 || (!hxd_res_TextureStream.ENABLED || s.image.disableStreaming)) {
+		if(t.t == null || s.image.tex.visibleFrame < frame - 1) {
 			continue;
 		}
 		var mip = s.getMaxSizeMip();
@@ -204993,7 +208758,7 @@ hxd_res_TextureStream.collectHiddenCandidates = function(frame) {
 		var s = _g1[_g];
 		++_g;
 		var t = s.image.tex;
-		if(t.t == null || s.image.tex.visibleFrame >= frame - 1 || (!hxd_res_TextureStream.ENABLED || s.image.disableStreaming) || t.residentMip >= s.getMinMip()) {
+		if(t.t == null || s.image.tex.visibleFrame >= frame - 1 || t.residentMip >= s.getMinMip()) {
 			continue;
 		}
 		if(t.visibleFrame < frame - hxd_res_TextureStream.HIDDEN_FRAMES) {
@@ -205141,7 +208906,7 @@ hxd_res_TextureStream.prototype = {
 			priority = 0.;
 		}
 		if(this.mipStreaming) {
-			this.targetMip = !hxd_res_TextureStream.ENABLED || this.image.disableStreaming ? 0 : this.getValidMip(mip);
+			this.targetMip = this.getValidMip(mip);
 			if(this.image.tex.t != null) {
 				this.requestMips(this.targetMip,priority);
 			}
@@ -205151,7 +208916,7 @@ hxd_res_TextureStream.prototype = {
 		}
 	}
 	,unloadMips: function(mip) {
-		if(!this.mipStreaming || (!hxd_res_TextureStream.ENABLED || this.image.disableStreaming)) {
+		if(!this.mipStreaming) {
 			return;
 		}
 		mip = this.getValidMip(mip);
@@ -205204,41 +208969,20 @@ hxd_res_TextureStream.prototype = {
 		this.removePlaceholder();
 	}
 	,update: function() {
-		this.canStream = !this.image.disableStreaming && this.image.inf.dataFormat == 4 && this.image.inf.mipLevels > 1 && this.image.inf.layerCount == 1 && (this.image.inf.flags & 1) == 0 && h3d_Engine.CURRENT.driver.hasFeature(h3d_impl_Feature.ResidentMips);
-		this.mipStreaming = this.canStream && hxd_res_TextureStream.ENABLED;
+		this.mipStreaming = !this.image.disableStreaming && this.image.inf.dataFormat == 4 && this.image.inf.mipLevels > 1 && this.image.inf.layerCount == 1 && (this.image.inf.flags & 1) == 0 && h3d_Engine.CURRENT.driver.hasFeature(h3d_impl_Feature.ResidentMips);
 		if(this.mipStreaming) {
 			this.image.tex.flags |= 65536;
 		} else {
 			this.image.tex.flags &= -65537;
 		}
 		this.mipPos = null;
-		if(this.canStream && !this.registered) {
+		if(this.mipStreaming && !this.registered) {
 			this.registered = true;
 			hxd_res_TextureStream.streams.push(this);
 			if(hxd_res_TextureStream.updateEvent == null) {
 				hxd_res_TextureStream.updateEvent = haxe_MainLoop.add(hxd_res_TextureStream.updateStreaming);
 			}
 		}
-	}
-	,isDisabled: function() {
-		if(hxd_res_TextureStream.ENABLED) {
-			return this.image.disableStreaming;
-		} else {
-			return true;
-		}
-	}
-	,stopStreaming: function(priority) {
-		var t = this.image.tex;
-		if(t.t != null && t.residentMip > 0) {
-			this.targetMip = 0;
-			this.requestMips(0,priority);
-			return;
-		}
-		if(t.t == null) {
-			this.cancelRead();
-			this.endLoading();
-		}
-		this.update();
 	}
 	,getResidentBytes: function() {
 		var t = this.image.tex;
@@ -205548,7 +209292,7 @@ hxd_res_TextureStreamDebug.getStats = function() {
 		var s = _g1[_g];
 		++_g;
 		var t = s.image.tex;
-		if(t.t == null || !s.mipStreaming) {
+		if(t.t == null) {
 			continue;
 		}
 		st.count++;
@@ -207912,27 +211656,6 @@ hxd_snd_webaudio_SpatializationDriver.prototype = $extend(hxd_snd_EffectDriver.p
 	}
 	,__class__: hxd_snd_webaudio_SpatializationDriver
 });
-var hxd_tools_MeshTools = function() { };
-$hxClasses["hxd.tools.MeshTools"] = hxd_tools_MeshTools;
-hxd_tools_MeshTools.__name__ = "hxd.tools.MeshTools";
-hxd_tools_MeshTools.mikktspace = function(vertices,count,stride,xPos,normalPos,uvPos,threshold) {
-	if(threshold == null) {
-		threshold = 180.;
-	}
-	throw haxe_Exception.thrown("Tangent generation is not supported on this platform");
-};
-hxd_tools_MeshTools.optimize = function(vertices,vertexCount,vertexSize,indexes,indexCount,targetIndexCount,targetError) {
-	if(targetError == null) {
-		targetError = 0.;
-	}
-	if(targetIndexCount == null) {
-		targetIndexCount = -1;
-	}
-	return null;
-};
-hxd_tools_MeshTools.convexHulls = function(vertices,vertexCount,indexes,triangleCount,maxConvexHulls,resolution) {
-	return [];
-};
 var hxsl_BufferKind = $hxEnums["hxsl.BufferKind"] = { __ename__:"hxsl.BufferKind",__constructs__:null
 	,Uniform: {_hx_name:"Uniform",_hx_index:0,__enum__:"hxsl.BufferKind",toString:$estr}
 	,Storage: {_hx_name:"Storage",_hx_index:1,__enum__:"hxsl.BufferKind",toString:$estr}
@@ -233237,15 +236960,6 @@ js_lib__$ArrayBuffer_ArrayBufferCompat.sliceImpl = function(begin,end) {
 	resultArray.set(u);
 	return resultArray.buffer;
 };
-var js_lib_HaxeIterator = function(jsIterator) {
-	this.jsIterator = jsIterator;
-	this.lastStep = jsIterator.next();
-};
-$hxClasses["js.lib.HaxeIterator"] = js_lib_HaxeIterator;
-js_lib_HaxeIterator.__name__ = "js.lib.HaxeIterator";
-js_lib_HaxeIterator.prototype = {
-	__class__: js_lib_HaxeIterator
-};
 Math.__name__ = "Math";
 var mt_Rand = function(seed) {
 	this.seed = 0.;
@@ -235464,10 +239178,21 @@ Channel.MAX_FRAME = 4194304;
 Channel.HELLO_FRAME = 4096;
 h2d_Object.tmpPoint = new h2d_col_PointImpl(0.,0.);
 ChatBox.LINES = 7;
+ChatBox.KEEP = 100;
+ChatBox.SENT = 30;
+ChatBox.WHEEL = 3;
 ChatBox.LIFE = 14.;
 ChatBox.X = 20;
 ChatBox.BOTTOM = 600;
+ChatBox.TOP = 200;
+ChatBox.WIDTH = 760;
 ChatBox.SCALE = 1.6;
+ChatBox.HINT_SCALE = 1.2;
+ChatBox.COL_ME = 7266426;
+ChatBox.COL_ADMIN = 16751135;
+ChatBox.COL_MODERATOR = 16767050;
+ChatBox.COL_MEMBER = 16777215;
+ChatBox.COL_PRIVATE = 15240432;
 PlayerList.WID = 760;
 Chest.CELL = 60;
 Clock.offset = 0.;
@@ -235580,6 +239305,18 @@ DateTools.DAY_SHORT_NAMES = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 DateTools.DAY_NAMES = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 DateTools.MONTH_SHORT_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 DateTools.MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+DeathCause.DOther = 0;
+DeathCause.DFall = 1;
+DeathCause.DLava = 2;
+DeathCause.DAcid = 3;
+DeathCause.DDrown = 4;
+DeathCause.DSand = 5;
+DeathCause.DEmbers = 6;
+DeathCause.DDryad = 7;
+DeathCause.DBomb = 8;
+DeathCause.MAX = 8;
+DeathCause.LINES = 3;
+DeathCause.NAMES = ["other","fall","lava","acid","drown","sand","embers","dryad","bomb"];
 Dev.shoreX = 0;
 Dev.shoreY = 0;
 Dev.lifeV = 0.;
@@ -235624,6 +239361,7 @@ ExpRoom.REACTOR_COLOR = 10781439;
 ExpRoom.ICON_OPEN = 5;
 ExpRoom.ICON_LOCKED = 6;
 ExpRoom.ICON_VISIT = 7;
+ExpRoom.EXIT_RING_WID = 600;
 Explorer.VW = 900;
 Explorer.VH = 450;
 Explorer.COMMON_LOW_ALPHA = 0.5;
@@ -235689,6 +239427,7 @@ GalaxyApp.FIXED_DT = (function($this) {
 }(this));
 GalaxyApp.LOAD_COLOR = 13187092;
 GalaxyApp.BIOMES = ["BIAutumn","BIMoon","BIMars","BIWinterPeaks","BIAcidForest"];
+GalaxyApp.ADM_PERIODS = [0,1,7,30];
 GalaxyApp.MAX_SAVES = 3;
 GalaxyApp.OPTION_SECTIONS = ["general","controls","graphics","interface"];
 GalaxyApp.TUTO_MARK = "tutoMark";
@@ -235704,6 +239443,7 @@ GameServer.STALL_BYTES = 4194304;
 GameServer.STALL_TIME = 15.;
 GameServer.MAX_OUT = 167772160;
 GameServer.DEFAULT_PORT = 55055;
+GameServer.ADMIN_RECENT = 20;
 GameVersion.VERSION = "1.0";
 GameView.FPS = 32.;
 GameView.VIEW_Z = 1.5;
@@ -236300,6 +240040,7 @@ Lang.T = (function($this) {
 	_g.h["shot.downloaded"] = ["Captura descargada","Screenshot downloaded","Capture d'écran téléchargée"];
 	_g.h["web.play"] = ["Jugar","Play","Jouer"];
 	_g.h["web.mp.online"] = ["Mundo de Eternaltwin  ·  %n% conectados","Eternaltwin world  ·  %n% online","Monde Eternaltwin  ·  %n% connectés"];
+	_g.h["web.clicktoplay"] = ["Haz clic para jugar","Click to play","Clique pour jouer"];
 	_g.h["web.solo"] = ["Mundo solitario","Solo world","Monde solitaire"];
 	_g.h["web.solo.title"] = ["MUNDOS SOLITARIOS","SOLO WORLDS","MONDES SOLITAIRES"];
 	_g.h["web.solo.new"] = ["Nuevo mundo solitario","New solo world","Nouveau monde solitaire"];
@@ -236333,8 +240074,11 @@ Lang.T = (function($this) {
 	_g.h["exp.nolicense"] = ["Sin licencia","No license","Pas de licence"];
 	_g.h["exp.abandon"] = ["Abandonar","Abandon","Abandonner"];
 	_g.h["exp.abandoned"] = ["abandonado","abandoned","abandonnée"];
+	_g.h["exp.giveup"] = ["Renunciar","Give up","Renoncer"];
 	_g.h["exp.main"] = ["planeta principal","main planet","planète principale"];
 	_g.h["computer.licenses"] = ["Licencias de exploración","Exploration licenses","Licences d'exploration"];
+	_g.h["computer.access"] = ["Acceso al planeta","Planet access","Accès à la planète"];
+	_g.h["computer.giveup"] = ["Renunciar a este planeta","Give up this planet","Renoncer à cette planète"];
 	_g.h["licenses.title"] = ["LICENCIAS DE EXPLORACIÓN","EXPLORATION LICENSES","LICENCES D'EXPLORATION"];
 	_g.h["licenses.count"] = ["Licencias en uso: %n% / %max%","Licenses in use: %n% / %max%","Licences utilisées : %n% / %max%"];
 	_g.h["licenses.bonus"] = ["%b% de ellas son licencias extra del servidor.","%b% of them are bonus licenses from the server.","Dont %b% licences bonus du serveur."];
@@ -236406,6 +240150,60 @@ Lang.T = (function($this) {
 	_g.h["deathdrop.kept.comet"] = ["Equipo conservado (cometa)","Equipment kept (comet)","Équipement conservé (comète)"];
 	_g.h["deathdrop.kept.main"] = ["Equipo conservado (planeta principal)","Equipment kept (main planet)","Équipement conservé (planète principale)"];
 	_g.h["deathdrop.kept.buoy"] = ["Salvavidas usado: te quedan %n%","Life buoy used: %n% left","Bouée utilisée : il t'en reste %n%"];
+	_g.h["death.other.you1"] = ["Ay. De vuelta a la nave.","Ouch. Back to the ship.","Aïe. Retour au vaisseau."];
+	_g.h["death.other.you2"] = ["Mala suerte esta vez.","No luck this time.","Pas de chance cette fois."];
+	_g.h["death.other.you3"] = ["Eso no ha salido como esperabas.","That didn't go as planned.","Ça ne s'est pas passé comme prévu."];
+	_g.h["death.other.other1"] = ["%n% no ha sobrevivido.","%n% didn't make it.","%n% n'a pas survécu."];
+	_g.h["death.other.other2"] = ["%n% ha tenido un pequeño accidente.","%n% had a little accident.","%n% a eu un petit accident."];
+	_g.h["death.other.other3"] = ["%n% ha terminado el día antes de tiempo.","%n% called it a day a bit early.","%n% a fini sa journée un peu tôt."];
+	_g.h["death.fall.you1"] = ["El suelo estaba más duro de lo que parecía.","The ground was harder than it looked.","Le sol était plus dur que prévu."];
+	_g.h["death.fall.you2"] = ["Se te olvidó encender el jetpack.","You forgot to turn on the jetpack.","Tu as oublié d'allumer le jetpack."];
+	_g.h["death.fall.you3"] = ["Gravedad: 1. Tú: 0.","Gravity: 1. You: 0.","Gravité : 1. Toi : 0."];
+	_g.h["death.fall.other1"] = ["%n% ha llegado al suelo demasiado deprisa.","%n% reached the ground a bit too fast.","%n% a trouvé le sol un peu trop vite."];
+	_g.h["death.fall.other2"] = ["%n% ha saltado sin jetpack.","%n% jumped without a jetpack.","%n% a sauté sans jetpack."];
+	_g.h["death.fall.other3"] = ["%n% ha intentado volar. Sin éxito.","%n% tried to fly. It didn't work.","%n% a essayé de voler. Sans succès."];
+	_g.h["death.lava.you1"] = ["La lava quema. Ahora ya lo sabes.","Lava is hot. Now you know.","La lave, ça brûle. Maintenant, tu sais."];
+	_g.h["death.lava.you2"] = ["¿Un bañito caliente? Mala idea.","A nice hot bath? Bad idea.","Un petit bain chaud ? Mauvaise idée."];
+	_g.h["death.lava.you3"] = ["Querías probar la lava. Ella te ha probado antes.","You wanted a taste of the lava. It tasted you first.","Tu voulais goûter la lave. Elle t'a goûté avant."];
+	_g.h["death.lava.other1"] = ["%n% ha querido probar la lava.","%n% wanted a taste of lava.","%n% a voulu goûter la lave."];
+	_g.h["death.lava.other2"] = ["%n% se ha dado un baño de lava.","%n% took a lava bath.","%n% a pris un bain de lave."];
+	_g.h["death.lava.other3"] = ["%n% quería ver la lava de cerca. Demasiado cerca.","%n% wanted a closer look at the lava. Too close.","%n% voulait voir la lave de près. Trop près."];
+	_g.h["death.acid.you1"] = ["El agua ácida pica. Mucho.","Acid water stings. A lot.","L'eau acide, ça pique. Beaucoup."];
+	_g.h["death.acid.you2"] = ["Eso no era una piscina.","That wasn't a swimming pool.","Ce n'était pas une piscine."];
+	_g.h["death.acid.you3"] = ["Tu traje no era a prueba de ácido.","Your suit wasn't acid-proof.","Ta combinaison ne résiste pas à l'acide."];
+	_g.h["death.acid.other1"] = ["%n% ha confundido el ácido con una piscina.","%n% mistook the acid for a pool.","%n% a pris l'acide pour une piscine."];
+	_g.h["death.acid.other2"] = ["%n% ha tragado ácido.","%n% swallowed a mouthful of acid.","%n% a bu la tasse. De l'acide."];
+	_g.h["death.acid.other3"] = ["%n% se ha dado un chapuzón en ácido.","%n% went for a dip in acid.","%n% a piqué une tête dans l'acide."];
+	_g.h["death.drown.you1"] = ["Se te olvidó subir a respirar.","You forgot to come up for air.","Tu as oublié de remonter respirer."];
+	_g.h["death.drown.you2"] = ["Los peces tienen branquias. Tú no.","Fish have gills. You don't.","Les poissons ont des branchies. Pas toi."];
+	_g.h["death.drown.you3"] = ["Un poco demasiado tiempo bajo el agua.","A little too long underwater.","Un peu trop longtemps sous l'eau."];
+	_g.h["death.drown.other1"] = ["A %n% se le olvidó subir a respirar.","%n% forgot to come up for air.","%n% a oublié de remonter respirer."];
+	_g.h["death.drown.other2"] = ["%n% ha intentado respirar bajo el agua.","%n% tried to breathe underwater.","%n% a essayé de respirer sous l'eau."];
+	_g.h["death.drown.other3"] = ["%n% se ha quedado sin aire.","%n% ran out of air.","%n% a manqué d'air."];
+	_g.h["death.sand.you1"] = ["Las arenas movedizas han ganado.","The quicksand won.","Les sables mouvants ont gagné."];
+	_g.h["death.sand.you2"] = ["Has visto la arena muy, muy de cerca.","You got a very close look at the sand.","Tu as vu le sable de très, très près."];
+	_g.h["death.sand.you3"] = ["Cuanto más te mueves, más te hundes.","The more you struggle, the deeper you sink.","Plus on se débat, plus on s'enfonce."];
+	_g.h["death.sand.other1"] = ["Las arenas movedizas se han tragado a %n%.","The quicksand swallowed %n%.","Les sables mouvants ont avalé %n%."];
+	_g.h["death.sand.other2"] = ["%n% ha desaparecido en la arena.","%n% vanished into the sand.","%n% a disparu dans le sable."];
+	_g.h["death.sand.other3"] = ["%n% tenía arena hasta el casco.","%n% had sand up to the helmet.","%n% avait du sable jusqu'au casque."];
+	_g.h["death.embers.you1"] = ["Las brasas no se pisan.","Don't walk on hot embers.","Les braises, on ne marche pas dessus."];
+	_g.h["death.embers.you2"] = ["Querías calentarte los pies. Lo has conseguido.","You wanted warm feet. Mission accomplished.","Tu voulais te réchauffer les pieds. C'est réussi."];
+	_g.h["death.embers.you3"] = ["Punto de cocción: muy hecho.","Cooked: well done.","Cuisson : à point."];
+	_g.h["death.embers.other1"] = ["%n% ha caminado sobre las brasas.","%n% walked on hot embers.","%n% a marché sur des braises."];
+	_g.h["death.embers.other2"] = ["%n% quería calentarse los pies.","%n% wanted warm feet.","%n% voulait se réchauffer les pieds."];
+	_g.h["death.embers.other3"] = ["Las brasas han asado a %n%.","The embers roasted %n%.","Les braises ont grillé %n%."];
+	_g.h["death.dryad.you1"] = ["Las dryadias urticantes no dan abrazos.","Stinging Dryads don't do hugs.","Les dryades urticantes ne font pas de câlins."];
+	_g.h["death.dryad.you2"] = ["Una planta ha podido contigo. Mejor no contarlo.","Beaten by a plant. Let's not talk about it.","Une plante a eu ta peau. On n'en parlera pas."];
+	_g.h["death.dryad.you3"] = ["Esa planta no parecía tan mala.","That plant didn't look so mean.","Cette plante n'avait pas l'air si méchante."];
+	_g.h["death.dryad.other1"] = ["A %n% le ha picado una dryadia.","%n% got stung by a dryad.","%n% s'est fait piquer par une dryade."];
+	_g.h["death.dryad.other2"] = ["Una planta ha podido con %n%.","A plant got the better of %n%.","Une plante a eu la peau de %n%."];
+	_g.h["death.dryad.other3"] = ["%n% ha querido abrazar una dryadia urticante.","%n% tried to hug a Stinging Dryad.","%n% a voulu faire un câlin à une dryade urticante."];
+	_g.h["death.bomb.you1"] = ["¡Bum!","Boom!","Boum !"];
+	_g.h["death.bomb.you2"] = ["Estabas un poco cerca de la bomba.","You were a bit close to the bomb.","Tu étais un peu près de la bombe."];
+	_g.h["death.bomb.you3"] = ["La bomba funciona. Prueba superada.","The bomb works. Test passed.","La bombe marche. Test réussi."];
+	_g.h["death.bomb.other1"] = ["%n% ha hecho ¡bum!","%n% went boom.","%n% a fait boum."];
+	_g.h["death.bomb.other2"] = ["%n% estaba demasiado cerca de la bomba.","%n% was too close to the bomb.","%n% était trop près de la bombe."];
+	_g.h["death.bomb.other3"] = ["%n% ha probado la bomba. Funciona.","%n% tested the bomb. It works.","%n% a testé la bombe. Elle marche."];
 	_g.h["comet.over"] = ["Se acabó el tiempo: el cometa se aleja, vuelta de emergencia automática a la nave.","Time's up: the comet is drifting away, automatic emergency return to the ship.","Temps écoulé : la comète s'éloigne, rapatriement d'urgence automatique au vaisseau."];
 	_g.h["comet.beamoff"] = ["El cometa se aleja: el teletransportador no funciona","The comet is drifting away: the teleporter does not work","La comète s'éloigne : le téléporteur ne fonctionne pas"];
 	_g.h["abandon.ask"] = ["¿Abandonar %name%?","Abandon %name%?","Abandonner %name% ?"];
@@ -236472,9 +240270,11 @@ Lang.T = (function($this) {
 	_g.h["mp.refuse.10"] = ["Esta identidad es la del anfitrión y ya está jugando en este servidor.","This identity is the host's and is already playing on this server.","Cette identité est celle de l'hôte et joue déjà sur ce serveur."];
 	_g.h["mp.badrecord"] = ["La partida que ha mandado el servidor no se puede leer.","The game sent by the server cannot be read.","La partie envoyée par le serveur est illisible."];
 	_g.h["mp.land.denied"] = ["No puedes aterrizar en este planeta.","You cannot land on this planet.","Tu ne peux pas atterrir sur cette planète."];
-	_g.h["mp.planet.closed"] = ["Este planeta se ha cerrado a los exploradores.","This planet has been closed to explorers.","Cette planète a été fermée aux explorateurs."];
 	_g.h["mp.planet.removed"] = ["Te han quitado el acceso a este planeta.","Your access to this planet has been removed.","Ton accès à cette planète a été retiré."];
 	_g.h["mp.abandon.occupied"] = ["Planeta ocupado (%n%): quita el acceso para expulsar y luego libera la licencia.","Planet occupied (%n%): remove access to expel, then release the license.","Planète occupée (%n%) : retire l'accès pour expulser, puis libère la licence."];
+	_g.h["mp.giveup.ask"] = ["¿Renunciar a %name%?","Give up %name%?","Renoncer à %name% ?"];
+	_g.h["mp.giveup.warn"] = ["Desaparecerá de tu mapa. Para volver, %n% tendrá que invitarte otra vez.","It will vanish from your map. To come back, %n% will have to invite you again.","Elle disparaîtra de ta carte. Pour y revenir, %n% devra t'inviter à nouveau."];
+	_g.h["mp.giveup.done"] = ["Has renunciado a este planeta.","You gave up this planet.","Tu as renoncé à cette planète."];
 	_g.h["mp.invited"] = ["%n% te invita a su planeta: ya está en tu mapa.","%n% invites you to their planet: it is now on your map.","%n% t'invite sur sa planète : elle est maintenant sur ta carte."];
 	_g.h["mp.transfer.full"] = ["%n% no tiene licencia libre.","%n% has no free license.","%n% n'a pas de licence libre."];
 	_g.h["mp.transfer.got"] = ["%n% te cede su planeta.","%n% hands you their planet.","%n% te cède sa planète."];
@@ -236485,25 +240285,38 @@ Lang.T = (function($this) {
 	_g.h["mp.ship.refused"] = ["El servidor no ha aceptado la nave del hangar: se queda la de antes.","The server did not accept the hangar ship: the previous one stays.","Le serveur n'a pas accepté le vaisseau du hangar : l'ancien reste."];
 	_g.h["mp.chat.slow"] = ["Más despacio: demasiados mensajes.","Slow down: too many messages.","Doucement : trop de messages."];
 	_g.h["mp.chat.nobody"] = ["Nadie con ese pseudo conectado.","Nobody with that nickname is online.","Personne avec ce pseudo n'est connecté."];
-	_g.h["mp.admin.denied"] = ["Solo los gestores pueden hacerlo.","Only managers can do that.","Seuls les gestionnaires peuvent le faire."];
-	_g.h["mp.admin.owner"] = ["El propietario del servidor no se puede tocar.","The server owner cannot be changed.","Le propriétaire du serveur ne peut pas être modifié."];
+	_g.h["mp.admin.denied"] = ["Solo los moderadores pueden hacerlo.","Only moderators can do that.","Seuls les modérateurs peuvent le faire."];
+	_g.h["mp.admin.owner"] = ["Un administrador no se puede tocar.","An administrator cannot be changed.","Un administrateur ne peut pas être modifié."];
 	_g.h["mp.admin.nogrant"] = ["Hay que tener ese derecho para darlo o quitarlo.","You need that right to give or remove it.","Il faut avoir ce droit pour le donner ou le retirer."];
 	_g.h["mp.admin.done"] = ["Hecho.","Done.","Fait."];
 	_g.h["mp.chat.world"] = ["Mundo","World","Monde"];
 	_g.h["mp.chat.server"] = ["[Servidor]","[Server]","[Serveur]"];
 	_g.h["mp.chat.planet"] = ["Planeta","Planet","Planète"];
 	_g.h["mp.chat.private"] = ["Privado","Private","Privé"];
-	_g.h["mp.chat.help"] = ["T: hablar  ·  Tab al escribir: mundo / planeta  ·  /m pseudo texto: privado  ·  Tab mantenido: jugadores","T: talk  ·  Tab while typing: world / planet  ·  /m nickname text: private  ·  hold Tab: players","T : parler  ·  Tab en écrivant : monde / planète  ·  /m pseudo texte : privé  ·  Tab maintenu : joueurs"];
+	_g.h["mp.chat.help"] = ["Tab: mundo / planeta  ·  /m pseudo: privado  ·  /r: responder  ·  /help: ayuda","Tab: world / planet  ·  /m nickname: private  ·  /r: reply  ·  /help: commands","Tab : monde / planète  ·  /m pseudo : privé  ·  /r : répondre  ·  /help : aide"];
+	_g.h["mp.chat.help.title"] = ["Comandos del chat:","Chat commands:","Commandes du chat :"];
+	_g.h["mp.chat.help.tab"] = ["Tab: hablar al mundo o al planeta","Tab: talk to the world or the planet","Tab : parler au monde ou à la planète"];
+	_g.h["mp.chat.help.m"] = ["/m pseudo texto: mensaje privado","/m nickname text: private message","/m pseudo texte : message privé"];
+	_g.h["mp.chat.help.r"] = ["/r texto: responder al último privado","/r text: reply to the last private message","/r texte : répondre au dernier message privé"];
+	_g.h["mp.chat.help.up"] = ["Flecha arriba: tus últimos mensajes","Up arrow: your last messages","Flèche haut : tes derniers messages"];
+	_g.h["mp.chat.help.wheel"] = ["Rueda o RePág: mensajes anteriores","Mouse wheel or Page Up: older messages","Molette ou Page préc. : messages plus anciens"];
+	_g.h["mp.chat.help.help"] = ["/help: esta lista","/help: this list","/help : cette liste"];
+	_g.h["mp.chat.unknown"] = ["Comando desconocido. /help para ver la lista.","Unknown command. /help for the list.","Commande inconnue. /help pour la liste."];
+	_g.h["mp.chat.to"] = ["a %n%","to %n%","à %n%"];
+	_g.h["mp.chat.noreply"] = ["Nadie te ha escrito en privado.","Nobody has messaged you privately.","Personne ne t'a écrit en privé."];
 	_g.h["mp.players"] = ["Jugadores (%n%)","Players (%n%)","Joueurs (%n%)"];
 	_g.h["mp.you"] = ["(tú)","(you)","(toi)"];
-	_g.h["mp.role.owner"] = ["Propietario","Owner","Propriétaire"];
-	_g.h["mp.role.manager"] = ["Gestor","Manager","Gestionnaire"];
+	_g.h["mp.role.owner"] = ["Administrador","Administrator","Administrateur"];
+	_g.h["mp.role.manager"] = ["Moderador","Moderator","Modérateur"];
+	_g.h["mp.role.banned"] = ["Prohibido","Banned","Banni"];
 	_g.h["mp.place.space"] = ["Espacio","Space","Espace"];
-	_g.h["mp.place.planet"] = ["Planeta de %n%","%n%'s planet","Planète de %n%"];
+	_g.h["mp.place.hangar"] = ["Hangar","Hangar","Hangar"];
+	_g.h["mp.place.mother"] = ["Robot comerciante","Merchant robot","Robot marchand"];
 	_g.h["mp.options"] = ["Opciones multijugador","Multiplayer options","Options multijoueur"];
 	_g.h["mp.role.player"] = ["Jugador","Player","Joueur"];
-	_g.h["mp.act.promote"] = ["Nombrar gestor","Make manager","Nommer gest."];
-	_g.h["mp.act.demote"] = ["Destituir","Demote","Destituer"];
+	_g.h["mp.act.promote"] = ["Ascenso","Promotion","Promotion"];
+	_g.h["mp.act.unban"] = ["Readmitir","Unban","Débannir"];
+	_g.h["mp.act.demote"] = ["Destitución","Demotion","Destitution"];
 	_g.h["mp.act.kick"] = ["Expulsar","Kick","Expulser"];
 	_g.h["mp.act.ban"] = ["Prohibir","Ban","Bannir"];
 	_g.h["mp.act.rights"] = ["Derechos","Rights","Droits"];
@@ -236517,40 +240330,94 @@ Lang.T = (function($this) {
 	_g.h["mp.bonus.self"] = ["No puedes darte licencias a ti mismo.","You cannot give yourself licenses.","Tu ne peux pas te donner de licences."];
 	_g.h["mp.bonus.nogame"] = ["%n% aún no tiene partida en este servidor.","%n% has no game on this server yet.","%n% n'a pas encore de partie sur ce serveur."];
 	_g.h["mp.admin.kick.ask"] = ["¿Expulsar a %n%?","Kick %n%?","Expulser %n% ?"];
+	_g.h["mp.admin.adminonly"] = ["Solo los administradores pueden hacerlo.","Only administrators can do that.","Seuls les administrateurs peuvent le faire."];
+	_g.h["adm.title"] = ["Administración","Administration","Administration"];
+	_g.h["adm.players"] = ["Jugadores conectados","Players online","Joueurs connectés"];
+	_g.h["adm.rights"] = ["Gestión de derechos","Rights","Gestion des droits"];
+	_g.h["adm.stats"] = ["Estadísticas","Statistics","Statistiques"];
+	_g.h["adm.history"] = ["Historial","History","Historique"];
+	_g.h["adm.loading"] = ["Cargando…","Loading…","Chargement…"];
+	_g.h["adm.refresh"] = ["Actualizar","Refresh","Actualiser"];
+	_g.h["adm.search"] = ["Buscar","Search","Rechercher"];
+	_g.h["adm.filter"] = ["Mostrar","Show","Afficher"];
+	_g.h["adm.filter.recent"] = ["Recientes","Recent","Récents"];
+	_g.h["adm.filter.team"] = ["Equipo","Staff","Équipe"];
+	_g.h["adm.filter.banned"] = ["Prohibidos","Banned","Bannis"];
+	_g.h["adm.none"] = ["Nadie","No one","Personne"];
+	_g.h["adm.count"] = ["%n% jugadores","%n% players","%n% joueurs"];
+	_g.h["adm.count.one"] = ["1 jugador","1 player","1 joueur"];
+	_g.h["adm.count.some"] = ["%n% de %t% jugadores","%n% of %t% players","%n% joueurs sur %t%"];
+	_g.h["adm.online"] = ["Conectado","Online","En ligne"];
+	_g.h["adm.seen"] = ["Visto el %d%","Last seen %d%","Vu le %d%"];
+	_g.h["adm.st.players"] = ["Jugadores","Players","Joueurs"];
+	_g.h["adm.st.total"] = ["Inscritos: %n%","Registered: %n%","Inscrits : %n%"];
+	_g.h["adm.st.online"] = ["Conectados: %n%","Online: %n%","En ligne : %n%"];
+	_g.h["adm.st.today"] = ["Hoy: %n%","Today: %n%","Aujourd'hui : %n%"];
+	_g.h["adm.st.avg7"] = ["Media por día (7 días): %n%","Daily average (7 days): %n%","Moyenne par jour (7 jours) : %n%"];
+	_g.h["adm.st.avg30"] = ["Media por día (30 días): %n%","Daily average (30 days): %n%","Moyenne par jour (30 jours) : %n%"];
+	_g.h["adm.st.peak"] = ["Récord de conectados: %n%","Most online at once: %n%","Record de connectés : %n%"];
+	_g.h["adm.st.play"] = ["Tiempo de juego: %n%","Play time: %n%","Temps de jeu : %n%"];
+	_g.h["adm.hours"] = ["%n% h","%n% h","%n% h"];
+	_g.h["adm.minutes"] = ["%n% min","%n% min","%n% min"];
+	_g.h["adm.st.days"] = ["Últimos días","Last days","Derniers jours"];
+	_g.h["adm.st.explore"] = ["Exploración","Exploration","Exploration"];
+	_g.h["adm.st.planets"] = ["Planetas explorados: %n%","Planets explored: %n%","Planètes explorées : %n%"];
+	_g.h["adm.st.comets"] = ["Cometas visitados: %n%","Comets visited: %n%","Comètes visitées : %n%"];
+	_g.h["adm.st.generated"] = ["Anomalías generadas: %n%","Anomalies generated: %n%","Anomalies générées : %n%"];
+	_g.h["adm.st.on"] = ["en %n% planetas","on %n% planets","sur %n% planètes"];
+	_g.h["adm.st.found"] = ["Anomalías descubiertas: %n%","Anomalies discovered: %n%","Anomalies découvertes : %n%"];
+	_g.h["adm.st.entries"] = ["Descubrimientos: %n%","Discoveries: %n%","Découvertes : %n%"];
+	_g.h["adm.st.types"] = ["Tipos encontrados: %n%","Kinds found: %n%","Types trouvés : %n%"];
+	_g.h["adm.st.biomes"] = ["Por tipo de planeta","By planet type","Par type de planète"];
+	_g.h["adm.st.activity"] = ["Actividad","Activity","Activité"];
+	_g.h["adm.st.place"] = ["Bloques puestos: %n%","Blocks placed: %n%","Blocs posés : %n%"];
+	_g.h["adm.st.break"] = ["Bloques rotos: %n%","Blocks broken: %n%","Blocs cassés : %n%"];
+	_g.h["adm.st.walk"] = ["Bloques andados: %n%","Blocks walked: %n%","Blocs marchés : %n%"];
+	_g.h["adm.st.ship"] = ["Distancia en nave: %n%","Distance by ship: %n%","Distance en vaisseau : %n%"];
+	_g.h["adm.st.buy"] = ["Comprados en el mercado: %n%","Bought at the market: %n%","Achetés au marché : %n%"];
+	_g.h["adm.st.sell"] = ["Vendidos en el mercado: %n%","Sold at the market: %n%","Vendus au marché : %n%"];
+	_g.h["adm.st.spent"] = ["Créditos gastados: %n%","Credits spent: %n%","Crédits dépensés : %n%"];
+	_g.h["adm.st.earned"] = ["Créditos ganados: %n%","Credits earned: %n%","Crédits gagnés : %n%"];
+	_g.h["adm.st.best"] = ["Los mejores","Top players","Meilleurs joueurs"];
+	_g.h["adm.st.bestplay"] = ["%p%: %n% de juego","%p%: %n% played","%p% : %n% de jeu"];
+	_g.h["adm.st.bestfinds"] = ["%p%: %n% descubrimientos","%p%: %n% discoveries","%p% : %n% découvertes"];
+	_g.h["adm.st.since"] = ["Contado desde el %d%","Counted since %d%","Compté depuis le %d%"];
+	_g.h["adm.h.anomaly"] = ["Anomalía","Anomaly","Anomalie"];
+	_g.h["adm.h.biome"] = ["Planeta","Planet","Planète"];
+	_g.h["adm.h.period"] = ["Periodo","Period","Période"];
+	_g.h["adm.h.player"] = ["Jugador","Player","Joueur"];
+	_g.h["adm.h.all"] = ["Todas","All","Toutes"];
+	_g.h["adm.h.always"] = ["Siempre","All time","Depuis toujours"];
+	_g.h["adm.h.today"] = ["Hoy","Today","Aujourd'hui"];
+	_g.h["adm.h.week"] = ["7 días","7 days","7 jours"];
+	_g.h["adm.h.month"] = ["30 días","30 days","30 jours"];
+	_g.h["adm.h.none"] = ["Ningún descubrimiento","No discovery","Aucune découverte"];
+	_g.h["adm.h.count"] = ["%n% descubrimientos","%n% discoveries","%n% découvertes"];
+	_g.h["adm.h.one"] = ["1 descubrimiento","1 discovery","1 découverte"];
+	_g.h["adm.h.some"] = ["Los %n% últimos de %t% descubrimientos","The last %n% of %t% discoveries","Les %n% dernières découvertes sur %t%"];
+	_g.h["mp.admin.promote.ask"] = ["¿Hacer moderador a %n%?","Make %n% a moderator?","Nommer %n% modérateur ?"];
+	_g.h["mp.admin.demote.ask"] = ["¿Quitar a %n% de moderador?","Remove %n% as moderator?","Retirer %n% des modérateurs ?"];
+	_g.h["mp.admin.unban.ask"] = ["¿Readmitir a %n% en este servidor?","Let %n% back on this server?","Débannir %n% de ce serveur ?"];
 	_g.h["mp.admin.ban.ask"] = ["¿Prohibir a %n% en este servidor?","Ban %n% from this server?","Bannir %n% de ce serveur ?"];
 	_g.h["mp.mode.tocreative"] = ["Pasar a creativo","Switch to creative","Passer en créatif"];
 	_g.h["mp.mode.tosurvival"] = ["Pasar a supervivencia","Switch to survival","Passer en survie"];
 	_g.h["mp.password.set"] = ["Poner contraseña","Set a password","Mettre un mot de passe"];
 	_g.h["mp.password.change"] = ["Nueva contraseña (vacía = ninguna)","New password (empty = none)","Nouveau mot de passe (vide = aucun)"];
-	_g.h["mp.access.button"] = ["Abrir a otros exploradores","Open to other explorers","Ouvrir à d'autres explorateurs"];
-	_g.h["mp.access.title"] = ["Accesos de %name%","Access to %name%","Accès à %name%"];
-	_g.h["mp.access.open"] = ["Abierto a los invitados","Open to guests","Ouverte aux invités"];
-	_g.h["mp.access.allvisitors"] = ["Todos los invitados de visita","All guests as visitors","Tous les invités en visite"];
+	_g.h["mp.access.title"] = ["Acceso a %name%","Access to %name%","Accès à %name%"];
+	_g.h["mp.access.help"] = ["Tus invitados construyen, rompen y fabrican, como tú.","Your guests build, break and craft, like you.","Tes invités construisent, cassent et fabriquent, comme toi."];
 	_g.h["mp.access.servervisit"] = ["Visitable por todo el servidor","Visitable by the whole server","Visitable par tout le serveur"];
-	_g.h["mp.access.servervisit.note"] = ["Todos los jugadores pueden visitar; tus exploradores conservan sus derechos.","Every player can visit; your explorers keep their rights.","Tous les joueurs peuvent visiter ; tes explorateurs gardent leurs droits."];
-	_g.h["mp.access.help.explorer"] = ["Explorador: construye, rompe y fabrica, como tú.","Explorer: builds, breaks and crafts, like you.","Explorateur : construit, casse et fabrique, comme toi."];
-	_g.h["mp.access.help.visitor"] = ["Visitante: solo visita, sin poner ni romper nada.","Visitor: only visits, places and breaks nothing.","Visiteur : visite seulement, sans rien poser ni casser."];
-	_g.h["mp.access.role.explorer"] = ["Explorador: construye, rompe y fabrica","Explorer: builds, breaks and crafts","Explorateur : construit, casse et fabrique"];
-	_g.h["mp.access.role.visitor"] = ["Visitante: solo de visita","Visitor: visits only","Visiteur : visite seulement"];
-	_g.h["mp.access.visitors"] = ["Los visitantes pueden:","Visitors can:","Les visiteurs peuvent :"];
-	_g.h["mp.access.chests"] = ["abrir las cantinas","open chests","ouvrir les coffres"];
-	_g.h["mp.access.activate"] = ["usar los bloques","use blocks","activer les blocs"];
-	_g.h["mp.access.pickup"] = ["recoger objetos","pick up items","ramasser au sol"];
-	_g.h["mp.access.guests"] = ["Invitados (%n%)","Guests (%n%)","Invités (%n%)"];
-	_g.h["mp.access.explorer"] = ["Explorador","Explorer","Explorateur"];
-	_g.h["mp.access.visitor"] = ["Visitante","Visitor","Visiteur"];
-	_g.h["mp.access.asvisitor"] = ["de visita (todos los invitados lo son)","visiting (all guests are)","en visite (tous les invités le sont)"];
+	_g.h["mp.access.servervisit.note"] = ["Todos pueden venir a mirar, sin tocar nada.","Anyone can come and look, without touching anything.","Tout le monde peut venir voir, sans rien toucher."];
+	_g.h["mp.access.has"] = ["Tiene acceso","Has access","A accès"];
+	_g.h["mp.access.none"] = ["Sin acceso","No access","Pas d'accès"];
+	_g.h["mp.access.here"] = ["En el planeta","On the planet","Sur la planète"];
+	_g.h["mp.access.offline"] = ["Desconectado","Offline","Hors ligne"];
 	_g.h["mp.access.remove.ask"] = ["¿Quitar el acceso a %n%?","Remove %n%'s access?","Retirer l'accès de %n% ?"];
-	_g.h["mp.access.invite"] = ["Invitar","Invite","Inviter"];
-	_g.h["mp.access.transfer"] = ["Ceder el título","Hand over the title","Céder le titre"];
 	_g.h["mp.access.transfer.ask"] = ["¿Ceder el planeta a %n%?","Hand the planet over to %n%?","Céder la planète à %n% ?"];
-	_g.h["mp.access.transfer.warn"] = ["Necesita una licencia libre. Tú seguirás invitado como explorador.","They need a free license. You will stay invited as an explorer.","Il lui faut une licence libre. Tu resteras invité comme explorateur."];
+	_g.h["mp.access.transfer.warn"] = ["Necesita una licencia libre. Tú seguirás invitado.","They need a free license. You will stay invited.","Il lui faut une licence libre. Tu resteras invité."];
 	_g.h["mp.access.nobody"] = ["No hay nadie más conectado.","Nobody else is online.","Personne d'autre n'est connecté."];
-	_g.h["mp.access.player"] = ["Jugador","Player","Joueur"];
-	_g.h["mp.access.role"] = ["Papel","Role","Rôle"];
-	_g.h["mp.act.explorer"] = ["Pasar a explorador","Make explorer","Passer explorateur"];
-	_g.h["mp.act.visitor"] = ["Pasar a visitante","Make visitor","Passer visiteur"];
+	_g.h["mp.act.give"] = ["Dar acceso","Give access","Donner l'accès"];
 	_g.h["mp.act.remove"] = ["Quitar","Remove","Retirer"];
+	_g.h["mp.act.transfer"] = ["Ceder el título","Hand over","Céder le titre"];
 	_g.h["mp.act.release"] = ["Liberar","Release","Libérer"];
 	_g.h["mp.act.access"] = ["Accesos","Access","Accès"];
 	_g.h["mp.upnp.ok"] = ["Partida abierta en Internet: los demás pueden unirse con la dirección %n%","Game open to the Internet: others can join with the address %n%","Partie ouverte sur Internet : les autres peuvent rejoindre avec l'adresse %n%"];
@@ -236934,7 +240801,8 @@ AdminOp.ADeathDrop = 7;
 AdminOp.ACreative = 8;
 AdminOp.ALicenses = 9;
 AdminOp.ALicenseBonus = 10;
-AdminOp.MAX = 10;
+AdminOp.AUnban = 11;
+AdminOp.MAX = 11;
 Grant.GCreative = 1;
 Grant.GLicenses = 2;
 Grant.ALL = 3;
@@ -236958,7 +240826,15 @@ Rights.ROwner = 32;
 Rights.RVisitor = 64;
 Rights.ALL = 63;
 Rights.EXPLORER = 31;
-Msg.PROTOCOL = 15;
+AdminQuery.QPlayers = 0;
+AdminQuery.QStats = 1;
+AdminQuery.QHistory = 2;
+AdminQuery.MAX = 2;
+ClientPlace.WNone = 0;
+ClientPlace.WHangar = 1;
+ClientPlace.WMother = 2;
+ClientPlace.MAX = 2;
+Msg.PROTOCOL = 18;
 Msg.CHANGES_MAX = 65536;
 Msg.EDITS_MAX = 67108864;
 Msg.PLANET_FRAME = 67112960;
@@ -236971,6 +240847,9 @@ Msg.CHAT_MAX = 200;
 Msg.PASSWORD_MAX = 64;
 Msg.SERVER_NAME_MAX = 48;
 Msg.PLAYERS_MAX = 4096;
+Msg.ADMIN_PLAYERS = 50;
+Msg.ADMIN_STATS = 400;
+Msg.ADMIN_FINDS = 100;
 Msg.COORD_MAX = 4096;
 Msg.Z_MAX = 512;
 Msg.writer = new NetWriter(1024);
@@ -237083,6 +240962,11 @@ PortRules.sideContactIdx = new haxe_ds_IntMap();
 PortRules.TURBO_RADIUS = 15;
 PortRules.DROP_CHANCE = [{ k : BlockKind.BHealBox, chance : 100},{ k : BlockKind.BHealPlant, chance : 10}];
 PortRules.done = false;
+RemotePlayers.BUBBLE_W = 190;
+RemotePlayers.BUBBLE_SCALE = 1.3;
+RemotePlayers.BUBBLE_PAD = 6;
+RemotePlayers.BUBBLE_TAIL = 7;
+RemotePlayers.BUBBLE_DIST = 14;
 Robot.MERCHANT = 0;
 Robot.DRONE = 1;
 RobotDialog.CPS = 36;
@@ -237117,6 +241001,10 @@ ServerItems.PICK_REACH = 2.5;
 ServerItems.DEATH_DELAY = 100.;
 ServerItems.USE_REACH = 10.;
 ServerShip.LOOT_BASE = 268435456;
+ServerStats.MARGIN = 12;
+ServerStats.FLUSH = 60.;
+ServerStats.DAYS_SHOWN = 14;
+ServerStats.TOP = 5;
 ServerWorlds.prof = Sys.args().indexOf("--mpprof") >= 0;
 ServerWorlds.TICK = 0.05;
 ServerWorlds.COMMIT = 1.;
@@ -237493,6 +241381,7 @@ gen_Structures.ALL = [gen_Structures.def("hole",null,gen_StructureStage.Relief,5
 }),gen_Structures.def("christmastree","christmastree",gen_StructureStage.Surface,5,function(g,x,y,z) {
 	return g.detChristmasTree(x,y,z);
 },null,null,null,null,null,"christmas",11)];
+h2d_HtmlText.REG_SPACES = new EReg("[\r\n\t ]+","g");
 h3d_impl_RenderContext.STRICT = true;
 h2d_RenderContext.BUFFERING = false;
 h2d_col_Matrix.tmp = new h2d_col_Matrix();
@@ -237656,7 +241545,6 @@ h3d_mat_Texture.PREVENT_AUTO_DISPOSE = 2147483647;
 h3d_mat_Texture.nativeFormat = hxd_PixelFormat.RGBA;
 h3d_mat_Texture.TRILINEAR_FILTERING_ENABLED = true;
 h3d_mat_Texture.DEFAULT_WRAP = h3d_mat_Wrap.Clamp;
-h3d_mat_Texture.cubeFaceMatrices = [h3d_Matrix.L([0,0,-1,0,0,-1,0,0,1,0,0,0]),h3d_Matrix.L([0,0,1,0,0,-1,0,0,-1,0,0,0]),h3d_Matrix.L([1,0,0,0,0,0,1,0,0,1,0,0]),h3d_Matrix.L([1,0,0,0,0,0,-1,0,0,-1,0,0]),h3d_Matrix.L([1,0,0,0,0,-1,0,0,0,0,1,0]),h3d_Matrix.L([-1,0,0,0,0,-1,0,0,0,0,-1,0])];
 h3d_mat_Texture.checkerTextureKeys = new haxe_ds_IntMap();
 h3d_mat_Texture.noiseTextureKeys = new haxe_ds_IntMap();
 h3d_mat_Texture.genTextureKeys = new haxe_ds_StringMap();
@@ -238088,7 +241976,6 @@ hxd_res_NanoJpeg.CF3Z = -3;
 hxd_res_NanoJpeg.CF2A = 139;
 hxd_res_NanoJpeg.CF2B = -11;
 hxd_res_Sound.ENABLE_AUTO_WATCH = true;
-hxd_res_TextureStream.ENABLED = true;
 hxd_res_TextureStream.BASE_SIZE = 32;
 hxd_res_TextureStream.MAX_LOADING_BYTES = 268435456;
 hxd_res_TextureStream.COMPLETION_TIME_BUDGET = 0.002;
@@ -238106,7 +241993,6 @@ hxd_res_TextureStream.MAX_UNLOADS_PER_FRAME = 4;
 hxd_res_TextureStream.GPU_QUERY_FRAMES = 30;
 hxd_res_TextureStream.MAX_SIZE_FRAMES = 30;
 hxd_res_TextureStream.MAX_SIZE_RAISE_MARGIN = 67108864;
-hxd_res_TextureStream.REDUCE_VISIBLE = false;
 hxd_res_TextureStream.maxVisibleSize = 0;
 hxd_res_TextureStream.residentBytes = 0;
 hxd_res_TextureStream.excessBytes = 0;

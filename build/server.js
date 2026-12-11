@@ -29509,6 +29509,38 @@ DateTools.__format = function(d,f) {
 DateTools.format = function(d,f) {
 	return DateTools.__format(d,f);
 };
+var DeathCause = {};
+DeathCause.$name = function(this1) {
+	return DeathCause.NAMES[this1];
+};
+DeathCause.key = function(this1,other,i) {
+	return "death." + DeathCause.NAMES[this1] + "." + (other ? "other" : "you") + (i + 1);
+};
+DeathCause.byName = function(n) {
+	var i = DeathCause.NAMES.indexOf(n);
+	if(i < 0) {
+		return null;
+	} else {
+		return i;
+	}
+};
+DeathCause.allKeys = function() {
+	var out = [];
+	var _g = 0;
+	while(_g < 9) {
+		var c = _g++;
+		out.push(DeathCause.key(c,false,0));
+		out.push(DeathCause.key(c,true,0));
+		out.push(DeathCause.key(c,false,1));
+		out.push(DeathCause.key(c,true,1));
+		out.push(DeathCause.key(c,false,2));
+		out.push(DeathCause.key(c,true,2));
+	}
+	return out;
+};
+DeathCause.isNotice = function(key) {
+	return StringTools.startsWith(key,"death.");
+};
 var DeathDrops = function() { };
 $hxClasses["DeathDrops"] = DeathDrops;
 DeathDrops.__name__ = true;
@@ -29746,6 +29778,13 @@ EReg.prototype = {
 		this.r.m = this.r.exec(s);
 		this.r.s = s;
 		return this.r.m != null;
+	}
+	,matched: function(n) {
+		if(this.r.m != null && n >= 0 && n < this.r.m.length) {
+			return this.r.m[n];
+		} else {
+			throw haxe_Exception.thrown("EReg::matched");
+		}
 	}
 	,split: function(s) {
 		return s.replace(this.r,"#__delim__#").split("#__delim__#");
@@ -30324,6 +30363,7 @@ var Session = function(id,t) {
 	this.shipDX = 0;
 	this.ack = 0;
 	this.rights = 0;
+	this.clientPlace = 0;
 	this.where = "";
 	var hrtime = process.hrtime();
 	this.stallSince = hrtime[0] + hrtime[1] / 1e9;
@@ -30405,6 +30445,8 @@ var GameServer = function(dir,store,name) {
 	this.maxPendingPerIp = 8;
 	this.maxPending = 64;
 	this.genBudgetMs = 4.;
+	this.fixedOptions = false;
+	this.adventureGrants = false;
 	this.adventureWorld = false;
 	this.stopped = false;
 	this.port = 0;
@@ -30420,6 +30462,7 @@ var GameServer = function(dir,store,name) {
 	this.files.names = ($_=this.db,$bind($_,$_.displayOf));
 	this.keys = this.files.serverKeys();
 	this.fingerprint = Handshake.fingerprint(this.keys.pk);
+	this.stats = new ServerStats(this.db);
 	this.worlds = new ServerWorlds(this,this.db);
 	this.kubes = new ServerKubes(this.files);
 	this.dir = dir;
@@ -30684,6 +30727,14 @@ GameServer.prototype = {
 			haxe_NativeStackTrace.lastError = _g;
 			this.error("the server files",haxe_Exception.caught(_g).unwrap());
 		}
+		try {
+			this.stats.tick(dt);
+		} catch( _g ) {
+			haxe_NativeStackTrace.lastError = _g;
+			var _g1 = haxe_Exception.caught(_g).unwrap();
+			this.db.rollback();
+			this.error("the statistics",_g1);
+		}
 		var _g = 0;
 		var _g1 = this.sessions.slice();
 		while(_g < _g1.length) {
@@ -30855,6 +30906,10 @@ GameServer.prototype = {
 		case 18:
 			return s.heavyRate.take();
 		case 35:
+			return s.heavyRate.take();
+		case 40:
+			return s.heavyRate.take();
+		case 41:
 			return s.heavyRate.take();
 		default:
 			return true;
@@ -31061,6 +31116,13 @@ GameServer.prototype = {
 			this.files.log("server error [saving at stop]: " + Std.string(_g1));
 		}
 		try {
+			this.stats.flush();
+		} catch( _g ) {
+			haxe_NativeStackTrace.lastError = _g;
+			var _g1 = haxe_Exception.caught(_g).unwrap();
+			this.files.log("server error [saving the statistics]: " + Std.string(_g1));
+		}
+		try {
 			this.db.close();
 		} catch( _g ) {
 			haxe_NativeStackTrace.lastError = _g;
@@ -31079,7 +31141,7 @@ GameServer.prototype = {
 				var _g1 = m.version;
 				var _g2 = m.content;
 				var _g3 = m.eph;
-				if(_g != 15 || _g1 != "1.0" || _g2 != GameVersion.contentHash()) {
+				if(_g != 18 || _g1 != "1.0" || _g2 != GameVersion.contentHash()) {
 					s.send(ServerMsg.SRefuse(0,"1.0"));
 					this.files.log("connection " + s.id + " refused: version " + _g1 + " (protocol " + _g + ", content " + _g2 + ")");
 					this.close(s);
@@ -31141,6 +31203,20 @@ GameServer.prototype = {
 				break;
 			case 6:
 				this.leave(s,"left");
+				break;
+			case 37:
+				this.adminUid(s,m.op,m.uid,m.arg);
+				break;
+			case 38:
+				this.adminQuery(s,m.q,m.arg);
+				break;
+			case 41:
+				var _g = m.w;
+				if(_g == s.clientPlace) {
+					return;
+				}
+				s.clientPlace = _g;
+				this.whereChanged(s);
 				break;
 			default:
 				if(s.state == _$GameServer_SessionState.SPlay && this.worlds.handle(s,m)) {
@@ -31270,6 +31346,7 @@ GameServer.prototype = {
 		var tmp2 = this.isOperator(s) ? " (operator)" : "";
 		tmp.log(tmp1 + (first ? " for the first time" : "") + tmp2);
 		this.files.chat("--- " + s.display + " (" + uid + ") joins");
+		this.stats.login(uid,this.playersOnline(),this.isOperator(s));
 		if(!needGame) {
 			this.worlds.onLogin(s);
 		}
@@ -31283,13 +31360,11 @@ GameServer.prototype = {
 	}
 	,placeFor: function(p,viewer) {
 		var inst = p.instance;
-		if(inst == null) {
-			return "";
+		var code = p.clientPlace != 0 ? ClientPlace.code(p.clientPlace) : inst == null ? "" : inst.row.biome;
+		if(inst != null && inst.row.galaxy == viewer.uid) {
+			code += "|" + inst.row.pid;
 		}
-		if(p != viewer && (this.worlds.rightsFor(viewer.uid,inst.row) & 1) == 0) {
-			return "?";
-		}
-		return this.db.displayOf(inst.row.owner) + "|" + inst.row.pid;
+		return code;
 	}
 	,whereChanged: function(p) {
 		var _g = 0;
@@ -31343,10 +31418,10 @@ GameServer.prototype = {
 		}
 	}
 	,grantsOf: function(uid) {
-		if(this.adventureWorld) {
+		if(this.adventureWorld && !this.adventureGrants) {
 			return 0;
 		}
-		if(uid == this.files.ownerUid) {
+		if(uid == this.files.ownerUid && !this.adventureWorld) {
 			return 3;
 		}
 		var g = this.files.grants.h[uid];
@@ -31470,7 +31545,18 @@ GameServer.prototype = {
 	}
 	,serverInfo: function() {
 		var o = this.files.options;
-		return ServerMsg.SServerInfo(o.name,o.lanVisible,o.deathDrop,this.files.options.passwordHash != "");
+		var _g = [];
+		var u_keys = Object.keys(this.files.banned.h);
+		var u_length = u_keys.length;
+		var u_current = 0;
+		while(u_current < u_length) {
+			var u = u_keys[u_current++];
+			_g.push({ uid : u, name : SafeText.cut(this.files.nameOf(u),32)});
+		}
+		_g.sort(function(a,b) {
+			return Reflect.compare(a.name.toLowerCase(),b.name.toLowerCase());
+		});
+		return ServerMsg.SServerInfo(o.name,o.lanVisible,o.deathDrop,this.files.options.passwordHash != "",_g);
 	}
 	,byId: function(id) {
 		var _g = 0;
@@ -31489,88 +31575,61 @@ GameServer.prototype = {
 			s.send(ServerMsg.SNotice("mp.admin.denied",[]));
 			return;
 		}
-		var t = this.byId(target);
 		switch(op) {
-		case 0:case 1:case 2:case 3:
-			if(t == null) {
-				return;
-			}
-			if(t.role == 2) {
-				s.send(ServerMsg.SNotice("mp.admin.owner",[]));
-				return;
-			}
-			switch(op) {
-			case 0:
-				this.files.setManager(t.uid,true);
-				this.files.log(s.display + " makes " + t.display + " a manager");
-				break;
-			case 1:
-				this.files.setManager(t.uid,false);
-				this.files.log(s.display + " demotes " + t.display);
-				break;
-			case 2:
-				this.files.log(s.display + " kicks " + t.display);
-				this.drop(t,5,s.display);
-				break;
-			case 3:
-				this.files.setBanned(t.uid,true);
-				this.files.log(s.display + " bans " + t.display);
-				this.drop(t,1,s.display);
-				break;
-			default:
-			}
-			this.applyFiles();
-			break;
 		case 4:
-			this.files.setPassword(arg);
-			this.files.log(s.display + (arg == "" ? " removes the password" : " changes the password"));
+			if(this.fixedOptions) {
+				return;
+			} else {
+				this.files.setPassword(arg);
+				this.files.log(s.display + (arg == "" ? " removes the password" : " changes the password"));
+			}
 			break;
 		case 5:
-			this.files.options.name = ServerFiles.cleanName(arg);
-			this.files.saveOptions();
-			this.files.log(s.display + " renames the server \"" + this.files.options.name + "\"");
+			if(this.fixedOptions) {
+				return;
+			} else {
+				this.files.options.name = ServerFiles.cleanName(arg);
+				this.files.saveOptions();
+				this.files.log(s.display + " renames the server \"" + this.files.options.name + "\"");
+			}
 			break;
 		case 6:
-			this.files.options.lanVisible = arg == "1";
-			this.files.saveOptions();
-			this.closeLan();
-			this.openLan();
+			if(this.fixedOptions) {
+				return;
+			} else {
+				this.files.options.lanVisible = arg == "1";
+				this.files.saveOptions();
+				this.closeLan();
+				this.openLan();
+			}
 			break;
 		case 7:
-			this.files.options.deathDrop = arg == "1";
-			this.files.saveOptions();
-			var _g = 0;
-			var _g1 = this.sessions;
-			while(_g < _g1.length) {
-				var o = _g1[_g];
-				++_g;
-				if(o.state == _$GameServer_SessionState.SPlay && o.record != null) {
-					this.worlds.syncDropOption(o);
-					o.send(ServerMsg.SPatch("dropOnDeath",JSON.stringify(this.files.options.deathDrop)));
+			if(this.fixedOptions) {
+				return;
+			} else {
+				this.files.options.deathDrop = arg == "1";
+				this.files.saveOptions();
+				var _g = 0;
+				var _g1 = this.sessions;
+				while(_g < _g1.length) {
+					var o = _g1[_g];
+					++_g;
+					if(o.state == _$GameServer_SessionState.SPlay && o.record != null) {
+						this.worlds.syncDropOption(o);
+						o.send(ServerMsg.SPatch("dropOnDeath",JSON.stringify(this.files.options.deathDrop)));
+					}
 				}
 			}
 			break;
-		case 8:case 9:
-			if(t == null) {
-				return;
+		case 0:case 1:case 2:case 3:case 8:case 9:case 10:
+			var t = this.byId(target);
+			if(t != null) {
+				this.adminUid(s,op,t.uid,arg);
 			}
-			if(t.role == 2) {
-				s.send(ServerMsg.SNotice("mp.admin.owner",[]));
-				return;
-			}
-			var g = op == 8 ? 1 : 2;
-			if((s.grants & g) == 0) {
-				s.send(ServerMsg.SNotice("mp.admin.nogrant",[]));
-				return;
-			}
-			var on = arg == "1";
-			this.files.setGrant(t.uid,g,on);
-			this.files.log(s.display + (on ? " gives " : " takes ") + (g == 1 ? "creative mode" : "unlimited licenses") + (on ? " to " : " from ") + t.display);
-			this.applyFiles();
-			break;
-		case 10:
-			this.licenseBonus(s,t,arg);
-			break;
+			return;
+		case 11:
+			this.adminUid(s,op,arg,"");
+			return;
 		}
 		var _g = 0;
 		var _g1 = this.sessions;
@@ -31582,6 +31641,272 @@ GameServer.prototype = {
 			}
 		}
 		s.send(ServerMsg.SNotice("mp.admin.done",[]));
+	}
+	,adminUid: function(s,op,uid,arg) {
+		if(!(s.role == 1 || s.role == 2)) {
+			s.send(ServerMsg.SNotice("mp.admin.denied",[]));
+			return;
+		}
+		if(uid == s.uid) {
+			if(op == 10) {
+				s.send(ServerMsg.SNotice("mp.bonus.self",[]));
+			}
+			return;
+		}
+		if(this.db.displayOf(uid) == null) {
+			return;
+		}
+		var t = Lambda.find(this.sessions,function(o) {
+			if(o.uid == uid) {
+				return o.state == _$GameServer_SessionState.SPlay;
+			} else {
+				return false;
+			}
+		});
+		var name = t != null ? t.display : this.files.nameOf(uid);
+		switch(op) {
+		case 0:case 1:case 8:case 9:case 10:
+			if(s.role != 2) {
+				s.send(ServerMsg.SNotice("mp.admin.adminonly",[]));
+				return;
+			}
+			break;
+		default:
+		}
+		if((uid == this.files.ownerUid || (t != null ? t.role == 2 : this.stats.wasOperator(uid))) && op != 11) {
+			s.send(ServerMsg.SNotice("mp.admin.owner",[]));
+			return;
+		}
+		switch(op) {
+		case 0:
+			this.files.setManager(uid,true);
+			this.files.log(s.display + " makes " + name + " a manager");
+			break;
+		case 1:
+			this.files.setManager(uid,false);
+			this.files.log(s.display + " demotes " + name);
+			break;
+		case 2:
+			if(t == null) {
+				return;
+			}
+			this.files.log(s.display + " kicks " + name);
+			this.drop(t,5,s.display);
+			break;
+		case 3:
+			this.files.setBanned(uid,true);
+			this.files.log(s.display + " bans " + name);
+			if(t != null) {
+				this.drop(t,1,s.display);
+			}
+			break;
+		case 8:case 9:
+			var g = op == 8 ? 1 : 2;
+			if((s.grants & g) == 0) {
+				s.send(ServerMsg.SNotice("mp.admin.nogrant",[]));
+				return;
+			}
+			var on = arg == "1";
+			this.files.setGrant(uid,g,on);
+			this.files.log(s.display + (on ? " gives " : " takes ") + (g == 1 ? "creative mode" : "unlimited licenses") + (on ? " to " : " from ") + name);
+			break;
+		case 10:
+			if(t != null) {
+				this.licenseBonus(s,t,arg);
+			} else {
+				this.offlineBonus(s,uid,name,arg);
+			}
+			break;
+		case 11:
+			if(!Object.prototype.hasOwnProperty.call(this.files.banned.h,uid)) {
+				return;
+			}
+			this.files.setBanned(uid,false);
+			this.files.log(s.display + " unbans " + name + " (" + uid + ")");
+			break;
+		default:
+			return;
+		}
+		this.applyFiles();
+		var _g = 0;
+		var _g1 = this.sessions;
+		while(_g < _g1.length) {
+			var o = _g1[_g];
+			++_g;
+			if(o.state == _$GameServer_SessionState.SPlay && (o.role == 1 || o.role == 2)) {
+				o.send(this.serverInfo());
+			}
+		}
+		s.send(ServerMsg.SNotice("mp.admin.done",[]));
+	}
+	,offlineBonus: function(s,uid,name,arg) {
+		var n = Std.parseInt(arg);
+		if(n == null) {
+			return;
+		}
+		n = Licenses.clampBonus(n);
+		var p = this.db.getPlayer(uid);
+		var info = null;
+		if(p != null && p.record != "") {
+			try {
+				info = SaveData.parse(JSON.parse(p.record),uid);
+			} catch( _g ) {
+				haxe_NativeStackTrace.lastError = _g;
+				info = null;
+			}
+		}
+		if(info == null || info.uni == null) {
+			s.send(ServerMsg.SNotice("mp.bonus.nogame",[name]));
+			return;
+		}
+		var before = Licenses.bonus(info.uni);
+		if(n == before) {
+			return;
+		}
+		info.uni.licenseBonus = n == 0 ? null : n;
+		this.db.begin();
+		this.db.setRecord(uid,JSON.stringify(info));
+		this.db.commit();
+		this.files.log(s.display + " sets the license bonus of " + name + " to " + n + " (was " + before + ", offline)");
+	}
+	,adminQuery: function(s,q,arg) {
+		if(!(s.role == 1 || s.role == 2)) {
+			s.send(ServerMsg.SNotice("mp.admin.denied",[]));
+			return;
+		}
+		var f_h = Object.create(null);
+		var _g = 0;
+		var _g1 = arg.split("|");
+		while(_g < _g1.length) {
+			var part = _g1[_g];
+			++_g;
+			var i = part.indexOf("=");
+			if(i > 0) {
+				f_h[HxOverrides.substr(part,0,i)] = HxOverrides.substr(part,i + 1,null);
+			}
+		}
+		switch(q) {
+		case 0:
+			s.send(this.adminPlayers(Object.prototype.hasOwnProperty.call(f_h,"f") ? f_h["f"] : "",StringTools.trim(Object.prototype.hasOwnProperty.call(f_h,"s") ? f_h["s"] : "")));
+			break;
+		case 1:
+			var play = new haxe_ds_StringMap();
+			var online_h = Object.create(null);
+			var _g = 0;
+			var _g1 = this.sessions;
+			while(_g < _g1.length) {
+				var o = _g1[_g];
+				++_g;
+				if(o.state == _$GameServer_SessionState.SPlay && o.record != null) {
+					online_h[o.uid] = o;
+				}
+			}
+			var re = new EReg("\"playSeconds\":\\s*([0-9.eE+-]+)","");
+			var _g = 0;
+			var _g1 = this.db.playerInfos();
+			while(_g < _g1.length) {
+				var p = _g1[_g];
+				++_g;
+				var o = online_h[p.uid];
+				if(o != null) {
+					play.h[p.uid] = o.record.playSeconds;
+				} else {
+					var row = this.db.getPlayer(p.uid);
+					if(row != null && re.match(row.record)) {
+						var v = parseFloat(re.matched(1));
+						if(!isNaN(v)) {
+							play.h[p.uid] = v;
+						}
+					}
+				}
+			}
+			s.send(ServerMsg.SAdminStats(this.stats.report(this.playersOnline(),play)));
+			break;
+		case 2:
+			var d = Std.parseInt(Object.prototype.hasOwnProperty.call(f_h,"d") ? f_h["d"] : "");
+			var h = this.stats;
+			var h1 = Object.prototype.hasOwnProperty.call(f_h,"a") ? f_h["a"] : "";
+			var h2 = Object.prototype.hasOwnProperty.call(f_h,"b") ? f_h["b"] : "";
+			var h3 = Object.prototype.hasOwnProperty.call(f_h,"p") ? f_h["p"] : "";
+			var h4 = h.history(h1,h2,d == null ? 0 : d,h3);
+			s.send(ServerMsg.SAdminHistory(h4.total,h4.list));
+			break;
+		}
+	}
+	,adminPlayers: function(filter,search) {
+		var who = ServerStats.fold(search);
+		var online_h = Object.create(null);
+		var _g = 0;
+		var _g1 = this.sessions;
+		while(_g < _g1.length) {
+			var o = _g1[_g];
+			++_g;
+			if(o.state == _$GameServer_SessionState.SPlay) {
+				online_h[o.uid] = o;
+			}
+		}
+		var rows = [];
+		var _g = 0;
+		var _g1 = this.db.playerInfos();
+		while(_g < _g1.length) {
+			var p = _g1[_g];
+			++_g;
+			var name = p.display == null ? "?" : p.display;
+			var o = online_h[p.uid];
+			var role = o != null ? o.role : p.uid == this.files.ownerUid || this.stats.wasOperator(p.uid) ? 2 : Object.prototype.hasOwnProperty.call(this.files.managers.h,p.uid) ? 1 : 0;
+			var banned = Object.prototype.hasOwnProperty.call(this.files.banned.h,p.uid);
+			if(filter == "t" && role == 0 || filter == "b" && !banned) {
+				continue;
+			}
+			var fn = ServerStats.fold(name);
+			if(who != "" && fn.indexOf(who) < 0) {
+				continue;
+			}
+			rows.push({ uid : p.uid, name : name, last : p.last, o : o, role : role, banned : banned, first : who != "" && StringTools.startsWith(fn,who)});
+		}
+		rows.sort(function(a,b) {
+			if(a.first != b.first) {
+				if(a.first) {
+					return -1;
+				} else {
+					return 1;
+				}
+			}
+			if(a.o != null != (b.o != null)) {
+				if(a.o != null) {
+					return -1;
+				} else {
+					return 1;
+				}
+			}
+			if(a.last < b.last) {
+				return 1;
+			} else if(a.last > b.last) {
+				return -1;
+			} else {
+				return 0;
+			}
+		});
+		var reBonus = new EReg("\"licenseBonus\":\\s*([0-9]+)","");
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = rows.slice(0,who == "" && filter != "t" && filter != "b" ? 20 : 50);
+		while(_g1 < _g2.length) {
+			var r = _g2[_g1];
+			++_g1;
+			var bonus = 0;
+			if(r.o != null) {
+				bonus = r.o.record == null ? 0 : Licenses.bonus(r.o.record.uni);
+			} else {
+				var row = this.db.getPlayer(r.uid);
+				if(row != null && reBonus.match(row.record)) {
+					bonus = Licenses.clampBonus(Std.parseInt(reBonus.matched(1)));
+				}
+			}
+			var grants = r.o != null ? r.o.grants : r.role == 2 && this.stats.wasOperator(r.uid) ? 3 : this.grantsOf(r.uid);
+			_g.push({ uid : r.uid, name : SafeText.cut(r.name,32), role : r.role, grants : grants, bonus : bonus, banned : r.banned, online : r.o != null, last : r.last});
+		}
+		return ServerMsg.SAdminPlayers(rows.length,_g);
 	}
 	,applyFiles: function() {
 		var _g = 0;
@@ -36343,6 +36668,17 @@ var AdminOp = {};
 var Grant = {};
 var EconOp = {};
 var Rights = {};
+var AdminQuery = {};
+var ClientPlace = {};
+ClientPlace.code = function(w) {
+	if(w == 1) {
+		return "H";
+	} else if(w == 2) {
+		return "M";
+	} else {
+		return "";
+	}
+};
 var ClientMsg = $hxEnums["ClientMsg"] = { __ename__:true,__constructs__:null
 	,CHello: ($_=function(proto,version,content,eph) { return {_hx_index:0,proto:proto,version:version,content:content,eph:eph,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CHello",$_.__params__ = ["proto","version","content","eph"],$_)
 	,CLogin: ($_=function(pk,sig,pseudo,password,tuto) { return {_hx_index:1,pk:pk,sig:sig,pseudo:pseudo,password:password,tuto:tuto,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CLogin",$_.__params__ = ["pk","sig","pseudo","password","tuto"],$_)
@@ -36358,9 +36694,9 @@ var ClientMsg = $hxEnums["ClientMsg"] = { __ename__:true,__constructs__:null
 	,CBreak: ($_=function(seq,x,y,z,gi) { return {_hx_index:11,seq:seq,x:x,y:y,z:z,gi:gi,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CBreak",$_.__params__ = ["seq","x","y","z","gi"],$_)
 	,CPlace: ($_=function(seq,x,y,z,gi,level,slot) { return {_hx_index:12,seq:seq,x:x,y:y,z:z,gi:gi,level:level,slot:slot,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CPlace",$_.__params__ = ["seq","x","y","z","gi","level","slot"],$_)
 	,CSaveRecord: ($_=function(data) { return {_hx_index:13,data:data,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CSaveRecord",$_.__params__ = ["data"],$_)
-	,CAccess: ($_=function(pid,open,allVisitors,serverVisit,visitorRights) { return {_hx_index:14,pid:pid,open:open,allVisitors:allVisitors,serverVisit:serverVisit,visitorRights:visitorRights,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CAccess",$_.__params__ = ["pid","open","allVisitors","serverVisit","visitorRights"],$_)
-	,CInvite: ($_=function(pid,target,role) { return {_hx_index:15,pid:pid,target:target,role:role,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CInvite",$_.__params__ = ["pid","target","role"],$_)
-	,CGuest: ($_=function(pid,pub,role) { return {_hx_index:16,pid:pid,pub:pub,role:role,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CGuest",$_.__params__ = ["pid","pub","role"],$_)
+	,CAccess: ($_=function(pid,serverVisit) { return {_hx_index:14,pid:pid,serverVisit:serverVisit,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CAccess",$_.__params__ = ["pid","serverVisit"],$_)
+	,CInvite: ($_=function(pid,target) { return {_hx_index:15,pid:pid,target:target,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CInvite",$_.__params__ = ["pid","target"],$_)
+	,CRemoveGuest: ($_=function(pid,pub) { return {_hx_index:16,pid:pid,pub:pub,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CRemoveGuest",$_.__params__ = ["pid","pub"],$_)
 	,CTransfer: ($_=function(pid,target) { return {_hx_index:17,pid:pid,target:target,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CTransfer",$_.__params__ = ["pid","target"],$_)
 	,CAbandon: ($_=function(pid) { return {_hx_index:18,pid:pid,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CAbandon",$_.__params__ = ["pid"],$_)
 	,CGetAccess: ($_=function(pid) { return {_hx_index:19,pid:pid,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CGetAccess",$_.__params__ = ["pid"],$_)
@@ -36381,8 +36717,13 @@ var ClientMsg = $hxEnums["ClientMsg"] = { __ename__:true,__constructs__:null
 	,CStorage: ($_=function(seq,store,inv) { return {_hx_index:34,seq:seq,store:store,inv:inv,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CStorage",$_.__params__ = ["seq","store","inv"],$_)
 	,CSaveShip: ($_=function(seq,ship,inv) { return {_hx_index:35,seq:seq,ship:ship,inv:inv,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CSaveShip",$_.__params__ = ["seq","ship","inv"],$_)
 	,CShipMove: ($_=function(x,y) { return {_hx_index:36,x:x,y:y,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CShipMove",$_.__params__ = ["x","y"],$_)
+	,CAdminUid: ($_=function(op,uid,arg) { return {_hx_index:37,op:op,uid:uid,arg:arg,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CAdminUid",$_.__params__ = ["op","uid","arg"],$_)
+	,CAdminQuery: ($_=function(q,arg) { return {_hx_index:38,q:q,arg:arg,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CAdminQuery",$_.__params__ = ["q","arg"],$_)
+	,CDied: ($_=function(cause) { return {_hx_index:39,cause:cause,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CDied",$_.__params__ = ["cause"],$_)
+	,CLeaveAccess: ($_=function(galaxy,pid) { return {_hx_index:40,galaxy:galaxy,pid:pid,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CLeaveAccess",$_.__params__ = ["galaxy","pid"],$_)
+	,CWhere: ($_=function(w) { return {_hx_index:41,w:w,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CWhere",$_.__params__ = ["w"],$_)
 };
-ClientMsg.__constructs__ = [ClientMsg.CHello,ClientMsg.CLogin,ClientMsg.CPing,ClientMsg.CTalk,ClientMsg.CAdmin,ClientMsg.CSetMode,ClientMsg.CBye,ClientMsg.CNewGame,ClientMsg.CLand,ClientMsg.CTakeoff,ClientMsg.CState,ClientMsg.CBreak,ClientMsg.CPlace,ClientMsg.CSaveRecord,ClientMsg.CAccess,ClientMsg.CInvite,ClientMsg.CGuest,ClientMsg.CTransfer,ClientMsg.CAbandon,ClientMsg.CGetAccess,ClientMsg.CCharge,ClientMsg.CPick,ClientMsg.CThrow,ClientMsg.CInvLayout,ClientMsg.CDeath,ClientMsg.CCreative,ClientMsg.CChestOpen,ClientMsg.CChestMove,ClientMsg.CChestClose,ClientMsg.CActivate,ClientMsg.CEcon,ClientMsg.CShipOffset,ClientMsg.CShipSet,ClientMsg.CShipCraft,ClientMsg.CStorage,ClientMsg.CSaveShip,ClientMsg.CShipMove];
+ClientMsg.__constructs__ = [ClientMsg.CHello,ClientMsg.CLogin,ClientMsg.CPing,ClientMsg.CTalk,ClientMsg.CAdmin,ClientMsg.CSetMode,ClientMsg.CBye,ClientMsg.CNewGame,ClientMsg.CLand,ClientMsg.CTakeoff,ClientMsg.CState,ClientMsg.CBreak,ClientMsg.CPlace,ClientMsg.CSaveRecord,ClientMsg.CAccess,ClientMsg.CInvite,ClientMsg.CRemoveGuest,ClientMsg.CTransfer,ClientMsg.CAbandon,ClientMsg.CGetAccess,ClientMsg.CCharge,ClientMsg.CPick,ClientMsg.CThrow,ClientMsg.CInvLayout,ClientMsg.CDeath,ClientMsg.CCreative,ClientMsg.CChestOpen,ClientMsg.CChestMove,ClientMsg.CChestClose,ClientMsg.CActivate,ClientMsg.CEcon,ClientMsg.CShipOffset,ClientMsg.CShipSet,ClientMsg.CShipCraft,ClientMsg.CStorage,ClientMsg.CSaveShip,ClientMsg.CShipMove,ClientMsg.CAdminUid,ClientMsg.CAdminQuery,ClientMsg.CDied,ClientMsg.CLeaveAccess,ClientMsg.CWhere];
 var ServerMsg = $hxEnums["ServerMsg"] = { __ename__:true,__constructs__:null
 	,SServerHello: ($_=function(name,pk,eph,sig,password) { return {_hx_index:0,name:name,pk:pk,eph:eph,sig:sig,password:password,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SServerHello",$_.__params__ = ["name","pk","eph","sig","password"],$_)
 	,SWelcome: ($_=function(id,name,role,creative,clock,firstTime) { return {_hx_index:1,id:id,name:name,role:role,creative:creative,clock:clock,firstTime:firstTime,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SWelcome",$_.__params__ = ["id","name","role","creative","clock","firstTime"],$_)
@@ -36402,7 +36743,7 @@ var ServerMsg = $hxEnums["ServerMsg"] = { __ename__:true,__constructs__:null
 	,SStates: ($_=function(list) { return {_hx_index:15,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SStates",$_.__params__ = ["list"],$_)
 	,SGone: ($_=function(id) { return {_hx_index:16,id:id,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SGone",$_.__params__ = ["id"],$_)
 	,SReduceWater: {_hx_name:"SReduceWater",_hx_index:17,__enum__:"ServerMsg",toString:$estr}
-	,SAccess: ($_=function(pid,open,allVisitors,serverVisit,visitorRights,guests) { return {_hx_index:18,pid:pid,open:open,allVisitors:allVisitors,serverVisit:serverVisit,visitorRights:visitorRights,guests:guests,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAccess",$_.__params__ = ["pid","open","allVisitors","serverVisit","visitorRights","guests"],$_)
+	,SAccess: ($_=function(pid,serverVisit,guests) { return {_hx_index:18,pid:pid,serverVisit:serverVisit,guests:guests,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAccess",$_.__params__ = ["pid","serverVisit","guests"],$_)
 	,SForeign: ($_=function(list) { return {_hx_index:19,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SForeign",$_.__params__ = ["list"],$_)
 	,SPlanetLost: ($_=function(reason) { return {_hx_index:20,reason:reason,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SPlanetLost",$_.__params__ = ["reason"],$_)
 	,SRights: ($_=function(rights) { return {_hx_index:21,rights:rights,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SRights",$_.__params__ = ["rights"],$_)
@@ -36416,12 +36757,15 @@ var ServerMsg = $hxEnums["ServerMsg"] = { __ename__:true,__constructs__:null
 	,SBomb: ($_=function(x,y,z) { return {_hx_index:29,x:x,y:y,z:z,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SBomb",$_.__params__ = ["x","y","z"],$_)
 	,SPatch: ($_=function(key,json) { return {_hx_index:30,key:key,json:json,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SPatch",$_.__params__ = ["key","json"],$_)
 	,SShipCells: ($_=function(list) { return {_hx_index:31,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SShipCells",$_.__params__ = ["list"],$_)
-	,SServerInfo: ($_=function(name,lan,deathDrop,password) { return {_hx_index:32,name:name,lan:lan,deathDrop:deathDrop,password:password,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SServerInfo",$_.__params__ = ["name","lan","deathDrop","password"],$_)
+	,SServerInfo: ($_=function(name,lan,deathDrop,password,banned) { return {_hx_index:32,name:name,lan:lan,deathDrop:deathDrop,password:password,banned:banned,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SServerInfo",$_.__params__ = ["name","lan","deathDrop","password","banned"],$_)
 	,SShipMove: ($_=function(x,y) { return {_hx_index:33,x:x,y:y,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SShipMove",$_.__params__ = ["x","y"],$_)
 	,SKubeDef: ($_=function(i,k) { return {_hx_index:34,i:i,k:k,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SKubeDef",$_.__params__ = ["i","k"],$_)
 	,SKubesEnd: ($_=function(n) { return {_hx_index:35,n:n,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SKubesEnd",$_.__params__ = ["n"],$_)
+	,SAdminPlayers: ($_=function(total,list) { return {_hx_index:36,total:total,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAdminPlayers",$_.__params__ = ["total","list"],$_)
+	,SAdminStats: ($_=function(list) { return {_hx_index:37,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAdminStats",$_.__params__ = ["list"],$_)
+	,SAdminHistory: ($_=function(total,list) { return {_hx_index:38,total:total,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAdminHistory",$_.__params__ = ["total","list"],$_)
 };
-ServerMsg.__constructs__ = [ServerMsg.SServerHello,ServerMsg.SWelcome,ServerMsg.SRefuse,ServerMsg.SPong,ServerMsg.SPlayers,ServerMsg.SUserJoin,ServerMsg.SUserLeave,ServerMsg.STalk,ServerMsg.SNotice,ServerMsg.SMode,ServerMsg.SKicked,ServerMsg.SRecord,ServerMsg.SPlanetData,ServerMsg.SChanges,ServerMsg.SSetResult,ServerMsg.SStates,ServerMsg.SGone,ServerMsg.SReduceWater,ServerMsg.SAccess,ServerMsg.SForeign,ServerMsg.SPlanetLost,ServerMsg.SRights,ServerMsg.SInventory,ServerMsg.SAddLoot,ServerMsg.SDeleteLoot,ServerMsg.SLootCount,ServerMsg.SLootRest,ServerMsg.SChest,ServerMsg.SHit,ServerMsg.SBomb,ServerMsg.SPatch,ServerMsg.SShipCells,ServerMsg.SServerInfo,ServerMsg.SShipMove,ServerMsg.SKubeDef,ServerMsg.SKubesEnd];
+ServerMsg.__constructs__ = [ServerMsg.SServerHello,ServerMsg.SWelcome,ServerMsg.SRefuse,ServerMsg.SPong,ServerMsg.SPlayers,ServerMsg.SUserJoin,ServerMsg.SUserLeave,ServerMsg.STalk,ServerMsg.SNotice,ServerMsg.SMode,ServerMsg.SKicked,ServerMsg.SRecord,ServerMsg.SPlanetData,ServerMsg.SChanges,ServerMsg.SSetResult,ServerMsg.SStates,ServerMsg.SGone,ServerMsg.SReduceWater,ServerMsg.SAccess,ServerMsg.SForeign,ServerMsg.SPlanetLost,ServerMsg.SRights,ServerMsg.SInventory,ServerMsg.SAddLoot,ServerMsg.SDeleteLoot,ServerMsg.SLootCount,ServerMsg.SLootRest,ServerMsg.SChest,ServerMsg.SHit,ServerMsg.SBomb,ServerMsg.SPatch,ServerMsg.SShipCells,ServerMsg.SServerInfo,ServerMsg.SShipMove,ServerMsg.SKubeDef,ServerMsg.SKubesEnd,ServerMsg.SAdminPlayers,ServerMsg.SAdminStats,ServerMsg.SAdminHistory];
 var NetWriter = function(size) {
 	if(size == null) {
 		size = 256;
@@ -36938,31 +37282,15 @@ Msg.encodeClient = function(m) {
 		break;
 	case 14:
 		w.uint(m.pid);
-		w.byte(m.open ? 1 : 0);
-		w.byte(m.allVisitors ? 1 : 0);
 		w.byte(m.serverVisit ? 1 : 0);
-		w.uint(m.visitorRights);
 		break;
 	case 15:
 		w.uint(m.pid);
 		w.uint(m.target);
-		w.uint(m.role);
 		break;
 	case 16:
-		var _g = m.role;
 		w.uint(m.pid);
 		w.string(m.pub);
-		var z = _g << 1 ^ _g >> 31;
-		if(w.length + 5 > w.buf.length) {
-			var nb = new haxe_io_Bytes(new ArrayBuffer(Math.max(w.buf.length * 2,w.length + 5) | 0));
-			nb.blit(0,w.buf,0,w.length);
-			w.buf = nb;
-		}
-		while((z & -128) != 0) {
-			w.buf.b[w.length++] = z & 127 | 128;
-			z >>>= 7;
-		}
-		w.buf.b[w.length++] = z;
 		break;
 	case 17:
 		w.uint(m.pid);
@@ -37079,6 +37407,25 @@ Msg.encodeClient = function(m) {
 		w.uint(m.x);
 		w.uint(m.y);
 		break;
+	case 37:
+		w.uint(m.op);
+		w.string(m.uid);
+		w.string(m.arg);
+		break;
+	case 38:
+		w.uint(m.q);
+		w.string(m.arg);
+		break;
+	case 39:
+		w.uint(m.cause);
+		break;
+	case 40:
+		w.string(m.galaxy);
+		w.uint(m.pid);
+		break;
+	case 41:
+		w.uint(m.w);
+		break;
 	}
 	return w.getBytes();
 };
@@ -37100,7 +37447,7 @@ Msg.decodeClient = function(b) {
 		m = ClientMsg.CTalk(r.uintIn(0,3),r.int(),r.string(200));
 		break;
 	case 4:
-		m = ClientMsg.CAdmin(r.uintIn(0,10),r.int(),r.string(64));
+		m = ClientMsg.CAdmin(r.uintIn(0,11),r.int(),r.string(64));
 		break;
 	case 5:
 		m = ClientMsg.CSetMode(r.bool());
@@ -37130,13 +37477,13 @@ Msg.decodeClient = function(b) {
 		m = ClientMsg.CSaveRecord(r.bytes(1048576));
 		break;
 	case 14:
-		m = ClientMsg.CAccess(r.uintIn(0,1048576),r.bool(),r.bool(),r.bool(),r.uintIn(0,255));
+		m = ClientMsg.CAccess(r.uintIn(0,1048576),r.bool());
 		break;
 	case 15:
-		m = ClientMsg.CInvite(r.uintIn(0,1048576),r.uint(),r.uintIn(0,1));
+		m = ClientMsg.CInvite(r.uintIn(0,1048576),r.uint());
 		break;
 	case 16:
-		m = ClientMsg.CGuest(r.uintIn(0,1048576),r.string(16),r.intIn(-1,1));
+		m = ClientMsg.CRemoveGuest(r.uintIn(0,1048576),r.string(16));
 		break;
 	case 17:
 		m = ClientMsg.CTransfer(r.uintIn(0,1048576),r.uint());
@@ -37197,6 +37544,21 @@ Msg.decodeClient = function(b) {
 		break;
 	case 36:
 		m = ClientMsg.CShipMove(r.uintIn(0,4096),r.uintIn(0,4096));
+		break;
+	case 37:
+		m = ClientMsg.CAdminUid(r.uintIn(0,11),r.string(16),r.string(64));
+		break;
+	case 38:
+		m = ClientMsg.CAdminQuery(r.uintIn(0,2),r.string(80));
+		break;
+	case 39:
+		m = ClientMsg.CDied(r.uintIn(0,8));
+		break;
+	case 40:
+		m = ClientMsg.CLeaveAccess(r.string(16),r.uintIn(0,1048576));
+		break;
+	case 41:
+		m = ClientMsg.CWhere(r.uintIn(0,2));
 		break;
 	default:
 		throw haxe_Exception.thrown(new NetError("unknown client message " + _g));
@@ -37342,10 +37704,7 @@ Msg.encodeServer = function(m) {
 	case 18:
 		var _g = m.guests;
 		w.uint(m.pid);
-		w.byte(m.open ? 1 : 0);
-		w.byte(m.allVisitors ? 1 : 0);
 		w.byte(m.serverVisit ? 1 : 0);
-		w.uint(m.visitorRights);
 		w.uint(_g.length);
 		var _g1 = 0;
 		while(_g1 < _g.length) {
@@ -37353,7 +37712,7 @@ Msg.encodeServer = function(m) {
 			++_g1;
 			w.string(g.pub);
 			w.string(g.name);
-			w.uint(g.role);
+			w.uint(g.id);
 		}
 		break;
 	case 19:
@@ -37403,6 +37762,7 @@ Msg.encodeServer = function(m) {
 				++_g4;
 				w.uint(p.pid);
 				w.uint(p.status);
+				w.byte(p.guest ? 1 : 0);
 			}
 		}
 		break;
@@ -37477,10 +37837,19 @@ Msg.encodeServer = function(m) {
 		}
 		break;
 	case 32:
+		var _g = m.banned;
 		w.string(m.name);
 		w.byte(m.lan ? 1 : 0);
 		w.byte(m.deathDrop ? 1 : 0);
 		w.byte(m.password ? 1 : 0);
+		w.uint(_g.length);
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var b = _g[_g1];
+			++_g1;
+			w.string(b.uid);
+			w.string(b.name);
+		}
 		break;
 	case 33:
 		w.uint(m.x);
@@ -37520,6 +37889,49 @@ Msg.encodeServer = function(m) {
 		break;
 	case 35:
 		w.uint(m.n);
+		break;
+	case 36:
+		var _g = m.list;
+		w.uint(m.total);
+		w.uint(_g.length);
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var p = _g[_g1];
+			++_g1;
+			w.string(p.uid);
+			w.string(p.name);
+			w.uint(p.role);
+			w.uint(p.grants);
+			w.uint(p.bonus);
+			w.byte(p.banned ? 1 : 0);
+			w.byte(p.online ? 1 : 0);
+			w.double(p.last);
+		}
+		break;
+	case 37:
+		var _g = m.list;
+		w.uint(_g.length);
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var st = _g[_g1];
+			++_g1;
+			w.string(st.k);
+			w.double(st.v);
+		}
+		break;
+	case 38:
+		var _g = m.list;
+		w.uint(m.total);
+		w.uint(_g.length);
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var f = _g[_g1];
+			++_g1;
+			w.double(f.t);
+			w.string(f.name);
+			w.string(f.anomaly);
+			w.string(f.biome);
+		}
 		break;
 	}
 	return w.getBytes();
@@ -37614,18 +38026,15 @@ Msg.decodeServer = function(b) {
 		break;
 	case 18:
 		var pid = r.uintIn(0,1048576);
-		var open = r.bool();
-		var av = r.bool();
 		var sv = r.bool();
-		var vr = r.uintIn(0,255);
 		var n = r.count(4096,3);
 		var _g1 = [];
 		var _g2 = 0;
 		while(_g2 < n) {
 			++_g2;
-			_g1.push({ pub : r.string(16), name : r.string(32), role : r.uintIn(0,1)});
+			_g1.push({ pub : r.string(16), name : r.string(32), id : r.uint()});
 		}
-		m = ServerMsg.SAccess(pid,open,av,sv,vr,_g1);
+		m = ServerMsg.SAccess(pid,sv,_g1);
 		break;
 	case 19:
 		var n = r.count(4096,8);
@@ -37646,12 +38055,12 @@ Msg.decodeServer = function(b) {
 				++_g4;
 				_g3.push(r.uint());
 			}
-			var np = r.count(1024,2);
+			var np = r.count(1024,3);
 			var _g5 = [];
 			var _g6 = 0;
 			while(_g6 < np) {
 				++_g6;
-				_g5.push({ pid : r.uint(), status : r.uintIn(0,15)});
+				_g5.push({ pid : r.uint(), status : r.uintIn(0,15), guest : r.bool()});
 			}
 			_g1.push({ pub : pub, owner : owner, seed : seed, startSeed : ss, startBiome : sb, startSize : sz, gone : _g3, planets : _g5});
 		}
@@ -37701,7 +38110,18 @@ Msg.decodeServer = function(b) {
 		m = ServerMsg.SShipCells(_g1);
 		break;
 	case 32:
-		m = ServerMsg.SServerInfo(r.string(48),r.bool(),r.bool(),r.bool());
+		var name = r.string(48);
+		var lan = r.bool();
+		var dd = r.bool();
+		var pw = r.bool();
+		var n = r.count(4096,2);
+		var _g1 = [];
+		var _g2 = 0;
+		while(_g2 < n) {
+			++_g2;
+			_g1.push({ uid : r.string(16), name : r.string(32)});
+		}
+		m = ServerMsg.SServerInfo(name,lan,dd,pw,_g1);
 		break;
 	case 33:
 		m = ServerMsg.SShipMove(r.uintIn(0,4096),r.uintIn(0,4096));
@@ -37750,6 +38170,38 @@ Msg.decodeServer = function(b) {
 		break;
 	case 35:
 		m = ServerMsg.SKubesEnd(r.uintIn(0,128));
+		break;
+	case 36:
+		var total = r.uint();
+		var n = r.count(50,12);
+		var _g1 = [];
+		var _g2 = 0;
+		while(_g2 < n) {
+			++_g2;
+			_g1.push({ uid : r.string(16), name : r.string(32), role : r.uintIn(0,2), grants : r.uintIn(0,3), bonus : r.uintIn(0,9999), banned : r.bool(), online : r.bool(), last : r.double()});
+		}
+		m = ServerMsg.SAdminPlayers(total,_g1);
+		break;
+	case 37:
+		var n = r.count(400,9);
+		var _g1 = [];
+		var _g2 = 0;
+		while(_g2 < n) {
+			++_g2;
+			_g1.push({ k : r.string(80), v : r.double()});
+		}
+		m = ServerMsg.SAdminStats(_g1);
+		break;
+	case 38:
+		var total = r.uint();
+		var n = r.count(100,11);
+		var _g1 = [];
+		var _g2 = 0;
+		while(_g2 < n) {
+			++_g2;
+			_g1.push({ t : r.double(), name : r.string(32), anomaly : r.string(32), biome : r.string(32)});
+		}
+		m = ServerMsg.SAdminHistory(total,_g1);
 		break;
 	default:
 		throw haxe_Exception.thrown(new NetError("unknown server message " + _g));
@@ -42612,11 +43064,17 @@ NodeServer.run = function(host,port,webPort) {
 		files.options.port = tcpPort;
 		changed = true;
 	}
+	if(!files.options.deathDrop) {
+		files.options.deathDrop = true;
+		changed = true;
+	}
 	if(changed) {
 		files.saveOptions();
 	}
+	NodeServer.server.fixedOptions = true;
 	NodeServer.server.genBudgetMs = 15;
 	NodeServer.server.adventureWorld = true;
+	NodeServer.server.adventureGrants = true;
 	var tmp = NodeServer.env("GALAXY55_REQUIRE_ETWIN");
 	NodeServer.server.requireAccount = tmp != "0";
 	NodeServer.server.officialKubesOnly();
@@ -43977,6 +44435,16 @@ PgStore.prototype = {
 	}
 	,playerUids: function() {
 		return this.playerOrder.slice();
+	}
+	,playerInfos: function() {
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = this.playerOrder;
+		while(_g1 < _g2.length) {
+			var r = this.players.h[_g2[_g1++]].row;
+			_g.push({ uid : r.uid, display : r.display, last : r.last});
+		}
+		return _g;
 	}
 	,allPlanets: function() {
 		var _g = [];
@@ -48786,6 +49254,9 @@ ServerDb.prototype = {
 	,playerCount: function() {
 		return this.store.playerCount();
 	}
+	,playerInfos: function() {
+		return this.store.playerInfos();
+	}
 	,getPlanet: function(gkey) {
 		return ServerDb.knownBiome(this.store.getPlanet(gkey));
 	}
@@ -49121,6 +49592,8 @@ ServerEcon.prototype = {
 		} else {
 			inv.addBlocks(w.block,r.n);
 		}
+		this.server.stats.add("buy",r.n);
+		this.server.stats.add("spent",r.cost);
 		return true;
 	}
 	,sell: function(s,inv,key,n) {
@@ -49139,6 +49612,8 @@ ServerEcon.prototype = {
 		}
 		ShopRules.take(inv,w,r.n);
 		info.credits = (info.credits == null ? 200 : info.credits) + r.gain;
+		this.server.stats.add("sell",r.n);
+		this.server.stats.add("earned",r.gain);
 		return true;
 	}
 	,market: function(s) {
@@ -50211,6 +50686,16 @@ ServerItems.prototype = {
 		this.sendInv(s);
 		s.send(ServerMsg.SPatch("escorp",JSON.stringify(EscorpUpgrades.state(info))));
 	}
+	,died: function(s,cause) {
+		if(s.creative || !s.chatRate.take()) {
+			return;
+		}
+		var key = DeathCause.key(cause,true,Std.random(3));
+		this.server.files.log(s.display + " dies (" + DeathCause.NAMES[cause] + ")");
+		var _g = 0;
+		var _g1 = this.server.playing();
+		while(_g < _g1.length) _g1[_g++].send(ServerMsg.SNotice(key,[s.display]));
+	}
 	,dropAll: function(s,inst,p,manual) {
 		var i = s.record.inv;
 		var _g = [];
@@ -50559,6 +51044,9 @@ ServerItems.prototype = {
 			break;
 		case 35:
 			ServerShip.saveShip(s,this.worlds,m.seq,m.ship,m.inv);
+			break;
+		case 39:
+			this.died(s,m.cause);
 			break;
 		default:
 			return false;
@@ -51616,6 +52104,461 @@ ServerShip.prototype = {
 	}
 	,__class__: ServerShip
 };
+var ServerStats = function(db) {
+	this.flushIn = 60.;
+	this.dirty = new haxe_ds_StringMap();
+	this.operators = new haxe_ds_StringMap();
+	this.seen = new haxe_ds_StringMap();
+	this.finds = new haxe_ds_StringMap();
+	this.db = db;
+	this.counters = this.readJson("stats");
+	if(this.counters == null) {
+		this.counters = { };
+		this.counters["since"] = Date.now() / 1000;
+		this.dirty.h["stats"] = true;
+	}
+	this.days = this.readJson("days");
+	if(this.days == null) {
+		this.days = { };
+	}
+	this.today = this.readJson("today");
+	this.anoms = this.readJson("anoms");
+	if(this.anoms == null) {
+		this.anoms = { };
+	}
+	var _g = 0;
+	var _g1 = db.playerInfos();
+	while(_g < _g1.length) {
+		var p = _g1[_g];
+		++_g;
+		if(db.meta("operator:" + p.uid) == "1") {
+			this.operators.h[p.uid] = true;
+		}
+		var l = this.readJson("finds:" + p.uid);
+		if(l == null) {
+			continue;
+		}
+		var _g2 = [];
+		var _g3 = 0;
+		while(_g3 < l.length) {
+			var f = l[_g3];
+			++_g3;
+			_g2.push({ t : f[0], uid : p.uid, gkey : f[1], i : f[2], a : f[3], b : f[4]});
+		}
+		this.finds.h[p.uid] = _g2;
+		var _g4 = 0;
+		while(_g4 < _g2.length) {
+			var f1 = _g2[_g4];
+			++_g4;
+			this.seen.h[p.uid + "|" + f1.gkey + "|" + f1.i] = true;
+		}
+	}
+};
+$hxClasses["ServerStats"] = ServerStats;
+ServerStats.__name__ = true;
+ServerStats.dayKey = function(t) {
+	return DateTools.format(new Date(t * 1000),"%Y-%m-%d");
+};
+ServerStats.wrap = function(d,size) {
+	d %= size;
+	if((d < 0 ? -d : d) > size * 0.5) {
+		d += d < 0 ? size : -size;
+	}
+	return d;
+};
+ServerStats.fold = function(s) {
+	var out_b = "";
+	s = s.toLowerCase();
+	var _g = 0;
+	var _g1 = s.length;
+	while(_g < _g1) {
+		var c = s.charAt(_g++);
+		var i = "àáâãäåçèéêëìíîïñòóôõöùúûüýÿ".indexOf(c);
+		out_b += Std.string(i >= 0 ? "aaaaaaceeeeiiiinooooouuuuyy".charAt(i) : c);
+	}
+	return out_b;
+};
+ServerStats.stat = function(k,v) {
+	return { k : k, v : v};
+};
+ServerStats.prototype = {
+	readJson: function(k) {
+		var v = this.db.meta(k);
+		if(v == null || v == "") {
+			return null;
+		}
+		try {
+			return JSON.parse(v);
+		} catch( _g ) {
+			haxe_NativeStackTrace.lastError = _g;
+			return null;
+		}
+	}
+	,count: function(k) {
+		if(Object.prototype.hasOwnProperty.call(this.counters,k)) {
+			return this.counters[k];
+		} else {
+			return 0;
+		}
+	}
+	,add: function(k,n) {
+		if(!(n > 0) || !isFinite(n)) {
+			return;
+		}
+		this.counters[k] = this.count(k) + n;
+		this.dirty.h["stats"] = true;
+	}
+	,login: function(uid,online,isOp) {
+		var d = ServerStats.dayKey(Date.now() / 1000);
+		if(this.today == null || this.today.d != d) {
+			this.today = { d : d, u : []};
+		}
+		if(this.today.u.indexOf(uid) < 0) {
+			this.today.u.push(uid);
+		}
+		var e = this.days[d];
+		if(e == null) {
+			e = [0,0];
+		}
+		e[0] = this.today.u.length;
+		if(online > e[1]) {
+			e[1] = online;
+		}
+		this.days[d] = e;
+		if(online > this.count("peak")) {
+			this.counters["peak"] = online;
+		}
+		this.dirty.h["today"] = true;
+		this.dirty.h["days"] = true;
+		this.dirty.h["stats"] = true;
+		if(isOp != Object.prototype.hasOwnProperty.call(this.operators.h,uid)) {
+			if(isOp) {
+				this.operators.h[uid] = true;
+			} else {
+				var _this = this.operators;
+				if(Object.prototype.hasOwnProperty.call(_this.h,uid)) {
+					delete(_this.h[uid]);
+				}
+			}
+			this.dirty.h["operator:" + uid] = true;
+		}
+	}
+	,wasOperator: function(uid) {
+		return Object.prototype.hasOwnProperty.call(this.operators.h,uid);
+	}
+	,planetReady: function(gkey,n) {
+		if(Object.prototype.hasOwnProperty.call(this.anoms,gkey)) {
+			return;
+		}
+		this.anoms[gkey] = n;
+		this.dirty.h["anoms"] = true;
+	}
+	,planetCounted: function(gkey) {
+		return Object.prototype.hasOwnProperty.call(this.anoms,gkey);
+	}
+	,check: function(uid,gkey,biome,size,list,x,y,z) {
+		var _g = 0;
+		var _g1 = list.length;
+		while(_g < _g1) {
+			var i = _g++;
+			var a = list[i];
+			var key = uid + "|" + gkey + "|" + i;
+			if(Object.prototype.hasOwnProperty.call(this.seen.h,key)) {
+				continue;
+			}
+			var b = a.box;
+			var dx = ServerStats.wrap(x - a.x,size);
+			var dy = ServerStats.wrap(y - a.y,size);
+			if(dx >= b[0] - 12 && dx <= b[3] + 1 + 12 && dy >= b[1] - 12 && dy <= b[4] + 1 + 12 && z >= b[2] - 12 && z <= b[5] + 1 + 12) {
+				this.seen.h[key] = true;
+				var f = { t : Date.now() / 1000, uid : uid, gkey : gkey, i : i, a : a.n, b : biome};
+				var l = this.finds.h[uid];
+				if(l == null) {
+					l = [];
+					this.finds.h[uid] = l;
+				}
+				l.push(f);
+				this.dirty.h["finds:" + uid] = true;
+				return f;
+			}
+		}
+		return null;
+	}
+	,walked: function(ax,ay,az,bx,by,bz,size) {
+		var dx = ServerStats.wrap(bx - ax,size);
+		var dy = ServerStats.wrap(by - ay,size);
+		var dz = bz - az;
+		var d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		if(d > 0.01 && d < 4) {
+			this.add("walk",d);
+		}
+	}
+	,tick: function(dt) {
+		if((this.flushIn -= dt) <= 0) {
+			this.flush();
+		}
+	}
+	,flush: function() {
+		this.flushIn = 60.;
+		if(0 >= Object.keys(this.dirty.h).length) {
+			return;
+		}
+		var _g = [];
+		var k_keys = Object.keys(this.dirty.h);
+		var k_length = k_keys.length;
+		var k_current = 0;
+		while(k_current < k_length) _g.push(k_keys[k_current++]);
+		this.dirty = new haxe_ds_StringMap();
+		this.db.begin();
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var k = _g[_g1];
+			++_g1;
+			var v;
+			switch(k) {
+			case "anoms":
+				v = JSON.stringify(this.anoms);
+				break;
+			case "days":
+				v = JSON.stringify(this.days);
+				break;
+			case "stats":
+				v = JSON.stringify(this.counters);
+				break;
+			case "today":
+				v = JSON.stringify(this.today);
+				break;
+			default:
+				if(StringTools.startsWith(k,"finds:")) {
+					var l = this.finds.h[HxOverrides.substr(k,6,null)];
+					var v1;
+					if(l == null) {
+						v1 = [];
+					} else {
+						var _g2 = [];
+						var _g3 = 0;
+						while(_g3 < l.length) {
+							var f = l[_g3];
+							++_g3;
+							_g2.push([f.t,f.gkey,f.i,f.a,f.b]);
+						}
+						v1 = _g2;
+					}
+					v = JSON.stringify(v1);
+				} else {
+					v = StringTools.startsWith(k,"operator:") ? Object.prototype.hasOwnProperty.call(this.operators.h,HxOverrides.substr(k,9,null)) ? "1" : "0" : null;
+				}
+			}
+			if(v != null) {
+				this.db.setMeta(k,v);
+			}
+		}
+		this.db.commit();
+	}
+	,nameOf: function(uid) {
+		var n = this.db.displayOf(uid);
+		if(n == null) {
+			return "?";
+		} else {
+			return n;
+		}
+	}
+	,report: function(online,playTime) {
+		var _gthis = this;
+		var out = [];
+		var now = Date.now() / 1000;
+		out.push(ServerStats.stat("since",this.count("since")));
+		out.push(ServerStats.stat("players.total",this.db.playerCount()));
+		out.push(ServerStats.stat("players.online",online));
+		var d0 = ServerStats.dayKey(now);
+		var e = this.days[d0];
+		out.push(ServerStats.stat("players.today",e == null ? 0 : e[0]));
+		var avg = function(n) {
+			var sum = 0;
+			var k = 0;
+			var _g = 0;
+			while(_g < n) {
+				var e = _gthis.days[ServerStats.dayKey(now - _g++ * 86400)];
+				if(e != null) {
+					sum += e[0];
+					++k;
+				}
+			}
+			if(k == 0) {
+				return 0.;
+			} else {
+				return sum / k;
+			}
+		};
+		out.push(ServerStats.stat("players.avg7",avg(7)));
+		out.push(ServerStats.stat("players.avg30",avg(30)));
+		out.push(ServerStats.stat("players.peak",this.count("peak")));
+		var total = 0.;
+		var h = playTime.h;
+		var t_keys = Object.keys(h);
+		var t_length = t_keys.length;
+		var t_current = 0;
+		while(t_current < t_length) total += h[t_keys[t_current++]];
+		out.push(ServerStats.stat("players.play",total));
+		var _g = 0;
+		while(_g < 14) {
+			var d = ServerStats.dayKey(now - _g++ * 86400);
+			var e = this.days[d];
+			out.push(ServerStats.stat("day:" + d,e == null ? 0 : e[0]));
+		}
+		var biomes_h = Object.create(null);
+		var planets = 0;
+		var comets = 0;
+		var counted = 0;
+		var generated = 0;
+		var _g = 0;
+		var _g1 = this.db.allPlanets();
+		while(_g < _g1.length) {
+			var p = _g1[_g];
+			++_g;
+			if(CometRules.isComet(p.biome)) {
+				++comets;
+			} else {
+				++planets;
+			}
+			biomes_h[p.biome] = (Object.prototype.hasOwnProperty.call(biomes_h,p.biome) ? biomes_h[p.biome] : 0) + 1;
+			if(Object.prototype.hasOwnProperty.call(this.anoms,p.gkey)) {
+				++counted;
+				generated += this.anoms[p.gkey];
+			}
+		}
+		out.push(ServerStats.stat("planets",planets));
+		out.push(ServerStats.stat("comets",comets));
+		out.push(ServerStats.stat("anoms.generated",generated));
+		out.push(ServerStats.stat("anoms.counted",counted));
+		var distinct = new haxe_ds_StringMap();
+		var types = new haxe_ds_StringMap();
+		var entries = 0;
+		var perPlayer = [];
+		var h = this.finds.h;
+		var _g_keys = Object.keys(h);
+		var _g_length = _g_keys.length;
+		var _g_current = 0;
+		while(_g_current < _g_length) {
+			var key = _g_keys[_g_current++];
+			var _g_value = h[key];
+			var _g = 0;
+			while(_g < _g_value.length) {
+				var f = _g_value[_g];
+				++_g;
+				distinct.h[f.gkey + "|" + f.i] = true;
+				types.h[f.a] = true;
+			}
+			entries += _g_value.length;
+			if(_g_value.length > 0) {
+				perPlayer.push({ uid : key, n : _g_value.length});
+			}
+		}
+		out.push(ServerStats.stat("anoms.found",Lambda.count(distinct)));
+		out.push(ServerStats.stat("anoms.entries",entries));
+		out.push(ServerStats.stat("anoms.types",Lambda.count(types)));
+		var _g = [];
+		var _g_keys = Object.keys(biomes_h);
+		var _g_length = _g_keys.length;
+		var _g_current = 0;
+		while(_g_current < _g_length) {
+			var key = _g_keys[_g_current++];
+			_g.push({ b : key, n : biomes_h[key]});
+		}
+		_g.sort(function(a,b) {
+			return b.n - a.n;
+		});
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var b = _g[_g1];
+			++_g1;
+			out.push(ServerStats.stat("biome:" + b.b,b.n));
+		}
+		out.push(ServerStats.stat("place",this.count("place")));
+		out.push(ServerStats.stat("break",this.count("break")));
+		out.push(ServerStats.stat("walk",this.count("walk")));
+		out.push(ServerStats.stat("ship",this.count("ship")));
+		out.push(ServerStats.stat("buy",this.count("buy")));
+		out.push(ServerStats.stat("sell",this.count("sell")));
+		out.push(ServerStats.stat("spent",this.count("spent")));
+		out.push(ServerStats.stat("earned",this.count("earned")));
+		var _g = [];
+		var h = playTime.h;
+		var _g_keys = Object.keys(h);
+		var _g_length = _g_keys.length;
+		var _g_current = 0;
+		while(_g_current < _g_length) {
+			var key = _g_keys[_g_current++];
+			_g.push({ uid : key, n : h[key]});
+		}
+		_g.sort(function(a,b) {
+			if(a.n < b.n) {
+				return 1;
+			} else if(a.n > b.n) {
+				return -1;
+			} else {
+				return 0;
+			}
+		});
+		var _g1 = 0;
+		var _g2 = Math.min(5,_g.length) | 0;
+		while(_g1 < _g2) {
+			var i = _g1++;
+			out.push(ServerStats.stat("top.play:" + this.nameOf(_g[i].uid),_g[i].n));
+		}
+		perPlayer.sort(function(a,b) {
+			return b.n - a.n;
+		});
+		var _g = 0;
+		var _g1 = Math.min(5,perPlayer.length) | 0;
+		while(_g < _g1) {
+			var i = _g++;
+			out.push(ServerStats.stat("top.finds:" + this.nameOf(perPlayer[i].uid),perPlayer[i].n));
+		}
+		return out;
+	}
+	,history: function(anomaly,biome,daysBack,player) {
+		var since = daysBack > 0 ? Date.now() / 1000 - daysBack * 86400. : 0.;
+		var who = ServerStats.fold(player);
+		var names_h = Object.create(null);
+		var all = [];
+		var h = this.finds.h;
+		var _g_keys = Object.keys(h);
+		var _g_length = _g_keys.length;
+		var _g_current = 0;
+		while(_g_current < _g_length) {
+			var key = _g_keys[_g_current++];
+			var _g_value = h[key];
+			var name = names_h[key];
+			if(name == null) {
+				name = this.nameOf(key);
+				names_h[key] = name;
+			}
+			if(who != "" && ServerStats.fold(name).indexOf(who) < 0) {
+				continue;
+			}
+			var _g = 0;
+			while(_g < _g_value.length) {
+				var f = _g_value[_g];
+				++_g;
+				if(f.t >= since && (anomaly == "" || f.a == anomaly) && (biome == "" || f.b == biome)) {
+					all.push({ t : f.t, name : name, anomaly : f.a, biome : f.b});
+				}
+			}
+		}
+		all.sort(function(a,b) {
+			if(a.t < b.t) {
+				return 1;
+			} else if(a.t > b.t) {
+				return -1;
+			} else {
+				return 0;
+			}
+		});
+		return { total : all.length, list : all.slice(0,100)};
+	}
+	,__class__: ServerStats
+};
 var ServerWorlds = function(server,db) {
 	this.persistFailing = false;
 	this.galaxyMapCount = 0;
@@ -51653,29 +52596,39 @@ ServerWorlds.isComet = function(inst) {
 	}
 };
 ServerWorlds.readAccess = function(j) {
-	var a = { open : false, allVisitors : false, serverVisit : false, vr : 0, guests : []};
+	var a = { serverVisit : false, guests : []};
 	if(j == null || j == "") {
 		return a;
 	}
 	try {
 		var o = JSON.parse(j);
-		a.open = o.open == true;
-		a.allVisitors = o.allVisitors == true;
+		var old = o.v != 2;
+		if(old && o.open != true) {
+			return a;
+		}
 		a.serverVisit = o.serverVisit == true;
-		a.vr = (o.vr | 0) & 28;
 		if(o.guests != null) {
 			var _g = 0;
 			var _g1 = o.guests;
 			while(_g < _g1.length) {
 				var g = _g1[_g];
 				++_g;
-				a.guests.push({ uid : Std.string(g.uid), role : (g.role | 0) == 1 ? 1 : 0});
+				if(old && (o.allVisitors == true || (g.role | 0) == 1)) {
+					continue;
+				}
+				var uid = Std.string(old ? g.uid : g);
+				if(a.guests.indexOf(uid) < 0) {
+					a.guests.push(uid);
+				}
 			}
 		}
 	} catch( _g ) {
 		haxe_NativeStackTrace.lastError = _g;
 	}
 	return a;
+};
+ServerWorlds.writeAccess = function(a) {
+	return JSON.stringify({ v : 2, serverVisit : a.serverVisit, guests : a.guests});
 };
 ServerWorlds.prototype = {
 	onLogin: function(s) {
@@ -51917,6 +52870,10 @@ ServerWorlds.prototype = {
 			ru.pos = u.pos;
 			ru.robot = u.robot;
 			ru.ship = u.ship;
+			var dt = (u.traveled == null ? 0. : u.traveled) - (ru.traveled == null ? 0. : ru.traveled);
+			if(dt < 1e6) {
+				this.server.stats.add("ship",dt);
+			}
 			ru.traveled = u.traveled;
 			ru.space = s.instance != null && s.instance.row.galaxy != s.uid ? true : u.space;
 			var kept_h = { };
@@ -52309,26 +53266,16 @@ ServerWorlds.prototype = {
 			return 63;
 		}
 		var a = ServerWorlds.readAccess(row.access);
-		if(!a.open) {
-			return 0;
-		}
-		var _g = 0;
-		var _g1 = a.guests;
-		while(_g < _g1.length) {
-			var g = _g1[_g];
-			++_g;
-			if(g.uid == uid) {
-				if(a.allVisitors || g.role == 1) {
-					return 65 | a.vr;
-				} else {
-					return 31;
-				}
-			}
+		if(a.guests.indexOf(uid) >= 0) {
+			return 31;
 		}
 		if(a.serverVisit) {
-			return 65 | a.vr;
+			return 1 | 64;
 		}
 		return 0;
+	}
+	,isGuest: function(uid,row) {
+		return ServerWorlds.readAccess(row.access).guests.indexOf(uid) >= 0;
 	}
 	,ownedPlanet: function(s,pid) {
 		var row = this.db.getPlanet(s.uid + ":" + pid);
@@ -52403,7 +53350,7 @@ ServerWorlds.prototype = {
 		if(before == null) {
 			before = Reflect.copy(row);
 		}
-		row.access = JSON.stringify(a);
+		row.access = JSON.stringify({ v : 2, serverVisit : a.serverVisit, guests : a.guests});
 		this.db.begin();
 		this.db.putPlanet(row);
 		this.db.commit();
@@ -52423,7 +53370,7 @@ ServerWorlds.prototype = {
 				++_g;
 				var r = this.rightsFor(p.uid,row);
 				if((r & 1) == 0) {
-					this.expel(p,ServerWorlds.readAccess(row.access).open ? "mp.planet.removed" : "mp.planet.closed");
+					this.expel(p,"mp.planet.removed");
 				} else if(r != p.rights) {
 					p.rights = r;
 					p.send(ServerMsg.SRights(r));
@@ -52454,11 +53401,16 @@ ServerWorlds.prototype = {
 		var _g1 = 0;
 		var _g2 = a.guests;
 		while(_g1 < _g2.length) {
-			var g = _g2[_g1];
+			var uid = [_g2[_g1]];
 			++_g1;
-			_g.push({ pub : this.db.pubOf(g.uid), name : this.db.displayOf(g.uid), role : g.role});
+			var o = Lambda.find(this.server.playing(),(function(uid) {
+				return function(p) {
+					return p.uid == uid[0];
+				};
+			})(uid));
+			_g.push({ pub : this.db.pubOf(uid[0]), name : this.db.displayOf(uid[0]), id : o == null ? 0 : o.id});
 		}
-		s.send(ServerMsg.SAccess(row.pid,a.open,a.allVisitors,a.serverVisit,a.vr,_g));
+		s.send(ServerMsg.SAccess(row.pid,a.serverVisit,_g));
 	}
 	,sendForeign: function(s) {
 		if(s.record == null) {
@@ -52526,11 +53478,13 @@ ServerWorlds.prototype = {
 						};
 					})(p));
 					var status = ExpPlanetStatus.PForbidden;
+					var guest = false;
 					if(row != null) {
 						var r = this.rightsFor(s.uid,row);
 						status = (r & 32) != 0 ? ExpPlanetStatus.PActive : (r & 64) != 0 ? ExpPlanetStatus.PVisit : ExpPlanetStatus.PInvited;
+						guest = (r & 32) == 0 && this.isGuest(s.uid,row);
 					}
-					planets.push({ pid : p[0].id, status : status._hx_index});
+					planets.push({ pid : p[0].id, status : status._hx_index, guest : guest});
 				}
 			}
 			out.push({ pub : this.db.pubOf(key), owner : gx.display, seed : seed, startSeed : start == null ? 0 : start.seed, startBiome : start == null ? "" : start.biome, startSize : start == null ? 0 : start.size, gone : gone, planets : planets});
@@ -52613,69 +53567,33 @@ ServerWorlds.prototype = {
 				return;
 			}
 			var a = ServerWorlds.readAccess(row.access);
-			a.open = m.open;
-			a.allVisitors = m.allVisitors;
 			a.serverVisit = m.serverVisit && (s.role == 1 || s.role == 2);
-			a.vr = m.visitorRights & 28;
 			this.saveAccess(row,a);
 			this.sendAccess(s,row);
 			break;
 		case 15:
-			var _g = m.role;
 			var row = this.ownedPlanet(s,m.pid);
 			var t = this.server.sessionById(m.target);
 			if(row == null || t == null || t.uid == s.uid) {
 				return;
 			}
 			var a = ServerWorlds.readAccess(row.access);
-			var _this = a.guests;
-			var _g1 = [];
-			var _g2 = 0;
-			while(_g2 < _this.length) {
-				var v = _this[_g2];
-				++_g2;
-				if(v.uid != t.uid) {
-					_g1.push(v);
-				}
+			if(a.guests.indexOf(t.uid) < 0) {
+				a.guests.push(t.uid);
+				this.saveAccess(row,a);
+				t.send(ServerMsg.SNotice("mp.invited",[s.display]));
+				this.server.files.log(s.display + " invites " + t.display + " to " + row.gkey);
 			}
-			a.guests = _g1;
-			a.guests.push({ uid : t.uid, role : _g});
-			this.saveAccess(row,a);
 			this.sendAccess(s,row);
-			t.send(ServerMsg.SNotice("mp.invited",[s.display]));
-			this.server.files.log(s.display + " invites " + t.display + " to " + row.gkey + (_g == 1 ? " (visitor)" : ""));
 			break;
 		case 16:
-			var _g = m.role;
 			var row = this.ownedPlanet(s,m.pid);
 			var uid = this.db.uidOfPub(m.pub);
 			if(row == null || uid == null) {
 				return;
 			}
 			var a = ServerWorlds.readAccess(row.access);
-			if(_g < 0) {
-				var _this = a.guests;
-				var _g1 = [];
-				var _g2 = 0;
-				while(_g2 < _this.length) {
-					var v = _this[_g2];
-					++_g2;
-					if(v.uid != uid) {
-						_g1.push(v);
-					}
-				}
-				a.guests = _g1;
-			} else {
-				var _g1 = 0;
-				var _g2 = a.guests;
-				while(_g1 < _g2.length) {
-					var g = _g2[_g1];
-					++_g1;
-					if(g.uid == uid) {
-						g.role = _g;
-					}
-				}
-			}
+			HxOverrides.remove(a.guests,uid);
 			this.saveAccess(row,a);
 			this.sendAccess(s,row);
 			break;
@@ -52701,13 +53619,12 @@ ServerWorlds.prototype = {
 			while(_g2 < _this.length) {
 				var v = _this[_g2];
 				++_g2;
-				if(v.uid != t.uid && v.uid != s.uid) {
+				if(v != t.uid && v != s.uid) {
 					_g1.push(v);
 				}
 			}
 			a.guests = _g1;
-			a.guests.push({ uid : s.uid, role : 0});
-			a.open = true;
+			a.guests.push(s.uid);
 			var before = Reflect.copy(row);
 			row.owner = t.uid;
 			if(s.record.uni != null && row.galaxy == s.uid) {
@@ -52822,6 +53739,35 @@ ServerWorlds.prototype = {
 				this.sendAccess(s,row);
 			}
 			break;
+		case 40:
+			var g = this.db.uidOfPub(m.galaxy);
+			var row = g == null ? null : this.db.getPlanet(g + ":" + m.pid);
+			if(row == null || row.owner == s.uid || !this.isGuest(s.uid,row)) {
+				return;
+			}
+			var a = ServerWorlds.readAccess(row.access);
+			HxOverrides.remove(a.guests,s.uid);
+			var here = s.instance != null && s.instance.row.gkey == row.gkey;
+			if(here) {
+				this.leaveInstance(s);
+			}
+			this.saveAccess(row,a);
+			if(here) {
+				this.expel(s,"mp.giveup.done");
+			} else {
+				s.send(ServerMsg.SNotice("mp.giveup.done",[]));
+			}
+			var _g = 0;
+			var _g1 = this.server.playing();
+			while(_g < _g1.length) {
+				var o = _g1[_g];
+				++_g;
+				if(o.uid == row.owner) {
+					this.sendAccess(o,row);
+				}
+			}
+			this.server.files.log(s.display + " leaves " + row.gkey);
+			break;
 		default:
 		}
 	}
@@ -52882,6 +53828,7 @@ ServerWorlds.prototype = {
 			this.items.onBreak(inst,_g1,_g2,_g3,cur,s.creative);
 			inst.process.onSet(_g1,_g2,_g3,cur,null);
 			s.send(ServerMsg.SSetResult(_g,true,0));
+			this.server.stats.add("break",1);
 			break;
 		case 12:
 			var _g = m.seq;
@@ -52923,6 +53870,7 @@ ServerWorlds.prototype = {
 			if(!s.creative) {
 				this.items.sendInv(s);
 			}
+			this.server.stats.add("place",1);
 			break;
 		default:
 		}
@@ -52943,7 +53891,9 @@ ServerWorlds.prototype = {
 		case 10:
 			var _g = m.s;
 			_g.id = s.id;
+			var old = s.pos;
 			s.pos = _g;
+			this.moved(s,old,_g);
 			break;
 		case 11:
 			this.blockChange(s,m);
@@ -53011,6 +53961,11 @@ ServerWorlds.prototype = {
 				if(p != s) {
 					p.send(ServerMsg.SShipMove(_g % size,_g1 % size));
 				}
+			}
+			break;
+		case 40:
+			if(s.record != null) {
+				this.accessMessage(s,m);
 			}
 			break;
 		default:
@@ -53173,6 +54128,9 @@ ServerWorlds.prototype = {
 			if(!inst.isReady) {
 				continue;
 			}
+			if(!(inst != null && CometRules.isComet(inst.row.biome)) && !this.server.stats.planetCounted(inst.key)) {
+				this.server.stats.planetReady(inst.key,inst.world.anomalies().length);
+			}
 			var dropped = inst.tick(0.05);
 			this.items.tick(inst,0.05);
 			var ch = inst.takeChanges();
@@ -53219,6 +54177,23 @@ ServerWorlds.prototype = {
 					p1.send(ServerMsg.SStates(_g9));
 				}
 			}
+		}
+	}
+	,moved: function(s,old,p) {
+		var inst = s.instance;
+		if(inst == null || !inst.isReady || inst != null && CometRules.isComet(inst.row.biome) || (p.flags & 2) != 0 || p.z >= 130) {
+			return;
+		}
+		var size = inst.world.size;
+		if(old != null && (old.flags & 2) == 0 && old.z < 130) {
+			this.server.stats.walked(old.x,old.y,old.z,p.x,p.y,p.z,size);
+		}
+		if(s.creative) {
+			return;
+		}
+		var f = this.server.stats.check(s.uid,inst.key,inst.row.biome,size,inst.world.anomalies(),p.x,p.y,p.z);
+		if(f != null) {
+			this.server.files.log(s.display + " discovers the anomaly " + f.a + " (planet " + inst.key + ")");
 		}
 	}
 	,unload: function(inst) {
@@ -57186,27 +58161,80 @@ flash_display_BitmapData.prototype = {
 		if(channelOptions == null) {
 			channelOptions = 7;
 		}
+		var n = this.width * this.height;
+		var c0 = (channelOptions & 1) != 0;
+		var c1 = (channelOptions & 2) != 0;
+		var c2 = (channelOptions & 4) != 0;
+		var c3 = (channelOptions & 8) != 0;
+		var nch = grayScale ? 1 : 4;
 		var _g = [];
-		_g.push((channelOptions & 1) != 0);
-		_g.push((channelOptions & 2) != 0);
-		_g.push((channelOptions & 4) != 0);
-		_g.push((channelOptions & 8) != 0);
-		var _g1 = [];
-		_g1.push(new Array(this.width * this.height));
-		_g1.push(new Array(this.width * this.height));
-		_g1.push(new Array(this.width * this.height));
-		_g1.push(new Array(this.width * this.height));
-		var _g2 = 0;
-		var _g3 = grayScale ? 1 : 4;
-		while(_g2 < _g3) {
-			var c = _g2++;
-			if(!_g[c]) {
+		var tmp;
+		if(0 < nch && c0) {
+			var _g1 = [];
+			var _g2 = 0;
+			while(_g2 < n) {
+				++_g2;
+				_g1.push(0.);
+			}
+			tmp = _g1;
+		} else {
+			tmp = null;
+		}
+		_g.push(tmp);
+		var tmp;
+		if(1 < nch && c1) {
+			var _g1 = [];
+			var _g2 = 0;
+			while(_g2 < n) {
+				++_g2;
+				_g1.push(0.);
+			}
+			tmp = _g1;
+		} else {
+			tmp = null;
+		}
+		_g.push(tmp);
+		var tmp;
+		if(2 < nch && c2) {
+			var _g1 = [];
+			var _g2 = 0;
+			while(_g2 < n) {
+				++_g2;
+				_g1.push(0.);
+			}
+			tmp = _g1;
+		} else {
+			tmp = null;
+		}
+		_g.push(tmp);
+		var tmp;
+		if(3 < nch && c3) {
+			var _g1 = [];
+			var _g2 = 0;
+			while(_g2 < n) {
+				++_g2;
+				_g1.push(0.);
+			}
+			tmp = _g1;
+		} else {
+			tmp = null;
+		}
+		_g.push(tmp);
+		var colT = new Array(this.width);
+		var colU = new Array(this.width);
+		var col0 = new Array(this.width);
+		var col1 = new Array(this.width);
+		var _g1 = 0;
+		var _g2 = nch;
+		while(_g1 < _g2) {
+			var c = _g1++;
+			var out = _g[c];
+			if(out == null) {
 				continue;
 			}
-			var out = _g1[c];
-			var _g4 = 0;
-			while(_g4 < numOctaves) {
-				var o = _g4++;
+			var _g3 = 0;
+			while(_g3 < numOctaves) {
+				var o = _g3++;
 				var fx = (1 << o) / Math.max(1.,baseX);
 				var fy = (1 << o) / Math.max(1.,baseY);
 				var perX = Math.max(1,Math.floor(this.width * fx + 0.5) | 0) | 0;
@@ -57215,67 +58243,149 @@ flash_display_BitmapData.prototype = {
 				fy = perY / this.height;
 				var amp = 1. / (1 << o);
 				var seed = randomSeed * 31 + c * 977 + o * 7919;
-				var _g5 = 0;
-				var _g6 = this.height;
-				while(_g5 < _g6) {
-					var y = _g5++;
-					var _g7 = 0;
-					var _g8 = this.width;
-					while(_g7 < _g8) {
-						var x = _g7++;
-						var n = flash_display_BitmapData.gradNoise(x * fx,y * fy,perX,perY,seed);
-						out[x + y * this.width] += (fractalNoise ? n : Math.abs(n) * 2 - 0.5) * amp * flash_display_BitmapData.perlinGain;
+				if(perX * perY > n) {
+					var _g4 = 0;
+					var _g5 = this.height;
+					while(_g4 < _g5) {
+						var y = _g4++;
+						var _g6 = 0;
+						var _g7 = this.width;
+						while(_g6 < _g7) {
+							var x = _g6++;
+							var v = flash_display_BitmapData.gradNoise(x * fx,y * fy,perX,perY,seed);
+							out[x + y * this.width] += (fractalNoise ? v : Math.abs(v) * 2 - 0.5) * amp * flash_display_BitmapData.perlinGain;
+						}
+					}
+					continue;
+				}
+				var gx = new Array(perX * perY);
+				var gy = new Array(perX * perY);
+				var _g8 = 0;
+				while(_g8 < perY) {
+					var cy = _g8++;
+					var _g9 = 0;
+					while(_g9 < perX) {
+						var cx = _g9++;
+						var h = Math.imul(cx, 374761393) + Math.imul(cy, 668265263) + Math.imul(seed, 1274126177);
+						h = Math.imul((h ^ h >>> 13), 1274126177);
+						var a = ((h ^ h >>> 16) & 65535) / 65536 * Math.PI * 2;
+						gx[cx + cy * perX] = Math.cos(a);
+						gy[cx + cy * perX] = Math.sin(a);
+					}
+				}
+				var _g10 = 0;
+				var _g11 = this.width;
+				while(_g10 < _g11) {
+					var x1 = _g10++;
+					var xf = x1 * fx;
+					var x0 = Math.floor(xf) | 0;
+					var ix = x0 | 0;
+					colT[x1] = xf - x0;
+					var t = xf - x0;
+					colU[x1] = t * t * t * (t * (t * 6 - 15) + 10);
+					col0[x1] = (ix % perX + perX) % perX;
+					col1[x1] = ((ix + 1) % perX + perX) % perX;
+				}
+				var _g12 = 0;
+				var _g13 = this.height;
+				while(_g12 < _g13) {
+					var y1 = _g12++;
+					var yf = y1 * fy;
+					var y0 = Math.floor(yf) | 0;
+					var iy = y0 | 0;
+					var ty = yf - y0;
+					var t1 = yf - y0;
+					var v1 = t1 * t1 * t1 * (t1 * (t1 * 6 - 15) + 10);
+					var r0 = (iy % perY + perY) % perY * perX;
+					var r1 = ((iy + 1) % perY + perY) % perY * perX;
+					var row = y1 * this.width;
+					var _g14 = 0;
+					var _g15 = this.width;
+					while(_g14 < _g15) {
+						var x2 = _g14++;
+						var tx = colT[x2];
+						var k00 = col0[x2] + r0;
+						var k10 = col1[x2] + r0;
+						var k01 = col0[x2] + r1;
+						var k11 = col1[x2] + r1;
+						var n00 = gx[k00] * tx + gy[k00] * ty;
+						var n01 = gx[k01] * tx + gy[k01] * (ty - 1);
+						var u = colU[x2];
+						var a1 = n00 + (gx[k10] * (tx - 1) + gy[k10] * ty - n00) * u;
+						var nv = a1 + (n01 + (gx[k11] * (tx - 1) + gy[k11] * (ty - 1) - n01) * u - a1) * v1;
+						out[row + x2] += (fractalNoise ? nv : Math.abs(nv) * 2 - 0.5) * amp * flash_display_BitmapData.perlinGain;
 					}
 				}
 			}
 		}
-		var _g2 = 0;
-		var _g3 = this.width * this.height;
-		while(_g2 < _g3) {
-			var i = _g2++;
-			var v = [0,0,0,0];
-			var _g4 = 0;
-			while(_g4 < 4) {
-				var c = _g4++;
-				var src = grayScale && c < 3 ? 0 : c;
-				if(grayScale && c < 3) {
-					var tmp;
-					if(_g[0]) {
-						var v1 = (_g1[0][i] * 0.5 + 0.5) * 255;
-						tmp = v1 < 0 ? 0 : v1 > 255 ? 255 : v1 | 0;
-					} else {
-						tmp = 0;
-					}
-					v[c] = tmp;
-				} else if(_g[src]) {
-					var v2 = (_g1[src][i] * 0.5 + 0.5) * 255;
-					v[c] = v2 < 0 ? 0 : v2 > 255 ? 255 : v2 | 0;
-				} else {
-					v[c] = c == 3 ? 255 : 0;
-				}
-			}
+		var zero = 127.5 | 0;
+		var pr = _g[0];
+		var pg = _g[1];
+		var pb = _g[2];
+		var pa = _g[3];
+		var _g = 0;
+		while(_g < n) {
+			var i = _g++;
+			var r;
+			var g;
+			var b;
 			if(grayScale) {
-				var tmp1;
-				if(_g[3]) {
-					var v3 = (_g1[3][i] * 0.5 + 0.5) * 255;
-					tmp1 = v3 < 0 ? 0 : v3 > 255 ? 255 : v3 | 0;
-				} else {
-					tmp1 = 255;
-				}
-				v[3] = tmp1;
-			}
-			if(grayScale && !_g[0]) {
-				var _g5 = 1;
-				while(_g5 < 3) {
-					var c1 = _g5++;
-					if(_g[c1]) {
-						var v4 = (_g1[c1][i] * 0.5 + 0.5) * 255;
-						v[0] = v[1] = v[2] = v4 < 0 ? 0 : v4 > 255 ? 255 : v4 | 0;
-						break;
+				if(c0) {
+					if(pr == null) {
+						r = zero;
+					} else {
+						var v = (pr[i] * 0.5 + 0.5) * 255;
+						r = v < 0 ? 0 : v > 255 ? 255 : v | 0;
 					}
+				} else {
+					r = c1 || c2 ? zero : 0;
+				}
+				b = r;
+				g = b;
+			} else {
+				if(c0) {
+					if(pr == null) {
+						r = zero;
+					} else {
+						var v1 = (pr[i] * 0.5 + 0.5) * 255;
+						r = v1 < 0 ? 0 : v1 > 255 ? 255 : v1 | 0;
+					}
+				} else {
+					r = 0;
+				}
+				if(c1) {
+					if(pg == null) {
+						g = zero;
+					} else {
+						var v2 = (pg[i] * 0.5 + 0.5) * 255;
+						g = v2 < 0 ? 0 : v2 > 255 ? 255 : v2 | 0;
+					}
+				} else {
+					g = 0;
+				}
+				if(c2) {
+					if(pb == null) {
+						b = zero;
+					} else {
+						var v3 = (pb[i] * 0.5 + 0.5) * 255;
+						b = v3 < 0 ? 0 : v3 > 255 ? 255 : v3 | 0;
+					}
+				} else {
+					b = 0;
 				}
 			}
-			this.px[i] = this.transparent ? v[3] << 24 | v[0] << 16 | v[1] << 8 | v[2] : -16777216 | v[0] << 16 | v[1] << 8 | v[2];
+			var a;
+			if(c3) {
+				if(pa == null) {
+					a = zero;
+				} else {
+					var v4 = (pa[i] * 0.5 + 0.5) * 255;
+					a = v4 < 0 ? 0 : v4 > 255 ? 255 : v4 | 0;
+				}
+			} else {
+				a = 255;
+			}
+			this.px[i] = this.transparent ? a << 24 | r << 16 | g << 8 | b : -16777216 | r << 16 | g << 8 | b;
 		}
 	}
 	,applyFilter: function(src,srcRect,dest,filter) {
@@ -63859,6 +64969,18 @@ DateTools.DAY_SHORT_NAMES = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 DateTools.DAY_NAMES = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 DateTools.MONTH_SHORT_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 DateTools.MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+DeathCause.DOther = 0;
+DeathCause.DFall = 1;
+DeathCause.DLava = 2;
+DeathCause.DAcid = 3;
+DeathCause.DDrown = 4;
+DeathCause.DSand = 5;
+DeathCause.DEmbers = 6;
+DeathCause.DDryad = 7;
+DeathCause.DBomb = 8;
+DeathCause.MAX = 8;
+DeathCause.LINES = 3;
+DeathCause.NAMES = ["other","fall","lava","acid","drown","sand","embers","dryad","bomb"];
 EscorpUpgrades.COLOR = 8185946;
 EscorpUpgrades.STORAGE_SLOTS = "storage_slots";
 EscorpUpgrades.STORAGE_CHARGES = "storage_charges";
@@ -63880,6 +65002,7 @@ GameServer.STALL_BYTES = 4194304;
 GameServer.STALL_TIME = 15.;
 GameServer.MAX_OUT = 167772160;
 GameServer.DEFAULT_PORT = 55055;
+GameServer.ADMIN_RECENT = 20;
 GameVersion.VERSION = "1.0";
 Hangar.SX = 17;
 Hangar.SY = 17;
@@ -64288,6 +65411,7 @@ Lang.T = (function($this) {
 	_g.h["shot.downloaded"] = ["Captura descargada","Screenshot downloaded","Capture d'écran téléchargée"];
 	_g.h["web.play"] = ["Jugar","Play","Jouer"];
 	_g.h["web.mp.online"] = ["Mundo de Eternaltwin  ·  %n% conectados","Eternaltwin world  ·  %n% online","Monde Eternaltwin  ·  %n% connectés"];
+	_g.h["web.clicktoplay"] = ["Haz clic para jugar","Click to play","Clique pour jouer"];
 	_g.h["web.solo"] = ["Mundo solitario","Solo world","Monde solitaire"];
 	_g.h["web.solo.title"] = ["MUNDOS SOLITARIOS","SOLO WORLDS","MONDES SOLITAIRES"];
 	_g.h["web.solo.new"] = ["Nuevo mundo solitario","New solo world","Nouveau monde solitaire"];
@@ -64321,8 +65445,11 @@ Lang.T = (function($this) {
 	_g.h["exp.nolicense"] = ["Sin licencia","No license","Pas de licence"];
 	_g.h["exp.abandon"] = ["Abandonar","Abandon","Abandonner"];
 	_g.h["exp.abandoned"] = ["abandonado","abandoned","abandonnée"];
+	_g.h["exp.giveup"] = ["Renunciar","Give up","Renoncer"];
 	_g.h["exp.main"] = ["planeta principal","main planet","planète principale"];
 	_g.h["computer.licenses"] = ["Licencias de exploración","Exploration licenses","Licences d'exploration"];
+	_g.h["computer.access"] = ["Acceso al planeta","Planet access","Accès à la planète"];
+	_g.h["computer.giveup"] = ["Renunciar a este planeta","Give up this planet","Renoncer à cette planète"];
 	_g.h["licenses.title"] = ["LICENCIAS DE EXPLORACIÓN","EXPLORATION LICENSES","LICENCES D'EXPLORATION"];
 	_g.h["licenses.count"] = ["Licencias en uso: %n% / %max%","Licenses in use: %n% / %max%","Licences utilisées : %n% / %max%"];
 	_g.h["licenses.bonus"] = ["%b% de ellas son licencias extra del servidor.","%b% of them are bonus licenses from the server.","Dont %b% licences bonus du serveur."];
@@ -64394,6 +65521,60 @@ Lang.T = (function($this) {
 	_g.h["deathdrop.kept.comet"] = ["Equipo conservado (cometa)","Equipment kept (comet)","Équipement conservé (comète)"];
 	_g.h["deathdrop.kept.main"] = ["Equipo conservado (planeta principal)","Equipment kept (main planet)","Équipement conservé (planète principale)"];
 	_g.h["deathdrop.kept.buoy"] = ["Salvavidas usado: te quedan %n%","Life buoy used: %n% left","Bouée utilisée : il t'en reste %n%"];
+	_g.h["death.other.you1"] = ["Ay. De vuelta a la nave.","Ouch. Back to the ship.","Aïe. Retour au vaisseau."];
+	_g.h["death.other.you2"] = ["Mala suerte esta vez.","No luck this time.","Pas de chance cette fois."];
+	_g.h["death.other.you3"] = ["Eso no ha salido como esperabas.","That didn't go as planned.","Ça ne s'est pas passé comme prévu."];
+	_g.h["death.other.other1"] = ["%n% no ha sobrevivido.","%n% didn't make it.","%n% n'a pas survécu."];
+	_g.h["death.other.other2"] = ["%n% ha tenido un pequeño accidente.","%n% had a little accident.","%n% a eu un petit accident."];
+	_g.h["death.other.other3"] = ["%n% ha terminado el día antes de tiempo.","%n% called it a day a bit early.","%n% a fini sa journée un peu tôt."];
+	_g.h["death.fall.you1"] = ["El suelo estaba más duro de lo que parecía.","The ground was harder than it looked.","Le sol était plus dur que prévu."];
+	_g.h["death.fall.you2"] = ["Se te olvidó encender el jetpack.","You forgot to turn on the jetpack.","Tu as oublié d'allumer le jetpack."];
+	_g.h["death.fall.you3"] = ["Gravedad: 1. Tú: 0.","Gravity: 1. You: 0.","Gravité : 1. Toi : 0."];
+	_g.h["death.fall.other1"] = ["%n% ha llegado al suelo demasiado deprisa.","%n% reached the ground a bit too fast.","%n% a trouvé le sol un peu trop vite."];
+	_g.h["death.fall.other2"] = ["%n% ha saltado sin jetpack.","%n% jumped without a jetpack.","%n% a sauté sans jetpack."];
+	_g.h["death.fall.other3"] = ["%n% ha intentado volar. Sin éxito.","%n% tried to fly. It didn't work.","%n% a essayé de voler. Sans succès."];
+	_g.h["death.lava.you1"] = ["La lava quema. Ahora ya lo sabes.","Lava is hot. Now you know.","La lave, ça brûle. Maintenant, tu sais."];
+	_g.h["death.lava.you2"] = ["¿Un bañito caliente? Mala idea.","A nice hot bath? Bad idea.","Un petit bain chaud ? Mauvaise idée."];
+	_g.h["death.lava.you3"] = ["Querías probar la lava. Ella te ha probado antes.","You wanted a taste of the lava. It tasted you first.","Tu voulais goûter la lave. Elle t'a goûté avant."];
+	_g.h["death.lava.other1"] = ["%n% ha querido probar la lava.","%n% wanted a taste of lava.","%n% a voulu goûter la lave."];
+	_g.h["death.lava.other2"] = ["%n% se ha dado un baño de lava.","%n% took a lava bath.","%n% a pris un bain de lave."];
+	_g.h["death.lava.other3"] = ["%n% quería ver la lava de cerca. Demasiado cerca.","%n% wanted a closer look at the lava. Too close.","%n% voulait voir la lave de près. Trop près."];
+	_g.h["death.acid.you1"] = ["El agua ácida pica. Mucho.","Acid water stings. A lot.","L'eau acide, ça pique. Beaucoup."];
+	_g.h["death.acid.you2"] = ["Eso no era una piscina.","That wasn't a swimming pool.","Ce n'était pas une piscine."];
+	_g.h["death.acid.you3"] = ["Tu traje no era a prueba de ácido.","Your suit wasn't acid-proof.","Ta combinaison ne résiste pas à l'acide."];
+	_g.h["death.acid.other1"] = ["%n% ha confundido el ácido con una piscina.","%n% mistook the acid for a pool.","%n% a pris l'acide pour une piscine."];
+	_g.h["death.acid.other2"] = ["%n% ha tragado ácido.","%n% swallowed a mouthful of acid.","%n% a bu la tasse. De l'acide."];
+	_g.h["death.acid.other3"] = ["%n% se ha dado un chapuzón en ácido.","%n% went for a dip in acid.","%n% a piqué une tête dans l'acide."];
+	_g.h["death.drown.you1"] = ["Se te olvidó subir a respirar.","You forgot to come up for air.","Tu as oublié de remonter respirer."];
+	_g.h["death.drown.you2"] = ["Los peces tienen branquias. Tú no.","Fish have gills. You don't.","Les poissons ont des branchies. Pas toi."];
+	_g.h["death.drown.you3"] = ["Un poco demasiado tiempo bajo el agua.","A little too long underwater.","Un peu trop longtemps sous l'eau."];
+	_g.h["death.drown.other1"] = ["A %n% se le olvidó subir a respirar.","%n% forgot to come up for air.","%n% a oublié de remonter respirer."];
+	_g.h["death.drown.other2"] = ["%n% ha intentado respirar bajo el agua.","%n% tried to breathe underwater.","%n% a essayé de respirer sous l'eau."];
+	_g.h["death.drown.other3"] = ["%n% se ha quedado sin aire.","%n% ran out of air.","%n% a manqué d'air."];
+	_g.h["death.sand.you1"] = ["Las arenas movedizas han ganado.","The quicksand won.","Les sables mouvants ont gagné."];
+	_g.h["death.sand.you2"] = ["Has visto la arena muy, muy de cerca.","You got a very close look at the sand.","Tu as vu le sable de très, très près."];
+	_g.h["death.sand.you3"] = ["Cuanto más te mueves, más te hundes.","The more you struggle, the deeper you sink.","Plus on se débat, plus on s'enfonce."];
+	_g.h["death.sand.other1"] = ["Las arenas movedizas se han tragado a %n%.","The quicksand swallowed %n%.","Les sables mouvants ont avalé %n%."];
+	_g.h["death.sand.other2"] = ["%n% ha desaparecido en la arena.","%n% vanished into the sand.","%n% a disparu dans le sable."];
+	_g.h["death.sand.other3"] = ["%n% tenía arena hasta el casco.","%n% had sand up to the helmet.","%n% avait du sable jusqu'au casque."];
+	_g.h["death.embers.you1"] = ["Las brasas no se pisan.","Don't walk on hot embers.","Les braises, on ne marche pas dessus."];
+	_g.h["death.embers.you2"] = ["Querías calentarte los pies. Lo has conseguido.","You wanted warm feet. Mission accomplished.","Tu voulais te réchauffer les pieds. C'est réussi."];
+	_g.h["death.embers.you3"] = ["Punto de cocción: muy hecho.","Cooked: well done.","Cuisson : à point."];
+	_g.h["death.embers.other1"] = ["%n% ha caminado sobre las brasas.","%n% walked on hot embers.","%n% a marché sur des braises."];
+	_g.h["death.embers.other2"] = ["%n% quería calentarse los pies.","%n% wanted warm feet.","%n% voulait se réchauffer les pieds."];
+	_g.h["death.embers.other3"] = ["Las brasas han asado a %n%.","The embers roasted %n%.","Les braises ont grillé %n%."];
+	_g.h["death.dryad.you1"] = ["Las dryadias urticantes no dan abrazos.","Stinging Dryads don't do hugs.","Les dryades urticantes ne font pas de câlins."];
+	_g.h["death.dryad.you2"] = ["Una planta ha podido contigo. Mejor no contarlo.","Beaten by a plant. Let's not talk about it.","Une plante a eu ta peau. On n'en parlera pas."];
+	_g.h["death.dryad.you3"] = ["Esa planta no parecía tan mala.","That plant didn't look so mean.","Cette plante n'avait pas l'air si méchante."];
+	_g.h["death.dryad.other1"] = ["A %n% le ha picado una dryadia.","%n% got stung by a dryad.","%n% s'est fait piquer par une dryade."];
+	_g.h["death.dryad.other2"] = ["Una planta ha podido con %n%.","A plant got the better of %n%.","Une plante a eu la peau de %n%."];
+	_g.h["death.dryad.other3"] = ["%n% ha querido abrazar una dryadia urticante.","%n% tried to hug a Stinging Dryad.","%n% a voulu faire un câlin à une dryade urticante."];
+	_g.h["death.bomb.you1"] = ["¡Bum!","Boom!","Boum !"];
+	_g.h["death.bomb.you2"] = ["Estabas un poco cerca de la bomba.","You were a bit close to the bomb.","Tu étais un peu près de la bombe."];
+	_g.h["death.bomb.you3"] = ["La bomba funciona. Prueba superada.","The bomb works. Test passed.","La bombe marche. Test réussi."];
+	_g.h["death.bomb.other1"] = ["%n% ha hecho ¡bum!","%n% went boom.","%n% a fait boum."];
+	_g.h["death.bomb.other2"] = ["%n% estaba demasiado cerca de la bomba.","%n% was too close to the bomb.","%n% était trop près de la bombe."];
+	_g.h["death.bomb.other3"] = ["%n% ha probado la bomba. Funciona.","%n% tested the bomb. It works.","%n% a testé la bombe. Elle marche."];
 	_g.h["comet.over"] = ["Se acabó el tiempo: el cometa se aleja, vuelta de emergencia automática a la nave.","Time's up: the comet is drifting away, automatic emergency return to the ship.","Temps écoulé : la comète s'éloigne, rapatriement d'urgence automatique au vaisseau."];
 	_g.h["comet.beamoff"] = ["El cometa se aleja: el teletransportador no funciona","The comet is drifting away: the teleporter does not work","La comète s'éloigne : le téléporteur ne fonctionne pas"];
 	_g.h["abandon.ask"] = ["¿Abandonar %name%?","Abandon %name%?","Abandonner %name% ?"];
@@ -64460,9 +65641,11 @@ Lang.T = (function($this) {
 	_g.h["mp.refuse.10"] = ["Esta identidad es la del anfitrión y ya está jugando en este servidor.","This identity is the host's and is already playing on this server.","Cette identité est celle de l'hôte et joue déjà sur ce serveur."];
 	_g.h["mp.badrecord"] = ["La partida que ha mandado el servidor no se puede leer.","The game sent by the server cannot be read.","La partie envoyée par le serveur est illisible."];
 	_g.h["mp.land.denied"] = ["No puedes aterrizar en este planeta.","You cannot land on this planet.","Tu ne peux pas atterrir sur cette planète."];
-	_g.h["mp.planet.closed"] = ["Este planeta se ha cerrado a los exploradores.","This planet has been closed to explorers.","Cette planète a été fermée aux explorateurs."];
 	_g.h["mp.planet.removed"] = ["Te han quitado el acceso a este planeta.","Your access to this planet has been removed.","Ton accès à cette planète a été retiré."];
 	_g.h["mp.abandon.occupied"] = ["Planeta ocupado (%n%): quita el acceso para expulsar y luego libera la licencia.","Planet occupied (%n%): remove access to expel, then release the license.","Planète occupée (%n%) : retire l'accès pour expulser, puis libère la licence."];
+	_g.h["mp.giveup.ask"] = ["¿Renunciar a %name%?","Give up %name%?","Renoncer à %name% ?"];
+	_g.h["mp.giveup.warn"] = ["Desaparecerá de tu mapa. Para volver, %n% tendrá que invitarte otra vez.","It will vanish from your map. To come back, %n% will have to invite you again.","Elle disparaîtra de ta carte. Pour y revenir, %n% devra t'inviter à nouveau."];
+	_g.h["mp.giveup.done"] = ["Has renunciado a este planeta.","You gave up this planet.","Tu as renoncé à cette planète."];
 	_g.h["mp.invited"] = ["%n% te invita a su planeta: ya está en tu mapa.","%n% invites you to their planet: it is now on your map.","%n% t'invite sur sa planète : elle est maintenant sur ta carte."];
 	_g.h["mp.transfer.full"] = ["%n% no tiene licencia libre.","%n% has no free license.","%n% n'a pas de licence libre."];
 	_g.h["mp.transfer.got"] = ["%n% te cede su planeta.","%n% hands you their planet.","%n% te cède sa planète."];
@@ -64473,25 +65656,38 @@ Lang.T = (function($this) {
 	_g.h["mp.ship.refused"] = ["El servidor no ha aceptado la nave del hangar: se queda la de antes.","The server did not accept the hangar ship: the previous one stays.","Le serveur n'a pas accepté le vaisseau du hangar : l'ancien reste."];
 	_g.h["mp.chat.slow"] = ["Más despacio: demasiados mensajes.","Slow down: too many messages.","Doucement : trop de messages."];
 	_g.h["mp.chat.nobody"] = ["Nadie con ese pseudo conectado.","Nobody with that nickname is online.","Personne avec ce pseudo n'est connecté."];
-	_g.h["mp.admin.denied"] = ["Solo los gestores pueden hacerlo.","Only managers can do that.","Seuls les gestionnaires peuvent le faire."];
-	_g.h["mp.admin.owner"] = ["El propietario del servidor no se puede tocar.","The server owner cannot be changed.","Le propriétaire du serveur ne peut pas être modifié."];
+	_g.h["mp.admin.denied"] = ["Solo los moderadores pueden hacerlo.","Only moderators can do that.","Seuls les modérateurs peuvent le faire."];
+	_g.h["mp.admin.owner"] = ["Un administrador no se puede tocar.","An administrator cannot be changed.","Un administrateur ne peut pas être modifié."];
 	_g.h["mp.admin.nogrant"] = ["Hay que tener ese derecho para darlo o quitarlo.","You need that right to give or remove it.","Il faut avoir ce droit pour le donner ou le retirer."];
 	_g.h["mp.admin.done"] = ["Hecho.","Done.","Fait."];
 	_g.h["mp.chat.world"] = ["Mundo","World","Monde"];
 	_g.h["mp.chat.server"] = ["[Servidor]","[Server]","[Serveur]"];
 	_g.h["mp.chat.planet"] = ["Planeta","Planet","Planète"];
 	_g.h["mp.chat.private"] = ["Privado","Private","Privé"];
-	_g.h["mp.chat.help"] = ["T: hablar  ·  Tab al escribir: mundo / planeta  ·  /m pseudo texto: privado  ·  Tab mantenido: jugadores","T: talk  ·  Tab while typing: world / planet  ·  /m nickname text: private  ·  hold Tab: players","T : parler  ·  Tab en écrivant : monde / planète  ·  /m pseudo texte : privé  ·  Tab maintenu : joueurs"];
+	_g.h["mp.chat.help"] = ["Tab: mundo / planeta  ·  /m pseudo: privado  ·  /r: responder  ·  /help: ayuda","Tab: world / planet  ·  /m nickname: private  ·  /r: reply  ·  /help: commands","Tab : monde / planète  ·  /m pseudo : privé  ·  /r : répondre  ·  /help : aide"];
+	_g.h["mp.chat.help.title"] = ["Comandos del chat:","Chat commands:","Commandes du chat :"];
+	_g.h["mp.chat.help.tab"] = ["Tab: hablar al mundo o al planeta","Tab: talk to the world or the planet","Tab : parler au monde ou à la planète"];
+	_g.h["mp.chat.help.m"] = ["/m pseudo texto: mensaje privado","/m nickname text: private message","/m pseudo texte : message privé"];
+	_g.h["mp.chat.help.r"] = ["/r texto: responder al último privado","/r text: reply to the last private message","/r texte : répondre au dernier message privé"];
+	_g.h["mp.chat.help.up"] = ["Flecha arriba: tus últimos mensajes","Up arrow: your last messages","Flèche haut : tes derniers messages"];
+	_g.h["mp.chat.help.wheel"] = ["Rueda o RePág: mensajes anteriores","Mouse wheel or Page Up: older messages","Molette ou Page préc. : messages plus anciens"];
+	_g.h["mp.chat.help.help"] = ["/help: esta lista","/help: this list","/help : cette liste"];
+	_g.h["mp.chat.unknown"] = ["Comando desconocido. /help para ver la lista.","Unknown command. /help for the list.","Commande inconnue. /help pour la liste."];
+	_g.h["mp.chat.to"] = ["a %n%","to %n%","à %n%"];
+	_g.h["mp.chat.noreply"] = ["Nadie te ha escrito en privado.","Nobody has messaged you privately.","Personne ne t'a écrit en privé."];
 	_g.h["mp.players"] = ["Jugadores (%n%)","Players (%n%)","Joueurs (%n%)"];
 	_g.h["mp.you"] = ["(tú)","(you)","(toi)"];
-	_g.h["mp.role.owner"] = ["Propietario","Owner","Propriétaire"];
-	_g.h["mp.role.manager"] = ["Gestor","Manager","Gestionnaire"];
+	_g.h["mp.role.owner"] = ["Administrador","Administrator","Administrateur"];
+	_g.h["mp.role.manager"] = ["Moderador","Moderator","Modérateur"];
+	_g.h["mp.role.banned"] = ["Prohibido","Banned","Banni"];
 	_g.h["mp.place.space"] = ["Espacio","Space","Espace"];
-	_g.h["mp.place.planet"] = ["Planeta de %n%","%n%'s planet","Planète de %n%"];
+	_g.h["mp.place.hangar"] = ["Hangar","Hangar","Hangar"];
+	_g.h["mp.place.mother"] = ["Robot comerciante","Merchant robot","Robot marchand"];
 	_g.h["mp.options"] = ["Opciones multijugador","Multiplayer options","Options multijoueur"];
 	_g.h["mp.role.player"] = ["Jugador","Player","Joueur"];
-	_g.h["mp.act.promote"] = ["Nombrar gestor","Make manager","Nommer gest."];
-	_g.h["mp.act.demote"] = ["Destituir","Demote","Destituer"];
+	_g.h["mp.act.promote"] = ["Ascenso","Promotion","Promotion"];
+	_g.h["mp.act.unban"] = ["Readmitir","Unban","Débannir"];
+	_g.h["mp.act.demote"] = ["Destitución","Demotion","Destitution"];
 	_g.h["mp.act.kick"] = ["Expulsar","Kick","Expulser"];
 	_g.h["mp.act.ban"] = ["Prohibir","Ban","Bannir"];
 	_g.h["mp.act.rights"] = ["Derechos","Rights","Droits"];
@@ -64505,40 +65701,94 @@ Lang.T = (function($this) {
 	_g.h["mp.bonus.self"] = ["No puedes darte licencias a ti mismo.","You cannot give yourself licenses.","Tu ne peux pas te donner de licences."];
 	_g.h["mp.bonus.nogame"] = ["%n% aún no tiene partida en este servidor.","%n% has no game on this server yet.","%n% n'a pas encore de partie sur ce serveur."];
 	_g.h["mp.admin.kick.ask"] = ["¿Expulsar a %n%?","Kick %n%?","Expulser %n% ?"];
+	_g.h["mp.admin.adminonly"] = ["Solo los administradores pueden hacerlo.","Only administrators can do that.","Seuls les administrateurs peuvent le faire."];
+	_g.h["adm.title"] = ["Administración","Administration","Administration"];
+	_g.h["adm.players"] = ["Jugadores conectados","Players online","Joueurs connectés"];
+	_g.h["adm.rights"] = ["Gestión de derechos","Rights","Gestion des droits"];
+	_g.h["adm.stats"] = ["Estadísticas","Statistics","Statistiques"];
+	_g.h["adm.history"] = ["Historial","History","Historique"];
+	_g.h["adm.loading"] = ["Cargando…","Loading…","Chargement…"];
+	_g.h["adm.refresh"] = ["Actualizar","Refresh","Actualiser"];
+	_g.h["adm.search"] = ["Buscar","Search","Rechercher"];
+	_g.h["adm.filter"] = ["Mostrar","Show","Afficher"];
+	_g.h["adm.filter.recent"] = ["Recientes","Recent","Récents"];
+	_g.h["adm.filter.team"] = ["Equipo","Staff","Équipe"];
+	_g.h["adm.filter.banned"] = ["Prohibidos","Banned","Bannis"];
+	_g.h["adm.none"] = ["Nadie","No one","Personne"];
+	_g.h["adm.count"] = ["%n% jugadores","%n% players","%n% joueurs"];
+	_g.h["adm.count.one"] = ["1 jugador","1 player","1 joueur"];
+	_g.h["adm.count.some"] = ["%n% de %t% jugadores","%n% of %t% players","%n% joueurs sur %t%"];
+	_g.h["adm.online"] = ["Conectado","Online","En ligne"];
+	_g.h["adm.seen"] = ["Visto el %d%","Last seen %d%","Vu le %d%"];
+	_g.h["adm.st.players"] = ["Jugadores","Players","Joueurs"];
+	_g.h["adm.st.total"] = ["Inscritos: %n%","Registered: %n%","Inscrits : %n%"];
+	_g.h["adm.st.online"] = ["Conectados: %n%","Online: %n%","En ligne : %n%"];
+	_g.h["adm.st.today"] = ["Hoy: %n%","Today: %n%","Aujourd'hui : %n%"];
+	_g.h["adm.st.avg7"] = ["Media por día (7 días): %n%","Daily average (7 days): %n%","Moyenne par jour (7 jours) : %n%"];
+	_g.h["adm.st.avg30"] = ["Media por día (30 días): %n%","Daily average (30 days): %n%","Moyenne par jour (30 jours) : %n%"];
+	_g.h["adm.st.peak"] = ["Récord de conectados: %n%","Most online at once: %n%","Record de connectés : %n%"];
+	_g.h["adm.st.play"] = ["Tiempo de juego: %n%","Play time: %n%","Temps de jeu : %n%"];
+	_g.h["adm.hours"] = ["%n% h","%n% h","%n% h"];
+	_g.h["adm.minutes"] = ["%n% min","%n% min","%n% min"];
+	_g.h["adm.st.days"] = ["Últimos días","Last days","Derniers jours"];
+	_g.h["adm.st.explore"] = ["Exploración","Exploration","Exploration"];
+	_g.h["adm.st.planets"] = ["Planetas explorados: %n%","Planets explored: %n%","Planètes explorées : %n%"];
+	_g.h["adm.st.comets"] = ["Cometas visitados: %n%","Comets visited: %n%","Comètes visitées : %n%"];
+	_g.h["adm.st.generated"] = ["Anomalías generadas: %n%","Anomalies generated: %n%","Anomalies générées : %n%"];
+	_g.h["adm.st.on"] = ["en %n% planetas","on %n% planets","sur %n% planètes"];
+	_g.h["adm.st.found"] = ["Anomalías descubiertas: %n%","Anomalies discovered: %n%","Anomalies découvertes : %n%"];
+	_g.h["adm.st.entries"] = ["Descubrimientos: %n%","Discoveries: %n%","Découvertes : %n%"];
+	_g.h["adm.st.types"] = ["Tipos encontrados: %n%","Kinds found: %n%","Types trouvés : %n%"];
+	_g.h["adm.st.biomes"] = ["Por tipo de planeta","By planet type","Par type de planète"];
+	_g.h["adm.st.activity"] = ["Actividad","Activity","Activité"];
+	_g.h["adm.st.place"] = ["Bloques puestos: %n%","Blocks placed: %n%","Blocs posés : %n%"];
+	_g.h["adm.st.break"] = ["Bloques rotos: %n%","Blocks broken: %n%","Blocs cassés : %n%"];
+	_g.h["adm.st.walk"] = ["Bloques andados: %n%","Blocks walked: %n%","Blocs marchés : %n%"];
+	_g.h["adm.st.ship"] = ["Distancia en nave: %n%","Distance by ship: %n%","Distance en vaisseau : %n%"];
+	_g.h["adm.st.buy"] = ["Comprados en el mercado: %n%","Bought at the market: %n%","Achetés au marché : %n%"];
+	_g.h["adm.st.sell"] = ["Vendidos en el mercado: %n%","Sold at the market: %n%","Vendus au marché : %n%"];
+	_g.h["adm.st.spent"] = ["Créditos gastados: %n%","Credits spent: %n%","Crédits dépensés : %n%"];
+	_g.h["adm.st.earned"] = ["Créditos ganados: %n%","Credits earned: %n%","Crédits gagnés : %n%"];
+	_g.h["adm.st.best"] = ["Los mejores","Top players","Meilleurs joueurs"];
+	_g.h["adm.st.bestplay"] = ["%p%: %n% de juego","%p%: %n% played","%p% : %n% de jeu"];
+	_g.h["adm.st.bestfinds"] = ["%p%: %n% descubrimientos","%p%: %n% discoveries","%p% : %n% découvertes"];
+	_g.h["adm.st.since"] = ["Contado desde el %d%","Counted since %d%","Compté depuis le %d%"];
+	_g.h["adm.h.anomaly"] = ["Anomalía","Anomaly","Anomalie"];
+	_g.h["adm.h.biome"] = ["Planeta","Planet","Planète"];
+	_g.h["adm.h.period"] = ["Periodo","Period","Période"];
+	_g.h["adm.h.player"] = ["Jugador","Player","Joueur"];
+	_g.h["adm.h.all"] = ["Todas","All","Toutes"];
+	_g.h["adm.h.always"] = ["Siempre","All time","Depuis toujours"];
+	_g.h["adm.h.today"] = ["Hoy","Today","Aujourd'hui"];
+	_g.h["adm.h.week"] = ["7 días","7 days","7 jours"];
+	_g.h["adm.h.month"] = ["30 días","30 days","30 jours"];
+	_g.h["adm.h.none"] = ["Ningún descubrimiento","No discovery","Aucune découverte"];
+	_g.h["adm.h.count"] = ["%n% descubrimientos","%n% discoveries","%n% découvertes"];
+	_g.h["adm.h.one"] = ["1 descubrimiento","1 discovery","1 découverte"];
+	_g.h["adm.h.some"] = ["Los %n% últimos de %t% descubrimientos","The last %n% of %t% discoveries","Les %n% dernières découvertes sur %t%"];
+	_g.h["mp.admin.promote.ask"] = ["¿Hacer moderador a %n%?","Make %n% a moderator?","Nommer %n% modérateur ?"];
+	_g.h["mp.admin.demote.ask"] = ["¿Quitar a %n% de moderador?","Remove %n% as moderator?","Retirer %n% des modérateurs ?"];
+	_g.h["mp.admin.unban.ask"] = ["¿Readmitir a %n% en este servidor?","Let %n% back on this server?","Débannir %n% de ce serveur ?"];
 	_g.h["mp.admin.ban.ask"] = ["¿Prohibir a %n% en este servidor?","Ban %n% from this server?","Bannir %n% de ce serveur ?"];
 	_g.h["mp.mode.tocreative"] = ["Pasar a creativo","Switch to creative","Passer en créatif"];
 	_g.h["mp.mode.tosurvival"] = ["Pasar a supervivencia","Switch to survival","Passer en survie"];
 	_g.h["mp.password.set"] = ["Poner contraseña","Set a password","Mettre un mot de passe"];
 	_g.h["mp.password.change"] = ["Nueva contraseña (vacía = ninguna)","New password (empty = none)","Nouveau mot de passe (vide = aucun)"];
-	_g.h["mp.access.button"] = ["Abrir a otros exploradores","Open to other explorers","Ouvrir à d'autres explorateurs"];
-	_g.h["mp.access.title"] = ["Accesos de %name%","Access to %name%","Accès à %name%"];
-	_g.h["mp.access.open"] = ["Abierto a los invitados","Open to guests","Ouverte aux invités"];
-	_g.h["mp.access.allvisitors"] = ["Todos los invitados de visita","All guests as visitors","Tous les invités en visite"];
+	_g.h["mp.access.title"] = ["Acceso a %name%","Access to %name%","Accès à %name%"];
+	_g.h["mp.access.help"] = ["Tus invitados construyen, rompen y fabrican, como tú.","Your guests build, break and craft, like you.","Tes invités construisent, cassent et fabriquent, comme toi."];
 	_g.h["mp.access.servervisit"] = ["Visitable por todo el servidor","Visitable by the whole server","Visitable par tout le serveur"];
-	_g.h["mp.access.servervisit.note"] = ["Todos los jugadores pueden visitar; tus exploradores conservan sus derechos.","Every player can visit; your explorers keep their rights.","Tous les joueurs peuvent visiter ; tes explorateurs gardent leurs droits."];
-	_g.h["mp.access.help.explorer"] = ["Explorador: construye, rompe y fabrica, como tú.","Explorer: builds, breaks and crafts, like you.","Explorateur : construit, casse et fabrique, comme toi."];
-	_g.h["mp.access.help.visitor"] = ["Visitante: solo visita, sin poner ni romper nada.","Visitor: only visits, places and breaks nothing.","Visiteur : visite seulement, sans rien poser ni casser."];
-	_g.h["mp.access.role.explorer"] = ["Explorador: construye, rompe y fabrica","Explorer: builds, breaks and crafts","Explorateur : construit, casse et fabrique"];
-	_g.h["mp.access.role.visitor"] = ["Visitante: solo de visita","Visitor: visits only","Visiteur : visite seulement"];
-	_g.h["mp.access.visitors"] = ["Los visitantes pueden:","Visitors can:","Les visiteurs peuvent :"];
-	_g.h["mp.access.chests"] = ["abrir las cantinas","open chests","ouvrir les coffres"];
-	_g.h["mp.access.activate"] = ["usar los bloques","use blocks","activer les blocs"];
-	_g.h["mp.access.pickup"] = ["recoger objetos","pick up items","ramasser au sol"];
-	_g.h["mp.access.guests"] = ["Invitados (%n%)","Guests (%n%)","Invités (%n%)"];
-	_g.h["mp.access.explorer"] = ["Explorador","Explorer","Explorateur"];
-	_g.h["mp.access.visitor"] = ["Visitante","Visitor","Visiteur"];
-	_g.h["mp.access.asvisitor"] = ["de visita (todos los invitados lo son)","visiting (all guests are)","en visite (tous les invités le sont)"];
+	_g.h["mp.access.servervisit.note"] = ["Todos pueden venir a mirar, sin tocar nada.","Anyone can come and look, without touching anything.","Tout le monde peut venir voir, sans rien toucher."];
+	_g.h["mp.access.has"] = ["Tiene acceso","Has access","A accès"];
+	_g.h["mp.access.none"] = ["Sin acceso","No access","Pas d'accès"];
+	_g.h["mp.access.here"] = ["En el planeta","On the planet","Sur la planète"];
+	_g.h["mp.access.offline"] = ["Desconectado","Offline","Hors ligne"];
 	_g.h["mp.access.remove.ask"] = ["¿Quitar el acceso a %n%?","Remove %n%'s access?","Retirer l'accès de %n% ?"];
-	_g.h["mp.access.invite"] = ["Invitar","Invite","Inviter"];
-	_g.h["mp.access.transfer"] = ["Ceder el título","Hand over the title","Céder le titre"];
 	_g.h["mp.access.transfer.ask"] = ["¿Ceder el planeta a %n%?","Hand the planet over to %n%?","Céder la planète à %n% ?"];
-	_g.h["mp.access.transfer.warn"] = ["Necesita una licencia libre. Tú seguirás invitado como explorador.","They need a free license. You will stay invited as an explorer.","Il lui faut une licence libre. Tu resteras invité comme explorateur."];
+	_g.h["mp.access.transfer.warn"] = ["Necesita una licencia libre. Tú seguirás invitado.","They need a free license. You will stay invited.","Il lui faut une licence libre. Tu resteras invité."];
 	_g.h["mp.access.nobody"] = ["No hay nadie más conectado.","Nobody else is online.","Personne d'autre n'est connecté."];
-	_g.h["mp.access.player"] = ["Jugador","Player","Joueur"];
-	_g.h["mp.access.role"] = ["Papel","Role","Rôle"];
-	_g.h["mp.act.explorer"] = ["Pasar a explorador","Make explorer","Passer explorateur"];
-	_g.h["mp.act.visitor"] = ["Pasar a visitante","Make visitor","Passer visiteur"];
+	_g.h["mp.act.give"] = ["Dar acceso","Give access","Donner l'accès"];
 	_g.h["mp.act.remove"] = ["Quitar","Remove","Retirer"];
+	_g.h["mp.act.transfer"] = ["Ceder el título","Hand over","Céder le titre"];
 	_g.h["mp.act.release"] = ["Liberar","Release","Libérer"];
 	_g.h["mp.act.access"] = ["Accesos","Access","Accès"];
 	_g.h["mp.upnp.ok"] = ["Partida abierta en Internet: los demás pueden unirse con la dirección %n%","Game open to the Internet: others can join with the address %n%","Partie ouverte sur Internet : les autres peuvent rejoindre avec l'adresse %n%"];
@@ -64900,7 +66150,8 @@ AdminOp.ADeathDrop = 7;
 AdminOp.ACreative = 8;
 AdminOp.ALicenses = 9;
 AdminOp.ALicenseBonus = 10;
-AdminOp.MAX = 10;
+AdminOp.AUnban = 11;
+AdminOp.MAX = 11;
 Grant.GCreative = 1;
 Grant.GLicenses = 2;
 Grant.ALL = 3;
@@ -64924,7 +66175,15 @@ Rights.ROwner = 32;
 Rights.RVisitor = 64;
 Rights.ALL = 63;
 Rights.EXPLORER = 31;
-Msg.PROTOCOL = 15;
+AdminQuery.QPlayers = 0;
+AdminQuery.QStats = 1;
+AdminQuery.QHistory = 2;
+AdminQuery.MAX = 2;
+ClientPlace.WNone = 0;
+ClientPlace.WHangar = 1;
+ClientPlace.WMother = 2;
+ClientPlace.MAX = 2;
+Msg.PROTOCOL = 18;
 Msg.CHANGES_MAX = 65536;
 Msg.EDITS_MAX = 67108864;
 Msg.PLANET_FRAME = 67112960;
@@ -64937,6 +66196,9 @@ Msg.CHAT_MAX = 200;
 Msg.PASSWORD_MAX = 64;
 Msg.SERVER_NAME_MAX = 48;
 Msg.PLAYERS_MAX = 4096;
+Msg.ADMIN_PLAYERS = 50;
+Msg.ADMIN_STATS = 400;
+Msg.ADMIN_FINDS = 100;
 Msg.COORD_MAX = 4096;
 Msg.Z_MAX = 512;
 Msg.writer = new NetWriter(1024);
@@ -65083,6 +66345,10 @@ ServerItems.PICK_REACH = 2.5;
 ServerItems.DEATH_DELAY = 100.;
 ServerItems.USE_REACH = 10.;
 ServerShip.LOOT_BASE = 268435456;
+ServerStats.MARGIN = 12;
+ServerStats.FLUSH = 60.;
+ServerStats.DAYS_SHOWN = 14;
+ServerStats.TOP = 5;
 ServerWorlds.prof = process.argv.slice(2).indexOf("--mpprof") >= 0;
 ServerWorlds.TICK = 0.05;
 ServerWorlds.COMMIT = 1.;
