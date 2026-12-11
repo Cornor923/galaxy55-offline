@@ -3,10 +3,11 @@ import Msg;
 
 /**
  * Chat del multijugador (anadido del port): los ultimos mensajes abajo a la izquierda, con su hora y el pseudo de cada uno en
- * el color de su papel (el tuyo en verde), que se apagan solos, y con T una linea para escribir. Escribiendo se ve mas historial, que sube con la rueda o con
- * RePag/AvPag. Se escribe al canal del mundo o al del planeta (Tab mientras se escribe cambia de uno a otro); "/m pseudo texto"
- * es un mensaje privado y "/r texto" contesta al ultimo que te ha escrito en privado; las flechas arriba y abajo recuperan lo
- * ya mandado. Las llegadas y salidas de los demas tambien salen aqui. Mientras se escribe el juego sigue pero sin controles
+ * el color de su papel (el tuyo en verde), que se apagan solos, y con T una linea para escribir. Escribiendo se ve mas
+ * historial, que sube con la rueda o con RePag/AvPag. Se escribe al canal del mundo o al del planeta (Tab mientras se escribe
+ * cambia de uno a otro); "/m pseudo texto" es un mensaje privado, "/r texto" contesta al ultimo que te ha escrito en privado y
+ * "/help" lista todo esto (solo para ti; otra orden con "/" tampoco se manda); las flechas arriba y abajo recuperan lo ya
+ * mandado. Las llegadas y salidas de los demas tambien salen aqui. Mientras se escribe el juego sigue pero sin controles
  * (GalaxyApp). Todo lo que se manda lo apunta el servidor (chat.log).
  */
 class ChatBox extends h2d.Object {
@@ -281,22 +282,41 @@ class ChatBox extends h2d.Object {
 		if( s == "" || !mp.isPlaying() ) return;
 		if( sent.length == 0 || sent[sent.length - 1] != s ) sent.push(s);
 		if( sent.length > SENT ) sent.shift();
-		var low = s.toLowerCase();
-		var cmd = low == "/m" || low == "/r" ? low : low.length > 2 && low.charAt(2) == " " ? low.substr(0, 2) : "";
-		// "/m pseudo texto": privado
-		if( cmd == "/m" ) {
-			var rest = StringTools.trim(s.substr(3));
-			var i = rest.indexOf(" ");
-			if( i > 0 ) whisper(rest.substr(0, i), StringTools.trim(rest.substr(i + 1)));
+		if( s.charAt(0) != "/" ) {
+			mp.say(s, chan);
 			return;
 		}
-		// "/r texto": al ultimo que te ha escrito en privado
-		if( cmd == "/r" ) {
+		// una orden: la palabra con "/" y lo que sigue; ninguna se manda tal cual (una mal escrita no sale en el chat de todos)
+		var sp = s.indexOf(" ");
+		var cmd = (sp < 0 ? s : s.substr(0, sp)).toLowerCase();
+		var arg = sp < 0 ? "" : StringTools.trim(s.substr(sp + 1));
+		switch( cmd ) {
+		case "/m":
+			// "/m pseudo texto": privado; sin texto, como se usa
+			var i = arg.indexOf(" ");
+			if( i > 0 ) whisper(arg.substr(0, i), StringTools.trim(arg.substr(i + 1)));
+			else info(Lang.t("mp.chat.help.m"));
+		case "/r":
+			// "/r texto": al ultimo que te ha escrito en privado
 			if( replyTo == null ) info(Lang.t("mp.chat.noreply"));
-			else whisper(replyTo, StringTools.trim(s.substr(3)));
-			return;
+			else if( arg == "" ) info(Lang.t("mp.chat.help.r"));
+			else whisper(replyTo, arg);
+		case "/help", "/aide", "/ayuda", "/?":
+			help();
+		default:
+			info(Lang.t("mp.chat.unknown"));
 		}
-		mp.say(s, chan);
+	}
+
+	/** /help: las ordenes y teclas del chat, solo para ti; cada una con lo que hace en gris */
+	function help() {
+		addLine(span(Theme.TEXT, Lang.t("mp.chat.help.title")));
+		for( k in ["tab", "m", "r", "up", "wheel", "help"] ) {
+			var l = Lang.t("mp.chat.help." + k), i = l.indexOf(":");
+			// "/m pseudo texto : ..." en frances, "/m pseudo texto: ..." en los demas: lo de antes de los dos puntos, en claro
+			if( i > 0 && l.charAt(i - 1) == " " ) i--;
+			addLine(i < 0 ? span(Theme.DIM, "  " + l) : span(Theme.TEXT, "  " + l.substr(0, i)) + span(Theme.DIM, l.substr(i)));
+		}
 	}
 
 	function whisper( name : String, text : String ) {
