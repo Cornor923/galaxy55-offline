@@ -51486,14 +51486,20 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		} else {
 			online = false;
 		}
-		var h = online ? 538 : 458;
+		var withSave = !online;
+		var h = online ? 476 : 458;
 		var s = this.panelFor(560,h,Lang.t("pause.title"));
 		var y = (720 - h) * 0.5 + 115;
 		var res = new Button(s,Lang.t("resume"));
 		var sv = new Button(s,Lang.t("save"));
 		var op = new Button(s,Lang.t("options"));
 		var mm = new Button(s,Lang.t("mainmenu"));
-		var rows = [res,sv,op,mm];
+		var rows = withSave ? [res,sv,op,mm] : [res,op,mm];
+		if(!withSave) {
+			if(sv != null && sv.parent != null) {
+				sv.parent.removeChild(sv);
+			}
+		}
 		var _g = 0;
 		var _g1 = rows.length;
 		while(_g < _g1) {
