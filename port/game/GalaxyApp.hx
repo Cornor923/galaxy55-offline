@@ -316,6 +316,13 @@ class GalaxyApp extends hxd.App {
 	var autosaveTimer = 0.;
 	var frames = 0;
 	var captured = false;
+	#if web
+	/** navegador: segundos esperando a que se suelte Echap para capturar el raton (captureMouse); -1 = nada en espera */
+	var lockAfterEsc = -1.;
+	/** "Clic para jugar": el juego quiere el raton y el navegador no se lo ha dado (lockMissing: desde hace cuanto) */
+	var lockHint : h2d.Text;
+	var lockMissing = 0.;
+	#end
 
 	// pruebas automaticas (captura de pantalla)
 	var shotPath : String = null;
@@ -406,6 +413,12 @@ class GalaxyApp extends hxd.App {
 			if( to == Absolute && captured && state == Playing ) haxe.Timer.delay(function() if( captured && state == Playing ) pause(), 0);
 			return null;
 		};
+		// la captura llega cuando el juego ya no la quiere (pedida al volver al juego y un menu abierto antes de que el navegador
+		// contestara): el menu se quedaba sin puntero. Se suelta en cuanto llega
+		js.Browser.document.addEventListener("pointerlockchange", function( _ ) {
+			var d = js.Browser.document;
+			if( d.pointerLockElement != null && hxd.Window.getInstance().mouseMode.match(Absolute) ) d.exitPointerLock();
+		});
 		#else
 		if( Settings.fullscreen && shotPath == null ) win.displayMode = Borderless;
 		else win.resize(W, H);
@@ -488,6 +501,11 @@ class GalaxyApp extends hxd.App {
 		modeHud = Theme.text(s2d, "", 1.6, Theme.CYAN, 14, 50);
 		modeHud.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9 };
 		modeHud.visible = false;
+		#if web
+		lockHint = Theme.text(s2d, "", 2.2, 0xFFFFFF, 0, 0);
+		lockHint.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9 };
+		lockHint.visible = false;
+		#end
 		msgText = Theme.text(s2d, "", 2.2, 0xFFFFFF, 0, 0);
 		msgText.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9 };
 		msgText.textAlign = Center;
@@ -3914,6 +3932,13 @@ class GalaxyApp extends hxd.App {
 		// en pruebas (--script/--shot) no se captura: al soltar la captura Heaps lleva el cursor del escritorio a la ventana
 		// (warpMouse), y la ventana de prueba esta minimizada mientras se usa el PC; los guiones no miran con el raton
 		if( TEST_RUN ) return;
+		#if web
+		// navegador: Chrome (sin Keyboard Lock) tambien mira Echap al soltarla y, si el raton esta capturado, lo suelta. Echap
+		// cierra la pausa o un menu al pulsarla: capturado en ese momento, se perdia al soltarla y volvia la pausa, en bucle. Con
+		// Echap abajo, la captura espera a que se suelte (update)
+		lockAfterEsc = on && hxd.Key.isDown(hxd.Key.ESCAPE) ? 0 : -1;
+		if( lockAfterEsc >= 0 ) return;
+		#end
 		hxd.Window.getInstance().mouseMode = on ? Relative(onMouse, true) : Absolute;
 	}
 
@@ -4943,6 +4968,17 @@ class GalaxyApp extends hxd.App {
 		var tp0 = haxe.Timer.stamp();
 		profUpdateStart = tp0;
 		if( mp != null ) mp.pump(state == Paused && !mpLive() ? 0 : dt);
+		#if web
+		// la captura que esperaba a que se soltara Echap (captureMouse); pasado 1 s se pide igual (la ventana pudo perder la tecla)
+		if( lockAfterEsc >= 0 ) {
+			lockAfterEsc += dt;
+			if( !captured ) lockAfterEsc = -1;
+			else if( !hxd.Key.isDown(hxd.Key.ESCAPE) || lockAfterEsc > 1 ) {
+				lockAfterEsc = -1;
+				hxd.Window.getInstance().mouseMode = Relative(onMouse, true);
+			}
+		}
+		#end
 		var tp1 = haxe.Timer.stamp();
 		mpWatch();
 		var tp2 = haxe.Timer.stamp();
@@ -5233,6 +5269,18 @@ class GalaxyApp extends hxd.App {
 			modeHud.textColor = game.creative ? Theme.CYAN : Theme.ACCENT;
 			modeHud.y = 50 + hudShake;
 		}
+		#if web
+		// el navegador no da el raton sin un clic (al entrar en la partida, o al volver con Echap despues de que el navegador lo
+		// soltara): un clic en el juego lo captura (hxd.Window, sin que el clic cuente en el juego)
+		var noLock = captured && state == Playing && game != null && lockAfterEsc < 0 && js.Browser.document.pointerLockElement == null;
+		lockMissing = noLock ? lockMissing + dt : 0;
+		lockHint.visible = lockMissing > 0.4;
+		if( lockHint.visible ) {
+			lockHint.text = Lang.t("web.clicktoplay");
+			lockHint.x = Std.int((W - lockHint.textWidth * lockHint.scaleX) * 0.5);
+			lockHint.y = Std.int(H * 0.5 + 40);
+		}
+		#end
 
 		// F2 (Interface.hx del original): en el planeta, la nave, el hangar y la nodriza, tambien con un menu abierto; no en el mapa
 		if( game != null && (state == Playing || state == Paused) && Keys.pressed("screenshot") && !choosingKey() ) takeScreen();
