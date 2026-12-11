@@ -653,7 +653,8 @@ class GalaxyApp extends hxd.App {
 			Theme.text(s, Lang.t("lastgame") + ": " + l.name + "  ·  " + Lang.duration(l.playSeconds), 1.5, Theme.DIM, 112, y + 390);
 		}
 		#end
-		versionText = Theme.text(s, "v" + VERSION + #if web " · web" #else " · port nativo" #end, 1.4, Theme.DISABLED, W - 190, 690);
+		// la version, abajo a la izquierda (abajo a la derecha y en gris oscuro no se veia)
+		versionText = Theme.text(s, "v" + VERSION + #if web " · web" #else " · port nativo" #end, 1.4, Theme.DIM, 112, 690);
 		anchorToWindow();
 		s.onBack = null;
 		return s;
@@ -684,8 +685,6 @@ class GalaxyApp extends hxd.App {
 		WebPage.serverStatus(function( st ) {
 			if( st != null ) status.text = Lang.t("web.mp.online").split("%n%").join("" + st.players);
 		});
-		// la version, abajo a la izquierda
-		Theme.text(s, "v" + GameVersion.VERSION, 1.4, Theme.DIM, 112, H - 34);
 		// Novedades: un recuadro pequeno a la derecha con los grandes temas de las ultimas actualizaciones (site/news.json)
 		var box = new h2d.Object(s);
 		WebPage.news(Lang.CODES[Lang.cur], function( l ) if( l != null && l.length > 0 ) webNews(box, l));
@@ -4648,11 +4647,10 @@ class GalaxyApp extends hxd.App {
 
 	/** El menu principal y la pantalla de carga se disenaron pegados al borde izquierdo de la zona W x H: en una ventana mas ancha
 	    que 16:9, LetterBox los dejaba separados del borde (con el fondo 3D a la vista a su izquierda). Se mueven al borde real de la
-	    ventana, y el texto de version al borde derecho. */
+	    ventana (el texto de version va con el menu, abajo a la izquierda). */
 	function anchorToWindow() {
 		var left = Theme.visibleArea().x;
 		for( o in [mainScreen, overlayDecor] ) if( o != null ) o.x = left;
-		if( versionText != null ) versionText.x = W - 190 - 2 * left;
 	}
 
 	/** Coloca el casco y el brillo del jetpack cubriendo toda la ventana (escala del original: ancho/974, alto/624). */
