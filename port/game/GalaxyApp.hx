@@ -653,8 +653,9 @@ class GalaxyApp extends hxd.App {
 			Theme.text(s, Lang.t("lastgame") + ": " + l.name + "  ·  " + Lang.duration(l.playSeconds), 1.5, Theme.DIM, 112, y + 390);
 		}
 		#end
-		// la version, abajo a la derecha (en gris oscuro no se veia)
-		versionText = Theme.text(s, "v" + VERSION + #if web " · web" #else " · port nativo" #end, 1.4, Theme.DIM, W - 190, 690);
+		// la version, abajo a la derecha: clara y con sombra, se lee sobre cualquier fondo (en gris oscuro no se veia)
+		versionText = Theme.text(s, "v" + VERSION + #if web " · web" #else " · port nativo" #end, 1.4, Theme.TEXT, W - 190, 690);
+		versionText.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9 };
 		anchorToWindow();
 		s.onBack = null;
 		return s;
