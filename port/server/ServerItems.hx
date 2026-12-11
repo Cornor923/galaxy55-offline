@@ -420,6 +420,18 @@ class ServerItems {
 		s.send(SPatch("escorp", haxe.Json.stringify(EscorpUpgrades.state(info))));
 	}
 
+	/**
+	 * Anadido del port: s ha muerto de cause (GameView.die). Todos los jugadores (el tambien, para su chat) lo saben con una de
+	 * las frases de los demas, la misma para todos (SNotice "death.<causa>.otherN" con su pseudo). Va al ritmo del chat (chatRate):
+	 * si se pasa, no se dice nada. En creativo no se muere
+	 */
+	function died( s : Session, cause : DeathCause ) {
+		if( s.creative || !s.chatRate.take() ) return;
+		var key = cause.key(true, Std.random(DeathCause.LINES));
+		server.files.log(s.display + " dies (" + cause.name() + ")");
+		for( o in server.playing() ) o.send(SNotice(key, [s.display]));
+	}
+
 	/** todo el equipo de s a un contenedor donde esta (death) */
 	function dropAll( s : Session, inst : PlanetInstance, p : NetState, manual : Bool ) {
 		var info = s.record;
@@ -633,6 +645,8 @@ class ServerItems {
 		case CDeath(manual):
 			death(s, manual);
 			sendInv(s);
+		case CDied(cause):
+			died(s, cause);
 		case CCreative(seq, slot, gi, n):
 			s.ack = seq;
 			creativeSet(s, slot, gi, n);
