@@ -50205,7 +50205,17 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 	}
 	,buildEscorp: function() {
 		var _gthis = this;
-		var s = this.panelFor(640,436,Lang.t("escorp.title"));
+		var withTrade;
+		if(this.mp != null) {
+			var _this = this.mp;
+			withTrade = _this.client != null && _this.client.state == _$NetClient_ClientState.CPlaying;
+		} else {
+			withTrade = false;
+		}
+		var withTrade1 = !withTrade;
+		var h = 250 + (withTrade1 ? 3 : 2) * 62;
+		var s = this.panelFor(640,h,Lang.t("escorp.title"));
+		var y = (720 - h) * 0.5 + 135;
 		var trade = new Button(s,Lang.t("computer.trade"));
 		var info = this.game.info;
 		trade.set_enabled(!(info != null && info.tuto != null));
@@ -50215,10 +50225,15 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		upgrades.set_enabled(Tutorial.upgradesAllowed(this.game.info));
 		this.escorpUpgrades = upgrades;
 		var back = new Button(s,Lang.t("back"));
-		s.add(trade,370.,277.);
-		s.add(contracts,370.,339.);
-		s.add(upgrades,370.,401.);
-		s.add(back,370.,477.);
+		if(withTrade1) {
+			s.add(trade,370.,y);
+		} else if(trade != null && trade.parent != null) {
+			trade.parent.removeChild(trade);
+		}
+		var y0 = withTrade1 ? y + 62 : y;
+		s.add(contracts,370.,y0);
+		s.add(upgrades,370.,y0 + 62);
+		s.add(back,370.,y0 + 124 + 14);
 		trade.onActivate = function() {
 			var info = _gthis.game.info;
 			if(!(info != null && info.tuto != null)) {
