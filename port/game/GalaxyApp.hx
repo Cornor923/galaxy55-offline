@@ -1063,6 +1063,7 @@ class GalaxyApp extends hxd.App {
 		var manager = mp.isManager();
 		var l = [for( p in mp.players ) p];
 		l.sort(function(a, b) return a.role != b.role ? b.role - a.role : Reflect.compare(a.name.toLowerCase(), b.name.toLowerCase()));
+		mpOptionKeys = [for( p in l ) "p" + p.id];
 		for( p in l ) {
 			var me = p.id == mp.myId;
 			var acts = !manager || me || p.role == (Owner : Int) ? [] : [p.role == (Manager : Int) ? "demote" : "promote", "kick", "ban"];
@@ -1074,6 +1075,7 @@ class GalaxyApp extends hxd.App {
 			if( p.grants & (GLicenses : Int) != 0 ) tags.push(Lang.t("mp.grant.licenses"));
 			if( p.bonus > 0 ) tags.push(Lang.t("mp.bonus.tag").split("%b%").join("" + p.bonus));
 			var row = new ServerRow(s, p.name + (me ? "  " + Lang.t("mp.you") : ""), tags.join("  ·  "), acts, false);
+			row.clickSelects = true;
 			row.setInfo(PlayerList.placeName(p.place), Theme.DIM);
 			s.rows.push(row);
 			s.add(row, s.listX, s.listY);
@@ -1084,8 +1086,10 @@ class GalaxyApp extends hxd.App {
 				case "rights":
 					askRights(s, id, name, grants, bonus);
 				case "promote", "demote":
-					mp.client.send(CAdmin(a == "promote" ? APromote : ADemote, id, ""));
-					haxe.Timer.delay(reopenMpOptions, 400);
+					askConfirm(s, Lang.t("mp.admin." + a + ".ask").split("%n%").join(name), "", a == "promote" ? Theme.ACCENT : Theme.DANGER, function() {
+						if( mp != null ) mp.client.send(CAdmin(a == "promote" ? APromote : ADemote, id, ""));
+						haxe.Timer.delay(reopenMpOptions, 400);
+					});
 				case "kick", "ban":
 					askConfirm(s, Lang.t("mp.admin." + a + ".ask").split("%n%").join(name), "", Theme.DANGER, function() {
 						if( mp != null ) mp.client.send(CAdmin(a == "kick" ? AKick : ABan, id, ""));
@@ -1093,6 +1097,24 @@ class GalaxyApp extends hxd.App {
 					});
 				default:
 				}
+			};
+		}
+		// los prohibidos, al final de la lista (solo los gestionnaires): Readmitir, con confirmacion
+		var banned = manager && mp.serverInfo != null ? mp.serverInfo.banned : [];
+		for( b in banned ) {
+			var row = new ServerRow(s, b.name, Lang.t("mp.role.banned"), ["unban"], false);
+			row.clickSelects = true;
+			row.setInfo("", Theme.DIM);
+			s.rows.push(row);
+			s.add(row, s.listX, s.listY);
+			mpOptionKeys.push("b" + b.uid);
+			var uid = b.uid, name = b.name;
+			row.onAction = function( a ) {
+				if( mp == null || !mp.isPlaying() || a != "unban" ) return;
+				askConfirm(s, Lang.t("mp.admin.unban.ask").split("%n%").join(name), "", Theme.ACCENT, function() {
+					if( mp != null ) mp.client.send(CAdmin(AUnban, 0, uid));
+					haxe.Timer.delay(reopenMpOptions, 400);
+				});
 			};
 		}
 		s.layout();
@@ -1106,17 +1128,14 @@ class GalaxyApp extends hxd.App {
 			};
 		}
 		if( manager ) {
+			#if !web
+			// navegador: el mundo de Eternaltwin tiene su nombre, su deposito a la muerte y su entrada (la cuenta) fijos
+			// (GameServer.fixedOptions): no hay opciones del servidor
 			var info = mp.serverInfo;
 			var name = new TextField(s, Lang.t("mp.create.name"), info != null ? info.name : mp.serverName, 680, 48, 320);
 			name.maxLen = Msg.SERVER_NAME_MAX;
 			s.add(name, 490, y);
 			name.onEnter = function() if( mp != null ) mp.client.send(CAdmin(AServerName, 0, StringTools.trim(name.text)));
-			#if web
-			// navegador: el mundo de Eternaltwin se entra con la cuenta (sin contrasena) y no tiene red local
-			var drop = new CheckBox(s, Lang.t("deathdrop.option"), info == null || info.deathDrop, 510, 48);
-			s.add(drop, 130, y + 56);
-			drop.onChange = function( v ) if( mp != null ) mp.client.send(CAdmin(ADeathDrop, 0, v ? "1" : "0"));
-			#else
 			// el anfitrion (su servidor esta en este juego) cambia tambien el puerto: Intro y se escucha en el nuevo
 			var host = mp.server;
 			var pw = new TextField(s, Lang.t(info != null && info.password ? "mp.password.change" : "mp.password.set"), "", host != null ? 680 : 1040, 48, 300);
@@ -1221,12 +1240,30 @@ class GalaxyApp extends hxd.App {
 		showToast(Lang.t("mp.port.changed").split("%n%").join("" + p), 4);
 	}
 
+	/** las filas de Opciones multijugador, en su orden: "p" + id de un jugador, "b" + uid de un prohibido (reopenMpOptions) */
+	var mpOptionKeys = new Array<String>();
+
+	/**
+	 * Opciones multijugador otra vez, con lo que dice el servidor (tras una accion). Sigue elegido el mismo jugador (o el mismo
+	 * control de debajo) y la lista no se mueve: antes el foco volvia a la primera fila y, al mover el raton, saltaba a la de
+	 * debajo del puntero
+	 */
 	function reopenMpOptions() {
 		if( currentName != "mpoptions" ) return;
-		var old = screens.get("mpoptions");
+		var old = Std.downcast(screens.get("mpoptions"), ServerListScreen);
+		var oldKeys = mpOptionKeys;
 		screens.remove("mpoptions");
 		if( old != null ) old.remove();
 		show("mpoptions");
+		var s = Std.downcast(current, ServerListScreen);
+		if( old == null || s == null ) return;
+		var f = old.focus < old.rows.length ? mpOptionKeys.indexOf(oldKeys[old.focus]) : s.rows.length + old.focus - old.rows.length;
+		// su fila ya no esta (expulsado, readmitido): la que queda en su sitio
+		if( f < 0 && old.focus < old.rows.length && s.rows.length > 0 ) f = Std.int(Math.min(old.focus, s.rows.length - 1));
+		s.top = Std.int(Math.max(0, Math.min(old.top, s.rows.length - s.VISIBLE)));
+		if( f >= 0 && f < s.widgets.length ) s.setFocus(f);
+		s.layout();
+		s.holdHover();
 	}
 
 	/** derechos en el planeta en el que se juega (SPlanetData, SRights): con ROwner, la pantalla de accesos en las licencias */
