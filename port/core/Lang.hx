@@ -318,6 +318,7 @@ class Lang {
 		"shot.downloaded" => ["Captura descargada", "Screenshot downloaded", "Capture d'écran téléchargée"],
 		"web.play" => ["Jugar", "Play", "Jouer"],
 		"web.mp.online" => ["Mundo de Eternaltwin  ·  %n% conectados", "Eternaltwin world  ·  %n% online", "Monde Eternaltwin  ·  %n% connectés"],
+		"web.news" => ["Novedades", "What's new", "Nouveautés"],
 		"web.solo" => ["Mundo solitario", "Solo world", "Monde solitaire"],
 		"web.solo.title" => ["MUNDOS SOLITARIOS", "SOLO WORLDS", "MONDES SOLITAIRES"],
 		"web.solo.new" => ["Nuevo mundo solitario", "New solo world", "Nouveau monde solitaire"],

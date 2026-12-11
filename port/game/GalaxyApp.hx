@@ -684,6 +684,34 @@ class GalaxyApp extends hxd.App {
 		WebPage.serverStatus(function( st ) {
 			if( st != null ) status.text = Lang.t("web.mp.online").split("%n%").join("" + st.players);
 		});
+		// la version, abajo a la izquierda
+		Theme.text(s, "v" + GameVersion.VERSION, 1.4, Theme.DIM, 112, H - 34);
+		// Novedades: un recuadro pequeno a la derecha con los grandes temas de las ultimas actualizaciones (site/news.json)
+		var box = new h2d.Object(s);
+		WebPage.news(Lang.CODES[Lang.cur], function( l ) if( l != null && l.length > 0 ) webNews(box, l));
+	}
+
+	/** el recuadro de Novedades del menu principal: las 2 ultimas actualizaciones (fecha y sus grandes temas) */
+	function webNews( box : h2d.Object, list : Array<{ date : String, lines : Array<String> }> ) {
+		var w = 440, x = W - w - 60, y = 300., pad = 16;
+		var bg = new h2d.Graphics(box);
+		var top = y;
+		y += pad;
+		Theme.text(box, Lang.t("web.news"), 2.0, Theme.ACCENT, x + pad, y);
+		y += 34;
+		for( i in 0...Std.int(Math.min(2, list.length)) ) {
+			var e = list[i], d = e.date.split("-");
+			Theme.text(box, d.length == 3 ? d[2] + "/" + d[1] + "/" + d[0] : e.date, 1.35, Theme.DIM, x + pad, y);
+			y += 24;
+			for( line in e.lines ) {
+				var t = Theme.text(box, "·  " + line, 1.4, Theme.TEXT, x + pad, y);
+				t.maxWidth = (w - pad * 2) / 1.4;
+				y += t.textHeight * 1.4 + 3;
+			}
+			y += 10;
+		}
+		Theme.rect(bg, x, top, w, y - top + pad - 10, Theme.PANEL, 0.82);
+		Theme.rect(bg, x, top, 4, y - top + pad - 10, Theme.ACCENT, 0.9);
 	}
 
 	/** al mundo de Eternaltwin: el servidor de la misma pagina, por WebSocket (MultiSession.join) */
