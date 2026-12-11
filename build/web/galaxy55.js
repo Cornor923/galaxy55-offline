@@ -46833,9 +46833,14 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		win.onMouseModeChange = function(from,to) {
 			if(to == hxd_impl_MouseMode.Absolute && _gthis.captured && _gthis.state == State.Playing) {
 				haxe_Timer.delay(function() {
-					if(_gthis.captured && _gthis.state == State.Playing) {
-						_gthis.pause();
+					if(!_gthis.captured || _gthis.state != State.Playing) {
+						return;
 					}
+					if(_gthis.game != null && _gthis.game.piloting) {
+						_gthis.game.stopPiloting();
+						return;
+					}
+					_gthis.pause();
 				},0);
 			}
 			return null;
