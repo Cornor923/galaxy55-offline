@@ -1,7 +1,8 @@
 /**
- * Causa de una muerte (anadido del port), para el aviso al morir: unas frases por causa, una al azar. A quien muere, las suyas
- * (Lang "death.<causa>.you1".."youN", GalaxyApp); en multijugador el cliente la dice al servidor (CDied) y el servidor lo
- * cuenta a todos con una de las de los demas (SNotice "death.<causa>.other1".."otherN", %n% = su pseudo), la misma para todos.
+ * Causa de una muerte (anadido del port), para el aviso al morir: unas frases por causa, una al azar. En solo, a quien muere, las
+ * suyas abajo de la pantalla (Lang "death.<causa>.you1".."youN", GalaxyApp); en multijugador el cliente la dice al servidor
+ * (CDied) y el servidor lo cuenta a todos, el tambien, con una de las de los demas (SNotice "death.<causa>.other1".."otherN",
+ * %n% = su pseudo), la misma para todos, solo en el chat.
  */
 enum abstract DeathCause(Int) to Int from Int {
 	/** lo demas (la orden hurt de Dev) */

@@ -445,7 +445,7 @@ class Lang {
 		"deathdrop.kept.comet" => ["Equipo conservado (cometa)", "Equipment kept (comet)", "Équipement conservé (comète)"],
 		"deathdrop.kept.main" => ["Equipo conservado (planeta principal)", "Equipment kept (main planet)", "Équipement conservé (planète principale)"],
 		"deathdrop.kept.buoy" => ["Salvavidas usado: te quedan %n%", "Life buoy used: %n% left", "Bouée utilisée : il t'en reste %n%"],
-		// al morir (DeathCause, anadido del port): youN a quien muere, otherN a todos en multijugador (%n% = su pseudo). Sin
+		// al morir (DeathCause, anadido del port): youN a quien muere en solo, otherN a todos en multijugador (%n% = su pseudo). Sin
 		// adjetivos que digan si es hombre o mujer (no se sabe)
 		"death.other.you1" => ["Ay. De vuelta a la nave.", "Ouch. Back to the ship.", "Aïe. Retour au vaisseau."],
 		"death.other.you2" => ["Mala suerte esta vez.", "No luck this time.", "Pas de chance cette fois."],
