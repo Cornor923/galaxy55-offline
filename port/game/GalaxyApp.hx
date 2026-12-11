@@ -1166,8 +1166,8 @@ class GalaxyApp extends hxd.App {
 		}
 		var back = new Button(s, Lang.t("back"), 300, 48);
 		s.add(back, (W - 300) * 0.5, 622);
-		back.onActivate = function() show(manager ? "admin" : "pause");
-		s.onBack = function() show(manager ? "admin" : "pause");
+		back.onActivate = function() show(manager ? "admin" : pauseScreen());
+		s.onBack = function() show(manager ? "admin" : pauseScreen());
 		return s;
 	}
 
@@ -1268,10 +1268,13 @@ class GalaxyApp extends hxd.App {
 		}
 		var back = new Button(s, Lang.t("back"));
 		s.add(back, x, y + items.length * 62);
-		back.onActivate = function() show("pause");
-		s.onBack = function() show("pause");
+		back.onActivate = function() show(pauseScreen());
+		s.onBack = function() show(pauseScreen());
 		return s;
 	}
+
+	/** la pausa de donde se viene: la del mapa en el espacio, si no la del planeta */
+	function pauseScreen() : String return state == Exploring ? "mappause" : "pause";
 
 	/** Gestion de derechos: lo que se busca (parte del nombre) y el filtro (0 recientes, 1 equipo, 2 prohibidos) */
 	var admSearch = "";
@@ -3983,7 +3986,9 @@ class GalaxyApp extends hxd.App {
 	/** para volver al planeta se aterriza en el; Menu principal guarda la partida en el espacio */
 	function buildMapPause() : Screen {
 		var tuto = Tutorial.active(spaceInfo);
-		var h = tuto ? 370 : 308;
+		// multijugador: la Administracion (o los jugadores conectados) tambien desde el espacio
+		var online = mp != null && mp.isPlaying();
+		var h = 308 + (tuto ? 62 : 0) + (online ? 62 : 0);
 		var s = panelFor(560, h, Lang.t("pause.title"));
 		var x = (W - 460) * 0.5;
 		var y = (H - h) * 0.5 + 92;
@@ -3993,10 +3998,18 @@ class GalaxyApp extends hxd.App {
 		s.add(res, x, y);
 		s.add(op, x, y + 62);
 		s.add(mm, x, y + 124);
+		var next = y + 186;
 		if( tuto ) {
 			var skip = new Button(s, TutoText.get("skip"));
-			s.add(skip, x, y + 186);
+			s.add(skip, x, next);
 			skip.onActivate = function() askSkip(s);
+			next += 62;
+		}
+		if( online ) {
+			var staff = mp.isManager();
+			var mo = new Button(s, Lang.t(staff ? "adm.title" : "adm.players"));
+			s.add(mo, x, next);
+			mo.onActivate = function() openAdmin(staff ? "admin" : "mpoptions");
 		}
 		res.onActivate = closeMapPause;
 		op.onActivate = function() show("options");
