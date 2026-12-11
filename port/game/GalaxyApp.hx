@@ -950,7 +950,7 @@ class GalaxyApp extends hxd.App {
 			var text = Lang.t(n.key).split("%n%").join(n.args.length > 0 ? n.args[0] : "").split("%b%").join(n.args.length > 1 ? n.args[1] : "");
 			// la muerte de alguien (DeathCause), la propia tambien: solo en el chat, en rojo (sin aviso abajo)
 			if( DeathCause.isNotice(n.key) ) {
-				if( chatBox != null ) chatBox.add(text, Theme.DANGER);
+				if( chatBox != null ) chatBox.notice(text, Theme.DANGER);
 				continue;
 			}
 			showToast(text, 5);
