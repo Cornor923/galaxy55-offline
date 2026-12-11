@@ -410,7 +410,15 @@ class GalaxyApp extends hxd.App {
 		js.Lib.global.galaxy55Playing = function() return state == Playing || state == Paused || state == Exploring;
 		// Echap suelta el raton en el navegador (el juego no recibe la tecla): pausa, como Echap en el PC
 		win.onMouseModeChange = function( from, to ) {
-			if( to == Absolute && captured && state == Playing ) haxe.Timer.delay(function() if( captured && state == Playing ) pause(), 0);
+			if( to == Absolute && captured && state == Playing ) haxe.Timer.delay(function() {
+				if( !captured || state != Playing ) return;
+				// pilotando la nave, Echap la deja donde esta (como en el PC), sin pausa; el raton vuelve con un clic
+				if( game != null && game.piloting ) {
+					game.stopPiloting();
+					return;
+				}
+				pause();
+			}, 0);
 			return null;
 		};
 		// la captura llega cuando el juego ya no la quiere (pedida al volver al juego y un menu abierto antes de que el navegador
