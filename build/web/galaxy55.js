@@ -47122,7 +47122,8 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		this.gradientPanel(s,900);
 		this.titleBlock(s,110,80,7.5);
 		this.buildWebMain(s,SaveData.list(),280.);
-		this.versionText = Theme.text(s,"v" + "1.0" + " · web",1.4,8819635,112,690);
+		this.versionText = Theme.text(s,"v" + "1.0" + " · web",1.4,15265529,1090,690);
+		this.versionText.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9};
 		this.anchorToWindow();
 		s.onBack = null;
 		return s;
@@ -52882,6 +52883,11 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		if(o != null) {
 			o.posChanged = true;
 			o.x = left;
+		}
+		if(this.versionText != null) {
+			var _this = this.versionText;
+			_this.posChanged = true;
+			_this.x = 1090 - 2 * left;
 		}
 	}
 	,layoutHelmet: function() {
