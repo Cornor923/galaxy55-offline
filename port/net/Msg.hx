@@ -138,6 +138,20 @@ typedef NetGuest = { pub : String, name : String, role : Int };
 /** planeta de otra galaxia al que el jugador tiene acceso y su estado para el (ExpData: PInvited, PVisit, PForbidden...) */
 typedef NetForeignPlanet = { pid : Int, status : Int };
 
+/**
+ * Lo que el jugador juega en su cliente y el servidor no lleva (CWhere, anadido del port): el hangar y la nave nodriza. Solo para
+ * la lista de jugadores, donde van como "H" y "M" (code)
+ */
+enum abstract ClientPlace(Int) to Int from Int {
+	var WNone = 0;
+	var WHangar = 1;
+	/** la nave nodriza, la del robot comerciante */
+	var WMother = 2;
+	public static inline var MAX = 2;
+
+	public static function code( w : ClientPlace ) : String return w == WHangar ? "H" : w == WMother ? "M" : "";
+}
+
 /** galaxia de otro jugador con planetas a los que el jugador tiene acceso: lo que hace falta para dibujar su sistema */
 typedef NetForeign = { pub : String, owner : String, seed : Int, startSeed : Int, startBiome : String, startSize : Int, gone : Array<Int>, planets : Array<NetForeignPlanet> };
 
@@ -150,7 +164,10 @@ typedef NetInv = { t : Array<Null<{ k : Int, n : Int }>>, charges : Array<{ c : 
  */
 typedef NetLoot = { id : Int, x : Float, y : Float, z : Float, vx : Float, vy : Float, vz : Float, gi : Int, n : Int, delay : Float, container : Bool };
 
-/** Jugador en la lista (Tab, Opciones multijugador): id de la sesion (no la identidad), pseudo, papel, derechos (Grant) y donde esta */
+/**
+ * Jugador en la lista (Tab, Opciones multijugador): id de la sesion (no la identidad), pseudo, papel, derechos (Grant) y donde esta
+ * (place, GameServer.placeFor: "" espacio, ClientPlace.code, o el bioma del planeta; con "|planeta" en los de tu galaxia)
+ */
 /** bonus: sus licencias de mas (Licenses.bonus) */
 typedef NetPlayer = { id : Int, name : String, role : Int, grants : Int, bonus : Int, place : String };
 
@@ -225,6 +242,8 @@ enum ClientMsg {
 	CSaveShip( seq : Int, ship : haxe.io.Bytes, inv : NetInv );
 	/** el propietario ha aterrizado su nave en (x, y) de su planeta: el punto de aterrizaje de todos */
 	CShipMove( x : Int, y : Int );
+	/** entra en el hangar o en la nave nodriza (ClientPlace), o sale (WNone): lo ve la lista de jugadores de todos */
+	CWhere( w : Int );
 }
 
 enum ServerMsg {
@@ -298,7 +317,7 @@ enum ServerMsg {
  */
 class Msg {
 
-	public static inline var PROTOCOL = 15;
+	public static inline var PROTOCOL = 16;
 	/** cambios de celdas en un mensaje, y bytes de un terreno descomprimido */
 	public static inline var CHANGES_MAX = 1 << 16;
 	public static inline var EDITS_MAX = 64 << 20;
@@ -499,6 +518,8 @@ class Msg {
 			w.uint(seq); w.bytes(ship); writeInv(w, inv);
 		case CShipMove(x, y):
 			w.uint(x); w.uint(y);
+		case CWhere(where):
+			w.uint(where);
 		}
 		return w.getBytes();
 	}
@@ -600,6 +621,7 @@ class Msg {
 		case 36:
 			var x = r.uintIn(0, COORD_MAX); var y = r.uintIn(0, COORD_MAX);
 			CShipMove(x, y);
+		case 37: CWhere(r.uintIn(0, ClientPlace.MAX));
 		case k: throw new NetReader.NetError("unknown client message " + k);
 		}
 		r.done();
