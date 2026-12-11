@@ -4226,9 +4226,11 @@ class GalaxyApp extends hxd.App {
 
 	function buildPause() : Screen {
 		var online = mp != null && mp.isPlaying();
+		// el mundo de Eternaltwin (navegador, multijugador): lo guarda el servidor, sin Guardar
+		var withSave = #if web !online #else true #end;
 		#if web
 		// navegador: sin Salir (no hay programa que cerrar: se cierra la pestana); el panel, una fila mas bajo
-		var h = online ? 538 : 458;
+		var h = online ? 476 : 458;
 		var s = panelFor(560, h, Lang.t("pause.title"));
 		var y = (H - h) * 0.5 + 115;
 		#else
@@ -4240,7 +4242,8 @@ class GalaxyApp extends hxd.App {
 		var sv = new Button(s, Lang.t("save"));
 		var op = new Button(s, Lang.t("options"));
 		var mm = new Button(s, Lang.t("mainmenu"));
-		var rows = [res, sv, op, mm];
+		var rows = withSave ? [res, sv, op, mm] : [res, op, mm];
+		if( !withSave ) sv.remove();
 		#if !web
 		var q = new Button(s, Lang.t("quit"));
 		rows.push(q);
