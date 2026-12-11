@@ -225,6 +225,8 @@ enum ClientMsg {
 	CSaveShip( seq : Int, ship : haxe.io.Bytes, inv : NetInv );
 	/** el propietario ha aterrizado su nave en (x, y) de su planeta: el punto de aterrizaje de todos */
 	CShipMove( x : Int, y : Int );
+	/** ha muerto de cause (DeathCause, protocolo 16): el servidor lo cuenta a todos (SNotice "death.<causa>.otherN") */
+	CDied( cause : Int );
 }
 
 enum ServerMsg {
@@ -298,7 +300,7 @@ enum ServerMsg {
  */
 class Msg {
 
-	public static inline var PROTOCOL = 15;
+	public static inline var PROTOCOL = 16;
 	/** cambios de celdas en un mensaje, y bytes de un terreno descomprimido */
 	public static inline var CHANGES_MAX = 1 << 16;
 	public static inline var EDITS_MAX = 64 << 20;
@@ -499,6 +501,8 @@ class Msg {
 			w.uint(seq); w.bytes(ship); writeInv(w, inv);
 		case CShipMove(x, y):
 			w.uint(x); w.uint(y);
+		case CDied(cause):
+			w.uint(cause);
 		}
 		return w.getBytes();
 	}
@@ -600,6 +604,7 @@ class Msg {
 		case 36:
 			var x = r.uintIn(0, COORD_MAX); var y = r.uintIn(0, COORD_MAX);
 			CShipMove(x, y);
+		case 37: CDied(r.uintIn(0, DeathCause.MAX));
 		case k: throw new NetReader.NetError("unknown client message " + k);
 		}
 		r.done();
