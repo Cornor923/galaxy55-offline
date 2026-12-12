@@ -3872,6 +3872,7 @@ var ChatBox = function(parent,mp) {
 	this.shown = 0;
 	this.more = false;
 	this.scroll = 0;
+	this.filterSeen = -1;
 	this.lines = [];
 	var _gthis = this;
 	h2d_Object.call(this,parent);
@@ -3950,6 +3951,9 @@ ChatBox.clock = function(at) {
 	var d = new Date(at);
 	return StringTools.lpad("" + d.getHours(),"0",2) + ":" + StringTools.lpad("" + d.getMinutes(),"0",2);
 };
+ChatBox.optionMask = function() {
+	return (Settings.chatMyDeath ? 1 : 0) | (Settings.chatDeaths ? 2 : 0) | (Settings.chatJoins ? 4 : 0) | (Settings.chatPlanet ? 8 : 0);
+};
 ChatBox.__super__ = h2d_Object;
 ChatBox.prototype = $extend(h2d_Object.prototype,{
 	playerColor: function(id) {
@@ -3965,8 +3969,9 @@ ChatBox.prototype = $extend(h2d_Object.prototype,{
 	,addTalk: function(c) {
 		var time = ChatBox.span(8819635,ChatBox.clock(c.at)) + " ";
 		if(c.chan == 3) {
-			if((c.msg == "join" || c.msg == "leave") && c.name != this.mp.myName) {
-				this.addLine(time + ChatBox.span(8819635,Lang.t("mp." + c.msg).split("%n%").join(c.name)));
+			var kind = c.msg == "join" || c.msg == "leave" ? 3 : c.msg == "arrive" || c.msg == "depart" ? 4 : 0;
+			if(kind != 0 && c.name != this.mp.myName) {
+				this.addLine(time + ChatBox.span(8819635,Lang.t("mp." + c.msg).split("%n%").join(c.name)),kind);
 			}
 			return;
 		}
@@ -3991,13 +3996,16 @@ ChatBox.prototype = $extend(h2d_Object.prototype,{
 		}
 		this.addLine(time + ChatBox.span(col,tag) + who + ChatBox.span(col," : " + c.msg));
 	}
-	,notice: function(text,col) {
-		this.addLine(ChatBox.span(8819635,ChatBox.clock(new Date().getTime())) + " " + ChatBox.span(col,text));
+	,notice: function(text,col,kind) {
+		this.addLine(ChatBox.span(8819635,ChatBox.clock(new Date().getTime())) + " " + ChatBox.span(col,text),kind);
 	}
 	,info: function(text) {
 		this.addLine(ChatBox.span(8819635,text));
 	}
-	,addLine: function(html) {
+	,addLine: function(html,kind) {
+		if(kind == null) {
+			kind = 0;
+		}
 		var t = new h2d_HtmlText(Theme.font,this);
 		t.set_condenseWhite(false);
 		t.posChanged = true;
@@ -4017,30 +4025,45 @@ ChatBox.prototype = $extend(h2d_Object.prototype,{
 		}
 		t.posChanged = true;
 		t.x = 20;
-		this.lines.push({ t : t, age : 0.});
+		this.lines.push({ t : t, age : 0., kind : kind});
 		while(this.lines.length > 100) {
 			var _this = this.lines.shift().t;
 			if(_this != null && _this.parent != null) {
 				_this.parent.removeChild(_this);
 			}
 		}
-		if(this.scroll > 0) {
+		if(this.scroll > 0 && ChatKind.shown(kind)) {
 			this.scroll++;
 		}
 		this.layout();
 	}
+	,visibleLines: function() {
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = this.lines;
+		while(_g1 < _g2.length) {
+			var l = _g2[_g1];
+			++_g1;
+			if(ChatKind.shown(l.kind)) {
+				_g.push(l.t);
+			}
+		}
+		return _g;
+	}
 	,layout: function() {
+		this.filterSeen = ChatBox.optionMask();
 		var _g = 0;
 		var _g1 = this.lines;
 		while(_g < _g1.length) _g1[_g++].t.set_visible(false);
-		if(this.scroll > this.lines.length - 1) {
-			this.scroll = this.lines.length > 0 ? this.lines.length - 1 : 0;
+		var vis = this.visibleLines();
+		if(this.scroll > vis.length - 1) {
+			this.scroll = vis.length > 0 ? vis.length - 1 : 0;
 		}
 		var y = 600;
-		var i = this.lines.length - 1 - (this.typing ? this.scroll : 0);
+		var i = vis.length - 1 - (this.typing ? this.scroll : 0);
 		this.shown = 0;
 		while(i >= 0 && (this.typing || this.shown < 7)) {
-			var t = this.lines[i].t;
+			var t = vis[i];
 			var h = (t.get_textHeight() * t.scaleY | 0) + 2;
 			if(this.typing && this.shown > 0 && y - h < 200) {
 				break;
@@ -4253,6 +4276,9 @@ ChatBox.prototype = $extend(h2d_Object.prototype,{
 		this.mp.say(text,2,to.id);
 	}
 	,update: function(dt) {
+		if(this.filterSeen != ChatBox.optionMask()) {
+			this.layout();
+		}
 		var _g = 0;
 		var _g1 = this.lines;
 		while(_g < _g1.length) {
@@ -4268,6 +4294,21 @@ ChatBox.prototype = $extend(h2d_Object.prototype,{
 	}
 	,__class__: ChatBox
 });
+var ChatKind = {};
+ChatKind.shown = function(this1) {
+	switch(this1) {
+	case 1:
+		return Settings.chatMyDeath;
+	case 2:
+		return Settings.chatDeaths;
+	case 3:
+		return Settings.chatJoins;
+	case 4:
+		return Settings.chatPlanet;
+	default:
+		return true;
+	}
+};
 var PlayerList = function(parent) {
 	h2d_Object.call(this,parent);
 	this.set_visible(false);
@@ -34630,6 +34671,26 @@ Dev.prototype = {
 					}
 					g.inv.display();
 					break;
+				case "chatopt":
+					var on = a[2] == "1";
+					switch(a[1]) {
+					case "deaths":
+						Settings.chatDeaths = on;
+						break;
+					case "joins":
+						Settings.chatJoins = on;
+						break;
+					case "mydeath":
+						Settings.chatMyDeath = on;
+						break;
+					case "planet":
+						Settings.chatPlanet = on;
+						break;
+					default:
+						Sys.println("chatopt: " + a[1] + "? (mydeath, deaths, joins, planet)");
+					}
+					Settings.save();
+					break;
 				case "chestclick":
 					if(app.chest != null) {
 						this.slots(app,["slots","click",a[1] + ":" + a[2]]);
@@ -36486,17 +36547,22 @@ Dev.prototype = {
 		}
 		if(a[1] == "chat") {
 			var c = app.chatBox;
+			var hid = c == null ? 0 : c.lines.length - c.visibleLines().length;
 			var tmp;
 			if(c == null) {
 				tmp = "-";
 			} else {
 				var _g = [];
 				var _g1 = 0;
-				var _g2 = c.lines;
-				while(_g1 < _g2.length) _g.push(_g2[_g1++].t.text);
+				var _g2 = c.visibleLines();
+				while(_g1 < _g2.length) _g.push(_g2[_g1++].text);
 				tmp = _g.join(" | ");
 			}
-			Sys.println("chat: " + tmp);
+			Sys.println("chat: " + tmp + (hid > 0 ? " (" + hid + " escondidas)" : ""));
+			return;
+		}
+		if(a[1] == "chatopt") {
+			Sys.println("chatopt: mydeath=" + (Settings.chatMyDeath ? 1 : 0) + " deaths=" + (Settings.chatDeaths ? 1 : 0) + " joins=" + (Settings.chatJoins ? 1 : 0) + " planet=" + (Settings.chatPlanet ? 1 : 0));
 			return;
 		}
 		if(a[1] == "licenses") {
@@ -47148,7 +47214,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			case "options":
 				s = this.buildOptions();
 				break;
-			case "options.controls":case "options.general":case "options.graphics":case "options.interface":
+			case "options.chat":case "options.controls":case "options.general":case "options.graphics":case "options.interface":
 				s = this.buildOptionsSection(HxOverrides.substr(name,8,null));
 				break;
 			case "options.keys":
@@ -47609,7 +47675,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			var text1 = Lang.t(n.key).split("%n%").join(n.args.length > 0 ? n.args[0] : "").split("%b%").join(text);
 			if(DeathCause.isNotice(n.key)) {
 				if(this.chatBox != null) {
-					this.chatBox.notice(text1,16735324);
+					this.chatBox.notice(text1,16735324,n.args.length > 0 && n.args[0] == this.mp.myName ? 1 : 2);
 				}
 				continue;
 			}
@@ -49756,6 +49822,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		var onOff = [Lang.t("off"),Lang.t("on")];
 		var count;
 		switch(sec) {
+		case "chat":
+			count = 4;
+			break;
 		case "controls":
 			count = 5;
 			break;
@@ -49772,6 +49841,48 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		var s = this.panelFor(860,h,Lang.t("options." + sec).toUpperCase());
 		var y = (720 - h) * 0.5 + 105;
 		switch(sec) {
+		case "chat":
+			var v = Settings.chatMyDeath;
+			var set = function(v) {
+				Settings.chatMyDeath = v;
+			};
+			var w = new Selector(s,Lang.t("chat.mydeath"),onOff,660);
+			w.set_index(v ? 1 : 0);
+			w.onChange = function(i) {
+				set(i == 1);
+			};
+			rows.push(w);
+			var v = Settings.chatDeaths;
+			var set1 = function(v) {
+				Settings.chatDeaths = v;
+			};
+			var w = new Selector(s,Lang.t("chat.deaths"),onOff,660);
+			w.set_index(v ? 1 : 0);
+			w.onChange = function(i) {
+				set1(i == 1);
+			};
+			rows.push(w);
+			var v = Settings.chatJoins;
+			var set2 = function(v) {
+				Settings.chatJoins = v;
+			};
+			var w = new Selector(s,Lang.t("chat.joins"),onOff,660);
+			w.set_index(v ? 1 : 0);
+			w.onChange = function(i) {
+				set2(i == 1);
+			};
+			rows.push(w);
+			var v = Settings.chatPlanet;
+			var set3 = function(v) {
+				Settings.chatPlanet = v;
+			};
+			var w = new Selector(s,Lang.t("chat.planet"),onOff,660);
+			w.set_index(v ? 1 : 0);
+			w.onChange = function(i) {
+				set3(i == 1);
+			};
+			rows.push(w);
+			break;
 		case "controls":
 			var sens = new Slider(s,Lang.t("sens"),0.2,3.0,0.1,660);
 			sens.decimals = 1;
@@ -49781,13 +49892,13 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			};
 			rows.push(sens);
 			var v = Settings.invertY;
-			var set = function(v) {
+			var set4 = function(v) {
 				Settings.invertY = v;
 			};
 			var w = new Selector(s,Lang.t("invert"),onOff,660);
 			w.set_index(v ? 1 : 0);
 			w.onChange = function(i) {
-				set(i == 1);
+				set4(i == 1);
 			};
 			rows.push(w);
 			var tk = new Selector(s,Lang.t("turnkeys"),[Lang.t("turnkeys.strafe"),Lang.t("turnkeys.turn")],660);
@@ -49797,13 +49908,13 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			};
 			rows.push(tk);
 			var v = Settings.wheelWrap;
-			var set1 = function(v) {
+			var set5 = function(v) {
 				Settings.wheelWrap = v;
 			};
 			var w = new Selector(s,Lang.t("wheelwrap"),onOff,660);
 			w.set_index(v ? 1 : 0);
 			w.onChange = function(i) {
-				set1(i == 1);
+				set5(i == 1);
 			};
 			rows.push(w);
 			var keys = new Button(s,Lang.t("options.keys"),660);
@@ -49833,7 +49944,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			break;
 		case "graphics":
 			var v = WebPage.isFullscreen();
-			var set2 = function(v) {
+			var set6 = function(v) {
 				if(v != WebPage.isFullscreen()) {
 					WebPage.toggleFullscreen();
 				}
@@ -49841,7 +49952,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			var w = new Selector(s,Lang.t("fullscreen"),onOff,660);
 			w.set_index(v ? 1 : 0);
 			w.onChange = function(i) {
-				set2(i == 1);
+				set6(i == 1);
 			};
 			rows.push(w);
 			var fov = new Slider(s,Lang.t("fov"),60,110,5,660);
@@ -49851,55 +49962,55 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			};
 			rows.push(fov);
 			var v = Settings.waterWaves;
-			var set3 = function(v) {
+			var set7 = function(v) {
 				Settings.waterWaves = v;
 			};
 			var w = new Selector(s,Lang.t("waterwaves"),onOff,660);
 			w.set_index(v ? 1 : 0);
 			w.onChange = function(i) {
-				set3(i == 1);
+				set7(i == 1);
 			};
 			rows.push(w);
 			break;
 		default:
 			var v = Settings.showHelp;
-			var set4 = function(v) {
+			var set8 = function(v) {
 				Settings.showHelp = v;
 			};
 			var w = new Selector(s,Lang.t("helptext"),onOff,660);
 			w.set_index(v ? 1 : 0);
 			w.onChange = function(i) {
-				set4(i == 1);
+				set8(i == 1);
 			};
 			rows.push(w);
 			var v = Settings.placePreview;
-			var set5 = function(v) {
+			var set9 = function(v) {
 				Settings.placePreview = v;
 			};
 			var w = new Selector(s,Lang.t("placepreview"),onOff,660);
 			w.set_index(v ? 1 : 0);
 			w.onChange = function(i) {
-				set5(i == 1);
+				set9(i == 1);
 			};
 			rows.push(w);
 			var v = Settings.selectBox;
-			var set6 = function(v) {
+			var set10 = function(v) {
 				Settings.selectBox = v;
 			};
 			var w = new Selector(s,Lang.t("selectbox"),onOff,660);
 			w.set_index(v ? 1 : 0);
 			w.onChange = function(i) {
-				set6(i == 1);
+				set10(i == 1);
 			};
 			rows.push(w);
 			var v = Settings.targetName;
-			var set7 = function(v) {
+			var set11 = function(v) {
 				Settings.targetName = v;
 			};
 			var w = new Selector(s,Lang.t("targetname"),onOff,660);
 			w.set_index(v ? 1 : 0);
 			w.onChange = function(i) {
-				set7(i == 1);
+				set11(i == 1);
 			};
 			rows.push(w);
 		}
@@ -92050,6 +92161,7 @@ ServerWorlds.prototype = {
 		if(!inst.isReady && ((s.channel.transport) instanceof LocalTransport) && WorldData.onGenerated != null) {
 			inst.hostWaitUntil = HxOverrides.now() / 1000 + 60;
 		}
+		this.planetTalk(s,inst,"arrive");
 		inst.players.push(s);
 		this.items.sendLoots(s,inst);
 		s.instance = inst;
@@ -92083,6 +92195,7 @@ ServerWorlds.prototype = {
 			var _g1 = inst.players;
 			while(_g < _g1.length) _g1[_g++].send(ServerMsg.SGone(s.id));
 		}
+		this.planetTalk(s,inst,"depart");
 		this.items.release(s);
 		s.instance = null;
 		s.where = "";
@@ -92090,6 +92203,20 @@ ServerWorlds.prototype = {
 		s.rights = 0;
 		s.staffJoin = null;
 		this.server.whereChanged(s);
+	}
+	,planetTalk: function(s,inst,what) {
+		if(s.hidden) {
+			return;
+		}
+		var _g = 0;
+		var _g1 = inst.players;
+		while(_g < _g1.length) {
+			var o = _g1[_g];
+			++_g;
+			if(o != s) {
+				o.send(ServerMsg.STalk(s.id,s.display,3,what));
+			}
+		}
 	}
 	,land: function(s,galaxy,pid) {
 		if(this.endComet(s) && s.record.uni != null) {
@@ -93472,6 +93599,18 @@ Settings.load = function() {
 		if(o.targetName != null) {
 			Settings.targetName = o.targetName;
 		}
+		if(o.chatMyDeath != null) {
+			Settings.chatMyDeath = o.chatMyDeath;
+		}
+		if(o.chatDeaths != null) {
+			Settings.chatDeaths = o.chatDeaths;
+		}
+		if(o.chatJoins != null) {
+			Settings.chatJoins = o.chatJoins;
+		}
+		if(o.chatPlanet != null) {
+			Settings.chatPlanet = o.chatPlanet;
+		}
 		if(o.vsync != null) {
 			Settings.vsync = o.vsync;
 		}
@@ -93501,7 +93640,7 @@ Settings.myPseudo = function() {
 	return Settings.pseudo;
 };
 Settings.save = function() {
-	var o = { lang : Settings.lang, mouseSens : Settings.mouseSens, fov : Settings.fov, volume : Settings.volume, fullscreen : Settings.fullscreen, invertY : Settings.invertY, turnKeys : Settings.turnKeys, wheelWrap : Settings.wheelWrap, helpText : Settings.showHelp, placePreview : Settings.placePreview, selectBox : Settings.selectBox, waterWaves : Settings.waterWaves, targetName : Settings.targetName, vsync : Settings.vsync, maxFps : Settings.maxFps, pseudo : Settings.pseudo, hostPort : Settings.hostPort, keys : Settings.keysSave != null ? Settings.keysSave() : null};
+	var o = { lang : Settings.lang, mouseSens : Settings.mouseSens, fov : Settings.fov, volume : Settings.volume, fullscreen : Settings.fullscreen, invertY : Settings.invertY, turnKeys : Settings.turnKeys, wheelWrap : Settings.wheelWrap, helpText : Settings.showHelp, placePreview : Settings.placePreview, selectBox : Settings.selectBox, waterWaves : Settings.waterWaves, targetName : Settings.targetName, chatMyDeath : Settings.chatMyDeath, chatDeaths : Settings.chatDeaths, chatJoins : Settings.chatJoins, chatPlanet : Settings.chatPlanet, vsync : Settings.vsync, maxFps : Settings.maxFps, pseudo : Settings.pseudo, hostPort : Settings.hostPort, keys : Settings.keysSave != null ? Settings.keysSave() : null};
 	try {
 		sys_io_File.saveContent(Settings.dir() + "/settings.json",JSON.stringify(o,null,"  "));
 	} catch( _g ) {
@@ -239904,6 +240043,11 @@ ChatBox.COL_ADMIN = 16751135;
 ChatBox.COL_MODERATOR = 16767050;
 ChatBox.COL_MEMBER = 16777215;
 ChatBox.COL_PRIVATE = 15240432;
+ChatKind.KTalk = 0;
+ChatKind.KMyDeath = 1;
+ChatKind.KDeath = 2;
+ChatKind.KJoin = 3;
+ChatKind.KPlanet = 4;
 PlayerList.WID = 760;
 Chest.CELL = 60;
 Clock.offset = 0.;
@@ -240141,7 +240285,7 @@ GalaxyApp.BIOMES = ["BIAutumn","BIMoon","BIMars","BIWinterPeaks","BIAcidForest"]
 GalaxyApp.ADM_PERIODS = [0,1,7,30];
 GalaxyApp.DISCORD = "https://discord.gg/7GG3NT3bQz";
 GalaxyApp.MAX_SAVES = 3;
-GalaxyApp.OPTION_SECTIONS = ["general","controls","graphics","interface"];
+GalaxyApp.OPTION_SECTIONS = ["general","controls","graphics","interface","chat"];
 GalaxyApp.TUTO_MARK = "tutoMark";
 GalaxyApp.JOINED = -1;
 GalaxyApp.frameTime = GalaxyApp.frameLimit() > 0;
@@ -240642,6 +240786,11 @@ Lang.T = (function($this) {
 	_g.h["options.controls"] = ["Controles","Controls","Commandes"];
 	_g.h["options.graphics"] = ["Gráficos","Graphics","Graphismes"];
 	_g.h["options.interface"] = ["Interfaz","Interface","Interface"];
+	_g.h["options.chat"] = ["Chat","Chat","Chat de discussion"];
+	_g.h["chat.mydeath"] = ["Mis muertes","My deaths","Mes morts"];
+	_g.h["chat.deaths"] = ["Muertes de los demás","Other players' deaths","Morts des autres joueurs"];
+	_g.h["chat.joins"] = ["Conexiones y desconexiones","Players joining and leaving","Connexions et déconnexions"];
+	_g.h["chat.planet"] = ["Llegadas y salidas del planeta","Arrivals and departures on the planet","Arrivées et départs sur la planète"];
 	_g.h["pause.title"] = ["PAUSA","PAUSED","PAUSE"];
 	_g.h["save.space"] = ["En el espacio","In space","Dans l'espace"];
 	_g.h["save.unreadable"] = ["Partida ilegible","Unreadable save","Partie illisible"];
@@ -241235,6 +241384,8 @@ Lang.T = (function($this) {
 	_g.h["mp.upnp.fail"] = ["UPnP no disponible: para abrir la partida en Internet, redirige el puerto %n% (TCP y UDP) en tu router.","UPnP unavailable: to open the game to the Internet, forward port %n% (TCP and UDP) on your router.","UPnP indisponible : pour ouvrir la partie sur Internet, redirige le port %n% (TCP et UDP) sur ta box."];
 	_g.h["mp.join"] = ["%n% ha entrado.","%n% joined.","%n% a rejoint la partie."];
 	_g.h["mp.leave"] = ["%n% se ha ido.","%n% left.","%n% est parti."];
+	_g.h["mp.arrive"] = ["%n% ha llegado al planeta.","%n% arrived on the planet.","%n% arrive sur la planète."];
+	_g.h["mp.depart"] = ["%n% se ha ido del planeta.","%n% left the planet.","%n% quitte la planète."];
 	_g.h["kubes"] = ["Editor de kubes","Kube editor","Éditeur de Kubes"];
 	_g.h["kube.title"] = ["EDITOR DE KUBES","KUBE EDITOR","ÉDITEUR DE KUBES"];
 	_g.h["kube.invite.title"] = ["¡Crea muchos kubes!","Make lots of kubes!","Crée plein de kubes !"];
@@ -241660,6 +241811,8 @@ Msg.CLIENT_FRAME = 1114112;
 Msg.NAME_MAX = 24;
 Msg.PATCH_MAX = 1048576;
 Msg.CHAT_MAX = 200;
+Msg.TALK_ARRIVE = "arrive";
+Msg.TALK_DEPART = "depart";
 Msg.PASSWORD_MAX = 64;
 Msg.SERVER_NAME_MAX = 48;
 Msg.PLAYERS_MAX = 4096;
@@ -241840,6 +241993,10 @@ Settings.placePreview = true;
 Settings.selectBox = true;
 Settings.waterWaves = true;
 Settings.targetName = true;
+Settings.chatMyDeath = true;
+Settings.chatDeaths = true;
+Settings.chatJoins = true;
+Settings.chatPlanet = true;
 Settings.vsync = true;
 Settings.maxFps = 0;
 Settings.FPS_STEPS = [0,30,60,120,144,240];

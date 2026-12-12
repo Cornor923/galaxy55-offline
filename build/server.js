@@ -53176,6 +53176,7 @@ ServerWorlds.prototype = {
 			var hrtime = process.hrtime();
 			inst.hostWaitUntil = hrtime[0] + hrtime[1] / 1e9 + 60;
 		}
+		this.planetTalk(s,inst,"arrive");
 		inst.players.push(s);
 		this.items.sendLoots(s,inst);
 		s.instance = inst;
@@ -53210,6 +53211,7 @@ ServerWorlds.prototype = {
 			var _g1 = inst.players;
 			while(_g < _g1.length) _g1[_g++].send(ServerMsg.SGone(s.id));
 		}
+		this.planetTalk(s,inst,"depart");
 		this.items.release(s);
 		s.instance = null;
 		s.where = "";
@@ -53217,6 +53219,20 @@ ServerWorlds.prototype = {
 		s.rights = 0;
 		s.staffJoin = null;
 		this.server.whereChanged(s);
+	}
+	,planetTalk: function(s,inst,what) {
+		if(s.hidden) {
+			return;
+		}
+		var _g = 0;
+		var _g1 = inst.players;
+		while(_g < _g1.length) {
+			var o = _g1[_g];
+			++_g;
+			if(o != s) {
+				o.send(ServerMsg.STalk(s.id,s.display,3,what));
+			}
+		}
 	}
 	,land: function(s,galaxy,pid) {
 		if(this.endComet(s) && s.record.uni != null) {
@@ -54636,6 +54652,18 @@ Settings.load = function() {
 		if(o.targetName != null) {
 			Settings.targetName = o.targetName;
 		}
+		if(o.chatMyDeath != null) {
+			Settings.chatMyDeath = o.chatMyDeath;
+		}
+		if(o.chatDeaths != null) {
+			Settings.chatDeaths = o.chatDeaths;
+		}
+		if(o.chatJoins != null) {
+			Settings.chatJoins = o.chatJoins;
+		}
+		if(o.chatPlanet != null) {
+			Settings.chatPlanet = o.chatPlanet;
+		}
 		if(o.vsync != null) {
 			Settings.vsync = o.vsync;
 		}
@@ -54665,7 +54693,7 @@ Settings.myPseudo = function() {
 	return Settings.pseudo;
 };
 Settings.save = function() {
-	var o = { lang : Settings.lang, mouseSens : Settings.mouseSens, fov : Settings.fov, volume : Settings.volume, fullscreen : Settings.fullscreen, invertY : Settings.invertY, turnKeys : Settings.turnKeys, wheelWrap : Settings.wheelWrap, helpText : Settings.showHelp, placePreview : Settings.placePreview, selectBox : Settings.selectBox, waterWaves : Settings.waterWaves, targetName : Settings.targetName, vsync : Settings.vsync, maxFps : Settings.maxFps, pseudo : Settings.pseudo, hostPort : Settings.hostPort, keys : Settings.keysSave != null ? Settings.keysSave() : null};
+	var o = { lang : Settings.lang, mouseSens : Settings.mouseSens, fov : Settings.fov, volume : Settings.volume, fullscreen : Settings.fullscreen, invertY : Settings.invertY, turnKeys : Settings.turnKeys, wheelWrap : Settings.wheelWrap, helpText : Settings.showHelp, placePreview : Settings.placePreview, selectBox : Settings.selectBox, waterWaves : Settings.waterWaves, targetName : Settings.targetName, chatMyDeath : Settings.chatMyDeath, chatDeaths : Settings.chatDeaths, chatJoins : Settings.chatJoins, chatPlanet : Settings.chatPlanet, vsync : Settings.vsync, maxFps : Settings.maxFps, pseudo : Settings.pseudo, hostPort : Settings.hostPort, keys : Settings.keysSave != null ? Settings.keysSave() : null};
 	try {
 		js_node_Fs.writeFileSync(Settings.dir() + "/settings.json",JSON.stringify(o,null,"  "));
 	} catch( _g ) {
@@ -65536,6 +65564,11 @@ Lang.T = (function($this) {
 	_g.h["options.controls"] = ["Controles","Controls","Commandes"];
 	_g.h["options.graphics"] = ["Gráficos","Graphics","Graphismes"];
 	_g.h["options.interface"] = ["Interfaz","Interface","Interface"];
+	_g.h["options.chat"] = ["Chat","Chat","Chat de discussion"];
+	_g.h["chat.mydeath"] = ["Mis muertes","My deaths","Mes morts"];
+	_g.h["chat.deaths"] = ["Muertes de los demás","Other players' deaths","Morts des autres joueurs"];
+	_g.h["chat.joins"] = ["Conexiones y desconexiones","Players joining and leaving","Connexions et déconnexions"];
+	_g.h["chat.planet"] = ["Llegadas y salidas del planeta","Arrivals and departures on the planet","Arrivées et départs sur la planète"];
 	_g.h["pause.title"] = ["PAUSA","PAUSED","PAUSE"];
 	_g.h["save.space"] = ["En el espacio","In space","Dans l'espace"];
 	_g.h["save.unreadable"] = ["Partida ilegible","Unreadable save","Partie illisible"];
@@ -66129,6 +66162,8 @@ Lang.T = (function($this) {
 	_g.h["mp.upnp.fail"] = ["UPnP no disponible: para abrir la partida en Internet, redirige el puerto %n% (TCP y UDP) en tu router.","UPnP unavailable: to open the game to the Internet, forward port %n% (TCP and UDP) on your router.","UPnP indisponible : pour ouvrir la partie sur Internet, redirige le port %n% (TCP et UDP) sur ta box."];
 	_g.h["mp.join"] = ["%n% ha entrado.","%n% joined.","%n% a rejoint la partie."];
 	_g.h["mp.leave"] = ["%n% se ha ido.","%n% left.","%n% est parti."];
+	_g.h["mp.arrive"] = ["%n% ha llegado al planeta.","%n% arrived on the planet.","%n% arrive sur la planète."];
+	_g.h["mp.depart"] = ["%n% se ha ido del planeta.","%n% left the planet.","%n% quitte la planète."];
 	_g.h["kubes"] = ["Editor de kubes","Kube editor","Éditeur de Kubes"];
 	_g.h["kube.title"] = ["EDITOR DE KUBES","KUBE EDITOR","ÉDITEUR DE KUBES"];
 	_g.h["kube.invite.title"] = ["¡Crea muchos kubes!","Make lots of kubes!","Crée plein de kubes !"];
@@ -66532,6 +66567,8 @@ Msg.CLIENT_FRAME = 1114112;
 Msg.NAME_MAX = 24;
 Msg.PATCH_MAX = 1048576;
 Msg.CHAT_MAX = 200;
+Msg.TALK_ARRIVE = "arrive";
+Msg.TALK_DEPART = "depart";
 Msg.PASSWORD_MAX = 64;
 Msg.SERVER_NAME_MAX = 48;
 Msg.PLAYERS_MAX = 4096;
@@ -66707,6 +66744,10 @@ Settings.placePreview = true;
 Settings.selectBox = true;
 Settings.waterWaves = true;
 Settings.targetName = true;
+Settings.chatMyDeath = true;
+Settings.chatDeaths = true;
+Settings.chatJoins = true;
+Settings.chatPlanet = true;
 Settings.vsync = true;
 Settings.maxFps = 0;
 Settings.FPS_STEPS = [0,30,60,120,144,240];
