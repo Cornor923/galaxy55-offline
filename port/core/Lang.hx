@@ -682,7 +682,7 @@ class Lang {
 		"mp.system.of" => ["Sistema de %n%", "%n%'s system", "Système de %n%"],
 		"mp.chest.busy" => ["Cantina abierta por %n%", "Chest in use by %n%", "Coffre utilisé par %n%"],
 		"mp.ship.refused" => ["El servidor no ha aceptado la nave del hangar: se queda la de antes.", "The server did not accept the hangar ship: the previous one stays.", "Le serveur n'a pas accepté le vaisseau du hangar : l'ancien reste."],
-		"mp.chat.slow" => ["Más despacio: demasiados mensajes.", "Slow down: too many messages.", "Doucement : trop de messages."],
+		"mp.chat.slow" => ["Envías demasiados mensajes seguidos.", "You are sending too many messages too fast.", "Vous envoyez trop de messages rapidement."],
 		"mp.chat.nobody" => ["Nadie con ese pseudo conectado.", "Nobody with that nickname is online.", "Personne avec ce pseudo n'est connecté."],
 		"mp.admin.denied" => ["Solo los moderadores pueden hacerlo.", "Only moderators can do that.", "Seuls les modérateurs peuvent le faire."],
 		"mp.admin.owner" => ["Un administrador no se puede tocar.", "An administrator cannot be changed.", "Un administrateur ne peut pas être modifié."],
