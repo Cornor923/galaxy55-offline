@@ -389,6 +389,7 @@ class ServerWorlds {
 		// el anfitrion genera el planeta en su juego: aqui se espera su terreno (como mucho 60 s, por si no llega)
 		if( !inst.ready() && Std.isOfType(s.channel.transport, LocalTransport) && WorldData.onGenerated != null )
 			inst.hostWaitUntil = haxe.Timer.stamp() + 60;
+		planetTalk(s, inst, Msg.TALK_ARRIVE);
 		inst.players.push(s);
 		items.sendLoots(s, inst);
 		s.instance = inst;
@@ -415,6 +416,7 @@ class ServerWorlds {
 		if( inst.players.length == 0 ) inst.emptySince = haxe.Timer.stamp();
 		// invisible (GameServer.setHidden): los demas no lo tenian
 		if( !s.hidden ) for( o in inst.players ) o.send(SGone(s.id));
+		planetTalk(s, inst, Msg.TALK_DEPART);
 		items.release(s);
 		s.instance = null;
 		s.where = "";
@@ -422,6 +424,16 @@ class ServerWorlds {
 		s.rights = 0;
 		s.staffJoin = null;
 		server.whereChanged(s);
+	}
+
+	/**
+	 * la linea gris del chat de los que estan en el planeta inst cuando s llega (aterriza, se conecta en el, Rejoindre) o se va
+	 * (despega, se desconecta, lo echan): Msg.TALK_ARRIVE / TALK_DEPART. s ya no esta o aun no esta en inst.players: a el no le
+	 * llega. Un administrador invisible no se anuncia, ni al hacerse invisible o visible estando alli (GameServer.setHidden)
+	 */
+	function planetTalk( s : Session, inst : PlanetInstance, what : String ) {
+		if( s.hidden ) return;
+		for( o in inst.players ) if( o != s ) o.send(STalk(s.id, s.display, CServer, what));
 	}
 
 	function land( s : Session, galaxy : String, pid : Int ) {
