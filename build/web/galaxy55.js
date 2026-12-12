@@ -48908,8 +48908,13 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			this.askPassword(this.joining);
 			return;
 		}
+		if(key == "mp.refuse." + 7) {
+			key = "web.restart";
+		} else if(key == "mp.closed") {
+			key = "web.closed";
+		}
 		if(!here) {
-			this.showToast(Lang.t(key),6);
+			this.showToast(Lang.t(key),10);
 		}
 	}
 	,askPassword: function(e) {
@@ -89236,6 +89241,7 @@ PlanetItems.prototype = {
 	__class__: PlanetItems
 };
 var ServerItems = function(worlds,server,db) {
+	this.deathNoticed = new haxe_ds_StringMap();
 	this.worlds = worlds;
 	this.server = server;
 	this.db = db;
@@ -89786,9 +89792,18 @@ ServerItems.prototype = {
 		s.send(ServerMsg.SPatch("escorp",JSON.stringify(EscorpUpgrades.state(info))));
 	}
 	,died: function(s,cause) {
-		if(s.creative || !s.chatRate.take()) {
+		if(s.creative) {
 			return;
 		}
+		var now = HxOverrides.now() / 1000;
+		var last = this.deathNoticed.h[s.uid];
+		if(last != null && now - last < ServerItems.DEATH_NOTICE_GAP) {
+			return;
+		}
+		if(!s.chatRate.take()) {
+			return;
+		}
+		this.deathNoticed.h[s.uid] = now;
 		var key = DeathCause.key(cause,true,Std.random(8));
 		this.server.files.log(s.display + " dies (" + DeathCause.NAMES[cause] + ")");
 		var _g = 0;
@@ -240740,6 +240755,8 @@ Lang.T = (function($this) {
 	_g.h["web.mp.online"] = ["Mundo de Eternaltwin  ·  %n% conectados","Eternaltwin world  ·  %n% online","Monde Eternaltwin  ·  %n% connectés"];
 	_g.h["web.clicktoplay"] = ["Haz clic para jugar","Click to play","Clique pour jouer"];
 	_g.h["web.news"] = ["Novedades","What's new","Nouveautés"];
+	_g.h["web.restart"] = ["El servidor se reinicia. Vuelve en un momento.","The server is restarting. Come back in a moment.","Le serveur redémarre. Reviens dans un instant."];
+	_g.h["web.closed"] = ["Conexión perdida: puede que el servidor se esté reiniciando.","Connection lost: the server may be restarting.","Connexion perdue : le serveur redémarre peut-être."];
 	_g.h["web.solo"] = ["Mundo solitario","Solo world","Monde solitaire"];
 	_g.h["web.solo.title"] = ["MUNDOS SOLITARIOS","SOLO WORLDS","MONDES SOLITAIRES"];
 	_g.h["web.solo.new"] = ["Nuevo mundo solitario","New solo world","Nouveau monde solitaire"];
@@ -241071,7 +241088,7 @@ Lang.T = (function($this) {
 	_g.h["mp.system.of"] = ["Sistema de %n%","%n%'s system","Système de %n%"];
 	_g.h["mp.chest.busy"] = ["Cantina abierta por %n%","Chest in use by %n%","Coffre utilisé par %n%"];
 	_g.h["mp.ship.refused"] = ["El servidor no ha aceptado la nave del hangar: se queda la de antes.","The server did not accept the hangar ship: the previous one stays.","Le serveur n'a pas accepté le vaisseau du hangar : l'ancien reste."];
-	_g.h["mp.chat.slow"] = ["Más despacio: demasiados mensajes.","Slow down: too many messages.","Doucement : trop de messages."];
+	_g.h["mp.chat.slow"] = ["Envías demasiados mensajes seguidos.","You are sending too many messages too fast.","Vous envoyez trop de messages rapidement."];
 	_g.h["mp.chat.nobody"] = ["Nadie con ese pseudo conectado.","Nobody with that nickname is online.","Personne avec ce pseudo n'est connecté."];
 	_g.h["mp.admin.denied"] = ["Solo los moderadores pueden hacerlo.","Only moderators can do that.","Seuls les modérateurs peuvent le faire."];
 	_g.h["mp.admin.owner"] = ["Un administrador no se puede tocar.","An administrator cannot be changed.","Un administrateur ne peut pas être modifié."];
@@ -241081,7 +241098,7 @@ Lang.T = (function($this) {
 	_g.h["mp.chat.server"] = ["[Servidor]","[Server]","[Serveur]"];
 	_g.h["mp.chat.planet"] = ["Planeta","Planet","Planète"];
 	_g.h["mp.chat.private"] = ["Privado","Private","Privé"];
-	_g.h["mp.chat.help"] = ["Tab: mundo / planeta  ·  /m pseudo: privado  ·  /r: responder  ·  /help: ayuda","Tab: world / planet  ·  /m nickname: private  ·  /r: reply  ·  /help: commands","Tab : monde / planète  ·  /m pseudo : privé  ·  /r : répondre  ·  /help : aide"];
+	_g.h["mp.chat.help"] = ["Tab: mundo / planeta  ·  /help: ayuda","Tab: world / planet  ·  /help: commands","Tab : monde / planète  ·  /help : aide"];
 	_g.h["mp.chat.help.title"] = ["Comandos del chat:","Chat commands:","Commandes du chat :"];
 	_g.h["mp.chat.help.tab"] = ["Tab: hablar al mundo o al planeta","Tab: talk to the world or the planet","Tab : parler au monde ou à la planète"];
 	_g.h["mp.chat.help.m"] = ["/m pseudo texto: mensaje privado","/m nickname text: private message","/m pseudo texte : message privé"];
@@ -241799,6 +241816,7 @@ ServerDb.VERSION = 2;
 ServerItems.PICK_REACH = 2.5;
 ServerItems.DEATH_DELAY = 100.;
 ServerItems.USE_REACH = 10.;
+ServerItems.DEATH_NOTICE_GAP = 300.;
 ServerShip.LOOT_BASE = 268435456;
 ServerStats.MARGIN = 12;
 ServerStats.FLUSH = 60.;
