@@ -13,7 +13,9 @@ typedef ChatLogLine = { t : Float, chan : Int, name : String, uid : String, role
  * su lista. Los publicos los ven moderadores y administradores, los privados solo los administradores (GameServer.adminQuery, QChat).
  * Como ServerStats, todo va en meta (sin tablas nuevas): cada lista en bloques de BLOCK mensajes que dan la vuelta por SLOTS claves
  * ("chatlog:pub:0".."chatlog:pub:19", lo mismo con "priv"; "chatlog:pub" = el numero del bloque en curso). Lo que cambia se guarda
- * cada minuto y al parar el servidor, solo los bloques tocados (casi siempre el ultimo); cada lista guarda entre (SLOTS - 1) * BLOCK
+ * poco despues (SAVE_DELAY sin mensajes nuevos, SAVE_MAX como mucho; un cierre brusco pierde solo eso) y al parar el servidor, solo
+ * los bloques tocados (casi siempre el ultimo), en la cola de escritura de la base (PgStore no espera a PostgreSQL; SQLite escribe
+ * un bloque, pocos KB); cada lista guarda entre (SLOTS - 1) * BLOCK
  * y SLOTS * BLOCK mensajes y olvida los mas viejos. Al entrar, cada jugador recibe los ultimos del mundo y sus privados; al llegar
  * a un planeta, los ultimos de ese planeta (replay). Tambien las reglas del chat (ChatRules), en "chatrules".
  */
@@ -21,7 +23,9 @@ class ServerChatLog {
 
 	public static inline var BLOCK = 250;
 	public static inline var SLOTS = 20;
-	static inline var FLUSH = 60.;
+	/** segundos sin mensajes nuevos antes de guardar, y lo mas que se espera con mensajes seguidos */
+	public static inline var SAVE_DELAY = 3.;
+	public static inline var SAVE_MAX = 10.;
 	/** al entrar: los ultimos del mundo y los ultimos privados del jugador; al llegar a un planeta, los ultimos de ese planeta */
 	public static inline var REPLAY_WORLD = 20;
 	public static inline var REPLAY_PRIVATE = 50;
@@ -30,7 +34,9 @@ class ServerChatLog {
 	var db : ServerDb;
 	var pub : ChatRing;
 	var priv : ChatRing;
-	var flushIn = FLUSH;
+	/** hasta guardar (-1: nada que guardar) y desde cuando hay algo sin guardar */
+	var saveIn = -1.;
+	var unsaved = 0.;
 	var rules = new Map<String, Int>();
 
 	public function new( db : ServerDb ) {
@@ -82,6 +88,8 @@ class ServerChatLog {
 			fName : null, fTo : null, fMsg : null };
 		folded(l);
 		(chan == (CPrivate : Int) ? priv : pub).add(l);
+		if( saveIn < 0 ) unsaved = 0;
+		saveIn = SAVE_DELAY;
 	}
 
 	static function folded( l : ChatLogLine ) {
@@ -142,17 +150,27 @@ class ServerChatLog {
 		return out;
 	}
 
-	/** cada vuelta del servidor: lo cambiado se guarda cada minuto */
+	/** cada vuelta del servidor: lo cambiado se guarda SAVE_DELAY despues del ultimo mensaje, o pasados SAVE_MAX con mensajes seguidos */
 	public function tick( dt : Float ) {
-		if( (flushIn -= dt) <= 0 ) flush();
+		if( saveIn < 0 ) return;
+		saveIn -= dt;
+		unsaved += dt;
+		if( saveIn <= 0 || unsaved >= SAVE_MAX ) flush();
 	}
 
+	/** guarda ya lo cambiado (y al parar el servidor). Si la base falla (ocupada, disco lleno), se vuelve a intentar un poco despues */
 	public function flush() {
-		flushIn = FLUSH;
-		if( !pub.changed() && !priv.changed() ) return;
+		if( !pub.changed() && !priv.changed() ) {
+			saveIn = -1;
+			return;
+		}
+		saveIn = SAVE_DELAY;
+		unsaved = 0;
 		db.begin();
 		for( r in [pub, priv] ) r.save(db);
 		db.commit();
+		for( r in [pub, priv] ) r.saved();
+		saveIn = -1;
 	}
 
 	/**
@@ -232,12 +250,18 @@ private class ChatRing {
 
 	public function changed() return headChanged || dirty.keys().hasNext();
 
-	/** los bloques cambiados (los que siguen en memoria: uno olvidado ya tiene su clave en otro mas nuevo) y el numero del en curso */
+	/**
+	 * los bloques cambiados (los que siguen en memoria: uno olvidado ya tiene su clave en otro mas nuevo) y el numero del en curso.
+	 * Siguen marcados hasta saved (tras el commit): si la transaccion falla, se escriben la vez siguiente
+	 */
 	public function save( db : ServerDb ) {
 		var first = head - blocks.length + 1;
 		for( b in dirty.keys() )
 			if( b >= first ) db.setMeta(slotKey(b), haxe.Json.stringify([for( l in blocks[b - first] ) ServerChatLog.toJson(l)]));
 		if( headChanged ) db.setMeta(key, "" + head);
+	}
+
+	public function saved() {
 		dirty = new Map();
 		headChanged = false;
 	}

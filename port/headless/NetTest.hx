@@ -73,6 +73,7 @@ class NetTest {
 		staffJoinTest(Sys.args().length > 0 ? Sys.args()[0] + "_rejoindre" : "port/out/net_test_rejoindre");
 		hiddenTest(Sys.args().length > 0 ? Sys.args()[0] + "_invisible" : "port/out/net_test_invisible");
 		chatLogTest(Sys.args().length > 0 ? Sys.args()[0] + "_chat" : "port/out/net_test_chat");
+		chatSaveTest(Sys.args().length > 0 ? Sys.args()[0] + "_chat_guardado" : "port/out/net_test_chat_guardado");
 		planetLinesTest(Sys.args().length > 0 ? Sys.args()[0] + "_llegadas" : "port/out/net_test_llegadas");
 		sharedWorldTest(Sys.args().length > 0 ? Sys.args()[0] + "_partage" : "port/out/net_test_partage");
 		eventsTest(Sys.args().length > 0 ? Sys.args()[0] + "_evenements" : "port/out/net_test_evenements");
@@ -2696,6 +2697,50 @@ class NetTest {
 			&& ChatRules.get(rulesOf(pl3), ChatRules.DEATH_GAP) == 10);
 		server.stop();
 		clients = [];
+	}
+
+	/**
+	 * El historial del chat se guarda poco despues de cada mensaje (ServerChatLog.tick, con el tiempo del servidor): SAVE_DELAY sin
+	 * mensajes nuevos o, con mensajes seguidos, SAVE_MAX como mucho; no cada minuto. Sin parar el servidor (un cierre brusco), otra
+	 * base abierta en el mismo archivo ya los tiene
+	 */
+	static function chatSaveTest( dir : String ) {
+		deleteDir(dir);
+		sys.FileSystem.createDirectory(dir);
+		var path = dir + "/monde.sqlite";
+		var db = new ServerDb(path);
+		var log = new ServerChatLog(db);
+		function saved( text : String ) : Bool {
+			for( k in 0...ServerChatLog.SLOTS ) {
+				var raw = db.meta("chatlog:pub:" + k);
+				if( raw != null && raw.indexOf('"' + text + '"') >= 0 ) return true;
+			}
+			return false;
+		}
+		function say( text : String ) log.add(CWorld, "Ana", "0123456789abcdef", Player, "", "", text);
+		say("hola 0");
+		log.tick(0.5);
+		check("chat guardado: no al momento", !saved("hola 0"));
+		log.tick(1);
+		say("hola 1");
+		log.tick(ServerChatLog.SAVE_DELAY - 0.1);
+		check("chat guardado: espera a que no haya mensajes nuevos", !saved("hola 0") && !saved("hola 1"));
+		log.tick(0.2);
+		check("chat guardado: poco despues del ultimo", saved("hola 0") && saved("hola 1"));
+		// uno cada segundo: se guarda igual cada SAVE_MAX
+		for( k in 0...12 ) {
+			say("seguido " + k);
+			log.tick(1);
+		}
+		check("chat guardado: con mensajes seguidos, como mucho SAVE_MAX", saved("seguido 9") && !saved("seguido 10"));
+		log.tick(ServerChatLog.SAVE_DELAY);
+		check("chat guardado: y el resto despues", saved("seguido 11"));
+		// sin parar ni cerrar (un cierre brusco): otra base en el mismo archivo los lee todos
+		var db2 = new ServerDb(path);
+		var q = new ServerChatLog(db2).query(false, "", "");
+		check("chat guardado: sin parar el servidor no se pierde nada", q.total == 14 && q.list[0].msg == "seguido 11", "" + q.total);
+		db2.close();
+		db.close();
 	}
 
 	/** los mensajes de antes que han llegado a c (SChatReplay), en orden */
