@@ -459,7 +459,8 @@ README a `releases/tag/v1.1` y nombres de los zips (`galaxy55-offline-v1.1.zip`,
 `Galaxy55-1.1-macOS.zip`); `GameVersion.VERSION = "1.1"` (menú, versión de las partidas y la que comparan el servidor y los
 clientes: el servidor de Eternaltwin necesita `build/` reconstruido con ella); notas en `port/RELEASE.md` (3 idiomas) y
 "Novedades de la v1.1" en el README, sin fotos nuevas por ahora; la v1.0 queda en una línea con su enlace.
-LEEME/README/LISEZMOI: cómo jugar en el navegador, `web/` en "Qué hay" y las diferencias nuevas.
+LEEME/README/LISEZMOI: cómo jugar en el navegador, `web/` en "Qué hay" y las diferencias nuevas. `package.json` y
+`package-lock.json` pasan a 1.1.0; TODO, PENDIENTES e IDEAS dan la versión web por hecha.
 Falta: fotos para el README (escaleras, chat en el navegador), compilar el juego, la versión DirectX y el servidor, los zips
 (`package.ps1 -Version 1.1 -HashLink ..\tools-portable\hashlink\hashlink-1.16.0-win`, con `-LinuxHashLink` y `-Hlc`),
 probarlos, la etiqueta `v1.1` y una sola release con el texto de `RELEASE.md`. La sección multijugador de

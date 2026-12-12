@@ -76,7 +76,7 @@ Full numbered list in [`BUGS.md`](BUGS.md). The main ones:
 - Light on partial blocks (plates, iron, chests): fixed like the original, to be checked while playing.
 - Spruce leaves drop material; dropped crystals look too wide.
 
-**Found another one?** Tell me in a GitHub *issue* or on Discord, with what you were doing and a screenshot if you can.
+**Found another one?** Tell me in a GitHub *issue* or on [Discord](https://discord.gg/7GG3NT3bQz), with what you were doing and a screenshot if you can.
 
 ## Repository layout
 
@@ -173,7 +173,7 @@ Lista completa y numerada en [`ERRORES.md`](ERRORES.md). Los principales:
 - Luz de los bloques parciales (placas, hierro, cofres): arreglada como el original, falta comprobarla jugando.
 - Las hojas del abeto sueltan material; los cristales sueltos se ven demasiado anchos.
 
-**¿Has encontrado otro?** Cuéntalo en un *issue* de GitHub o por Discord, con lo que hacías y una captura si puedes.
+**¿Has encontrado otro?** Cuéntalo en un *issue* de GitHub o por [Discord](https://discord.gg/7GG3NT3bQz), con lo que hacías y una captura si puedes.
 
 ### Estructura del repositorio
 
@@ -264,7 +264,7 @@ Liste complète et numérotée dans [`BUGS.fr.md`](BUGS.fr.md). Les principaux :
 - Lumière des blocs partiels (plaques, fer, coffres) : corrigée comme l'original, à vérifier en jouant.
 - Les feuilles d'épicéa donnent du matériau ; les cristaux tombés paraissent trop larges.
 
-**Tu en as trouvé un autre ?** Signale-le dans une *issue* GitHub ou sur Discord, avec ce que tu faisais et une capture d'écran si possible.
+**Tu en as trouvé un autre ?** Signale-le dans une *issue* GitHub ou sur [Discord](https://discord.gg/7GG3NT3bQz), avec ce que tu faisais et une capture d'écran si possible.
 
 ### Organisation du dépôt
 

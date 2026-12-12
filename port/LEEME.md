@@ -143,10 +143,14 @@ macOS (`port/tools/build-hlc-sources.sh`) se hacen en Linux.
   (`Identity`) y cliente (`NetClient`).
 - `server/` el servidor del multijugador (`GameServer`, `ServerWorlds`, `ServerItems`, `ServerEcon`, `ServerShip`, `ServerKubes`,
   `ServerDb`, `Upnp`); `ServerMain` es el servidor dedicado.
+- `node/` el mismo servidor en Node.js para Eternaltwin (`NodeServer`): PostgreSQL en lugar de SQLite y de la carpeta del
+  servidor (`PgStore`), TCP (`NodeTransport`, `NodeListener`), HTTP y WebSocket para el navegador (`NodeHttp`,
+  `NodeWsListener`, `WebStore`) y `NodeCompat`, que da a JavaScript los enteros de HashLink (campos que empiezan en 0,
+  `Math.ceil`/`floor`/`round` sin -0): los planetas salen iguales. Se despliega `build/` con el `package.json` de la raíz
+  (ver `eternaltwin/README.md`).
 - `web/` la versión del navegador (`web.hxml`, `WebMain`, `WebPage`): archivos en memoria guardados en IndexedDB y en la
   cuenta de Eternaltwin (`WebFs`, `WebIdbStore`, `WebAccountStore`), el WebSocket al servidor (`WsTransport`) y el sitio
-  (`index.html`, `site/`). La sirve el servidor de Node (`node/NodeHttp`: conexión con Eternaltwin, sesiones y archivos de la
-  cuenta; `NodeWsListener`).
+  (`index.html`, `site/`).
 - `explore/` el mapa de estrellas (`Explorer`, con el robot comerciante y las flechas GPS).
 - `shim/` capa de compatibilidad `flash.*` para que los generadores originales compilen en HashLink.
 - `headless/` programas de verificación: el generador (hash Adler-32, agua y bloques), la nave, las partidas (`SaveTest`,

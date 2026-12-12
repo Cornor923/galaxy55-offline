@@ -142,12 +142,13 @@ from `port/tools/package.ps1`; the Linux HashLink (`port/tools/build-hl-linux.sh
 - `server/` the multiplayer server (`GameServer`, `ServerWorlds`, `ServerItems`, `ServerEcon`, `ServerShip`, `ServerKubes`,
   `ServerDb`, `Upnp`); `ServerMain` is the dedicated server.
 - `node/` the same server in Node.js for Eternaltwin (`NodeServer`): PostgreSQL instead of SQLite and of the server folder
-  (`PgStore`), TCP (`NodeTransport`, `NodeListener`) and `NodeCompat`, which gives JavaScript the integers of HashLink (fields
-  that start at 0, `Math.ceil`/`floor`/`round` without -0): the planets come out the same. `eternaltwin/` is what gets deployed.
+  (`PgStore`), TCP (`NodeTransport`, `NodeListener`), HTTP and WebSocket for the browser (`NodeHttp`,
+  `NodeWsListener`, `WebStore`) and `NodeCompat`, which gives JavaScript the integers of HashLink (fields
+  that start at 0, `Math.ceil`/`floor`/`round` without -0): the planets come out the same. What gets deployed is `build/` with the root `package.json`
+  (see `eternaltwin/README.md`).
 - `web/` the browser build (`web.hxml`, `WebMain`, `WebPage`): files in memory saved to IndexedDB and to the Eternaltwin
   account (`WebFs`, `WebIdbStore`, `WebAccountStore`), the WebSocket to the server (`WsTransport`) and the site
-  (`index.html`, `site/`). The Node server serves it (`node/NodeHttp`: Eternaltwin login, sessions and account files;
-  `NodeWsListener`).
+  (`index.html`, `site/`).
 - `explore/` the star map (`Explorer`, with the merchant robot and the GPS arrows).
 - `shim/` `flash.*` compatibility layer so the original generators compile in HashLink.
 - `headless/` verification programs: the generator (Adler-32 hash, water and blocks), the ship, the saves (`SaveTest`,
