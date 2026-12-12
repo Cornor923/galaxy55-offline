@@ -6,10 +6,15 @@
 <title>Galaxy55</title>
 <script>
 	// /play sin .html: el nginx de Katal (ssr false) contesta index.html a toda ruta que no es un fichero (try_files $uri /index.html),
-	// y el servidor de desarrollo hace lo mismo; la pagina elige aqui lo que ensena, antes de pintar nada
+	// y el servidor de desarrollo hace lo mismo; la pagina elige aqui lo que ensena, antes de pintar nada. play.html es una copia de
+	// esta pagina (port/tools/web.ps1): sirve tambien con un servidor de ficheros sin mas, y la direccion queda en /play
 	(function() {
 		var p = location.pathname;
 		if( p.length > 1 && p.charAt(p.length - 1) == "/" ) { location.replace(p.replace(/\/+$/, "") + location.search + location.hash); return; }
+		if( p == "/play.html" ) {
+			try { history.replaceState(null, "", "/play" + location.search + location.hash); } catch( e ) {}
+			p = "/play";
+		}
 		document.documentElement.className = p == "/play" ? "on-play" : "on-about";
 	})();
 </script>
