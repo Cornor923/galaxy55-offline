@@ -49148,7 +49148,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		Theme.fullRect(bg,0,0.55);
 		Theme.rect(bg,260,190,760,340,922918,1);
 		Theme.rect(bg,260,190,760,4,16751135);
-		var lines = [Theme.text(m,Lang.t("kube.invite.title"),2.6,16751135),Theme.text(m,Lang.t("kube.invite.text"),1.8,15265529),Theme.text(m,HxOverrides.substr("https://discord.gg/7aSNhSF7RH","https://discord.gg/7aSNhSF7RH".indexOf("//") + 2,null),1.6,5032432)];
+		var lines = [Theme.text(m,Lang.t("kube.invite.title"),2.6,16751135),Theme.text(m,Lang.t("kube.invite.text"),1.8,15265529),Theme.text(m,HxOverrides.substr("https://discord.gg/7GG3NT3bQz","https://discord.gg/7GG3NT3bQz".indexOf("//") + 2,null),1.6,5032432)];
 		var gaps = [22,18,0];
 		var tall = 0.;
 		var _g = 0;
@@ -49186,7 +49186,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		go.onActivate = close;
 		m.onBack = close;
 		join.onActivate = function() {
-			_gthis.openLink("https://discord.gg/7aSNhSF7RH");
+			_gthis.openLink("https://discord.gg/7GG3NT3bQz");
 			close();
 		};
 		this.modal = m;
@@ -240124,7 +240124,7 @@ GalaxyApp.FIXED_DT = (function($this) {
 GalaxyApp.LOAD_COLOR = 13187092;
 GalaxyApp.BIOMES = ["BIAutumn","BIMoon","BIMars","BIWinterPeaks","BIAcidForest"];
 GalaxyApp.ADM_PERIODS = [0,1,7,30];
-GalaxyApp.DISCORD = "https://discord.gg/7aSNhSF7RH";
+GalaxyApp.DISCORD = "https://discord.gg/7GG3NT3bQz";
 GalaxyApp.MAX_SAVES = 3;
 GalaxyApp.OPTION_SECTIONS = ["general","controls","graphics","interface"];
 GalaxyApp.TUTO_MARK = "tutoMark";
