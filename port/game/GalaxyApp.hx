@@ -1657,7 +1657,7 @@ class GalaxyApp extends hxd.App {
 	}
 
 	/** invitacion del Discord de Galaxy55 (askKubeInvite) */
-	static inline var DISCORD = "https://discord.gg/7aSNhSF7RH";
+	static inline var DISCORD = "https://discord.gg/7GG3NT3bQz";
 
 	/** Menu principal > Editor de kubes: el editor y, encima, la invitacion a mandar los kubes al Discord. Los guiones de prueba
 	    (Dev) entran sin ella, como sin la eleccion de idioma, salvo despues de la orden kubeinvite */
