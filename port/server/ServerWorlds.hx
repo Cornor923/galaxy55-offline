@@ -408,7 +408,7 @@ class ServerWorlds {
 		return enterRow(s, row);
 	}
 
-	/** s deja su planeta; depart: la linea de salida en el chat de los que se quedan (planetTalk), no al desconectarse (onLeave) */
+	/** s deja su planeta; depart: la linea de salida en el chat de los que se quedan (planetTalk); al desconectarse, no (onLeave) */
 	function leaveInstance( s : Session, depart = true ) {
 		var inst = s.instance;
 		if( inst == null ) return;
@@ -539,8 +539,9 @@ class ServerWorlds {
 			s.record.uni.space = true;
 			saveRecord(s);
 		}
-		// se desconecta: a los del planeta les llega la linea de desconexion (SUserLeave), no tambien la de salida del planeta
-		leaveInstance(s, false);
+		// se desconecta: a los del planeta les llega la linea de desconexion (SUserLeave), no tambien la de salida del planeta; sin
+		// lineas de conexion (regla del chat ChatRules.JOINS), la de salida, o nadie alli veria que se ha ido
+		leaveInstance(s, server.chatLog.rule(ChatRules.JOINS) == 0);
 		// su partida y lo que ha cambiado en el mundo se guardan ya, juntos: si vuelve a entrar enseguida (antes del commit de cada
 		// segundo) leeria una partida vieja, y lo recogido se perderia o lo tirado estaria dos veces
 		commit();

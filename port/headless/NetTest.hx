@@ -2513,6 +2513,23 @@ class NetTest {
 		r = staffJoins(ad, pl.id);
 		check("llegadas: puestas otra vez, Pia las ve", r.ok == true && until(() -> planetLines(pl, ad.id, Msg.TALK_DEPART) == departs + 1
 			&& planetLines(pl, ad.id, Msg.TALK_ARRIVE) == arrives + 1));
+		// sin lineas de conexion (regla ChatRules.JOINS a 0): al desconectarse, la de salida del planeta (si no, nadie veria que se va)
+		var lo = add(new TestClient("Lou", secret(144)));
+		lo.tcp(55102);
+		until(() -> lo.welcome != null);
+		lo.client.send(CNewGame(false));
+		until(() -> lo.has(m -> m.match(SRecord(_))));
+		pl.client.send(CInvite(pid, lo.id));
+		until(() -> lo.notice("mp.invited"));
+		lo.client.send(CLand(ppub, pid));
+		check("llegadas: Lou aterriza invitado", until(() -> planetLines(pl, lo.id, Msg.TALK_ARRIVE) == 1 && planetLines(ad, lo.id, Msg.TALK_ARRIVE) == 1));
+		ad.client.send(CAdmin(AChatRule, 0, "joins=0"));
+		until(() -> server.chatLog.rule(ChatRules.JOINS) == 0);
+		lo.client.close();
+		check("llegadas: sin lineas de conexion, la de salida del planeta al desconectarse", until(() -> planetLines(pl, lo.id, Msg.TALK_DEPART) == 1
+			&& planetLines(ad, lo.id, Msg.TALK_DEPART) == 1));
+		ad.client.send(CAdmin(AChatRule, 0, "joins=1"));
+		check("llegadas: lineas de conexion otra vez", until(() -> server.chatLog.rule(ChatRules.JOINS) == 1));
 		// invisible: nada al hacerse invisible alli, al irse, al volver, al hacerse visible alli ni al desconectarse
 		ad.client.send(CSetMode(true));
 		until(() -> as.creative);
