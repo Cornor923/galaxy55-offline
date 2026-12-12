@@ -1975,7 +1975,12 @@ class GalaxyApp extends hxd.App {
 			return;
 		}
 		// cerrada desde aqui (Cancelar): sin aviso; cortada (servidor apagado, firma, red, anfitrion caido): "Conexion cerrada"
-		if( !here ) showToast(Lang.t(key), 6);
+		#if web
+		// navegador: el servidor de Eternaltwin solo se para para reiniciarse (una version nueva); cortada sin aviso, seguramente tambien
+		if( key == "mp.refuse." + (RServerStop : Int) ) key = "web.restart";
+		else if( key == "mp.closed" ) key = "web.closed";
+		#end
+		if( !here ) showToast(Lang.t(key), 10);
 	}
 
 	function askPassword( e : SavedServer ) {
