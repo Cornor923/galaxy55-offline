@@ -109,7 +109,7 @@ class Structures {
 		def("pillarhall", "pillarhall", Cave, 1.25, (g, x, y, z) -> g.hoPillarHall(x, y, z), ["BIHollows"]),
 		def("giantroot", "giantroot", Cave, 8, (g, x, y, z) -> g.hoGiantRoot(x, y, z), ["BIHollows"]),
 		def("etheriumrift", "etheriumrift", Cave, 10, (g, x, y, z) -> g.hoEtheriumRift(x, y, z), ["BIHollows"]),
-		def("spikeforest", "spikeforest", Cave, 1.75, (g, x, y, z) -> g.hoSpikeForest(x, y, z), ["BIHollows"]),
+		def("spikeforest", "spikeforest", Cave, 1.5, (g, x, y, z) -> g.hoSpikeForest(x, y, z), ["BIHollows"]),
 		// superficie (addDetails)
 		def("bigcrater", "bigcrater", Surface, 100, (g, x, y, z) -> g.detBigCrater(x, y, z)),
 		def("crater", "crater", Surface, 10, (g, x, y, z) -> g.detSmallCrater(x, y, z)),

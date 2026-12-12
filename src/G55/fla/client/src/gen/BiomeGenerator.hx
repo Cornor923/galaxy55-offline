@@ -277,7 +277,10 @@ class BiomeGenerator extends Generator {
 				hoChambers();
 				hoRoof();
 				hoEntrances();
-				addCaveMinerals(1.5, 5, 75);
+				// bauxita, pirita y rouge'rosh como en los Sables arides (no mas): un 11 % mas de vetas que con 1,5 y unas vetas de
+				// rouge'rosh solo
+				addCaveMinerals(1.67, 5, 75);
+				addCaveMinerals(0.15, 5, 75, CAVE, false);
 				addCaveCrystals(0.3, BHollowsRockEtherium, BBlueCrystalDense, BHollowsRoc, CAVE);
 				hoEtheriumRock();
 				saveCaveMask();
@@ -398,7 +401,8 @@ class BiomeGenerator extends Generator {
 	}
 	
 	
-	function addCaveMinerals(amount:Float,zmin,zmax,cave=CAVE) {
+	/** minerals = false (anadido del port, los Treefonds): solo las vetas de rouge'rosh, sin bauxita ni pirita dentro */
+	function addCaveMinerals(amount:Float,zmin,zmax,cave=CAVE,minerals=true) {
 		var hard = alloc(BHardRock);
 		for( i in 0...Math.round(size * size * amount / 4300) ) {
 			var ntry = 2000;
@@ -444,7 +448,7 @@ class BiomeGenerator extends Generator {
 							pts.push( { x : x, y : y, z : z } );
 						}
 					});
-				fillMinerals(pts);
+				if( minerals ) fillMinerals(pts);
 				break;
 			}
 		}
