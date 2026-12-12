@@ -949,10 +949,10 @@ class GalaxyApp extends hxd.App {
 		while( mp.notices.length > 0 ) {
 			var n = mp.notices.shift();
 			var text = Lang.t(n.key).split("%n%").join(n.args.length > 0 ? n.args[0] : "").split("%b%").join(n.args.length > 1 ? n.args[1] : "");
-			// la muerte de alguien (DeathCause): tambien en el chat; la propia ya la ha dicho su aviso (GameView.onDeath)
+			// la muerte de alguien (DeathCause), la propia tambien: solo en el chat, en rojo (sin aviso abajo)
 			if( DeathCause.isNotice(n.key) ) {
 				if( chatBox != null ) chatBox.notice(text, Theme.DANGER);
-				if( n.args.length > 0 && n.args[0] == mp.myName ) continue;
+				continue;
 			}
 			showToast(text, 5);
 		}
@@ -1789,9 +1789,8 @@ class GalaxyApp extends hxd.App {
 		}
 		var pid = a.pid;
 		var main = Licenses.isMain(universe(), pid);
-		Theme.text(s, Lang.t("mp.access.help"), 1.5, Theme.DIM, 132, 100);
 		var manager = mp.isManager();
-		s.listY = manager ? 206 : 150;
+		s.listY = manager ? 170 : 114;
 		s.VISIBLE = 4;
 		// las filas son los primeros widgets (ServerListScreen.setFocus las desplaza por su indice)
 		var others = otherPlayers();
@@ -1812,7 +1811,7 @@ class GalaxyApp extends hxd.App {
 				case "remove":
 					askConfirm(s, Lang.t("mp.access.remove.ask").split("%n%").join(name), "", Theme.DANGER, function() if( mp != null ) mp.client.send(CRemoveGuest(pid, pub)));
 				case "transfer":
-					askConfirm(s, Lang.t("mp.access.transfer.ask").split("%n%").join(name), Lang.t("mp.access.transfer.warn"), Theme.DANGER, function() {
+					askConfirm(s, Lang.t("mp.access.transfer.ask").split("%n%").join(name), "", Theme.DANGER, function() {
 						if( mp != null ) mp.client.send(CTransfer(pid, id));
 						accessBack();
 					});
@@ -1828,9 +1827,7 @@ class GalaxyApp extends hxd.App {
 		}
 		if( manager ) {
 			var sv = new CheckBox(s, Lang.t("mp.access.servervisit"), a.serverVisit, 510, 48);
-			s.add(sv, 130, 140);
-			var note = Theme.text(s, Lang.t("mp.access.servervisit.note"), 1.3, Theme.DIM, 662, 154);
-			note.maxWidth = 490 / note.scaleX;
+			s.add(sv, 130, 104);
 			sv.onChange = function( v ) if( mp != null ) mp.client.send(CAccess(pid, v));
 		}
 		s.add(back, (W - 300) * 0.5, 620);
@@ -3354,7 +3351,7 @@ class GalaxyApp extends hxd.App {
 		// con otra pregunta abierta askConfirm no hace nada: el mapa no se queda parado
 		if( t == null || (modal != null && modal.parent != null) ) return;
 		if( parent == null && explorer != null ) explorer.paused = true;
-		askConfirm(parent, Lang.t("mp.giveup.ask").split("%name%").join(name), Lang.t("mp.giveup.warn").split("%n%").join(t.owner), Theme.DANGER, function() {
+		askConfirm(parent, Lang.t("mp.giveup.ask").split("%name%").join(name), "", Theme.DANGER, function() {
 			if( mp == null || !mp.isPlaying() ) return;
 			// en el mapa, la ventana se cierra (el mapa se rehace sin el planeta cuando llega SForeign, refreshForeign)
 			if( parent == null && explorer != null ) @:privateAccess explorer.closeWindow();
@@ -4439,7 +4436,10 @@ class GalaxyApp extends hxd.App {
 			onUpgradeChanged();
 		};
 		game.onDeath = function( c : DeathCause ) {
-			// una de las frases de la causa, al azar; lo del equipo, si se acaba de avisar (onEquipmentLeft, onEquipmentKept), debajo
+			// en multijugador la dice el chat (el servidor, CDied): aqui nada
+			if( game.net != null ) return;
+			// en solo, una de las frases de la causa, al azar; lo del equipo, si se acaba de avisar (onEquipmentLeft, onEquipmentKept),
+			// debajo
 			var line = Lang.t(c.key(false, Std.random(DeathCause.LINES)));
 			showToast(toastFrame == hxd.Timer.frameCount && toast.visible ? line + "\n" + toast.text : line, 6);
 		};
