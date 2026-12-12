@@ -54,7 +54,8 @@ wait 10
 mp say Apres le clear
 waitfor mpsaidretour2 60000
 wait 20
-mp admin 0 2
+# la invitada ha entrado tres veces: su sesion es la 4
+mp admin 0 4
 waitfor mpsaidvu 30000
 wait 20
 mp leave
