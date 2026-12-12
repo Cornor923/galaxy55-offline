@@ -2454,11 +2454,12 @@ class NetTest {
 	}
 
 	/**
-	 * Regalos (ServerGifts): un administrador manda 4 pilas de su inventario a un jugador desconectado (su inventario y el regalo se
-	 * guardan a la vez en la base); un jugador no manda; lo que no cuadra (crea bloques), a si mismo, a nadie o vacio se rechaza sin
-	 * tocar nada. Tras parar el servidor, el jugador entra y tiene el regalo; con el inventario lleno (o con sitio para una parte) no
-	 * recibe nada ni se pierde nada; con sitio, todo al inventario y la lista vacia; el mismo regalo no se recoge dos veces. Conectado,
-	 * le llega al momento. Mas de Msg.GIFTS_MAX esperando, no. La tabla de bloques de la base cambiada: los regalos con los numeros nuevos
+	 * Regalos (ServerGifts): un administrador manda 4 pilas de su inventario a un jugador conectado (le llegan al momento; su
+	 * inventario y el regalo se guardan a la vez en la base); un jugador no manda; lo que no cuadra (crea bloques), a si mismo, a
+	 * nadie, vacio, a un jugador en el tutorial o desconectado se rechaza sin tocar nada. Sin recogerlo, tras parar el servidor el
+	 * jugador entra y lo tiene; con el inventario lleno (o con sitio para una parte) no recibe nada ni se pierde nada; con sitio, todo
+	 * al inventario y la lista vacia; el mismo regalo no se recoge dos veces. Mas de Msg.GIFTS_MAX esperando, no. La tabla de bloques
+	 * de la base cambiada: los regalos con los numeros nuevos
 	 */
 	static function giftsTest( dir : String ) {
 		deleteDir(dir);
@@ -2468,10 +2469,12 @@ class NetTest {
 		clients = [];
 		var ad = add(new TestClient("Ada", secret(140)));
 		var bo = add(new TestClient("Bo", secret(141)));
-		for( c in [ad, bo] ) {
+		// Cy empieza con el tutorial
+		var cy = add(new TestClient("Cy", secret(142)));
+		for( c in [ad, bo, cy] ) {
 			c.tcp(55104);
 			until(() -> c.welcome != null);
-			c.client.send(CNewGame(false));
+			c.client.send(CNewGame(c != cy ? false : true));
 			until(() -> c.has(m -> m.match(SRecord(_))));
 		}
 		function sess( c : TestClient ) return @:privateAccess server.sessionById(c.id);
@@ -2488,9 +2491,6 @@ class NetTest {
 		var bRest : Array<Null<{ k : Int, n : Int }>> = [for( _ in bt ) null];
 		check("regalos: un jugador no manda", newNotice(bo, "mp.admin.adminonly", () -> bo.client.send(CGiftSend(adUid, bGift, bRest)))
 			&& bt[0] != null && bt[0].n == 5 && server.db.meta(ServerGifts.KEY + adUid) == null);
-		// Bo se va: el regalo le espera
-		bo.client.close();
-		check("regalos: Bo se va", until(() -> sess(bo) == null));
 		// el inventario de Ada: cinco pilas; cuatro van en el regalo
 		var at = as.record.inv.t;
 		for( i in 0...at.length ) at[i] = null;
@@ -2513,7 +2513,16 @@ class NetTest {
 		check("regalos: a si mismo, no", newNotice(ad, "gift.self", () -> ad.client.send(CGiftSend(adUid, gift, rest))) && slotsText(at) == keep);
 		check("regalos: a nadie, no", newNotice(ad, "gift.nobody", () -> ad.client.send(CGiftSend("ffffffffffffffff", gift, rest))) && slotsText(at) == keep);
 		check("regalos: vacio, no", newNotice(ad, "gift.empty", () -> ad.client.send(CGiftSend(boUid, [null, null, null, null], all))) && slotsText(at) == keep);
-		check("regalos: Ada manda 4 pilas a Bo, desconectado", newNotice(ad, "gift.sent", () -> ad.client.send(CGiftSend(boUid, gift, rest))));
+		// a un jugador en el tutorial (no puede abrir el Stockage) ni a uno desconectado, no
+		var cyUid = sess(cy).uid;
+		check("regalos: a un jugador en el tutorial, no", sess(cy).record.tuto != null
+			&& newNotice(ad, "gift.tuto", () -> ad.client.send(CGiftSend(cyUid, gift, rest))) && slotsText(at) == keep && server.gifts.load(cyUid).l.length == 0);
+		cy.client.close();
+		check("regalos: Cy se va", until(() -> sess(cy) == null));
+		check("regalos: a un jugador desconectado, no", newNotice(ad, "gift.offline", () -> ad.client.send(CGiftSend(cyUid, gift, rest)))
+			&& slotsText(at) == keep && server.gifts.load(cyUid).l.length == 0);
+		check("regalos: Ada manda 4 pilas a Bo, conectado", newNotice(ad, "gift.sent", () -> ad.client.send(CGiftSend(boUid, gift, rest))));
+		check("regalos: a Bo le llega al momento", until(() -> lastGifts(bo).length == 1) && lastGifts(bo)[0].from == "Ada");
 		var inv = lastInv(ad);
 		check("regalos: las 4 pilas salen del inventario de Ada", count(inv, rock.index) == 0 && count(inv, chest.index) == 0 && count(inv, bomb.index) == 0
 			&& count(inv, heater.index) == 0 && count(inv, leaves.index) == 7, inv == null ? "sin inventario" : slotsText(inv.t));

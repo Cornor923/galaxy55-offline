@@ -8,8 +8,9 @@ typedef StoredGift = { id : Int, from : String, name : String, t : Float, items 
 typedef GiftBox = { next : Int, l : Array<StoredGift> };
 
 /**
- * Regalos de bloques (anadido del port): un administrador manda hasta Msg.GIFT_SLOTS pilas de su inventario a un jugador que ha
- * entrado alguna vez, conectado o no; el jugador las recoge en el Stockage del ordenador de a bordo cuando le caben todas.
+ * Regalos de bloques (anadido del port): un administrador manda hasta Msg.GIFT_SLOTS pilas de su inventario a un jugador conectado
+ * que ya ha acabado el tutorial (en el tutorial no puede abrir el Stockage); el jugador las recoge en el Stockage del ordenador de
+ * a bordo cuando le caben todas. Lo que no recoge le sigue esperando en las sesiones siguientes.
  * Todo va en meta (ServerDb), como ServerStats: "gifts:<uid>" son los del jugador uid (GiftBox en JSON), sin tablas nuevas.
  * Nada se crea ni se pierde: al mandar, el inventario del que manda (su partida) y el regalo se guardan en la misma transaccion,
  * y al recoger, el inventario del que lo recibe y su lista sin el regalo, tambien. Si la base no puede, todo queda como estaba.
@@ -96,7 +97,8 @@ class ServerGifts {
 	/**
 	 * CGiftSend: s manda las casillas gift al jugador uid; inv es su inventario sin ellas. Vale si los totales de gift + inv son los
 	 * del inventario que tiene (como el Stockage: nada se crea), con pilas que existen y sin pasar de su maximo, sin cargas y con algo
-	 * dentro. Contesta siempre con su inventario (SInventory) y un aviso; al destinatario conectado le llega la lista (SGifts)
+	 * dentro, a un jugador conectado y fuera del tutorial. Contesta siempre con su inventario (SInventory) y un aviso; al destinatario
+	 * le llega la lista (SGifts)
 	 */
 	public function send( s : Session, uid : String, gift : Array<Null<{ k : Int, n : Int }>>, inv : Array<Null<{ k : Int, n : Int }>> ) {
 		var info = s.record;
@@ -121,6 +123,16 @@ class ServerGifts {
 		var name = db.displayOf(uid);
 		if( name == null ) {
 			refuse("gift.nobody");
+			return;
+		}
+		// solo a un jugador conectado que ya tiene partida y ha acabado el tutorial
+		var to = Lambda.find(server.playing(), o -> o.uid == uid);
+		if( to == null ) {
+			refuse("gift.offline", [name]);
+			return;
+		}
+		if( to.record == null || to.record.tuto != null ) {
+			refuse("gift.tuto", [name]);
 			return;
 		}
 		var cur = info.inv;
@@ -154,7 +166,7 @@ class ServerGifts {
 		server.worlds.items.sendInv(s);
 		s.send(SNotice("gift.sent", [name]));
 		server.files.log(s.display + " sends a gift to " + name + " (" + uid + "): " + describe(g.items));
-		for( o in server.playing() ) if( o.uid == uid ) sendList(o);
+		sendList(to);
 	}
 
 	/**

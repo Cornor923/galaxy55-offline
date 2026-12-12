@@ -1,5 +1,5 @@
-# multijugador (anadido del port): el invitado de port/dev/mp_cadeaux_host.txt. Entra, aterriza en su planeta y se va; vuelve cuando el
-# anfitrion ya le ha mandado el regalo: aviso violeta arriba a la izquierda, Stockage con el regalo, Recevoir le cadeau
+# multijugador (anadido del port): el invitado de port/dev/mp_cadeaux_host.txt. Entra, aterriza en su planeta y espera: le llega el
+# regalo (aviso violeta arriba a la izquierda), lo ve en el Stockage y pulsa Recevoir le cadeau
 setlang fr
 waitfor planet
 pseudo Brune
@@ -14,14 +14,8 @@ expbutton
 waitfor planet 9000
 wait 60
 print gifts
-mp leave
-waitfor mpend 600
-# le temps que l'anfitrion le mande (si llega despues, llega igual al momento)
-wait 900
-mp join 55270
-waitfor planet 9000
-print gifts
-waitfor mpgifts1 9000
+mp say pret
+waitfor mpgifts1 20000
 wait 40
 print gifts
 shot mp_cadeau_avis

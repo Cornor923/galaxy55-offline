@@ -1,6 +1,5 @@
-# multijugador (anadido del port): el invitado de port/dev/mp_cadeaux_tuto_host.txt. Entra con el tutorial, aterriza en el planeta
-# del tutorial y se va; vuelve con el regalo esperando: el aviso dice que se recoge al acabar el tutorial (el Stockage del
-# ordenador esta desactivado); pasa el tutorial: el aviso sale otra vez, aterriza y lo recoge en el Stockage
+# multijugador (anadido del port): el invitado de port/dev/mp_cadeaux_tuto_host.txt. Entra con el tutorial y aterriza: el regalo del
+# anfitrion se rechaza (ningun aviso); pasa el tutorial, aterriza, el regalo llega (aviso violeta) y lo recoge en el Stockage
 setlang fr
 waitfor planet
 pseudo Brune
@@ -9,48 +8,39 @@ mp jointuto 55272
 waitfor map 9000
 waitfor mapready 9000
 waitfor system 9000
-print tuto
 expplanet 0
 waitfor window
 expbutton
 waitfor planet 9000
 wait 60
 print tuto
-mp leave
-waitfor mpend 600
-# el tiempo que el anfitrion lo mande
-wait 900
-mp join 55272
-waitfor planet 9000
+mp say pret
+waitfor mpsaidessai 40000
+wait 20
 print gifts
-waitfor mpgifts1 9000
-wait 40
-print gifts
-print tuto
-shot mp_cadeau_tuto_avis
 ship
 wait 10
 computer
 wait 5
 print storage
-shot mp_cadeau_tuto_ordinateur
 close
 wait 5
-storage open
 # pasar el tutorial: la partida vuelve del servidor, en el espacio
 tuto skip
 waitfor map 9000
 waitfor mapready 9000
-wait 40
-print tuto
-print gifts
-shot mp_cadeau_tuto_fini
 waitfor system 9000
+print tuto
 expplanet 0
 waitfor window
 expbutton
 waitfor planet 9000
 wait 30
+mp say tutofini
+waitfor mpgifts1 30000
+wait 40
+print gifts
+shot mp_cadeau_tuto_avis
 ship
 wait 10
 storage open
@@ -65,6 +55,6 @@ print inv
 shot mp_cadeau_tuto_recu
 storage close
 wait 20
-mp say fini
+mp say termine
 wait 120
 waitfor mpend 9000

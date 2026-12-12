@@ -970,18 +970,15 @@ class GalaxyApp extends hxd.App {
 			showToast(text, 5);
 		}
 		// regalos recien llegados (los que esperaban al entrar, o uno mandado mientras se juega): el aviso violeta, al volver al juego.
-		// Al entrar se espera a tener la partida: en el tutorial el aviso dice que se recogen al acabarlo
+		// Al entrar se espera a tener la partida; en el tutorial (el Stockage no se abre) no se dice nada hasta acabarlo o pasarlo
 		var gi = curInfo();
 		if( mp.giftNews.length > 0 && gi != null ) {
-			var tuto = Tutorial.active(gi);
-			giftNotify.later(giftNews(mp.giftNews, tuto));
-			if( tuto ) giftAfterTuto = true;
+			if( Tutorial.active(gi) ) giftAfterTuto = true else giftNotify.later(giftNews(mp.giftNews));
 			mp.giftNews = [];
 		}
-		// en el tutorial el Stockage no se abre (openStorage): al acabarlo o pasarlo, los que siguen esperando se anuncian otra vez
 		if( giftAfterTuto && gi != null && !Tutorial.active(gi) ) {
 			giftAfterTuto = false;
-			if( mp.gifts.length > 0 ) giftNotify.later(giftNews(mp.gifts, false));
+			if( mp.gifts.length > 0 ) giftNotify.later(giftNews(mp.gifts));
 		}
 		// el historial guarda los ultimos (MultiSession.chatBase): lo quitado sin mostrar se salta
 		if( chatShown < mp.chatBase ) chatShown = mp.chatBase;
@@ -1407,8 +1404,9 @@ class GalaxyApp extends hxd.App {
 			// conectado y en un planeta (su sitio en la lista de jugadores, por su pseudo: unico en el servidor): Rejoindre
 			var on = p.online && !me ? onlinePlayer(p.name) : null;
 			if( on != null && joinable(on.place) ) acts.push("goto");
-			// Cadeau: a cualquiera que haya entrado alguna vez, conectado o no (los administradores, ServerGifts.canSend)
-			if( !me && admin ) acts.push("gift");
+			// Cadeau: a un jugador conectado (los administradores, ServerGifts.canSend; el servidor mira tambien que no este en el
+			// tutorial)
+			if( !me && admin && p.online ) acts.push("gift");
 			if( !me && p.role != (Owner : Int) ) {
 				if( admin ) {
 					acts.push(p.role == (Manager : Int) ? "demote" : "promote");
@@ -1540,20 +1538,14 @@ class GalaxyApp extends hxd.App {
 		s.remove();
 	}
 
-	/** regalos anunciados durante el tutorial (el Stockage esta desactivado): al acabarlo se anuncian otra vez (mpWatch) */
+	/** regalos que esperan desde el tutorial (el Stockage esta desactivado): se anuncian al acabarlo o pasarlo (mpWatch) */
 	var giftAfterTuto = false;
 
-	/** el aviso de regalos recibidos: de quien (o cuantos), el primer bloque del ultimo y donde se recogen (tuto: al acabar el tutorial) */
-	function giftNews( l : Array<NetGift>, tuto : Bool ) : Kubindex.KubNews {
+	/** el aviso de regalos recibidos: de quien (o cuantos) y donde se recogen, siempre con el Kube de Noel */
+	function giftNews( l : Array<NetGift> ) : Kubindex.KubNews {
 		var last = l[l.length - 1];
-		var b : Block = null;
-		for( x in last.items )
-			if( x != null ) {
-				b = Block.all[x.k];
-				break;
-			}
 		var title = l.length == 1 ? Lang.withName(Lang.t("gift.news.from"), last.from) : Lang.t("gift.news.many").split("%n%").join("" + l.length);
-		return { title : title, name : Lang.t("gift.news.name"), text : Lang.t(tuto ? "gift.news.tuto" : "gift.news.text"), block : b, time : 9, frame : Theme.VIOLET, bar : Theme.VIOLET };
+		return { title : title, name : Lang.t("gift.news.name"), text : Lang.t("gift.news.text"), block : Block.get(BKubeNoel), time : 9, frame : Theme.VIOLET, bar : Theme.VIOLET };
 	}
 
 	/**
@@ -5993,8 +5985,6 @@ class GalaxyApp extends hxd.App {
 			var top = 12.;
 			for( t in [cometHud, modeHud, hiddenHud, hud] ) if( t.visible && t.text != "" ) top = Math.max(top, t.y + t.textHeight * t.scaleY + 10);
 			giftNotify.top = top - va.y;
-			// el recuadro del tutorial (arriba, en el centro) llega hasta la izquierda del aviso: el aviso va debajo
-			if( guide.panelBottom > 0 ) giftNotify.top = Math.max(giftNotify.top, guide.panelBottom + 10);
 		}
 		if( toastTime > 0 ) {
 			toastTime -= dt;
