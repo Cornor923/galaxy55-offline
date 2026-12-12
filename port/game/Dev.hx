@@ -29,6 +29,9 @@ import EscorpUpgrades;
  *                           partidas de antes (morir a bordo ya no deja nada)
  *   print deathdrops        equipo dejado al morir o con Mayus+K (DeathDrops): inventario y cargas, creditos, contenedores
  *                           guardados en la partida y los que hay en el mundo
+ *   die [CAUSA]             morir de verdad de esa causa (DeathCause: other, fall, lava, acid, drown, sand, embers, dryad, bomb;
+ *                           sin CAUSA, other), como el dano que mata: en solo su aviso (print toast); en multijugador la linea de
+ *                           todos en el chat (print chat), sin aviso. En creativo no se muere
  *   drop x y z Bloque [vida] soltar un bloque quieto (vida en segundos, 180)
  *   hand Bloque             poner ese bloque en la casilla elegida (como la paleta creativa)
  *   charge Tipo N           contador de cargas de ese tipo (CYellow, CBlue, CPink, CBonus) a N; 0 lo quita (print charges)
@@ -853,6 +856,8 @@ class Dev {
 			case w if( StringTools.startsWith(w, "mpremotes") ): g != null && g.net != null && g.net.remotes.count() >= Std.parseInt(w.substr(9));
 			case w if( StringTools.startsWith(w, "mpplayers") ): app.mp != null && Lambda.count(app.mp.players) >= Std.parseInt(w.substr(9));
 			case w if( StringTools.startsWith(w, "mpchat") ): app.mp != null && app.mp.chat.length >= Std.parseInt(w.substr(6));
+			// mpsaidTEXTO: ha llegado un mensaje del chat con TEXTO (sin espacios); para que dos guiones vayan a la par
+			case w if( StringTools.startsWith(w, "mpsaid") ): app.mp != null && Lambda.exists(app.mp.chat, c -> c.msg.indexOf(w.substr(6)) >= 0);
 			// mpgrantN: tengo los derechos N del servidor (Msg.Grant: 1 creativo, 2 licencias sin limite, 3 los dos; 0 ninguno)
 			case w if( StringTools.startsWith(w, "mpgrant") ): app.mp != null && app.mp.grants == Std.parseInt(w.substr(7));
 			// mponN: otro jugador esta en tu planeta N (lo que ve Liberar una licencia)
@@ -987,6 +992,11 @@ class Dev {
 					g.life = f(a[1]);
 					if( a.length > 2 ) g.oxygen = f(a[2]);
 				case "hurt": g.hit(f(a[1]));
+				case "die":
+					var c = a.length > 1 ? DeathCause.byName(a[1]) : DeathCause.DOther;
+					if( c == null ) Sys.println("die: causa desconocida " + a[1]);
+					else if( g.creative ) Sys.println("die: en creativo no se muere");
+					else g.hit(g.life + 1, c);
 				case "shake": g.shake = f(a[1]); // shake V: pone el temblor (la bomba antigua lo pone a 1)
 				case "waves": Settings.waterWaves = a[1] == "1"; // waves 0|1: opcion de olas del agua
 				case "fov": Settings.fov = Std.parseInt(a[1]); // fov N: opcion de campo de vision
@@ -1300,6 +1310,8 @@ class Dev {
 					g.debugSpeed = f(a[1]) * 0.15;
 					g.debugStrafe = a.length > 2 ? f(a[2]) * 0.15 : 0;
 				case "jet": g.debugJet = a[1] == "1";
+				// el pseudo del multijugador (antes de mp host o mp join): los guiones del chat escriben a un pseudo conocido
+				case "pseudo": Settings.pseudo = a[1];
 				case "press", "release":
 					// eventos de teclado de la ventana: hxd.Key los ve como si se hubieran pulsado (isPressed en la siguiente actualizacion)
 					for( n in a.slice(1) ) keyEvent(a[0] == "press", keyCode(n));
@@ -1834,7 +1846,9 @@ class Dev {
 	/**
 	 * Multijugador (anadido del port): mp host PUERTO [adventure] (hospeda en 127.0.0.1 con sus archivos en la carpeta de datos,
 	 * mp_serveur; adventure: como una partida de aventura compartida, sin creativo ni licencias sin limite),
-	 * mp join PUERTO [contrasena], mp say TEXTO, mp pm ID TEXTO, mp admin OP ID [ARG], mp mode 0|1, mp leave
+	 * mp join PUERTO [contrasena], mp say TEXTO, mp pm ID TEXTO, mp admin OP ID [ARG], mp mode 0|1, mp leave; accesos de tu planeta
+	 * PID: mp invite PID ID (dar acceso al jugador ID), mp servervisit PID 0|1 (visita de todo el servidor), mp accessopen (la
+	 * pantalla Acceso al planeta del ordenador de a bordo, del planeta en el que estas)
 	 */
 	function mpCommand( a : Array<String>, app : GalaxyApp ) {
 		var rest = a.slice(2).join(" ");
@@ -1858,10 +1872,12 @@ class Dev {
 			app.mp.say(a.slice(3).join(" "), CPrivate, Std.parseInt(a[2]));
 		case "admin":
 			app.mp.client.send(CAdmin(Std.parseInt(a[2]), Std.parseInt(a[3]), a.length > 4 ? a[4] : ""));
-		case "access":
-			app.mp.client.send(CAccess(Std.parseInt(a[2]), a[3] == "1", a.length > 4 && a[4] == "1", a.length > 5 && a[5] == "1", a.length > 6 ? Std.parseInt(a[6]) : 0));
+		case "servervisit":
+			app.mp.client.send(CAccess(Std.parseInt(a[2]), a[3] == "1"));
 		case "invite":
-			app.mp.client.send(CInvite(Std.parseInt(a[2]), Std.parseInt(a[3]), a.length > 4 ? Std.parseInt(a[4]) : 0));
+			app.mp.client.send(CInvite(Std.parseInt(a[2]), Std.parseInt(a[3])));
+		case "accessopen":
+			@:privateAccess app.openPlanetAccess();
 		case "give":
 			// mp give ID Bloque [n]: solo el anfitrion, directo a su servidor (el inventario es del servidor)
 			var s = app.mp.server == null ? null : app.mp.server.sessionById(Std.parseInt(a[2]));
@@ -1993,6 +2009,12 @@ class Dev {
 		if( a[1] == "toast" ) {
 			var t = @:privateAccess app.toast;
 			Sys.println("aviso: " + (t.visible ? t.text : "-"));
+			return;
+		}
+		if( a[1] == "chat" ) {
+			// las lineas del chat multijugador que se ven (ChatBox), de la mas vieja a la mas nueva
+			var c = @:privateAccess app.chatBox;
+			Sys.println("chat: " + (c == null ? "-" : [for( l in @:privateAccess c.lines ) l.t.text].join(" | ")));
 			return;
 		}
 		if( a[1] == "licenses" ) {
