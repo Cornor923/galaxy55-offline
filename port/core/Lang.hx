@@ -846,7 +846,7 @@ class Lang {
 		"adm.c.none" => ["Ningún mensaje", "No message", "Aucun message"],
 		"adm.c.count" => ["%n% mensajes", "%n% messages", "%n% messages"],
 		"adm.c.one" => ["1 mensaje", "1 message", "1 message"],
-		"adm.c.some" => ["Los %n% últimos de %t% mensajes", "The last %n% of %t% messages", "Les %n% derniers messages sur %t%"],
+		"adm.c.some" => ["%n% de %t% mensajes", "%n% of %t% messages", "%n% messages sur %t%"],
 		"adm.c.sort" => ["Orden", "Sort", "Tri"],
 		"adm.c.bydate" => ["Fecha", "Date", "Date"],
 		"adm.c.byplayer" => ["Jugador", "Player", "Joueur"],

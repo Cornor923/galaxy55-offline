@@ -73,6 +73,7 @@ class NetTest {
 		staffJoinTest(Sys.args().length > 0 ? Sys.args()[0] + "_rejoindre" : "port/out/net_test_rejoindre");
 		hiddenTest(Sys.args().length > 0 ? Sys.args()[0] + "_invisible" : "port/out/net_test_invisible");
 		chatLogTest(Sys.args().length > 0 ? Sys.args()[0] + "_chat" : "port/out/net_test_chat");
+		chatSaveTest(Sys.args().length > 0 ? Sys.args()[0] + "_chat_guardado" : "port/out/net_test_chat_guardado");
 		planetLinesTest(Sys.args().length > 0 ? Sys.args()[0] + "_llegadas" : "port/out/net_test_llegadas");
 		giftsTest(Sys.args().length > 0 ? Sys.args()[0] + "_cadeaux" : "port/out/net_test_cadeaux");
 		sharedWorldTest(Sys.args().length > 0 ? Sys.args()[0] + "_partage" : "port/out/net_test_partage");
@@ -2675,6 +2676,23 @@ class NetTest {
 		r = staffJoins(ad, pl.id);
 		check("llegadas: puestas otra vez, Pia las ve", r.ok == true && until(() -> planetLines(pl, ad.id, Msg.TALK_DEPART) == departs + 1
 			&& planetLines(pl, ad.id, Msg.TALK_ARRIVE) == arrives + 1));
+		// sin lineas de conexion (regla ChatRules.JOINS a 0): al desconectarse, la de salida del planeta (si no, nadie veria que se va)
+		var lo = add(new TestClient("Lou", secret(144)));
+		lo.tcp(55102);
+		until(() -> lo.welcome != null);
+		lo.client.send(CNewGame(false));
+		until(() -> lo.has(m -> m.match(SRecord(_))));
+		pl.client.send(CInvite(pid, lo.id));
+		until(() -> lo.notice("mp.invited"));
+		lo.client.send(CLand(ppub, pid));
+		check("llegadas: Lou aterriza invitado", until(() -> planetLines(pl, lo.id, Msg.TALK_ARRIVE) == 1 && planetLines(ad, lo.id, Msg.TALK_ARRIVE) == 1));
+		ad.client.send(CAdmin(AChatRule, 0, "joins=0"));
+		until(() -> server.chatLog.rule(ChatRules.JOINS) == 0);
+		lo.client.close();
+		check("llegadas: sin lineas de conexion, la de salida del planeta al desconectarse", until(() -> planetLines(pl, lo.id, Msg.TALK_DEPART) == 1
+			&& planetLines(ad, lo.id, Msg.TALK_DEPART) == 1));
+		ad.client.send(CAdmin(AChatRule, 0, "joins=1"));
+		check("llegadas: lineas de conexion otra vez", until(() -> server.chatLog.rule(ChatRules.JOINS) == 1));
 		// invisible: nada al hacerse invisible alli, al irse, al volver, al hacerse visible alli ni al desconectarse
 		ad.client.send(CSetMode(true));
 		until(() -> as.creative);
@@ -2731,6 +2749,15 @@ class NetTest {
 	 * acentos; el texto puede llevar "|"). Cada lista guarda unos miles y olvida lo mas viejo, y sigue ahi al volver a arrancar
 	 */
 	static function chatLogTest( dir : String ) {
+		// el argumento de CAdminQuery (AdminArgs): cualquier valor llega igual y en cualquier orden; un "%" suelto se queda
+		var argsOk = true;
+		for( v in ["", "%", "|", "%7C", "%7c", "%25", "a|b%c", "50 %|% 7C", "é😀|%", "=|="] ) {
+			var f = AdminArgs.parse("y=" + AdminArgs.value(v + "|") + "|x=1|v=" + AdminArgs.value(v));
+			if( f.get("v") != v || f.get("y") != v + "|" || f.get("x") != "1" ) argsOk = false;
+		}
+		check("AdminArgs: los valores llegan enteros", argsOk);
+		var fa = AdminArgs.parse("p=50%|s=%zz|=x|q");
+		check("AdminArgs: un % suelto se queda; partes sin clave, nada", fa.get("p") == "50%" && fa.get("s") == "%zz" && !fa.exists("") && !fa.exists("q"));
 		deleteDir(dir);
 		sys.FileSystem.createDirectory(dir);
 		server = new GameServer(dir);
@@ -2787,11 +2814,21 @@ class NetTest {
 		check("chat: por texto, sin mayusculas", r != null && r.total == 1 && r.list[0].msg == "Bonjour le MONDE", chatMsgs(r));
 		r = chatQuery(mo, "c=p|s=PLANETE");
 		check("chat: por texto, sin acentos", r != null && r.total == 1 && r.list[0].msg == "sur ma planète", chatMsgs(r));
-		r = chatQuery(ad, "c=v|p=moe|s=a|b");
+		r = chatQuery(ad, "c=v|p=moe|s=" + AdminArgs.value("a|b"));
 		check("chat: el texto buscado puede llevar |", r != null && r.total == 1 && r.list[0].msg == "chut a|b", chatMsgs(r));
 		r = chatQuery(mo, "c=p|p=pia|s=monde");
 		check("chat: jugador y texto juntos", r != null && r.total == 0 && r.list.length == 0, chatMsgs(r));
 		chatRulesAndReplay(ad, mo, pl, biome);
+		// "|" y "%" en el jugador y en el texto buscados (AdminArgs): llegan enteros, en cualquier orden (despues de los mensajes de
+		// antes al entrar, chatRulesAndReplay: esta linea no es de nadie conectado)
+		server.chatLog.add(CWorld, "Zo|é%", "0123456789abcdec", Player, "", "", "a 100% |ok|%7C");
+		r = chatQuery(ad, "c=p|p=" + AdminArgs.value("O|E%") + "|s=" + AdminArgs.value("0% |ok|%7c"));
+		check("chat: un jugador buscado con | y %", r != null && r.total == 1 && r.list[0].name == "Zo|é%" && r.list[0].msg == "a 100% |ok|%7C", chatMsgs(r));
+		r = chatQuery(ad, "c=p|s=" + AdminArgs.value("|ok|%7C|") + "|p=" + AdminArgs.value("o|"));
+		check("chat: el texto buscado entero (con | al final no esta)", r != null && r.total == 0, chatMsgs(r));
+		// lo mas largo que se puede pedir (un pseudo y un texto llenos de "|", 3 caracteres cada uno): ni se corta ni echa al que pide
+		r = chatQuery(ad, "c=v|o=p|p=" + AdminArgs.value(StringTools.rpad("", "|", Msg.NAME_MAX)) + "|s=" + AdminArgs.value(StringTools.rpad("", "|", Msg.ADMIN_SEARCH)));
+		check("chat: la busqueda mas larga, escapada", r != null && r.total == 0 && ad.kicked == null, chatMsgs(r));
 		// los 100 ultimos y el total; el resto se olvida pasado el tope
 		var log = server.chatLog;
 		var cap = ServerChatLog.BLOCK * ServerChatLog.SLOTS;
@@ -2804,6 +2841,19 @@ class NetTest {
 		r = chatQuery(ad, "c=p|s=monde");
 		check("chat: lo mas viejo se ha olvidado", r != null && r.total == 0, chatMsgs(r));
 		check("chat: los privados aparte (no se pierden)", log.size(true) == 3);
+		// el orden, en el servidor y sobre todo lo guardado: por jugador salen los de Abe, aunque no esten entre los 100 mas nuevos
+		for( i in 0...3 ) log.add(CPrivate, "Abe", "0123456789abcdee", Player, "", "", "abe " + i, "Ada", "fedcba9876543210", Owner);
+		for( i in 0...150 ) log.add(CPrivate, "Zed", "0123456789abcded", Player, "", "", "zed " + i, "Ada", "fedcba9876543210", Owner);
+		r = chatQuery(ad, "c=v|o=d");
+		check("chat: por fecha, los 100 mas nuevos", r != null && r.total == 156 && r.list.length == Msg.ADMIN_CHAT && r.list[0].msg == "zed 149"
+			&& r.list[99].msg == "zed 50", chatMsgs(r).substr(0, 200));
+		r = chatQuery(ad, "c=v|o=p");
+		check("chat: por jugador, de todo lo guardado (y los de cada uno del mas nuevo)", r != null && r.total == 156 && r.list.length == Msg.ADMIN_CHAT
+			&& r.list[0].msg == "abe 2" && r.list[1].msg == "abe 1" && r.list[2].msg == "abe 0" && r.list[3].name != "Zed"
+			&& r.list[6].msg == "zed 149" && r.list[99].msg == "zed 56" && Lambda.count(r.list, l -> l.name == "Zed") == 94, chatMsgs(r).substr(0, 300));
+		r = chatQuery(ad, "c=v|o=p|p=e|s=1");
+		check("chat: por jugador, con los filtros", r != null && r.total == 1 + 69 && r.list[0].msg == "abe 1" && r.list[1].msg == "zed 149"
+			&& r.list[r.list.length - 1].name == "Zed", chatMsgs(r).substr(0, 200));
 		for( i in 0...ServerChatLog.BLOCK * 2 + 10 ) log.add(CPrivate, "Bot", "0123456789abcdef", Player, "", "", "privado " + i, "Ada", "fedcba9876543210", Owner);
 		log.flush();
 		check("chat: en meta, solo SLOTS claves por lista", server.db.meta("chatlog:pub:" + (ServerChatLog.SLOTS - 1)) != null
@@ -2841,6 +2891,50 @@ class NetTest {
 			&& ChatRules.get(rulesOf(pl3), ChatRules.DEATH_GAP) == 10);
 		server.stop();
 		clients = [];
+	}
+
+	/**
+	 * El historial del chat se guarda poco despues de cada mensaje (ServerChatLog.tick, con el tiempo del servidor): SAVE_DELAY sin
+	 * mensajes nuevos o, con mensajes seguidos, SAVE_MAX como mucho; no cada minuto. Sin parar el servidor (un cierre brusco), otra
+	 * base abierta en el mismo archivo ya los tiene
+	 */
+	static function chatSaveTest( dir : String ) {
+		deleteDir(dir);
+		sys.FileSystem.createDirectory(dir);
+		var path = dir + "/monde.sqlite";
+		var db = new ServerDb(path);
+		var log = new ServerChatLog(db);
+		function saved( text : String ) : Bool {
+			for( k in 0...ServerChatLog.SLOTS ) {
+				var raw = db.meta("chatlog:pub:" + k);
+				if( raw != null && raw.indexOf('"' + text + '"') >= 0 ) return true;
+			}
+			return false;
+		}
+		function say( text : String ) log.add(CWorld, "Ana", "0123456789abcdef", Player, "", "", text);
+		say("hola 0");
+		log.tick(0.5);
+		check("chat guardado: no al momento", !saved("hola 0"));
+		log.tick(1);
+		say("hola 1");
+		log.tick(ServerChatLog.SAVE_DELAY - 0.1);
+		check("chat guardado: espera a que no haya mensajes nuevos", !saved("hola 0") && !saved("hola 1"));
+		log.tick(0.2);
+		check("chat guardado: poco despues del ultimo", saved("hola 0") && saved("hola 1"));
+		// uno cada segundo: se guarda igual cada SAVE_MAX
+		for( k in 0...12 ) {
+			say("seguido " + k);
+			log.tick(1);
+		}
+		check("chat guardado: con mensajes seguidos, como mucho SAVE_MAX", saved("seguido 9") && !saved("seguido 10"));
+		log.tick(ServerChatLog.SAVE_DELAY);
+		check("chat guardado: y el resto despues", saved("seguido 11"));
+		// sin parar ni cerrar (un cierre brusco): otra base en el mismo archivo los lee todos
+		var db2 = new ServerDb(path);
+		var q = new ServerChatLog(db2).query(false, "", "");
+		check("chat guardado: sin parar el servidor no se pierde nada", q.total == 14 && q.list[0].msg == "seguido 11", "" + q.total);
+		db2.close();
+		db.close();
 	}
 
 	/** los mensajes de antes que han llegado a c (SChatReplay), en orden */
@@ -3264,6 +3358,12 @@ class NetTest {
 			&& miaRow.bonus == 7 && Lambda.exists(l, p -> p.uid == uidOf(g) && p.online), [for( p in l ) p.name + (p.online ? "+" : "-") + p.role].join(" "));
 		check("administracion: busqueda por nombre (sin mayusculas)", players("f=r|s=MI").length == 1 && players("f=r|s=zzz").length == 0);
 		check("administracion: filtro equipo", players("f=t|s=").length == 3);
+		// la busqueda con "|" y "%" (AdminArgs): llega entera
+		var ty = add(new TestClient("Ty|ra%", secret(64)));
+		ty.local(server.connectLocal());
+		until(() -> ty.welcome != null);
+		check("administracion: busqueda con | y % en el nombre", players("f=r|s=" + AdminArgs.value("Y|RA%")).length == 1
+			&& players("s=" + AdminArgs.value("y|r") + "|f=r").length == 1 && players("f=r|s=" + AdminArgs.value("y|rb")).length == 0);
 		server.stop();
 
 		h = host("_creatif", false, true, false);
