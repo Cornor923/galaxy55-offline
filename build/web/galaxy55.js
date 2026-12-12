@@ -33424,6 +33424,7 @@ var Dev = function(path) {
 	this.kubeInvite = false;
 	this.inMenu = false;
 	this.inPause = false;
+	UiFit.track();
 	var _this = sys_io_File.getContent(path).split("\n");
 	var f = StringTools.trim;
 	var result = new Array(_this.length);
@@ -34155,6 +34156,12 @@ Dev.reached = function(app,g,what) {
 				}
 			} else if(StringTools.startsWith(what,"mpon")) {
 				return app.playersOn(Std.parseInt(HxOverrides.substr(what,4,null))).length > 0;
+			} else if(StringTools.startsWith(what,"mpadminrows")) {
+				if(app.mp != null && app.mp.adminPlayers != null) {
+					return app.mp.adminPlayers.list.length >= Std.parseInt(HxOverrides.substr(what,11,null));
+				} else {
+					return false;
+				}
 			} else if(StringTools.startsWith(what,"mpgifts")) {
 				if(app.mp != null) {
 					return app.mp.gifts.length == Std.parseInt(HxOverrides.substr(what,7,null));
@@ -34650,6 +34657,30 @@ Dev.prototype = {
 						this.inPause = true;
 					}
 					break;
+				case "ask":
+					switch(a[1]) {
+					case "create":
+						app.askCreate(app.current);
+						break;
+					case "kubes":
+						app.openKubes();
+						break;
+					case "newgen":
+						app.askConfirm(app.current,Lang.t("newgen.ask"),Lang.t("newgen.warn"),16735324,(function() {
+							return function() {
+							};
+						})(),null,null,Lang.t("continue"),Lang.t("back"));
+						break;
+					case "password":
+						app.askPassword({ name : "Serveur de la Galaxie lointaine", host : "127.0.0.1", port : 55055});
+						break;
+					case "server":
+						app.askServer(app.current,null,null);
+						break;
+					default:
+						Sys.println("ask: ventana desconocida " + a[1]);
+					}
+					break;
 				case "bench":
 					Dev.bench(w[0],Std.parseInt(a[1]),Std.parseInt(a[2]),Std.parseInt(a[3]),Std.parseInt(a[4]),a.length < 6 ? Block.get(BlockKind.BRock) : a[5] == "none" ? null : Dev.bk(a[5]));
 					break;
@@ -34698,15 +34729,35 @@ Dev.prototype = {
 						Sys.println("button: no hay control " + a[1]);
 					}
 					break;
+				case "buttonk":
+					var s1 = app.modal != null && app.modal.parent != null ? app.modal : app.current;
+					var done = false;
+					if(s1 != null) {
+						var _g4 = 0;
+						var _g5 = s1.widgets;
+						while(_g4 < _g5.length) {
+							var w1 = _g5[_g4];
+							++_g4;
+							if(!done && w1.label.text == Lang.t(a[1])) {
+								s1.setFocus(s1.widgets.indexOf(w1));
+								w1.activate();
+								done = true;
+							}
+						}
+					}
+					if(!done) {
+						Sys.println("buttonk: no hay control " + a[1]);
+					}
+					break;
 				case "charge":
 					var ck = Type.createEnum(_$CK,a[1])._hx_index;
 					var n = Std.parseInt(a[2]);
 					var cs = g.inv.inv.charges;
-					var _g4 = 0;
-					var _g5 = cs.slice();
-					while(_g4 < _g5.length) {
-						var c = _g5[_g4];
-						++_g4;
+					var _g6 = 0;
+					var _g7 = cs.slice();
+					while(_g6 < _g7.length) {
+						var c = _g7[_g6];
+						++_g6;
 						if(c.c == ck) {
 							HxOverrides.remove(cs,c);
 						}
@@ -34777,48 +34828,48 @@ Dev.prototype = {
 						}
 						break;
 					case "speed":
-						var s1 = Hangar.speedOf(Hangar.currentShip(info));
-						var tmp = "cometa: nave a " + s1 + " PC/s, amarre " + Comets.clock(Comets.dockTime(s1)) + " | ";
-						var _g6 = [];
-						_g6.push(0.1 + "->" + Comets.clock(Comets.dockTime(0.1)));
-						_g6.push(0.2 + "->" + Comets.clock(Comets.dockTime(0.2)));
-						_g6.push(0.25 + "->" + Comets.clock(Comets.dockTime(0.25)));
-						_g6.push(0.3 + "->" + Comets.clock(Comets.dockTime(0.3)));
-						_g6.push(0.4 + "->" + Comets.clock(Comets.dockTime(0.4)));
-						_g6.push(0.5 + "->" + Comets.clock(Comets.dockTime(0.5)));
-						_g6.push(0.6 + "->" + Comets.clock(Comets.dockTime(0.6)));
-						_g6.push(1.0 + "->" + Comets.clock(Comets.dockTime(1.0)));
-						_g6.push(2.75 + "->" + Comets.clock(Comets.dockTime(2.75)));
-						_g6.push(3.0 + "->" + Comets.clock(Comets.dockTime(3.0)));
-						Sys.println(tmp + _g6.join(" "));
+						var s2 = Hangar.speedOf(Hangar.currentShip(info));
+						var tmp = "cometa: nave a " + s2 + " PC/s, amarre " + Comets.clock(Comets.dockTime(s2)) + " | ";
+						var _g8 = [];
+						_g8.push(0.1 + "->" + Comets.clock(Comets.dockTime(0.1)));
+						_g8.push(0.2 + "->" + Comets.clock(Comets.dockTime(0.2)));
+						_g8.push(0.25 + "->" + Comets.clock(Comets.dockTime(0.25)));
+						_g8.push(0.3 + "->" + Comets.clock(Comets.dockTime(0.3)));
+						_g8.push(0.4 + "->" + Comets.clock(Comets.dockTime(0.4)));
+						_g8.push(0.5 + "->" + Comets.clock(Comets.dockTime(0.5)));
+						_g8.push(0.6 + "->" + Comets.clock(Comets.dockTime(0.6)));
+						_g8.push(1.0 + "->" + Comets.clock(Comets.dockTime(1.0)));
+						_g8.push(2.75 + "->" + Comets.clock(Comets.dockTime(2.75)));
+						_g8.push(3.0 + "->" + Comets.clock(Comets.dockTime(3.0)));
+						Sys.println(tmp + _g8.join(" "));
 						break;
 					case "stats":
 						var u1 = info.uni;
 						var n1 = 0;
 						var tot = 0;
-						var _g7 = [];
-						var _g8 = 0;
-						var _g9 = ExpOffline.make(u1.seed,u1.start,u1.licenses,u1.pos,u1.abandoned,u1.gone).systems;
-						while(_g8 < _g9.length) {
-							var s2 = _g9[_g8];
-							++_g8;
-							var c1 = Comets.of(u1,s2);
-							_g7.push(s2.id + (c1 == null ? ":-" : ":" + c1.biome + "/franja " + c1.comet));
-						}
+						var _g9 = [];
 						var _g10 = 0;
-						while(_g10 < 10) {
-							var s3 = _g10++;
-							var _g11 = Comets.slot(u1.seed,s3,Licenses.now()) - 300;
-							var _g12 = Comets.slot(u1.seed,s3,Licenses.now()) + 300;
-							while(_g11 < _g12) {
-								var k = _g11++;
+						var _g11 = ExpOffline.make(u1.seed,u1.start,u1.licenses,u1.pos,u1.abandoned,u1.gone).systems;
+						while(_g10 < _g11.length) {
+							var s3 = _g11[_g10];
+							++_g10;
+							var c1 = Comets.of(u1,s3);
+							_g9.push(s3.id + (c1 == null ? ":-" : ":" + c1.biome + "/franja " + c1.comet));
+						}
+						var _g12 = 0;
+						while(_g12 < 10) {
+							var s4 = _g12++;
+							var _g13 = Comets.slot(u1.seed,s4,Licenses.now()) - 300;
+							var _g14 = Comets.slot(u1.seed,s4,Licenses.now()) + 300;
+							while(_g13 < _g14) {
+								var k = _g13++;
 								++tot;
-								if(Comets.drawn(u1.seed,s3,k)) {
+								if(Comets.drawn(u1.seed,s4,k)) {
 									++n1;
 								}
 							}
 						}
-						Sys.println("cometas ahora: " + _g7.join(" ") + " | con cometa " + n1 + " de " + tot + " franjas (1 de " + (Math.floor(tot / n1 * 100 + 0.5) | 0) / 100 + ")");
+						Sys.println("cometas ahora: " + _g9.join(" ") + " | con cometa " + n1 + " de " + tot + " franjas (1 de " + (Math.floor(tot / n1 * 100 + 0.5) | 0) / 100 + ")");
 						break;
 					case "time":
 						if(info.comet != null) {
@@ -34834,11 +34885,11 @@ Dev.prototype = {
 					this.inPause = true;
 					break;
 				case "contracts":
-					var _g13 = a[1];
-					if(_g13 == null) {
+					var _g15 = a[1];
+					if(_g15 == null) {
 						app.openContracts();
 					} else {
-						switch(_g13) {
+						switch(_g15) {
 						case "abandon":
 							var ac = Contracts.active(g.info)[Std.parseInt(a[2])];
 							if(app.contracts != null) {
@@ -34851,9 +34902,9 @@ Dev.prototype = {
 							app.closeContracts();
 							break;
 						case "empty":
-							var _g14 = 0;
-							var _g15 = g.inv.inv.t.length;
-							while(_g14 < _g15) g.inv.inv.t[_g14++] = null;
+							var _g16 = 0;
+							var _g17 = g.inv.inv.t.length;
+							while(_g16 < _g17) g.inv.inv.t[_g16++] = null;
 							g.inv.display();
 							break;
 						case "fill":
@@ -34871,10 +34922,10 @@ Dev.prototype = {
 							}
 							break;
 						case "full":
-							var _g16 = 0;
-							var _g17 = g.inv.inv.t.length;
-							while(_g16 < _g17) {
-								var k1 = _g16++;
+							var _g18 = 0;
+							var _g19 = g.inv.inv.t.length;
+							while(_g18 < _g19) {
+								var k1 = _g18++;
 								if(g.inv.inv.t[k1] == null) {
 									g.inv.inv.t[k1] = { k : Block.get(BlockKind.BRock).index, n : 1};
 								}
@@ -34892,8 +34943,8 @@ Dev.prototype = {
 							g.info.contracts = { slot : c3.slot, done : c3.done};
 							break;
 						case "slot":
-							var s4 = Std.parseInt(a[2]);
-							Contracts.devSlot = s4 < 0 ? null : s4;
+							var s5 = Std.parseInt(a[2]);
+							Contracts.devSlot = s5 < 0 ? null : s5;
 							break;
 						default:
 						}
@@ -34902,16 +34953,16 @@ Dev.prototype = {
 				case "count":
 					var kb = Dev.bk(a[1]);
 					var n2 = 0;
-					var _g18 = Std.parseInt(a[2]);
-					var _g19 = Std.parseInt(a[4]) + 1;
-					while(_g18 < _g19) {
-						var x2 = _g18++;
-						var _g20 = Std.parseInt(a[3]);
-						var _g21 = Std.parseInt(a[5]) + 1;
-						while(_g20 < _g21) {
-							var y2 = _g20++;
-							var _g22 = 1;
-							while(_g22 < 128) if(w[0].block(x2,y2,_g22++) == kb) {
+					var _g20 = Std.parseInt(a[2]);
+					var _g21 = Std.parseInt(a[4]) + 1;
+					while(_g20 < _g21) {
+						var x2 = _g20++;
+						var _g22 = Std.parseInt(a[3]);
+						var _g23 = Std.parseInt(a[5]) + 1;
+						while(_g22 < _g23) {
+							var y2 = _g22++;
+							var _g24 = 1;
+							while(_g24 < 128) if(w[0].block(x2,y2,_g24++) == kb) {
 								++n2;
 							}
 						}
@@ -34935,29 +34986,29 @@ Dev.prototype = {
 					if(a[1] == "oldship") {
 						var l3 = DeathDrops.list(g.info);
 						var id = 1;
-						var _g23 = 0;
-						while(_g23 < l3.length) {
-							var d = l3[_g23];
-							++_g23;
+						var _g25 = 0;
+						while(_g25 < l3.length) {
+							var d = l3[_g25];
+							++_g25;
 							if(d.id >= id) {
 								id = d.id + 1;
 							}
 						}
-						var _g24 = [];
-						var _g25 = 0;
-						var _g26 = g.inv.inv.t.length;
-						while(_g25 < _g26) {
-							++_g25;
-							_g24.push(null);
+						var _g26 = [];
+						var _g27 = 0;
+						var _g28 = g.inv.inv.t.length;
+						while(_g27 < _g28) {
+							++_g27;
+							_g26.push(null);
 						}
-						_g24[0] = { k : Dev.bk(a[4]).index, n : Std.parseInt(a[5])};
+						_g26[0] = { k : Dev.bk(a[4]).index, n : Std.parseInt(a[5])};
 						var v1 = g.px + Dev.f(a[2]) - w[0].shipDX;
-						var s5 = w[0].size;
-						var l4 = v1 % s5;
-						var v2 = g.py + Dev.f(a[3]) - w[0].shipDY;
 						var s6 = w[0].size;
-						var l5 = v2 % s6;
-						var d1 = { id : id, key : "s", x : l4 < 0 ? l4 + s5 : l4, y : l5 < 0 ? l5 + s6 : l5, z : g.pz + 0.5, t : _g24, charges : []};
+						var l4 = v1 % s6;
+						var v2 = g.py + Dev.f(a[3]) - w[0].shipDY;
+						var s7 = w[0].size;
+						var l5 = v2 % s7;
+						var d1 = { id : id, key : "s", x : l4 < 0 ? l4 + s6 : l4, y : l5 < 0 ? l5 + s7 : l5, z : g.pz + 0.5, t : _g26, charges : []};
 						l3.push(d1);
 						DeathDropsPlay.spawn(g,d1);
 					} else {
@@ -35030,11 +35081,11 @@ Dev.prototype = {
 				case "escorp":
 					if(a[1] == "hexalite") {
 						var cs1 = g.inv.inv.charges;
-						var _g27 = 0;
-						var _g28 = cs1.slice();
-						while(_g27 < _g28.length) {
-							var c5 = _g28[_g27];
-							++_g27;
+						var _g29 = 0;
+						var _g30 = cs1.slice();
+						while(_g29 < _g30.length) {
+							var c5 = _g30[_g29];
+							++_g29;
 							if(c5.c == 3) {
 								HxOverrides.remove(cs1,c5);
 							}
@@ -35131,47 +35182,47 @@ Dev.prototype = {
 					break;
 				case "filla":
 					var bb = a[7] == "none" ? null : Dev.bk(a[7]);
-					var _g29 = Std.parseInt(a[1]);
-					var _g30 = Std.parseInt(a[3]) + 1;
-					while(_g29 < _g30) {
-						var x4 = _g29++;
-						var _g31 = Std.parseInt(a[2]);
-						var _g32 = Std.parseInt(a[4]) + 1;
-						while(_g31 < _g32) {
-							var y4 = _g31++;
-							var _g33 = Std.parseInt(a[5]);
-							var _g34 = Std.parseInt(a[6]) + 1;
-							while(_g33 < _g34) w[0].setBlock(x4,y4,_g33++,bb);
+					var _g31 = Std.parseInt(a[1]);
+					var _g32 = Std.parseInt(a[3]) + 1;
+					while(_g31 < _g32) {
+						var x4 = _g31++;
+						var _g33 = Std.parseInt(a[2]);
+						var _g34 = Std.parseInt(a[4]) + 1;
+						while(_g33 < _g34) {
+							var y4 = _g33++;
+							var _g35 = Std.parseInt(a[5]);
+							var _g36 = Std.parseInt(a[6]) + 1;
+							while(_g35 < _g36) w[0].setBlock(x4,y4,_g35++,bb);
 						}
 					}
 					break;
 				case "fillt":
 					var base = 0;
-					var _g35 = Std.parseInt(a[1]);
-					var _g36 = Std.parseInt(a[3]) + 1;
-					while(_g35 < _g36) {
-						var x5 = _g35++;
-						var _g37 = Std.parseInt(a[2]);
-						var _g38 = Std.parseInt(a[4]) + 1;
-						while(_g37 < _g38) {
-							var t = w[0].topCollide(x5,_g37++);
+					var _g37 = Std.parseInt(a[1]);
+					var _g38 = Std.parseInt(a[3]) + 1;
+					while(_g37 < _g38) {
+						var x5 = _g37++;
+						var _g39 = Std.parseInt(a[2]);
+						var _g40 = Std.parseInt(a[4]) + 1;
+						while(_g39 < _g40) {
+							var t = w[0].topCollide(x5,_g39++);
 							if(t > base) {
 								base = t;
 							}
 						}
 					}
 					var bb1 = a[7] == "none" ? null : Dev.bk(a[7]);
-					var _g39 = Std.parseInt(a[1]);
-					var _g40 = Std.parseInt(a[3]) + 1;
-					while(_g39 < _g40) {
-						var x6 = _g39++;
-						var _g41 = Std.parseInt(a[2]);
-						var _g42 = Std.parseInt(a[4]) + 1;
-						while(_g41 < _g42) {
-							var y5 = _g41++;
-							var _g43 = base + Std.parseInt(a[5]);
-							var _g44 = base + Std.parseInt(a[6]) + 1;
-							while(_g43 < _g44) w[0].setBlock(x6,y5,_g43++,bb1);
+					var _g41 = Std.parseInt(a[1]);
+					var _g42 = Std.parseInt(a[3]) + 1;
+					while(_g41 < _g42) {
+						var x6 = _g41++;
+						var _g43 = Std.parseInt(a[2]);
+						var _g44 = Std.parseInt(a[4]) + 1;
+						while(_g43 < _g44) {
+							var y5 = _g43++;
+							var _g45 = base + Std.parseInt(a[5]);
+							var _g46 = base + Std.parseInt(a[6]) + 1;
+							while(_g45 < _g46) w[0].setBlock(x6,y5,_g45++,bb1);
 						}
 					}
 					break;
@@ -35189,6 +35240,14 @@ Dev.prototype = {
 				case "genversion":
 					var a1 = a[1];
 					app.curInfo().genVersion = Std.parseInt(a1);
+					break;
+				case "giftnotice":
+					var n3 = Std.parseInt(a[1]);
+					var from = a.slice(2).join(" ");
+					var _g47 = [];
+					var _g48 = 0;
+					while(_g48 < n3) _g47.push({ id : _g48++, from : from, t : 0, items : [{ k : Block.get(BlockKind.BWood).index, n : 40}]});
+					app.giftNotify.push(app.giftNews(_g47));
 					break;
 				case "give":
 					var b2 = Dev.bk(a[1]);
@@ -35242,10 +35301,10 @@ Dev.prototype = {
 					if(ks == null) {
 						Sys.println("keyrow: la pantalla de teclas no esta abierta");
 					} else {
-						var _g45 = 0;
-						var _g46 = ks.rows.length;
-						while(_g45 < _g46) {
-							var i3 = _g45++;
+						var _g49 = 0;
+						var _g50 = ks.rows.length;
+						while(_g49 < _g50) {
+							var i3 = _g49++;
 							if(ks.rows[i3].id == a[1]) {
 								ks.setFocus(i3);
 								ks.rows[i3].set_slot(Std.parseInt(a[2]));
@@ -35255,46 +35314,46 @@ Dev.prototype = {
 					break;
 				case "kub":
 					var info1 = app.curInfo();
-					var _g47 = a[1];
-					if(_g47 == null) {
+					var _g51 = a[1];
+					if(_g51 == null) {
 						app.openDatabase();
 					} else {
-						switch(_g47) {
+						switch(_g51) {
 						case "all":
 							var k2 = Kubindex.ensure(info1);
 							var d3 = KubData.get();
-							var _g48 = [];
-							var _g49 = 0;
-							var _g50 = d3.entries.concat(d3.charges);
-							while(_g49 < _g50.length) {
-								var e2 = _g50[_g49++].k;
-								_g48.push($hxEnums[e2.__enum__].__constructs__[e2._hx_index]._hx_name);
+							var _g52 = [];
+							var _g53 = 0;
+							var _g54 = d3.entries.concat(d3.charges);
+							while(_g53 < _g54.length) {
+								var e2 = _g54[_g53++].k;
+								_g52.push($hxEnums[e2.__enum__].__constructs__[e2._hx_index]._hx_name);
 							}
-							k2.got = _g48;
+							k2.got = _g52;
 							k2.seen = [];
 							k2.fresh = [];
 							var types = KubData.PLANETS;
-							var _g51 = [];
-							var _g52 = 0;
-							var _g53 = types.length;
-							while(_g52 < _g53) {
-								var i4 = _g52++;
-								_g51.push({ id : -1 - i4, b : types[i4]});
+							var _g55 = [];
+							var _g56 = 0;
+							var _g57 = types.length;
+							while(_g56 < _g57) {
+								var i4 = _g56++;
+								_g55.push({ id : -1 - i4, b : types[i4]});
 							}
-							k2.planets = _g51;
-							var _g54 = [];
-							var _g55 = 0;
-							var _g56 = Comets.KINDS.length;
-							while(_g55 < _g56) {
-								var i5 = _g55++;
-								_g54.push({ sys : -1, slot : i5, b : Comets.KINDS[i5]});
+							k2.planets = _g55;
+							var _g58 = [];
+							var _g59 = 0;
+							var _g60 = Comets.KINDS.length;
+							while(_g59 < _g60) {
+								var i5 = _g59++;
+								_g58.push({ sys : -1, slot : i5, b : Comets.KINDS[i5]});
 							}
-							k2.comets = _g54;
-							var _g57 = [];
-							var _g58 = 0;
-							var _g59 = d3.anomalies;
-							while(_g58 < _g59.length) _g57.push(_g59[_g58++].id);
-							k2.anomalies = _g57;
+							k2.comets = _g58;
+							var _g61 = [];
+							var _g62 = 0;
+							var _g63 = d3.anomalies;
+							while(_g62 < _g63.length) _g61.push(_g63[_g62++].id);
+							k2.anomalies = _g61;
 							break;
 						case "anomaly":
 							Kubindex.encounter(info1,a[2]);
@@ -35307,17 +35366,17 @@ Dev.prototype = {
 							break;
 						case "desc":
 							var _this1 = l.split(" ");
-							var _g60 = [];
-							var _g61 = 0;
-							while(_g61 < _this1.length) {
-								var v3 = _this1[_g61];
-								++_g61;
+							var _g64 = [];
+							var _g65 = 0;
+							while(_g65 < _this1.length) {
+								var v3 = _this1[_g65];
+								++_g65;
 								if(v3 != "") {
-									_g60.push(v3);
+									_g64.push(v3);
 								}
 							}
 							var d4 = KubData.get();
-							d4.setDescription(d4.entryOrCharge(Dev.bk(a[2])),a[3],_g60.slice(4).join(" ").split("\\n").join("\n"));
+							d4.setDescription(d4.entryOrCharge(Dev.bk(a[2])),a[3],_g64.slice(4).join(" ").split("\\n").join("\n"));
 							break;
 						case "forget":
 							info1.kub = Kubindex.empty();
@@ -35332,35 +35391,35 @@ Dev.prototype = {
 									return w[0].block(x,y,z) == null;
 								};
 							})(w);
-							var done = false;
-							var _g62 = 0;
-							while(_g62 < 8) {
-								var r = _g62++;
-								var _g63 = -r;
-								var _g64 = r + 1;
-								while(_g63 < _g64) {
-									var dx = _g63++;
-									var _g65 = -r;
-									var _g66 = r + 1;
-									while(_g65 < _g66) {
-										var dy = _g65++;
-										var _g67 = an.z - 2;
-										var _g68 = an.z + 8;
-										while(_g67 < _g68) {
-											var z3 = _g67++;
+							var done1 = false;
+							var _g66 = 0;
+							while(_g66 < 8) {
+								var r = _g66++;
+								var _g67 = -r;
+								var _g68 = r + 1;
+								while(_g67 < _g68) {
+									var dx = _g67++;
+									var _g69 = -r;
+									var _g70 = r + 1;
+									while(_g69 < _g70) {
+										var dy = _g69++;
+										var _g71 = an.z - 2;
+										var _g72 = an.z + 8;
+										while(_g71 < _g72) {
+											var z3 = _g71++;
 											var x7 = an.x + dx;
 											var y6 = an.y + dy;
-											if(done || !free(x7,y6,z3) || !free(x7,y6,z3 + 1) || free(x7,y6,z3 - 1)) {
+											if(done1 || !free(x7,y6,z3) || !free(x7,y6,z3 + 1) || free(x7,y6,z3 - 1)) {
 												continue;
 											}
 											g.px = x7 + 0.5;
 											g.py = y6 + 0.5;
 											g.pz = z3 + 0.01;
-											done = true;
+											done1 = true;
 										}
 									}
 								}
-								if(done) {
+								if(done1) {
 									break;
 								}
 							}
@@ -35389,10 +35448,10 @@ Dev.prototype = {
 							break;
 						case "scroll":
 							if(app.database != null) {
-								var _g69 = 0;
-								var _g70 = Std.parseInt(a[2]);
-								while(_g69 < _g70) {
-									++_g69;
+								var _g73 = 0;
+								var _g74 = Std.parseInt(a[2]);
+								while(_g73 < _g74) {
+									++_g73;
 									app.database.view.scroll(1);
 								}
 							}
@@ -35543,6 +35602,26 @@ Dev.prototype = {
 					g.yaw = Math.atan2(dy1,dx1);
 					g.pitch = Math.atan2(dz + (l6 ? 130 : 0) - (g.pz + g.viewZ),Math.sqrt(dx1 * dx1 + dy1 * dy1));
 					break;
+				case "lookremote":
+					var r1 = null;
+					if(g.net != null) {
+						var x8 = g.net.remotes.remotes.iterator();
+						while(x8.hasNext()) {
+							var x9 = x8.next();
+							if(r1 == null) {
+								r1 = x9;
+							}
+						}
+					}
+					if(r1 == null) {
+						Sys.println("lookremote: nadie en el planeta");
+					} else {
+						var dx2 = r1.x - g.px;
+						var dy2 = r1.y - g.py;
+						g.yaw = Math.atan2(dy2,dx2);
+						g.pitch = Math.atan2(r1.z + 1.6 - (g.pz + g.viewZ),Math.sqrt(dx2 * dx2 + dy2 * dy2));
+					}
+					break;
 				case "maxfps":
 					Settings.maxFps = Std.parseInt(a[1]);
 					break;
@@ -35554,16 +35633,16 @@ Dev.prototype = {
 					Dev.remigrate(a);
 					break;
 				case "mine":
-					var x8 = Std.parseInt(a[1]);
+					var x10 = Std.parseInt(a[1]);
 					var y7 = Std.parseInt(a[2]);
 					var z4 = Std.parseInt(a[3]);
-					var dx2 = x8 + 0.5 - g.px;
-					var dy2 = y7 + 0.5 - g.py;
-					g.yaw = Math.atan2(dy2,dx2);
-					g.pitch = Math.atan2(z4 + 0.5 - (g.pz + 1.5),Math.sqrt(dx2 * dx2 + dy2 * dy2));
+					var dx3 = x10 + 0.5 - g.px;
+					var dy3 = y7 + 0.5 - g.py;
+					g.yaw = Math.atan2(dy3,dx3);
+					g.pitch = Math.atan2(z4 + 0.5 - (g.pz + 1.5),Math.sqrt(dx3 * dx3 + dy3 * dy3));
 					g.inv.select(0);
 					g.debugKey = "dig";
-					this.mining = { x : x8, y : y7, z : z4, b : w[0].block(x8,y7,z4), t0 : g.playSeconds, power : g.process.miningPower};
+					this.mining = { x : x10, y : y7, z : z4, b : w[0].block(x10,y7,z4), t0 : g.playSeconds, power : g.process.miningPower};
 					break;
 				case "mode":
 					if(g.creative == (a[1] == "survival")) {
@@ -35623,10 +35702,10 @@ Dev.prototype = {
 				case "palette":
 					app.openPalette();
 					if(a.length > 1 && app.palette != null) {
-						var _g71 = 0;
-						var _g72 = Std.parseInt(a[1]);
-						while(_g71 < _g72) {
-							++_g71;
+						var _g75 = 0;
+						var _g76 = Std.parseInt(a[1]);
+						while(_g75 < _g76) {
+							++_g75;
 							app.palette.scroll(1);
 						}
 					}
@@ -35675,9 +35754,9 @@ Dev.prototype = {
 				case "quit":
 					return true;
 				case "press":case "release":
-					var _g73 = 0;
-					var _g74 = a.slice(1);
-					while(_g73 < _g74.length) Dev.keyEvent(a[0] == "press",Dev.keyCode(_g74[_g73++]));
+					var _g77 = 0;
+					var _g78 = a.slice(1);
+					while(_g77 < _g78.length) Dev.keyEvent(a[0] == "press",Dev.keyCode(_g78[_g77++]));
 					break;
 				case "reload":
 					app.devReload();
@@ -35686,16 +35765,16 @@ Dev.prototype = {
 					var y8 = Std.parseInt(a[3]);
 					var z5 = Std.parseInt(a[4]);
 					var out = [];
-					var _g75 = Std.parseInt(a[1]);
-					var _g76 = Std.parseInt(a[2]) + 1;
-					while(_g75 < _g76) {
-						var x9 = _g75++;
-						var b4 = w[0].block(x9,y8,z5);
+					var _g79 = Std.parseInt(a[1]);
+					var _g80 = Std.parseInt(a[2]) + 1;
+					while(_g79 < _g80) {
+						var x11 = _g79++;
+						var b4 = w[0].block(x11,y8,z5);
 						if(b4 == null || b4.type != BlockType.BTWater) {
 							out.push(".");
 							continue;
 						}
-						var l7 = w[0].waterLevelAt(x9,y8,z5);
+						var l7 = w[0].waterLevelAt(x11,y8,z5);
 						out.push(l7 == 0 ? "m" : l7 == 9 ? "p" : "" + l7);
 					}
 					Sys.println("fila z=" + z5 + ": " + out.join(""));
@@ -35746,28 +35825,28 @@ Dev.prototype = {
 					w[0].waterFlood = tmp2 - (a.length > 1 ? Std.parseInt(a[1]) : 1);
 					break;
 				case "buy":case "sell":
-					var w1 = Market.ware(a[1]);
-					if(w1 == null) {
-						w1 = Market.wareOfBlock(Dev.bk(a[1]));
+					var w2 = Market.ware(a[1]);
+					if(w2 == null) {
+						w2 = Market.wareOfBlock(Dev.bk(a[1]));
 					}
 					if(app.shop != null) {
 						if(a[0] == "buy") {
-							app.shop.doBuy(w1,Std.parseInt(a[2]));
+							app.shop.doBuy(w2,Std.parseInt(a[2]));
 						} else {
-							app.shop.doSell(w1,Std.parseInt(a[2]));
+							app.shop.doSell(w2,Std.parseInt(a[2]));
 						}
 					}
-					Sys.println(a[0] + " " + Std.string(w1.block.k) + " x" + a[2] + " -> creditos=" + g.info.credits + " compra=" + g.get_market().buyPrice(w1) + " venta=" + g.get_market().sellPrice(w1));
+					Sys.println(a[0] + " " + Std.string(w2.block.k) + " x" + a[2] + " -> creditos=" + g.info.credits + " compra=" + g.get_market().buyPrice(w2) + " venta=" + g.get_market().sellPrice(w2));
 					break;
 				case "set":case "setl":
 					var l10 = a[0] == "setl";
-					var x10 = Std.parseInt(a[1]) + (l10 ? sdx : 0);
+					var x12 = Std.parseInt(a[1]) + (l10 ? sdx : 0);
 					var y9 = Std.parseInt(a[2]) + (l10 ? sdy : 0);
 					var z6 = Std.parseInt(a[3]) + (l10 ? 130 : 0);
 					var b5 = a[4] == "none" ? null : Dev.bk(a[4]);
-					w[0].setBlock(x10,y9,z6,b5);
+					w[0].setBlock(x12,y9,z6,b5);
 					if(z6 >= 130) {
-						g.ship.craft(x10,y9,z6,b5,g);
+						g.ship.craft(x12,y9,z6,b5,g);
 					}
 					break;
 				case "setlang":
@@ -35778,12 +35857,12 @@ Dev.prototype = {
 					Sys.println("pantalla " + app.currentName + " mapa " + Std.string(app.explorer != null) + " pausa " + Std.string(app.explorer != null && app.explorer.paused));
 					break;
 				case "settop":
-					var x11 = Std.parseInt(a[1]);
+					var x13 = Std.parseInt(a[1]);
 					var y10 = Std.parseInt(a[2]);
 					var z7 = 14;
-					while(z7 > 0 && w[0].block(x11,y10,z7) == null) --z7;
-					w[0].setBlock(x11,y10,z7 + 1,Dev.bk(a[3]));
-					Sys.println("settop " + x11 + "," + y10 + "," + (z7 + 1));
+					while(z7 > 0 && w[0].block(x13,y10,z7) == null) --z7;
+					w[0].setBlock(x13,y10,z7 + 1,Dev.bk(a[3]));
+					Sys.println("settop " + x13 + "," + y10 + "," + (z7 + 1));
 					break;
 				case "shake":
 					g.shake = Dev.f(a[1]);
@@ -35807,31 +35886,31 @@ Dev.prototype = {
 				case "shore":
 					var wl = w[0].waterLevel();
 					var found = false;
-					var _g77 = 0;
-					var _g78 = w[0].size;
-					while(_g77 < _g78) {
-						var y11 = _g77++;
-						var _g79 = 0;
-						var _g80 = w[0].size;
-						while(_g79 < _g80) {
-							var x12 = _g79++;
-							var b6 = w[0].block(x12,y11,wl - 1);
+					var _g81 = 0;
+					var _g82 = w[0].size;
+					while(_g81 < _g82) {
+						var y11 = _g81++;
+						var _g83 = 0;
+						var _g84 = w[0].size;
+						while(_g83 < _g84) {
+							var x14 = _g83++;
+							var b6 = w[0].block(x14,y11,wl - 1);
 							if(b6 == null || b6.type != BlockType.BTWater) {
 								continue;
 							}
-							var s7 = w[0].block(x12 + 1,y11,wl - 1);
-							if(s7 == null || !s7.get_collide() || w[0].block(x12 + 1,y11,wl + 1) != null) {
+							var s8 = w[0].block(x14 + 1,y11,wl - 1);
+							if(s8 == null || !s8.get_collide() || w[0].block(x14 + 1,y11,wl + 1) != null) {
 								continue;
 							}
-							g.px = x12 + 1.5;
+							g.px = x14 + 1.5;
 							g.py = y11 + 0.5;
-							g.pz = w[0].topCollide(x12 + 1,y11) + 0.01;
+							g.pz = w[0].topCollide(x14 + 1,y11) + 0.01;
 							g.yaw = Math.PI;
 							g.pitch = -0.6;
-							Dev.shoreX = x12;
+							Dev.shoreX = x14;
 							Dev.shoreY = y11;
-							this.found = { x : x12, y : y11, z : wl - 1};
-							Sys.println("shore agua=" + x12 + "," + y11 + "," + (wl - 1) + " suelo=" + (x12 + 1) + " top=" + (g.pz | 0) + " mar=" + wl);
+							this.found = { x : x14, y : y11, z : wl - 1};
+							Sys.println("shore agua=" + x14 + "," + y11 + "," + (wl - 1) + " suelo=" + (x14 + 1) + " top=" + (g.pz | 0) + " mar=" + wl);
 							found = true;
 							break;
 						}
@@ -35841,18 +35920,18 @@ Dev.prototype = {
 					}
 					if(!found) {
 						var hist = new haxe_ds_IntMap();
-						var _g81 = 0;
-						var _g82 = w[0].size;
-						while(_g81 < _g82) {
-							var y12 = _g81++;
-							var _g83 = 0;
-							var _g84 = w[0].size;
-							while(_g83 < _g84) {
-								var x13 = _g83++;
-								var _g85 = 1;
-								while(_g85 < 128) {
-									var z8 = _g85++;
-									var b7 = w[0].block(x13,y12,z8);
+						var _g85 = 0;
+						var _g86 = w[0].size;
+						while(_g85 < _g86) {
+							var y12 = _g85++;
+							var _g87 = 0;
+							var _g88 = w[0].size;
+							while(_g87 < _g88) {
+								var x15 = _g87++;
+								var _g89 = 1;
+								while(_g89 < 128) {
+									var z8 = _g89++;
+									var b7 = w[0].block(x15,y12,z8);
 									if(b7 != null && b7.type == BlockType.BTWater) {
 										var c7 = hist.h[z8];
 										hist.h[z8] = c7 == null ? 1 : c7 + 1;
@@ -35861,43 +35940,43 @@ Dev.prototype = {
 							}
 						}
 						var tmp3 = "shore: no hay orilla; mar=" + wl + " bioma=" + w[0].biomeName + " agua por altura=";
-						var _g86 = [];
+						var _g90 = [];
 						var k5 = hist.keys();
 						while(k5.hasNext()) {
 							var k6 = k5.next();
-							_g86.push(k6 + ":" + hist.h[k6]);
+							_g90.push(k6 + ":" + hist.h[k6]);
 						}
-						Sys.println(tmp3 + _g86.join(" "));
+						Sys.println(tmp3 + _g90.join(" "));
 					}
 					break;
 				case "shorecount":
-					var n3 = 0;
-					var _g87 = 1;
-					var _g88 = Std.parseInt(a[1]) + 1;
-					while(_g87 < _g88) {
-						var i8 = _g87++;
-						var _g89 = 1;
-						while(_g89 < 128) {
-							var b8 = w[0].block(Dev.shoreX + i8,Dev.shoreY,_g89++);
+					var n4 = 0;
+					var _g91 = 1;
+					var _g92 = Std.parseInt(a[1]) + 1;
+					while(_g91 < _g92) {
+						var i8 = _g91++;
+						var _g93 = 1;
+						while(_g93 < 128) {
+							var b8 = w[0].block(Dev.shoreX + i8,Dev.shoreY,_g93++);
 							if(b8 != null && b8.type == BlockType.BTWater) {
-								++n3;
+								++n4;
 							}
 						}
 					}
-					Sys.println("agua en la zanja: " + n3);
+					Sys.println("agua en la zanja: " + n4);
 					break;
 				case "shoredig":
 					var wl1 = w[0].waterLevel();
-					var _g90 = 1;
-					var _g91 = Std.parseInt(a[1]) + 1;
-					while(_g90 < _g91) {
-						var x14 = Dev.shoreX + _g90++;
+					var _g94 = 1;
+					var _g95 = Std.parseInt(a[1]) + 1;
+					while(_g94 < _g95) {
+						var x16 = Dev.shoreX + _g94++;
 						var y13 = Dev.shoreY;
-						var z9 = w[0].topCollide(x14,y13);
+						var z9 = w[0].topCollide(x16,y13);
 						while(z9 >= wl1 - 2) {
-							var old2 = w[0].block(x14,y13,z9);
+							var old2 = w[0].block(x16,y13,z9);
 							if(old2 != null) {
-								g.breakBlock(x14,y13,z9,old2);
+								g.breakBlock(x16,y13,z9,old2);
 							}
 							--z9;
 						}
@@ -35905,15 +35984,15 @@ Dev.prototype = {
 					break;
 				case "shorelvl":
 					var out1 = [];
-					var _g92 = 1;
-					var _g93 = Std.parseInt(a[1]) + 1;
-					while(_g92 < _g93) {
-						var i9 = _g92++;
+					var _g96 = 1;
+					var _g97 = Std.parseInt(a[1]) + 1;
+					while(_g96 < _g97) {
+						var i9 = _g96++;
 						var col = [];
-						var _g94 = w[0].waterLevel() - 4;
-						var _g95 = w[0].waterLevel() + 1;
-						while(_g94 < _g95) {
-							var z10 = _g94++;
+						var _g98 = w[0].waterLevel() - 4;
+						var _g99 = w[0].waterLevel() + 1;
+						while(_g98 < _g99) {
+							var z10 = _g98++;
 							var b9 = w[0].block(Dev.shoreX + i9,Dev.shoreY,z10);
 							if(b9 == null || b9.type != BlockType.BTWater) {
 								col.push(".");
@@ -35957,6 +36036,20 @@ Dev.prototype = {
 				case "tele":
 					g.enteringShip = 0;
 					break;
+				case "toast":
+					var key;
+					if(a.length <= 3 && Lang.t(a[1]) != a[1]) {
+						if(a.length >= 3) {
+							var f1 = Dev.f(a[2]);
+							key = !isNaN(f1);
+						} else {
+							key = true;
+						}
+					} else {
+						key = false;
+					}
+					app.showToast(key ? Lang.t(a[1]) : a.slice(1).join(" "),key ? a.length > 2 ? Dev.f(a[2]) : 0.7 : 6);
+					break;
 				case "top":
 					Sys.println("top " + a[1] + "," + a[2] + " = " + w[0].topCollide(Std.parseInt(a[1]),Std.parseInt(a[2])));
 					break;
@@ -35977,11 +36070,11 @@ Dev.prototype = {
 					break;
 				case "tploose":
 					var b10 = Dev.bk(a[1]);
-					var _g96 = 0;
-					var _g97 = g.drops.list;
-					while(_g96 < _g97.length) {
-						var d5 = _g97[_g96];
-						++_g96;
+					var _g100 = 0;
+					var _g101 = g.drops.list;
+					while(_g100 < _g101.length) {
+						var d5 = _g101[_g100];
+						++_g100;
 						if(d5.block == b10) {
 							g.px = d5.x - 1;
 							g.py = d5.y;
@@ -36003,11 +36096,11 @@ Dev.prototype = {
 							this.lines.splice(this.pc,0,"tp " + (t1.x + 0.5) + " " + (t1.y + 0.5) + " " + t1.z);
 						} else if(a[1] == "goto") {
 							var at = null;
-							var _g98 = 0;
-							var _g99 = [[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,1]];
-							while(_g98 < _g99.length) {
-								var o1 = _g99[_g98];
-								++_g98;
+							var _g102 = 0;
+							var _g103 = [[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,1]];
+							while(_g102 < _g103.length) {
+								var o1 = _g103[_g102];
+								++_g102;
 								if(at == null && w[0].block(t1.x + o1[0],t1.y + o1[1],t1.z + o1[2]) == null && w[0].block(t1.x + o1[0],t1.y + o1[1],t1.z + o1[2] + 1) == null) {
 									at = { x : t1.x + o1[0], y : t1.y + o1[1], z : t1.z + o1[2]};
 								}
@@ -36029,8 +36122,8 @@ Dev.prototype = {
 						app.devNewGame(a[1] == "new",a.length > 2 ? Std.parseInt(a[2]) : 1234);
 						break;
 					case "rule":
-						var r1 = g.hangarRule;
-						Sys.println("regla " + a[2] + " " + a[3] + "," + a[4] + "," + a[5] + " " + a[6] + ": " + (r1 == null ? "sin reglas" : "" + r1(a[2] == "place",Std.parseInt(a[3]),Std.parseInt(a[4]),Std.parseInt(a[5]),Dev.bk(a[6]))));
+						var r2 = g.hangarRule;
+						Sys.println("regla " + a[2] + " " + a[3] + "," + a[4] + "," + a[5] + " " + a[6] + ": " + (r2 == null ? "sin reglas" : "" + r2(a[2] == "place",Std.parseInt(a[3]),Std.parseInt(a[4]),Std.parseInt(a[5]),Dev.bk(a[6]))));
 						break;
 					case "skip":
 						app.skipTutorial();
@@ -36081,13 +36174,20 @@ Dev.prototype = {
 					break;
 				case "type":
 					var text = HxOverrides.substr(l,l.indexOf(" ") + 1,null);
-					var _g100 = 0;
-					var _g101 = text.length;
-					while(_g100 < _g101) {
+					var _g104 = 0;
+					var _g105 = text.length;
+					while(_g104 < _g105) {
 						var e3 = new hxd_Event(hxd_EventKind.ETextInput);
-						e3.charCode = HxOverrides.cca(text,_g100++);
+						e3.charCode = HxOverrides.cca(text,_g104++);
 						hxd_Window.getInstance().event(e3);
 					}
+					break;
+				case "uifit":
+					var e4 = h3d_Engine.CURRENT;
+					var bad = UiFit.check(app.s2d,app.ui);
+					Sys.println("uifit " + (a.length > 1 ? a[1] + " " : "") + "(" + e4.width + "x" + e4.height + " " + Lang.code() + ", " + app.currentName + ")" + (bad.length == 0 ? ": OK" : ": " + bad.length));
+					var _g106 = 0;
+					while(_g106 < bad.length) Sys.println("  " + bad[_g106++]);
 					break;
 				case "unkey":
 					g.debugKey = null;
@@ -36130,9 +36230,9 @@ Dev.prototype = {
 					Settings.waterWaves = a[1] == "1";
 					break;
 				case "wheel":
-					var e4 = this.mousePos == null ? new hxd_Event(hxd_EventKind.EWheel) : new hxd_Event(hxd_EventKind.EWheel,this.mousePos[0],this.mousePos[1]);
-					e4.wheelDelta = Dev.f(a[1]);
-					hxd_Window.getInstance().event(e4);
+					var e5 = this.mousePos == null ? new hxd_Event(hxd_EventKind.EWheel) : new hxd_Event(hxd_EventKind.EWheel,this.mousePos[0],this.mousePos[1]);
+					e5.wheelDelta = Dev.f(a[1]);
+					hxd_Window.getInstance().event(e5);
 					break;
 				case "wheelwrap":
 					if(a[1] == "old") {
@@ -36150,48 +36250,48 @@ Dev.prototype = {
 					break;
 				case "wlvl":
 					var h_h = Object.create(null);
-					var _g102 = Std.parseInt(a[1]);
-					var _g103 = Std.parseInt(a[3]) + 1;
-					while(_g102 < _g103) {
-						var x15 = _g102++;
-						var _g104 = Std.parseInt(a[2]);
-						var _g105 = Std.parseInt(a[4]) + 1;
-						while(_g104 < _g105) {
-							var y14 = _g104++;
-							var _g106 = 1;
-							while(_g106 < 128) {
-								var z11 = _g106++;
-								var b11 = w[0].block(x15,y14,z11);
+					var _g107 = Std.parseInt(a[1]);
+					var _g108 = Std.parseInt(a[3]) + 1;
+					while(_g107 < _g108) {
+						var x17 = _g107++;
+						var _g109 = Std.parseInt(a[2]);
+						var _g110 = Std.parseInt(a[4]) + 1;
+						while(_g109 < _g110) {
+							var y14 = _g109++;
+							var _g111 = 1;
+							while(_g111 < 128) {
+								var z11 = _g111++;
+								var b11 = w[0].block(x17,y14,z11);
 								if(b11 == null || b11.type != BlockType.BTWater) {
 									continue;
 								}
-								var k7 = "z" + z11 + "/n" + w[0].waterLevelAt(x15,y14,z11);
+								var k7 = "z" + z11 + "/n" + w[0].waterLevelAt(x17,y14,z11);
 								var c9 = h_h[k7];
 								h_h[k7] = c9 == null ? 1 : c9 + 1;
 							}
 						}
 					}
-					var _g107 = [];
+					var _g112 = [];
 					var k_keys = Object.keys(h_h);
 					var k_length = k_keys.length;
 					var k_current = 0;
-					while(k_current < k_length) _g107.push(k_keys[k_current++]);
-					_g107.sort(Reflect.compare);
-					var _g108 = [];
-					var _g109 = 0;
-					while(_g109 < _g107.length) {
-						var k8 = _g107[_g109];
-						++_g109;
-						_g108.push(k8 + "=" + h_h[k8]);
+					while(k_current < k_length) _g112.push(k_keys[k_current++]);
+					_g112.sort(Reflect.compare);
+					var _g113 = [];
+					var _g114 = 0;
+					while(_g114 < _g112.length) {
+						var k8 = _g112[_g114];
+						++_g114;
+						_g113.push(k8 + "=" + h_h[k8]);
 					}
-					Sys.println("wlvl " + _g108.join(" "));
+					Sys.println("wlvl " + _g113.join(" "));
 					break;
 				default:
 					Sys.println("orden desconocida: " + l);
 				}
-			} catch( _g110 ) {
-				haxe_NativeStackTrace.lastError = _g110;
-				Sys.println("ERROR en '" + l + "': " + Std.string(haxe_Exception.caught(_g110).unwrap()));
+			} catch( _g115 ) {
+				haxe_NativeStackTrace.lastError = _g115;
+				Sys.println("ERROR en '" + l + "': " + Std.string(haxe_Exception.caught(_g115).unwrap()));
 			}
 			return false;
 		}
@@ -36334,6 +36434,57 @@ Dev.prototype = {
 		case "adminopen":
 			app.openAdmin(a[2]);
 			break;
+		case "fakestats":
+			var l = [];
+			l.push({ k : "players.total", v : 1234567});
+			l.push({ k : "players.online", v : 1234567});
+			l.push({ k : "players.today", v : 1234567});
+			l.push({ k : "players.peak", v : 1234567});
+			l.push({ k : "players.play", v : 1234567});
+			l.push({ k : "planets", v : 1234567});
+			l.push({ k : "comets", v : 1234567});
+			l.push({ k : "anoms.generated", v : 1234567});
+			l.push({ k : "anoms.counted", v : 1234567});
+			l.push({ k : "anoms.found", v : 1234567});
+			l.push({ k : "anoms.entries", v : 1234567});
+			l.push({ k : "anoms.types", v : 1234567});
+			l.push({ k : "place", v : 1234567});
+			l.push({ k : "break", v : 1234567});
+			l.push({ k : "walk", v : 1234567});
+			l.push({ k : "ship", v : 1234567});
+			l.push({ k : "buy", v : 1234567});
+			l.push({ k : "sell", v : 1234567});
+			l.push({ k : "spent", v : 1234567});
+			l.push({ k : "earned", v : 1234567});
+			l.push({ k : "players.avg7", v : 123.4});
+			l.push({ k : "players.avg30", v : 123.4});
+			l.push({ k : "since", v : 1.7e9});
+			l.push({ k : "day:2026-12-" + StringTools.lpad("" + 1,"0",2), v : 12345});
+			l.push({ k : "day:2026-12-" + StringTools.lpad("" + 2,"0",2), v : 12345});
+			l.push({ k : "day:2026-12-" + StringTools.lpad("" + 3,"0",2), v : 12345});
+			l.push({ k : "day:2026-12-" + StringTools.lpad("" + 4,"0",2), v : 12345});
+			l.push({ k : "day:2026-12-" + StringTools.lpad("" + 5,"0",2), v : 12345});
+			l.push({ k : "day:2026-12-" + StringTools.lpad("" + 6,"0",2), v : 12345});
+			l.push({ k : "day:2026-12-" + StringTools.lpad("" + 7,"0",2), v : 12345});
+			l.push({ k : "biome:" + "BIAutumn", v : 12345});
+			l.push({ k : "biome:" + "BIWinterPeaks", v : 12345});
+			l.push({ k : "biome:" + "BIMars", v : 12345});
+			l.push({ k : "biome:" + "BIMoon", v : 12345});
+			l.push({ k : "biome:" + "BIAcidForest", v : 12345});
+			l.push({ k : "biome:" + "BICometCinder", v : 12345});
+			l.push({ k : "top.play:MaximilienWWGalactique4" + 0, v : 9876543});
+			l.push({ k : "top.play:MaximilienWWGalactique4" + 1, v : 9876543});
+			l.push({ k : "top.play:MaximilienWWGalactique4" + 2, v : 9876543});
+			l.push({ k : "top.play:MaximilienWWGalactique4" + 3, v : 9876543});
+			l.push({ k : "top.play:MaximilienWWGalactique4" + 4, v : 9876543});
+			l.push({ k : "top.finds:MaximilienWWGalactique4" + 0, v : 12345});
+			l.push({ k : "top.finds:MaximilienWWGalactique4" + 1, v : 12345});
+			l.push({ k : "top.finds:MaximilienWWGalactique4" + 2, v : 12345});
+			l.push({ k : "top.finds:MaximilienWWGalactique4" + 3, v : 12345});
+			l.push({ k : "top.finds:MaximilienWWGalactique4" + 4, v : 12345});
+			app.mp.adminStats = l;
+			app.openAdmin("adminstats",false);
+			break;
 		case "giftsend":
 			var value = app.current;
 			var gs = ((value) instanceof GiftScreen) ? value : null;
@@ -36370,6 +36521,11 @@ Dev.prototype = {
 		case "joinat":
 			var m = MultiSession.join(a[2],Std.parseInt(a[3]),"",null,0);
 			m.autoNewGame = false;
+			app.startMulti(m);
+			break;
+		case "jointuto":
+			var m = MultiSession.join("127.0.0.1",Std.parseInt(a[2]),"",null,1);
+			m.autoNewGame = true;
 			app.startMulti(m);
 			break;
 		case "landforeign":
@@ -36494,6 +36650,12 @@ Dev.prototype = {
 		}
 		if(a[1] == "cellhash" && g != null) {
 			Sys.println("cellhash " + g.world.seed + " " + g.world.biomeName + " " + (g.world.size >> 7) + ": " + g.world.cellHash());
+			return;
+		}
+		if(a[1] == "overlay") {
+			var c = app.chatBox;
+			var names = g == null || g.net == null ? null : g.net.remotes.s2d;
+			Sys.println("encima: menu=" + (app.menuOpen() ? 1 : 0) + " chat=" + (c == null ? "-" : c.visible ? "1" : "0") + " nombres=" + (names == null ? "-" : names.visible ? "1" : "0"));
 			return;
 		}
 		if(a[1] == "screen") {
@@ -36640,7 +36802,16 @@ Dev.prototype = {
 		}
 		if(a[1] == "toast") {
 			var t = app.toast;
-			Sys.println("aviso: " + (t.visible ? t.text : "-"));
+			var h = t.get_textHeight() * t.scaleY;
+			var tw = t.get_textWidth() * t.scaleX;
+			var over = !t.visible ? 0 : Lambda.count(app.toastObstacles(640 - tw * 0.5,640 + tw * 0.5),function(b) {
+				if(t.y < b.yMax) {
+					return t.y + h > b.yMin;
+				} else {
+					return false;
+				}
+			});
+			Sys.println("aviso: " + (t.visible ? t.text + " y=" + (Math.floor(t.y + 0.5) | 0) + " tapa " + over : "-"));
 			return;
 		}
 		if(a[1] == "chat") {
@@ -36840,11 +37011,11 @@ Dev.prototype = {
 			if(c == null) {
 				tmp = "cerrada";
 			} else {
-				var t = c.box;
+				var t1 = c.box;
 				var _g = [];
 				var _g1 = 0;
-				while(_g1 < t.length) {
-					var s = t[_g1];
+				while(_g1 < t1.length) {
+					var s = t1[_g1];
 					++_g1;
 					_g.push(s == null ? "-" : EditorKubes.label(Block.all[s.k]) + "x" + s.n);
 				}
@@ -36862,11 +37033,11 @@ Dev.prototype = {
 					var e = _g2[_g1];
 					++_g1;
 					var tmp2 = e.key + " [";
-					var t = e.t;
+					var t1 = e.t;
 					var _g3 = [];
 					var _g4 = 0;
-					while(_g4 < t.length) {
-						var s = t[_g4];
+					while(_g4 < t1.length) {
+						var s = t1[_g4];
 						++_g4;
 						_g3.push(s == null ? "-" : EditorKubes.label(Block.all[s.k]) + "x" + s.n);
 					}
@@ -37001,20 +37172,20 @@ Dev.prototype = {
 			Sys.println("hangar: " + (g.hangar == null ? "no" : "valida=" + (g.hangarValid == null ? "null" : "" + g.hangarValid) + " error=" + g.hangar.error + " velocidad=" + g.hangar.speed) + " mensaje=" + g.message);
 			break;
 		case "helmet":
-			var h = app.helmet;
+			var h1 = app.helmet;
 			var va = Theme.visibleArea();
-			if(!h.visible) {
+			if(!h1.visible) {
 				Sys.println("casco oculto");
 				return;
 			}
 			var e = h3d_Engine.CURRENT;
 			var px = e.width / va.w;
-			var x0 = h.x;
-			var x1 = h.x + h.tile.width * h.scaleX;
-			var y0 = h.y;
-			var y1 = h.y + h.tile.height * h.scaleY;
+			var x0 = h1.x;
+			var x1 = h1.x + h1.tile.width * h1.scaleX;
+			var y0 = h1.y;
+			var y1 = h1.y + h1.tile.height * h1.scaleY;
 			var bad = [];
-			if(Math.abs(h.scaleX / (va.w / 974) - 1) > 0.001 || Math.abs(h.scaleY / (va.h / 624) - 1) > 0.001) {
+			if(Math.abs(h1.scaleX / (va.w / 974) - 1) > 0.001 || Math.abs(h1.scaleY / (va.h / 624) - 1) > 0.001) {
 				bad.push("escala");
 			}
 			if(x0 > va.x) {
@@ -37286,10 +37457,10 @@ Dev.prototype = {
 			Sys.println("aterrizaje: suelo " + (g.standingBlock == null ? "-" : "" + Std.string(g.standingBlock.k)) + " gravedad " + (Math.floor(g.gravity * 1000 + 0.5) | 0) / 1000 + " aturdido " + (Math.floor(g.stun * 1000 + 0.5) | 0) / 1000 + " casco " + (Math.floor(g.bobY * 1000 + 0.5) | 0) / 1000 + " temblor " + (Math.floor(g.shake * 1000 + 0.5) | 0) / 1000 + " fundido " + (Math.floor(g.fadeAlpha() * 1000 + 0.5) | 0) / 1000 + " vida " + (Math.floor(g.life * 1000 + 0.5) | 0) / 1000 + " creativo " + (g.creative == null ? "null" : "" + g.creative));
 			break;
 		case "life":
-			var t = g.playSeconds;
-			Sys.println("vida " + (Math.floor(g.life * 100 + 0.5) | 0) / 100 + " t " + (Math.floor(t * 100 + 0.5) | 0) / 100 + (Dev.lifeT < 0 || t <= Dev.lifeT ? "" : " ritmo " + (Math.floor((g.life - Dev.lifeV) / (t - Dev.lifeT) * 100 + 0.5) | 0) / 100 + "/s en " + (Math.floor((t - Dev.lifeT) * 10 + 0.5) | 0) / 10 + " s") + " z " + (Math.floor(g.pz * 100 + 0.5) | 0) / 100 + " suelo " + (g.standingBlock == null ? "-" : "" + Std.string(g.standingBlock.k)));
+			var t1 = g.playSeconds;
+			Sys.println("vida " + (Math.floor(g.life * 100 + 0.5) | 0) / 100 + " t " + (Math.floor(t1 * 100 + 0.5) | 0) / 100 + (Dev.lifeT < 0 || t1 <= Dev.lifeT ? "" : " ritmo " + (Math.floor((g.life - Dev.lifeV) / (t1 - Dev.lifeT) * 100 + 0.5) | 0) / 100 + "/s en " + (Math.floor((t1 - Dev.lifeT) * 10 + 0.5) | 0) / 10 + " s") + " z " + (Math.floor(g.pz * 100 + 0.5) | 0) / 100 + " suelo " + (g.standingBlock == null ? "-" : "" + Std.string(g.standingBlock.k)));
 			Dev.lifeV = g.life;
-			Dev.lifeT = t;
+			Dev.lifeT = t1;
 			break;
 		case "lightcheck":
 			Sys.println("luz: " + w.debugLightCheck());
@@ -46682,6 +46853,13 @@ Lambda.exists = function(it,f) {
 	}
 	return false;
 };
+Lambda.foreach = function(it,f) {
+	var x = $getIterator(it);
+	while(x.hasNext()) if(!f(x.next())) {
+		return false;
+	}
+	return true;
+};
 Lambda.count = function(it,pred) {
 	var n = 0;
 	if(pred == null) {
@@ -46763,6 +46941,7 @@ var GalaxyApp = function() {
 	this.admHistPeriod = 0;
 	this.admHistBiome = 0;
 	this.admHistAnomaly = 0;
+	this.giftAfterTuto = false;
 	this.admRowKeys = [];
 	this.admSeq = 0;
 	this.admFilter = 0;
@@ -46796,6 +46975,8 @@ var GalaxyApp = function() {
 	this.orbit = 0.;
 	this.toastFrame = -1;
 	this.toastTime = 0.;
+	this.toastCheck = 0.;
+	this.toastBase = 640.;
 	this.helmetFrom = 0.;
 	this.helmetT = 0.;
 	this.helmetSeq = [];
@@ -47227,7 +47408,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 				_gthis.kubNotify.push(n);
 			}
 		};
-		this.giftNotify = new KubNotify(this.s2d,this.atlas,true);
+		this.giftNotify = new KubNotify(this.s2d,this.atlas);
 		Contracts.onSpecial = function() {
 			_gthis.kubNotify.later(Contracts.specialNews());
 		};
@@ -47392,7 +47573,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		this.gradientPanel(s,900);
 		this.titleBlock(s,110,80,7.5);
 		this.buildWebMain(s,SaveData.list(),280.);
-		this.versionText = Theme.text(s,"v" + "1.0" + " · web",1.4,15265529,1090,690);
+		this.versionText = Theme.text(s,"v" + "1.0" + " · web",1.4,15265529,0,690);
 		this.versionText.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9};
 		this.anchorToWindow();
 		s.onBack = null;
@@ -47440,6 +47621,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		while(_g < _g1) {
 			var e = list[_g++];
 			var d = e.date.split("-");
+			if(y + 24 + 22 > 670.) {
+				break;
+			}
 			Theme.text(box,d.length == 3 ? d[2] + "/" + d[1] + "/" + d[0] : e.date,1.35,8819635,796,y);
 			y += 24;
 			var _g2 = 0;
@@ -47447,6 +47631,12 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			while(_g2 < _g3.length) {
 				var t = Theme.text(box,"·  " + _g3[_g2++],1.4,15265529,796,y);
 				t.set_maxWidth(291.42857142857144);
+				if(y + t.get_textHeight() * 1.4 > 670.) {
+					if(t != null && t.parent != null) {
+						t.parent.removeChild(t);
+					}
+					break;
+				}
 				y += t.get_textHeight() * 1.4 + 3;
 			}
 			y += 10;
@@ -47807,7 +47997,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		while(this.mp.notices.length > 0) {
 			var n = this.mp.notices.shift();
 			var text = n.args.length > 1 ? n.args[1] : "";
-			var text1 = Lang.t(n.key).split("%n%").join(n.args.length > 0 ? n.args[0] : "").split("%b%").join(text);
+			var text1 = Lang.withName(Lang.t(n.key),n.args.length > 0 ? n.args[0] : "").split("%b%").join(text);
 			if(DeathCause.isNotice(n.key)) {
 				if(this.chatBox != null) {
 					this.chatBox.notice(text1,16735324,n.args.length > 0 && n.args[0] == this.mp.myName ? 1 : 2);
@@ -47816,9 +48006,20 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			}
 			this.showToast(text1,5);
 		}
-		if(this.mp.giftNews.length > 0) {
-			this.giftNotify.later(this.giftNews(this.mp.giftNews));
+		var gi = this.curInfo();
+		if(this.mp.giftNews.length > 0 && gi != null) {
+			if(gi != null && gi.tuto != null) {
+				this.giftAfterTuto = true;
+			} else {
+				this.giftNotify.later(this.giftNews(this.mp.giftNews));
+			}
 			this.mp.giftNews = [];
+		}
+		if(this.giftAfterTuto && gi != null && !(gi != null && gi.tuto != null)) {
+			this.giftAfterTuto = false;
+			if(this.mp.gifts.length > 0) {
+				this.giftNotify.later(this.giftNews(this.mp.gifts));
+			}
 		}
 		if(this.chatShown < this.mp.chatBase) {
 			this.chatShown = this.mp.chatBase;
@@ -47917,6 +48118,13 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			return;
 		}
 		this.chatBox.set_visible(this.state != State.Paused);
+		var menu = this.menuOpen();
+		if(menu) {
+			this.chatBox.set_visible(false);
+		}
+		if(this.game != null && this.game.net != null) {
+			this.game.net.remotes.show(!menu);
+		}
 		this.chatBox.update(dt);
 		if(!this.chatBox.typing && this.state == State.Playing && this.game != null && !this.paletteOpen && this.chest == null && (this.modal == null || this.modal.parent == null) && hxd_Key.isPressed(84) && this.chatBox.stoppedFrame != hxd_Timer.frameCount) {
 			this.chatBox.open();
@@ -47926,7 +48134,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			this.captureMouse(true);
 		}
 		this.chatWasTyping = this.chatBox.typing;
-		this.tabHeld = !this.chatBox.typing && this.state != State.Paused && hxd_Key.isDown(9) ? this.tabHeld + dt : 0;
+		this.tabHeld = !this.chatBox.typing && !menu && hxd_Key.isDown(9) ? this.tabHeld + dt : 0;
 		var show = this.tabHeld > 0.25;
 		if(show && (!this.playerList.visible || HxOverrides.now() / 1000 - this.listStamp > 1)) {
 			this.playerList.refresh(this.mp.players,this.mp.myId);
@@ -47935,6 +48143,17 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		this.playerList.set_visible(show);
 		if(show) {
 			this.s2d.addChild(this.playerList);
+		}
+	}
+	,menuOpen: function() {
+		if(!(this.state == State.Paused || this.paletteOpen || this.current != null && this.current.visible && this.current.parent != null)) {
+			if(this.modal != null) {
+				return this.modal.parent != null;
+			} else {
+				return false;
+			}
+		} else {
+			return true;
 		}
 	}
 	,buildMpOptions: function() {
@@ -48265,7 +48484,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		if(tmp) {
 			return;
 		}
-		this.mp.client.send(ClientMsg.CAdminQuery(0,"f=" + ["r","t","b"][this.admFilter] + "|s=" + this.admSearch));
+		this.mp.client.send(ClientMsg.CAdminQuery(0,"f=" + ["r","t","b"][this.admFilter] + "|s=" + AdminArgs.value(this.admSearch)));
 	}
 	,buildAdminRights: function() {
 		var _gthis = this;
@@ -48346,7 +48565,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			if(on != null && GalaxyApp.joinable(on.place)) {
 				acts.push("goto");
 			}
-			if(!me && admin) {
+			if(!me && admin && p.online) {
 				acts.push("gift");
 			}
 			if(!me && p.role != 2) {
@@ -48372,7 +48591,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			if(p.banned) {
 				tags.push(Lang.t("mp.role.banned"));
 			}
-			var row = new ServerRow(s,p.name,tags.join("  ·  "),acts,false,acts.length >= 6 ? 128 : 150);
+			var row = new ServerRow(s,p.name,tags.join("  ·  "),acts,false);
 			row.setTitleColor(ServerRow.playerColor(p.role,me));
 			row.clickSelects = true;
 			row.setInfo(p.online ? Lang.t("adm.online") : Lang.t("adm.seen").split("%d%").join(GalaxyApp.admDate(p.last)),p.online ? 7266426 : 8819635);
@@ -48541,19 +48760,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		}
 	}
 	,giftNews: function(l) {
-		var last = l[l.length - 1];
-		var b = null;
-		var _g = 0;
-		var _g1 = last.items;
-		while(_g < _g1.length) {
-			var x = _g1[_g];
-			++_g;
-			if(x != null) {
-				b = Block.all[x.k];
-				break;
-			}
-		}
-		return { title : l.length == 1 ? Lang.t("gift.news.from").split("%n%").join(last.from) : Lang.t("gift.news.many").split("%n%").join("" + l.length), name : Lang.t("gift.news.name"), text : Lang.t("gift.news.text"), block : b, time : 9, frame : 10909951, bar : 10909951};
+		return { title : l.length == 1 ? Lang.withName(Lang.t("gift.news.from"),l[l.length - 1].from) : Lang.t("gift.news.many").split("%n%").join("" + l.length), name : Lang.t("gift.news.name"), text : Lang.t("gift.news.text"), block : Block.get(BlockKind.BKubeNoel), time : 9, frame : 10909951, bar : 10909951};
 	}
 	,buildAdminStats: function() {
 		var _gthis = this;
@@ -48606,87 +48813,98 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 				v_h[k] = st.v;
 			}
 		}
+		var body = new h2d_Object(s);
 		var cols = [134.,484.,834.];
 		var ys = [104.,104.,104.];
+		var k = 1.;
 		var line = function(c,text,col,scale) {
 			if(scale == null) {
 				scale = 1.45;
 			}
-			var tx = Theme.text(s,text,scale,col,cols[c],ys[c]);
-			tx.set_maxWidth(330 / scale);
-			ys[c] += tx.get_textHeight() * scale + 4;
+			var tx = Theme.text(body,text,scale * k,col,cols[c],ys[c]);
+			tx.set_maxWidth(330 / (scale * k));
+			ys[c] += tx.get_textHeight() * scale * k + 4 * k;
 		};
 		var head = function(c,key) {
 			if(ys[c] > 110) {
-				ys[c] += 10;
+				ys[c] += 10 * k;
 			}
 			line(c,Lang.t(key),16751135,1.75);
 		};
 		var stat = function(c,key,n) {
 			line(c,Lang.t(key).split("%n%").join(n),15265529);
 		};
-		head(0,"adm.st.players");
-		stat(0,"adm.st.total",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"players.total") ? v_h["players.total"] : 0.));
-		stat(0,"adm.st.online",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"players.online") ? v_h["players.online"] : 0.));
-		stat(0,"adm.st.today",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"players.today") ? v_h["players.today"] : 0.));
-		stat(0,"adm.st.avg7",Std.string((Math.floor((Object.prototype.hasOwnProperty.call(v_h,"players.avg7") ? v_h["players.avg7"] : 0.) * 10 + 0.5) | 0) / 10));
-		stat(0,"adm.st.avg30",Std.string((Math.floor((Object.prototype.hasOwnProperty.call(v_h,"players.avg30") ? v_h["players.avg30"] : 0.) * 10 + 0.5) | 0) / 10));
-		stat(0,"adm.st.peak",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"players.peak") ? v_h["players.peak"] : 0.));
-		stat(0,"adm.st.play",GalaxyApp.admTime(Object.prototype.hasOwnProperty.call(v_h,"players.play") ? v_h["players.play"] : 0.));
-		head(0,"adm.st.days");
-		var _g = 0;
-		var _g1 = Math.min(7,daysL.length) | 0;
-		while(_g < _g1) {
-			var i = _g++;
-			var d = daysL[i].k.split("-");
-			line(0,d[2] + "/" + d[1] + "  ·  " + GalaxyApp.admNum(daysL[i].v),15265529,1.35);
-		}
-		head(1,"adm.st.explore");
-		stat(1,"adm.st.planets",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"planets") ? v_h["planets"] : 0.));
-		stat(1,"adm.st.comets",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"comets") ? v_h["comets"] : 0.));
-		stat(1,"adm.st.generated",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.generated") ? v_h["anoms.generated"] : 0.) + "  (" + Lang.t("adm.st.on").split("%n%").join(GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.counted") ? v_h["anoms.counted"] : 0.)) + ")");
-		stat(1,"adm.st.found",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.found") ? v_h["anoms.found"] : 0.));
-		stat(1,"adm.st.entries",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.entries") ? v_h["anoms.entries"] : 0.));
-		var _g = [];
-		var _g1 = 0;
-		var _g2 = KubData.get().anomalies;
-		while(_g1 < _g2.length) {
-			var a = _g2[_g1];
-			++_g1;
-			if(!a.byBlocks) {
-				_g.push(a);
+		var columns = function() {
+			body.removeChildren();
+			ys = [104.,104.,104.];
+			head(0,"adm.st.players");
+			stat(0,"adm.st.total",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"players.total") ? v_h["players.total"] : 0.));
+			stat(0,"adm.st.online",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"players.online") ? v_h["players.online"] : 0.));
+			stat(0,"adm.st.today",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"players.today") ? v_h["players.today"] : 0.));
+			stat(0,"adm.st.avg7",Std.string((Math.floor((Object.prototype.hasOwnProperty.call(v_h,"players.avg7") ? v_h["players.avg7"] : 0.) * 10 + 0.5) | 0) / 10));
+			stat(0,"adm.st.avg30",Std.string((Math.floor((Object.prototype.hasOwnProperty.call(v_h,"players.avg30") ? v_h["players.avg30"] : 0.) * 10 + 0.5) | 0) / 10));
+			stat(0,"adm.st.peak",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"players.peak") ? v_h["players.peak"] : 0.));
+			stat(0,"adm.st.play",GalaxyApp.admTime(Object.prototype.hasOwnProperty.call(v_h,"players.play") ? v_h["players.play"] : 0.));
+			head(0,"adm.st.days");
+			var _g = 0;
+			var _g1 = Math.min(7,daysL.length) | 0;
+			while(_g < _g1) {
+				var i = _g++;
+				var d = daysL[i].k.split("-");
+				line(0,d[2] + "/" + d[1] + "  ·  " + GalaxyApp.admNum(daysL[i].v),15265529,1.35);
 			}
-		}
-		var types = _g.length;
-		stat(1,"adm.st.types",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.types") ? v_h["anoms.types"] : 0.) + " / " + types);
-		head(1,"adm.st.biomes");
-		var _g = 0;
-		while(_g < biomesL.length) {
-			var b = biomesL[_g];
-			++_g;
-			line(1,ExpOffline.biomeName(b.k) + "  ·  " + GalaxyApp.admNum(b.v),15265529,1.35);
-		}
-		head(2,"adm.st.activity");
-		stat(2,"adm.st.place",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"place") ? v_h["place"] : 0.));
-		stat(2,"adm.st.break",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"break") ? v_h["break"] : 0.));
-		stat(2,"adm.st.walk",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"walk") ? v_h["walk"] : 0.));
-		stat(2,"adm.st.ship",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"ship") ? v_h["ship"] : 0.));
-		stat(2,"adm.st.buy",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"buy") ? v_h["buy"] : 0.));
-		stat(2,"adm.st.sell",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"sell") ? v_h["sell"] : 0.));
-		stat(2,"adm.st.spent",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"spent") ? v_h["spent"] : 0.));
-		stat(2,"adm.st.earned",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"earned") ? v_h["earned"] : 0.));
-		head(2,"adm.st.best");
-		var _g = 0;
-		while(_g < topPlay.length) {
-			var p = topPlay[_g];
-			++_g;
-			line(2,Lang.t("adm.st.bestplay").split("%p%").join(p.k).split("%n%").join(GalaxyApp.admTime(p.v)),15265529,1.35);
-		}
-		var _g = 0;
-		while(_g < topFinds.length) {
-			var p = topFinds[_g];
-			++_g;
-			line(2,Lang.t("adm.st.bestfinds").split("%p%").join(p.k).split("%n%").join(GalaxyApp.admNum(p.v)),15265529,1.35);
+			head(1,"adm.st.explore");
+			stat(1,"adm.st.planets",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"planets") ? v_h["planets"] : 0.));
+			stat(1,"adm.st.comets",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"comets") ? v_h["comets"] : 0.));
+			stat(1,"adm.st.generated",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.generated") ? v_h["anoms.generated"] : 0.) + "  (" + Lang.t("adm.st.on").split("%n%").join(GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.counted") ? v_h["anoms.counted"] : 0.)) + ")");
+			stat(1,"adm.st.found",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.found") ? v_h["anoms.found"] : 0.));
+			stat(1,"adm.st.entries",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.entries") ? v_h["anoms.entries"] : 0.));
+			var _g = [];
+			var _g1 = 0;
+			var _g2 = KubData.get().anomalies;
+			while(_g1 < _g2.length) {
+				var a = _g2[_g1];
+				++_g1;
+				if(!a.byBlocks) {
+					_g.push(a);
+				}
+			}
+			var types = _g.length;
+			stat(1,"adm.st.types",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"anoms.types") ? v_h["anoms.types"] : 0.) + " / " + types);
+			head(1,"adm.st.biomes");
+			var _g = 0;
+			while(_g < biomesL.length) {
+				var b = biomesL[_g];
+				++_g;
+				line(1,ExpOffline.biomeName(b.k) + "  ·  " + GalaxyApp.admNum(b.v),15265529,1.35);
+			}
+			head(2,"adm.st.activity");
+			stat(2,"adm.st.place",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"place") ? v_h["place"] : 0.));
+			stat(2,"adm.st.break",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"break") ? v_h["break"] : 0.));
+			stat(2,"adm.st.walk",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"walk") ? v_h["walk"] : 0.));
+			stat(2,"adm.st.ship",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"ship") ? v_h["ship"] : 0.));
+			stat(2,"adm.st.buy",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"buy") ? v_h["buy"] : 0.));
+			stat(2,"adm.st.sell",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"sell") ? v_h["sell"] : 0.));
+			stat(2,"adm.st.spent",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"spent") ? v_h["spent"] : 0.));
+			stat(2,"adm.st.earned",GalaxyApp.admNum(Object.prototype.hasOwnProperty.call(v_h,"earned") ? v_h["earned"] : 0.));
+			head(2,"adm.st.best");
+			var _g = 0;
+			while(_g < topPlay.length) {
+				var p = topPlay[_g];
+				++_g;
+				line(2,Lang.t("adm.st.bestplay").split("%p%").join(p.k).split("%n%").join(GalaxyApp.admTime(p.v)),15265529,1.35);
+			}
+			var _g = 0;
+			while(_g < topFinds.length) {
+				var p = topFinds[_g];
+				++_g;
+				line(2,Lang.t("adm.st.bestfinds").split("%p%").join(p.k).split("%n%").join(GalaxyApp.admNum(p.v)),15265529,1.35);
+			}
+		};
+		columns();
+		while(Math.max(ys[0],Math.max(ys[1],ys[2])) > 584. && k > 0.7) {
+			k -= 0.05;
+			columns();
 		}
 		Theme.text(s,Lang.t("adm.st.since").split("%d%").join(GalaxyApp.admDate(Object.prototype.hasOwnProperty.call(v_h,"since") ? v_h["since"] : 0.)),1.3,8819635,134,590).set_maxWidth(769.23076923076917);
 		return s;
@@ -48726,7 +48944,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		}
 		var a = this.admAnomalies()[this.admHistAnomaly];
 		var b = this.admBiomes()[this.admHistBiome];
-		this.mp.client.send(ClientMsg.CAdminQuery(2,"a=" + a + "|b=" + b + "|d=" + GalaxyApp.ADM_PERIODS[this.admHistPeriod] + "|p=" + this.admHistPlayer));
+		this.mp.client.send(ClientMsg.CAdminQuery(2,"a=" + AdminArgs.value(a) + "|b=" + AdminArgs.value(b) + "|d=" + GalaxyApp.ADM_PERIODS[this.admHistPeriod] + "|p=" + AdminArgs.value(this.admHistPlayer)));
 	}
 	,buildAdminHistory: function() {
 		var _gthis = this;
@@ -48858,7 +49076,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		if(tmp) {
 			return;
 		}
-		this.mp.client.send(ClientMsg.CAdminQuery(3,"c=" + (this.admChatPrivate && this.mp.role == 2 ? "v" : "p") + "|p=" + this.admChatPlayer + "|s=" + this.admChatText));
+		this.mp.client.send(ClientMsg.CAdminQuery(3,"c=" + (this.admChatPrivate && this.mp.role == 2 ? "v" : "p") + "|o=" + (this.admChatByPlayer ? "p" : "d") + "|p=" + AdminArgs.value(this.admChatPlayer) + "|s=" + AdminArgs.value(this.admChatText)));
 	}
 	,buildAdminChat: function() {
 		var _gthis = this;
@@ -48917,7 +49135,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		s.add(sort,admin ? 646 : 134,150);
 		sort.onChange = function(i) {
 			_gthis.admChatByPlayer = i == 1;
-			_gthis.refreshAdminChat(s);
+			_gthis.adminQueryChat();
 		};
 		y = 200;
 		this.admChatRules = [];
@@ -49002,29 +49220,13 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			return;
 		}
 		this.admChatList.clear();
-		var _g = [];
-		var _g1 = 0;
-		var _g2 = data.list.length;
-		while(_g1 < _g2) _g.push(_g1++);
-		if(this.admChatByPlayer) {
-			_g.sort(function(a,b) {
-				var c = Reflect.compare(data.list[a].name.toLowerCase(),data.list[b].name.toLowerCase());
-				if(c != 0) {
-					return c;
-				} else {
-					return a - b;
-				}
-			});
-		}
-		var _g1 = [];
-		var _g2 = 0;
-		while(_g2 < _g.length) _g1.push(data.list[_g[_g2++]]);
+		var list = data.list;
 		this.admChatInfo.set_text(data.total == 0 ? Lang.t("adm.c.none") : data.list.length < data.total ? Lang.t("adm.c.some").split("%n%").join("" + data.list.length).split("%t%").join(GalaxyApp.admNum(data.total)) : data.total == 1 ? Lang.t("adm.c.one") : Lang.t("adm.c.count").split("%n%").join(GalaxyApp.admNum(data.total)));
 		var y = 0.;
 		var maxH = 0.;
 		var _g = 0;
-		var _g2 = _g1.length;
-		while(_g < _g2) {
+		var _g1 = list.length;
+		while(_g < _g1) {
 			var i = _g++;
 			var row = new h2d_Object(this.admChatList.content);
 			row.posChanged = true;
@@ -49042,9 +49244,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			tx.posChanged = true;
 			tx.y = 4;
 			try {
-				tx.set_text(GalaxyApp.admChatLine(_g1[i]));
-			} catch( _g3 ) {
-				haxe_NativeStackTrace.lastError = _g3;
+				tx.set_text(GalaxyApp.admChatLine(list[i]));
+			} catch( _g2 ) {
+				haxe_NativeStackTrace.lastError = _g2;
 				tx.set_text("");
 			}
 			var h = (Math.ceil(tx.get_textHeight() * 1.35) | 0) + 8;
@@ -49416,20 +49618,21 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		parent.set_active(false);
 		var m = new Screen(this.ui);
 		var bg = new h2d_Graphics(m);
-		Theme.fullRect(bg,0,0.55);
-		Theme.rect(bg,290,220,700,260,922918,1);
-		Theme.rect(bg,290,220,700,4,16751135);
 		var t = Theme.text(m,Lang.t("mp.password.title").split("%name%").join(e.name),2.2,15265529,0,246);
-		var v = (1280 - t.get_textWidth() * t.scaleX) * 0.5;
+		var more = Theme.fitWidth(t,640,1.6) | 0;
+		var v = t.maxWidth != null ? 320. : (1280 - t.get_textWidth() * t.scaleX) * 0.5;
 		t.posChanged = true;
 		t.x = v;
+		Theme.fullRect(bg,0,0.55);
+		Theme.rect(bg,290,220,700,260 + more,922918,1);
+		Theme.rect(bg,290,220,700,4,16751135);
 		var pw = new TextField(m,Lang.t("mp.password"),"",620,54,380);
 		pw.maxLen = 64;
 		var cancel = new Button(m,Lang.t("cancel"),250,52);
 		var ok = new Button(m,Lang.t("accept"),250,52);
-		m.add(pw,330,300);
-		m.add(cancel,380,390);
-		m.add(ok,650,390);
+		m.add(pw,330,300 + more);
+		m.add(cancel,380,390 + more);
+		m.add(ok,650,390 + more);
 		var close = function() {
 			if(m != null && m.parent != null) {
 				m.parent.removeChild(m);
@@ -50244,26 +50447,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		var _gthis = this;
 		var rows = [];
 		var onOff = [Lang.t("off"),Lang.t("on")];
-		var count;
-		switch(sec) {
-		case "chat":
-			count = 4;
-			break;
-		case "controls":
-			count = 5;
-			break;
-		case "general":
-			count = 2;
-			break;
-		case "graphics":
-			count = 3;
-			break;
-		default:
-			count = 3;
-		}
-		var h = 170 + (count + 1) * 60;
-		var s = this.panelFor(860,h,Lang.t("options." + sec).toUpperCase());
-		var y = (720 - h) * 0.5 + 105;
+		var s = new Screen(this.ui);
+		var bg = new h2d_Graphics(s);
+		var title = Theme.text(s,Lang.t("options." + sec).toUpperCase(),3.2,15265529);
 		switch(sec) {
 		case "chat":
 			var v = Settings.chatMyDeath;
@@ -50438,6 +50624,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			};
 			rows.push(w);
 		}
+		var h = 170 + (rows.length + 1) * 60;
+		this.drawPanel(bg,title,860,h);
+		var y = (720 - h) * 0.5 + 105;
 		var _g = 0;
 		var _g1 = rows.length;
 		while(_g < _g1) {
@@ -51331,19 +51520,26 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		}
 		var m = new Screen(host != null ? host : this.ui);
 		var bg = new h2d_Graphics(m);
-		Theme.fullRect(bg,0,0.55);
-		Theme.rect(bg,260,210,760,300,922918,1);
-		Theme.rect(bg,260,210,760,4,col);
-		var t = Theme.text(m,title,2.2,15265529,290,236);
+		var t = Theme.text(m,title,2.2,15265529,290,0);
 		t.set_maxWidth(700 / t.scaleX);
 		t.set_textAlign(h2d_Align.Center);
-		var n = Theme.text(m,warn,1.7,col,290,236 + t.get_textHeight() * t.scaleY + 20);
+		var n = Theme.text(m,warn,1.7,col,290,0);
 		n.set_maxWidth(700 / n.scaleX);
 		n.set_textAlign(h2d_Align.Center);
+		var h = Math.max(300,26 + (t.get_textHeight() * t.scaleY + (StringTools.trim(warn) != "" ? 20 + n.get_textHeight() * n.scaleY : 0)) + 30 + 52 + 28) | 0;
+		var y0 = (720 - h) * 0.5 | 0;
+		Theme.fullRect(bg,0,0.55);
+		Theme.rect(bg,260,y0,760,h,922918,1);
+		Theme.rect(bg,260,y0,760,4,col);
+		t.posChanged = true;
+		t.y = y0 + 26;
+		var v = t.y + t.get_textHeight() * t.scaleY + 20;
+		n.posChanged = true;
+		n.y = v;
 		var no = new Button(m,noLabel != null ? noLabel : Lang.t("no"),210,52);
 		var yes = new Button(m,yesLabel != null ? yesLabel : Lang.t("yes"),210,52);
-		m.add(no,410,430);
-		m.add(yes,650,430);
+		m.add(no,410,y0 + h - 80);
+		m.add(yes,650,y0 + h - 80);
 		m.setFocus(0);
 		var close = function() {
 			if(m != null && m.parent != null) {
@@ -52398,6 +52594,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			return;
 		}
 		this.invBar = new InvBar(this.s2d,this.game.inv,this.atlas,1280);
+		this.s2d.addChildAt(this.invBar,this.s2d.getChildIndex(this.ui));
 		this.invBar.buoys = function() {
 			if(_gthis.game != null && DeathDrops.enabled(_gthis.game.info)) {
 				return EscorpUpgrades.level(_gthis.game.info,"buoy");
@@ -52435,6 +52632,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		};
 		this.game.onDeath = function(c) {
 			if(_gthis.game.net != null) {
+				return;
+			}
+			if(!Settings.chatMyDeath) {
 				return;
 			}
 			var line = Lang.t(DeathCause.key(c,false,Std.random(8)));
@@ -53073,6 +53273,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		this.mp = m;
 		this.chatShown = 0;
 		this.hiddenToast = false;
+		this.giftAfterTuto = false;
 		this.mp.onMessage = $bind(this,this.onMpMessage);
 	}
 	,onMpMessage: function(m) {
@@ -53607,8 +53808,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		}
 		if(this.versionText != null) {
 			var _this = this.versionText;
+			var v = 1264 - this.versionText.get_textWidth() * this.versionText.scaleX - 2 * left | 0;
 			_this.posChanged = true;
-			_this.x = 1090 - 2 * left;
+			_this.x = v;
 		}
 	}
 	,layoutHelmet: function() {
@@ -53739,10 +53941,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		var _this = this.toast;
 		_this.posChanged = true;
 		_this.x = 60;
-		var _this = this.toast;
-		var v = (this.state == State.Exploring ? 548 : this.state == State.Menu ? 470 : 640) - (this.toast.get_textHeight() - this.toast.font.lineHeight) * this.toast.scaleY;
-		_this.posChanged = true;
-		_this.y = v;
+		this.toastBase = this.state == State.Exploring ? 548 : this.state == State.Menu ? 470 : 640;
 		this.toast.set_visible(true);
 		this.toast.alpha = 1;
 		this.toastTime = time;
@@ -53750,6 +53949,102 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		if(this.state == State.Menu && this.toast.parent != null) {
 			this.toast.parent.addChild(this.toast);
 		}
+		this.placeToast();
+	}
+	,placeToast: function() {
+		this.toastCheck = 0.2;
+		var p = this.toast.parent;
+		if(p != null && p.getChildIndex(this.toast) != p.children.length - 1) {
+			p.addChild(this.toast);
+		}
+		var sy = this.toast.scaleY;
+		var h = this.toast.get_textHeight() * sy;
+		var tw = this.toast.get_textWidth() * this.toast.scaleX;
+		var want = this.toastBase - (this.toast.get_textHeight() - this.toast.font.lineHeight) * sy;
+		var obs = this.toastObstacles(640. - tw * 0.5 - 10,640. + tw * 0.5 + 10);
+		var top = Theme.visibleArea().y + 4;
+		var free = function(y) {
+			if(y < top || y > want) {
+				return false;
+			}
+			var _g = 0;
+			while(_g < obs.length) {
+				var b = obs[_g];
+				++_g;
+				if(y < b.yMax + 6 && y + h > b.yMin - 6) {
+					return false;
+				}
+			}
+			return true;
+		};
+		var best = want;
+		if(!free(want)) {
+			var dist = Infinity;
+			var _g = 0;
+			while(_g < obs.length) {
+				var b = obs[_g];
+				++_g;
+				var y = b.yMax + 6;
+				if(Math.abs(y - want) < dist && free(y)) {
+					dist = Math.abs(y - want);
+					best = y;
+				}
+				var y1 = b.yMin - 6 - h;
+				if(Math.abs(y1 - want) < dist && free(y1)) {
+					dist = Math.abs(y1 - want);
+					best = y1;
+				}
+			}
+		}
+		var _this = this.toast;
+		var v = Math.floor(best + 0.5) | 0;
+		_this.posChanged = true;
+		_this.y = v;
+	}
+	,toastObstacles: function(x0,x1) {
+		var _gthis = this;
+		var out = [];
+		var walk = null;
+		walk = function(o) {
+			if(!o.visible || o == _gthis.toast) {
+				return;
+			}
+			var b = null;
+			var it = ((o) instanceof h2d_Interactive) ? o : null;
+			if(it != null) {
+				var a = it.localToGlobal(new h2d_col_PointImpl(0,0));
+				var x = it.width;
+				var y = it.height;
+				if(y == null) {
+					y = 0.;
+				}
+				if(x == null) {
+					x = 0.;
+				}
+				var c = it.localToGlobal(new h2d_col_PointImpl(x,y));
+				var x01 = Math.min(a.x,c.x);
+				var y0 = Math.min(a.y,c.y);
+				var width = Math.abs(c.x - a.x);
+				var height = Math.abs(c.y - a.y);
+				var b1 = new h2d_col_Bounds();
+				b1.xMin = x01;
+				b1.yMin = y0;
+				b1.xMax = x01 + width;
+				b1.yMax = y0 + height;
+				b = b1;
+			} else if(((o) instanceof SlotGrid)) {
+				b = o.getBounds(_gthis.s2d);
+			}
+			if(b != null && !(b.xMax <= b.xMin || b.yMax <= b.yMin) && (b.xMax - b.xMin) * (b.yMax - b.yMin) < 460800. && b.xMax > x0 && b.xMin < x1) {
+				out.push(b);
+			}
+			var a = o.children;
+			var _g_i = 0;
+			var _g_l = a.length;
+			while(_g_i < _g_l) walk(a[_g_i++]);
+		};
+		walk(this.s2d);
+		return out;
 	}
 	,makeDemoSaves: function(n) {
 		if(n == null) {
@@ -54279,26 +54574,8 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		this.kubNotify.set_visible(this.state == State.Playing && !this.paletteOpen);
 		this.giftNotify.update(dt);
 		this.giftNotify.set_visible(this.state == State.Playing && !this.paletteOpen || this.state == State.Exploring && this.explorer != null && !this.explorer.paused && this.current == null);
-		if(this.giftNotify.visible) {
-			var top = 12.;
-			var t = this.cometHud;
-			if(t.visible && t.text != "") {
-				top = Math.max(12.,t.y + t.get_textHeight() * t.scaleY + 10);
-			}
-			var t = this.modeHud;
-			if(t.visible && t.text != "") {
-				top = Math.max(top,t.y + t.get_textHeight() * t.scaleY + 10);
-			}
-			var t = this.hiddenHud;
-			if(t.visible && t.text != "") {
-				top = Math.max(top,t.y + t.get_textHeight() * t.scaleY + 10);
-			}
-			var t = this.hud;
-			if(t.visible && t.text != "") {
-				top = Math.max(top,t.y + t.get_textHeight() * t.scaleY + 10);
-			}
-			this.giftNotify.top = top - Theme.visibleArea().y;
-		}
+		var tmp = this.kubNotify.visible ? this.kubNotify.stackHeight() : 0;
+		this.giftNotify.top = 12 + tmp;
 		if(this.toastTime > 0) {
 			this.toastTime -= dt;
 			if(this.toastTime < 0.6) {
@@ -54306,6 +54583,8 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			}
 			if(this.toastTime <= 0) {
 				this.toast.set_visible(false);
+			} else if((this.toastCheck -= dt) <= 0) {
+				this.placeToast();
 			}
 		}
 		this.updateTutorial(dt);
@@ -56566,26 +56845,10 @@ GameServer.prototype = {
 			s.send(ServerMsg.SNotice("mp.admin.denied",[]));
 			return;
 		}
-		var f_h = Object.create(null);
-		var parts = arg.split("|");
-		var _g = 0;
-		var _g1 = parts.length;
-		while(_g < _g1) {
-			var k = _g++;
-			var part = parts[k];
-			var i = parts[k].indexOf("=");
-			if(i <= 0) {
-				continue;
-			}
-			if(HxOverrides.substr(part,0,i) == "s") {
-				f_h["s"] = HxOverrides.substr(parts.slice(k).join("|"),2,null);
-				break;
-			}
-			f_h[HxOverrides.substr(part,0,i)] = HxOverrides.substr(part,i + 1,null);
-		}
+		var f = AdminArgs.parse(arg);
 		switch(q) {
 		case 0:
-			s.send(this.adminPlayers(Object.prototype.hasOwnProperty.call(f_h,"f") ? f_h["f"] : "",StringTools.trim(Object.prototype.hasOwnProperty.call(f_h,"s") ? f_h["s"] : "")));
+			s.send(this.adminPlayers(Object.prototype.hasOwnProperty.call(f.h,"f") ? f.h["f"] : "",StringTools.trim(Object.prototype.hasOwnProperty.call(f.h,"s") ? f.h["s"] : "")));
 			break;
 		case 1:
 			var play = new haxe_ds_StringMap();
@@ -56621,21 +56884,21 @@ GameServer.prototype = {
 			s.send(ServerMsg.SAdminStats(this.stats.report(this.playersOnline(),play)));
 			break;
 		case 2:
-			var d = Std.parseInt(Object.prototype.hasOwnProperty.call(f_h,"d") ? f_h["d"] : "");
+			var d = Std.parseInt(Object.prototype.hasOwnProperty.call(f.h,"d") ? f.h["d"] : "");
 			var h = this.stats;
-			var h1 = Object.prototype.hasOwnProperty.call(f_h,"a") ? f_h["a"] : "";
-			var h2 = Object.prototype.hasOwnProperty.call(f_h,"b") ? f_h["b"] : "";
-			var h3 = Object.prototype.hasOwnProperty.call(f_h,"p") ? f_h["p"] : "";
+			var h1 = Object.prototype.hasOwnProperty.call(f.h,"a") ? f.h["a"] : "";
+			var h2 = Object.prototype.hasOwnProperty.call(f.h,"b") ? f.h["b"] : "";
+			var h3 = Object.prototype.hasOwnProperty.call(f.h,"p") ? f.h["p"] : "";
 			var h4 = h.history(h1,h2,d == null ? 0 : d,h3);
 			s.send(ServerMsg.SAdminHistory(h4.total,h4.list));
 			break;
 		case 3:
-			var isPrivate = (Object.prototype.hasOwnProperty.call(f_h,"c") ? f_h["c"] : "") == "v";
+			var isPrivate = (Object.prototype.hasOwnProperty.call(f.h,"c") ? f.h["c"] : "") == "v";
 			if(isPrivate && s.role != 2) {
 				s.send(ServerMsg.SNotice("mp.admin.adminonly",[]));
 				return;
 			}
-			var h = this.chatLog.query(isPrivate,Object.prototype.hasOwnProperty.call(f_h,"p") ? f_h["p"] : "",Object.prototype.hasOwnProperty.call(f_h,"s") ? f_h["s"] : "");
+			var h = this.chatLog.query(isPrivate,Object.prototype.hasOwnProperty.call(f.h,"p") ? f.h["p"] : "",Object.prototype.hasOwnProperty.call(f.h,"s") ? f.h["s"] : "",(Object.prototype.hasOwnProperty.call(f.h,"o") ? f.h["o"] : "") == "p");
 			s.send(ServerMsg.SAdminChat(h.total,h.list));
 			break;
 		}
@@ -66644,6 +66907,27 @@ KubDraw.fit = function(t,maxW) {
 	while(s.length > 1 && t.calcTextWidth(s + "...") * t.scaleX > maxW) s = HxOverrides.substr(s,0,s.length - 1);
 	t.set_text(StringTools.rtrim(s) + "...");
 };
+KubDraw.wrap = function(t,maxW,lines) {
+	var s0 = t.scaleX;
+	t.set_maxWidth(maxW / t.scaleX);
+	while(!(t.get_textWidth() * t.scaleX <= maxW + 0.5 && t.get_textHeight() <= t.font.lineHeight * lines + 1) && t.scaleX > s0 * 0.8) {
+		var v = t.scaleX - 0.05;
+		t.posChanged = true;
+		t.scaleX = v;
+		t.posChanged = true;
+		t.scaleY = v;
+		t.set_maxWidth(maxW / t.scaleX);
+	}
+	if(t.get_textWidth() * t.scaleX <= maxW + 0.5 && t.get_textHeight() <= t.font.lineHeight * lines + 1) {
+		return;
+	}
+	t.posChanged = true;
+	t.scaleX = s0;
+	t.posChanged = true;
+	t.scaleY = s0;
+	t.set_maxWidth(null);
+	KubDraw.fit(t,maxW);
+};
 KubDraw.chargeColor = function(c) {
 	switch(c._hx_index) {
 	case 0:
@@ -66740,7 +67024,7 @@ KubDraw.item = function(parent,b,n,shape,info,atlas,x,y,onPick,box) {
 	}
 	var nm = Theme.text(o,e == null ? "-" : charge ? b.getName() : KubDraw.$name(info,e),1.15,st == 2 ? 15265529 : st == 1 ? 8819635 : 4871280,52,4);
 	if(shape == "" && st != 0) {
-		nm.set_maxWidth(78 / nm.scaleX);
+		KubDraw.wrap(nm,78,2);
 	} else {
 		KubDraw.fit(nm,78);
 	}
@@ -66799,17 +67083,12 @@ KubDraw.choice = function(parent,b,info,atlas,x,y,onPick,box) {
 		};
 	}
 };
-var KubNotify = function(parent,atlas,left) {
-	if(left == null) {
-		left = false;
-	}
+var KubNotify = function(parent,atlas) {
 	this.waiting = [];
 	this.list = [];
 	this.top = 12.;
-	this.left = false;
 	h2d_Object.call(this,parent);
 	this.atlas = atlas;
-	this.left = left;
 };
 $hxClasses["KubNotify"] = KubNotify;
 KubNotify.__name__ = "KubNotify";
@@ -66840,7 +67119,14 @@ KubNotify.missingCharge = function(c) {
 };
 KubNotify.__super__ = h2d_Object;
 KubNotify.prototype = $extend(h2d_Object.prototype,{
-	later: function(n) {
+	stackHeight: function() {
+		var h = 0.;
+		var _g = 0;
+		var _g1 = this.list;
+		while(_g < _g1.length) h += _g1[_g++].h + 6;
+		return h;
+	}
+	,later: function(n) {
 		this.waiting.push(n);
 	}
 	,push: function(n) {
@@ -66935,7 +67221,7 @@ KubNotify.prototype = $extend(h2d_Object.prototype,{
 			s = 1 - (1 - s) * (1 - s);
 			var _this = n.o;
 			_this.posChanged = true;
-			_this.x = this.left ? va.x + 12 - (1 - s) * 324 : va.x + va.w - 300 - 12 + (1 - s) * 324;
+			_this.x = va.x + va.w - 300 - 12 + (1 - s) * 324;
 			var _this1 = n.o;
 			_this1.posChanged = true;
 			_this1.y = y;
@@ -73376,6 +73662,12 @@ Lang.setCode = function(code) {
 Lang.code = function() {
 	return Lang.CODES[Lang.cur];
 };
+Lang.withName = function(text,name) {
+	if(Lang.cur == 2 && name != null && name.length > 0 && "aeiouyhAEIOUYHàâäéèêëîïôöùûüÀÂÄÉÈÊËÎÏÔÖÙÛÜœŒæÆ".indexOf(name.charAt(0)) >= 0) {
+		text = text.split("de %n%").join("d'%n%").split("De %n%").join("D'%n%");
+	}
+	return text.split("%n%").join(name == null ? "" : name);
+};
 Lang.duration = function(secs) {
 	var s = secs | 0;
 	var h = s / 3600 | 0;
@@ -74933,6 +75225,53 @@ var Grant = {};
 var EconOp = {};
 var Rights = {};
 var AdminQuery = {};
+var AdminArgs = function() { };
+$hxClasses["AdminArgs"] = AdminArgs;
+AdminArgs.__name__ = "AdminArgs";
+AdminArgs.value = function(v) {
+	return v.split("%").join("%25").split("|").join("%7C");
+};
+AdminArgs.parse = function(arg) {
+	var f = new haxe_ds_StringMap();
+	var _g = 0;
+	var _g1 = arg.split("|");
+	while(_g < _g1.length) {
+		var part = _g1[_g];
+		++_g;
+		var i = part.indexOf("=");
+		if(i > 0) {
+			var key = HxOverrides.substr(part,0,i);
+			var value = AdminArgs.decode(HxOverrides.substr(part,i + 1,null));
+			f.h[key] = value;
+		}
+	}
+	return f;
+};
+AdminArgs.decode = function(v) {
+	var out_b = "";
+	var i = 0;
+	while(true) {
+		var j = v.indexOf("%",i);
+		if(j < 0) {
+			break;
+		}
+		var e = HxOverrides.substr(v,j + 1,2);
+		var c = e == "25" ? "%" : e == "7C" ? "|" : null;
+		if(c == null) {
+			var len = j + 1 - i;
+			out_b += len == null ? HxOverrides.substr(v,i,null) : HxOverrides.substr(v,i,len);
+			i = j + 1;
+			continue;
+		}
+		var len1 = j - i;
+		out_b += len1 == null ? HxOverrides.substr(v,i,null) : HxOverrides.substr(v,i,len1);
+		out_b += c == null ? "null" : "" + c;
+		i = j + 3;
+	}
+	var len = v.length - i;
+	out_b += len == null ? HxOverrides.substr(v,i,null) : HxOverrides.substr(v,i,len);
+	return out_b;
+};
 var ClientPlace = {};
 ClientPlace.code = function(w) {
 	if(w == 1) {
@@ -75861,7 +76200,7 @@ Msg.decodeClient = function(b) {
 		m = ClientMsg.CAdminUid(r.uintIn(0,12),r.string(16),r.string(64));
 		break;
 	case 38:
-		m = ClientMsg.CAdminQuery(r.uintIn(0,3),r.string(80));
+		m = ClientMsg.CAdminQuery(r.uintIn(0,3),r.string(240));
 		break;
 	case 39:
 		m = ClientMsg.CDied(r.uintIn(0,8));
@@ -76732,27 +77071,30 @@ var ServerRow = function(parent,title,address,actions,lanTag,bw) {
 	this.bw = bw;
 	this.actions = actions;
 	this.label.set_visible(false);
+	this.fullTitle = title;
 	this.title = Theme.text(this,title,2.3,15265529,22,10);
 	Theme.text(this,(lanTag ? Lang.t("mp.lan") + "  ·  " : "") + address,1.6,5032432,22,46);
 	this.status = Theme.text(this,Lang.t("mp.status.wait"),1.5,8819635,22,68);
 	this.acts = new h2d_Object(this);
 	this.actBg = [];
 	this.actText = [];
-	var x0 = this.w - 14 - actions.length * (bw + 8) + 8;
+	this.actW = [];
+	var _g = 0;
+	var _g1 = actions.length;
+	while(_g < _g1) {
+		var b = new h2d_Object(this.acts);
+		b.posChanged = true;
+		b.y = 10;
+		this.actBg.push(new h2d_Graphics(b));
+		this.actText.push(Theme.text(b,Lang.t("mp.act." + actions[_g++]),1.7,15265529));
+		this.actW.push(bw);
+	}
+	this.layoutActions();
 	var _g = 0;
 	var _g1 = actions.length;
 	while(_g < _g1) {
 		var i = [_g++];
-		var b = new h2d_Object(this.acts);
-		b.posChanged = true;
-		b.x = x0 + i[0] * (bw + 8);
-		b.posChanged = true;
-		b.y = 10;
-		this.actBg.push(new h2d_Graphics(b));
-		var t = Theme.text(b,Lang.t("mp.act." + actions[i[0]]),1.7,15265529);
-		Theme.center(t,bw,36);
-		this.actText.push(t);
-		var it = new h2d_Interactive(bw,36,b);
+		var it = new h2d_Interactive(this.actW[i[0]],36,this.actText[i[0]].parent);
 		it.onOver = (function(i) {
 			return function(_) {
 				if(_gthis.enabled) {
@@ -76857,8 +77199,83 @@ ServerRow.prototype = $extend(Widget.prototype,{
 		Widget.prototype.set_focused.call(this,v);
 		if(this.acts != null) {
 			this.acts.set_visible(v);
+			this.fitTitle();
 		}
 		return v;
+	}
+	,layoutActions: function() {
+		var _gthis = this;
+		var n = this.actions.length;
+		if(n == 0) {
+			return;
+		}
+		var room = this.w - 14 - (this.title.x + this.title.get_textWidth() * this.title.scaleX + 18);
+		var scale = 1.7;
+		while(true) {
+			var _g = [];
+			var _g1 = 0;
+			var _g2 = this.actText;
+			while(_g1 < _g2.length) {
+				var t = _g2[_g1];
+				++_g1;
+				_g.push((Math.ceil(t.calcTextWidth(t.text) * scale) | 0) + 24);
+			}
+			var uniform = n * this.bw + (n - 1) * 8;
+			var sum = (n - 1) * 8;
+			var _g3 = 0;
+			while(_g3 < _g.length) sum += _g[_g3++];
+			if(uniform <= room && Lambda.foreach(_g,function(x) {
+				return x <= _gthis.bw;
+			})) {
+				var _g4 = [];
+				var _g5 = 0;
+				while(_g5 < n) {
+					++_g5;
+					_g4.push(this.bw);
+				}
+				this.actW = _g4;
+				break;
+			}
+			if(sum <= Math.max(room,(this.w - 14) * 0.5) || scale <= 1.4) {
+				this.actW = _g;
+				break;
+			}
+			scale -= 0.1;
+		}
+		var x = this.w - 14.;
+		var _g = 0;
+		while(_g < n) {
+			var i = _g++;
+			x -= this.actW[i] + (i > 0 ? 8 : 0);
+		}
+		var _g = 0;
+		while(_g < n) {
+			var i = _g++;
+			var t = this.actText[i];
+			t.posChanged = true;
+			t.scaleX = scale;
+			t.posChanged = true;
+			t.scaleY = scale;
+			var _this = t.parent;
+			_this.posChanged = true;
+			_this.x = x | 0;
+			Theme.center(t,this.actW[i],36);
+			x += this.actW[i] + 8;
+		}
+		this.fitTitle();
+	}
+	,fitTitle: function() {
+		this.title.set_text(this.fullTitle);
+		if(this.acts == null || !this.acts.visible || this.actText.length == 0) {
+			return;
+		}
+		var maxW = this.actText[0].parent.x - 18 - this.title.x;
+		if(this.title.get_textWidth() * this.title.scaleX <= maxW) {
+			return;
+		}
+		var s = this.fullTitle;
+		while(s.length > 1 && this.title.calcTextWidth(s + "...") * this.title.scaleX > maxW) s = HxOverrides.substr(s,0,s.length - 1);
+		this.title.set_text(StringTools.rtrim(s) + "...");
 	}
 	,drawActions: function() {
 		if(this.actBg == null) {
@@ -76872,9 +77289,9 @@ ServerRow.prototype = $extend(Widget.prototype,{
 			var on = i == this.action;
 			g.clear();
 			if(on) {
-				Theme.rect(g,0,0,this.bw,36,this.actions[i] == "delete" ? 16735324 : 16751135,0.9);
+				Theme.rect(g,0,0,this.actW[i],36,this.actions[i] == "delete" ? 16735324 : 16751135,0.9);
 			} else {
-				Theme.rect(g,0,0,this.bw,36,16777215,0.08);
+				Theme.rect(g,0,0,this.actW[i],36,16777215,0.08);
 			}
 			this.actText[i].set_textColor(on ? 461590 : 15265529);
 		}
@@ -85183,7 +85600,7 @@ var RemotePlayers = function(g,parent3d,s2d) {
 	this.time = 0.;
 	this.remotes = new haxe_ds_IntMap();
 	this.g = g;
-	this.s2d = s2d;
+	this.s2d = new h2d_Object(s2d);
 	this.root = new h3d_scene_Object(parent3d);
 	var pcyl = new h3d_prim_Cylinder(16,0.4,1.3);
 	pcyl.addUVs();
@@ -85326,7 +85743,14 @@ RemotePlayers.prototype = {
 		if(_this != null && _this.parent != null) {
 			_this.parent.removeChild(_this);
 		}
+		var _this = this.s2d;
+		if(_this != null && _this.parent != null) {
+			_this.parent.removeChild(_this);
+		}
 		this.tex.dispose();
+	}
+	,show: function(on) {
+		this.s2d.set_visible(on);
 	}
 	,near: function(v,ref) {
 		var s = this.g.world.size;
@@ -89286,7 +89710,8 @@ SecureRandom.osEntropy = function(force) {
 };
 var ServerChatLog = function(db) {
 	this.rules = new haxe_ds_StringMap();
-	this.flushIn = 60.;
+	this.unsaved = 0.;
+	this.saveIn = -1.;
 	this.db = db;
 	this.pub = new _$ServerChatLog_ChatRing("chatlog:pub");
 	this.priv = new _$ServerChatLog_ChatRing("chatlog:priv");
@@ -89439,12 +89864,19 @@ ServerChatLog.prototype = {
 		var l = { t : Sys.time(), chan : chan, name : name, uid : uid, role : role, place : place == null ? "" : place, gkey : gkey == null ? "" : gkey, to : to == null ? "" : to, toUid : toUid == null ? "" : toUid, toRole : toRole, msg : msg, fName : null, fTo : null, fMsg : null};
 		ServerChatLog.folded(l);
 		(chan == 2 ? this.priv : this.pub).add(l);
+		if(this.saveIn < 0) {
+			this.unsaved = 0;
+		}
+		this.saveIn = 3.;
 	}
-	,query: function(isPrivate,player,text) {
+	,query: function(isPrivate,player,text,byPlayer) {
+		if(byPlayer == null) {
+			byPlayer = false;
+		}
 		var who = ServerStats.fold(StringTools.trim(player));
 		var what = ServerStats.fold(StringTools.trim(text));
 		var total = 0;
-		var out = [];
+		var found = [];
 		var blocks = (isPrivate ? this.priv : this.pub).blocks;
 		var bi = blocks.length;
 		while(--bi >= 0) {
@@ -89459,12 +89891,37 @@ ServerChatLog.prototype = {
 					continue;
 				}
 				++total;
-				if(out.length < 100) {
-					out.push(ServerChatLog.net(l));
+				if(byPlayer || found.length < 100) {
+					found.push(l);
 				}
 			}
 		}
-		return { total : total, list : out};
+		if(byPlayer) {
+			var _g = [];
+			var _g1 = 0;
+			var _g2 = found.length;
+			while(_g1 < _g2) _g.push(_g1++);
+			_g.sort(function(a,b) {
+				var c = Reflect.compare(found[a].fName,found[b].fName);
+				if(c == 0) {
+					c = Reflect.compare(found[a].name,found[b].name);
+				}
+				if(c != 0) {
+					return c;
+				} else {
+					return a - b;
+				}
+			});
+			var _g1 = [];
+			var _g2 = 0;
+			while(_g2 < _g.length) _g1.push(found[_g[_g2++]]);
+			found = _g1;
+		}
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = Math.min(found.length,100) | 0;
+		while(_g1 < _g2) _g.push(ServerChatLog.net(found[_g1++]));
+		return { total : total, list : _g};
 	}
 	,replay: function(uid,gkey) {
 		if(gkey != null) {
@@ -89501,19 +89958,29 @@ ServerChatLog.prototype = {
 		return out;
 	}
 	,tick: function(dt) {
-		if((this.flushIn -= dt) <= 0) {
+		if(this.saveIn < 0) {
+			return;
+		}
+		this.saveIn -= dt;
+		this.unsaved += dt;
+		if(this.saveIn <= 0 || this.unsaved >= 10.) {
 			this.flush();
 		}
 	}
 	,flush: function() {
-		this.flushIn = 60.;
 		if(!this.pub.changed() && !this.priv.changed()) {
+			this.saveIn = -1;
 			return;
 		}
+		this.saveIn = 3.;
+		this.unsaved = 0;
 		this.db.begin();
 		this.pub.save(this.db);
 		this.priv.save(this.db);
 		this.db.commit();
+		this.pub.saved();
+		this.priv.saved();
+		this.saveIn = -1;
 	}
 	,__class__: ServerChatLog
 };
@@ -89601,6 +90068,8 @@ _$ServerChatLog_ChatRing.prototype = {
 		if(this.headChanged) {
 			db.setMeta(this.key,"" + this.head);
 		}
+	}
+	,saved: function() {
 		this.dirty = new haxe_ds_IntMap();
 		this.headChanged = false;
 	}
@@ -90821,6 +91290,17 @@ ServerGifts.prototype = {
 			refuse("gift.nobody");
 			return;
 		}
+		var to = Lambda.find(this.server.playing(),function(o) {
+			return o.uid == uid;
+		});
+		if(to == null) {
+			refuse("gift.offline",[name]);
+			return;
+		}
+		if(to.record == null || to.record.tuto != null) {
+			refuse("gift.tuto",[name]);
+			return;
+		}
 		var cur = info.inv;
 		if(!Lambda.exists(gift,function(g) {
 			if(g != null) {
@@ -90877,15 +91357,7 @@ ServerGifts.prototype = {
 		this.server.worlds.items.sendInv(s);
 		s.send(ServerMsg.SNotice("gift.sent",[name]));
 		this.server.files.log(s.display + " sends a gift to " + name + " (" + uid + "): " + ServerGifts.describe(g.items));
-		var _g = 0;
-		var _g1 = this.server.playing();
-		while(_g < _g1.length) {
-			var o = _g1[_g];
-			++_g;
-			if(o.uid == uid) {
-				this.sendList(o);
-			}
-		}
+		this.sendList(to);
 	}
 	,claim: function(s,id) {
 		var info = s.record;
@@ -93821,7 +94293,10 @@ ServerWorlds.prototype = {
 		}
 		return this.enterRow(s,row);
 	}
-	,leaveInstance: function(s) {
+	,leaveInstance: function(s,depart) {
+		if(depart == null) {
+			depart = true;
+		}
 		var inst = s.instance;
 		if(inst == null) {
 			return;
@@ -93838,7 +94313,9 @@ ServerWorlds.prototype = {
 			var _g1 = inst.players;
 			while(_g < _g1.length) _g1[_g++].send(ServerMsg.SGone(s.id));
 		}
-		this.planetTalk(s,inst,"depart");
+		if(depart) {
+			this.planetTalk(s,inst,"depart");
+		}
 		this.items.release(s);
 		s.instance = null;
 		s.where = "";
@@ -93971,7 +94448,7 @@ ServerWorlds.prototype = {
 			s.record.uni.space = true;
 			this.saveRecord(s);
 		}
-		this.leaveInstance(s);
+		this.leaveInstance(s,this.server.chatLog.rule("joins") == 0);
 		this.commit();
 	}
 	,cometLand: function(s,sys) {
@@ -96711,7 +97188,7 @@ ShipStorage.prototype = $extend(h2d_Object.prototype,{
 		Theme.rect(bg,px + 16,y - 4,w - 32,98,col,0.12);
 		Theme.rect(bg,px + 16,y - 4,3,98,col);
 		var when = DateTools.format(new Date(this.gift.t * 1000),"%d/%m/%Y %H:%M");
-		Theme.text(this,Lang.t("gift.from").split("%n%").join(this.gift.from) + "  ·  " + when,1.6,col,px + 28,y + 2);
+		Theme.text(this,Lang.withName(Lang.t("gift.from"),this.gift.from) + "  ·  " + when,1.6,col,px + 28,y + 2);
 		if(count > 1) {
 			var more = Theme.text(this,Lang.t("gift.more").split("%n%").join("" + (count - 1)),1.5,8819635);
 			var v = px + w - 28 - more.get_textWidth() * more.scaleX;
@@ -102147,6 +102624,22 @@ Theme.center = function(t,w,h) {
 	t.posChanged = true;
 	t.y = v;
 };
+Theme.fitWidth = function(t,maxW,minScale) {
+	var s0 = t.scaleY;
+	var h0 = t.get_textHeight() * s0;
+	while(t.get_textWidth() * t.scaleX > maxW && t.scaleX > minScale) {
+		var v = Math.max(minScale,t.scaleX - 0.1);
+		t.posChanged = true;
+		t.scaleX = v;
+		t.posChanged = true;
+		t.scaleY = v;
+	}
+	if(t.get_textWidth() * t.scaleX > maxW) {
+		t.set_maxWidth(maxW / t.scaleX);
+		t.set_textAlign(h2d_Align.Center);
+	}
+	return Math.max(0,t.get_textHeight() * t.scaleY - h0);
+};
 Theme.rect = function(g,x,y,w,h,color,alpha) {
 	if(alpha == null) {
 		alpha = 1.0;
@@ -102154,6 +102647,9 @@ Theme.rect = function(g,x,y,w,h,color,alpha) {
 	g.beginFill(color,alpha);
 	g.drawRect(x,y,w,h);
 	g.endFill();
+	if(Theme.onRect != null) {
+		Theme.onRect(g,x,y,w,h,color,alpha);
+	}
 };
 Theme.limit = function(parent,max,scale,color) {
 	return new LimitText(parent,max,scale,color);
@@ -102664,6 +103160,459 @@ TextField.prototype = $extend(Widget.prototype,{
 	,__class__: TextField
 	,__properties__: $extend(Widget.prototype.__properties__,{set_text:"set_text",get_text:"get_text"})
 });
+var UiFit = function() { };
+$hxClasses["UiFit"] = UiFit;
+UiFit.__name__ = "UiFit";
+UiFit.track = function() {
+	Theme.onRect = function(g,x,y,w,h,color,alpha) {
+		if(w >= 3840) {
+			UiFit.panels.remove(g);
+			return;
+		}
+		if(color != 922918 || alpha < 0.7 || w < 100 || h < 40) {
+			return;
+		}
+		var l = UiFit.panels.h[g.__id__];
+		if(l == null) {
+			l = [];
+			UiFit.panels.set(g,l);
+		}
+		var _g = 0;
+		while(_g < l.length) {
+			var b = l[_g];
+			++_g;
+			if(b.xMin == x && b.yMin == y && b.xMax - b.xMin == w && b.yMax - b.yMin == h) {
+				return;
+			}
+		}
+		var _g = 0;
+		var _g1 = l.slice();
+		while(_g < _g1.length) {
+			var b = _g1[_g];
+			++_g;
+			if(b.xMin == x && b.yMin == y) {
+				HxOverrides.remove(l,b);
+			}
+		}
+		var b = new h2d_col_Bounds();
+		b.xMin = x;
+		b.yMin = y;
+		b.xMax = x + w;
+		b.yMax = y + h;
+		l.push(b);
+	};
+};
+UiFit.isAncestor = function(a,o) {
+	var p = o;
+	while(p != null) {
+		if(p == a) {
+			return true;
+		}
+		p = p.parent;
+	}
+	return false;
+};
+UiFit.rectOf = function(o,x,y,w,h) {
+	var x1 = x;
+	var y1 = y;
+	if(y == null) {
+		y1 = 0.;
+	}
+	if(x == null) {
+		x1 = 0.;
+	}
+	var a = o.localToGlobal(new h2d_col_PointImpl(x1,y1));
+	var x1 = x + w;
+	var y1 = y + h;
+	if(y1 == null) {
+		y1 = 0.;
+	}
+	if(x1 == null) {
+		x1 = 0.;
+	}
+	var b = o.localToGlobal(new h2d_col_PointImpl(x1,y1));
+	var x0 = Math.min(a.x,b.x);
+	var y0 = Math.min(a.y,b.y);
+	var width = Math.abs(b.x - a.x);
+	var height = Math.abs(b.y - a.y);
+	var b = new h2d_col_Bounds();
+	b.xMin = x0;
+	b.yMin = y0;
+	b.xMax = x0 + width;
+	b.yMax = y0 + height;
+	return b;
+};
+UiFit.inside = function(a,b) {
+	if(a.xMin >= b.xMin - 1.5 && a.yMin >= b.yMin - 1.5 && a.xMax <= b.xMax + 1.5) {
+		return a.yMax <= b.yMax + 1.5;
+	} else {
+		return false;
+	}
+};
+UiFit.overlap = function(a,b) {
+	if(Math.min(a.xMax,b.xMax) - Math.max(a.xMin,b.xMin) > 2) {
+		return Math.min(a.yMax,b.yMax) - Math.max(a.yMin,b.yMin) > 2;
+	} else {
+		return false;
+	}
+};
+UiFit.r = function(b) {
+	return (b.xMin | 0) + "," + (b.yMin | 0) + " " + (b.xMax - b.xMin | 0) + "x" + (b.yMax - b.yMin | 0);
+};
+UiFit.outBy = function(a,b) {
+	var o = [];
+	if(a.xMin < b.xMin - 1.5) {
+		o.push("izq " + (Math.ceil(b.xMin - a.xMin) | 0));
+	}
+	if(a.xMax > b.xMax + 1.5) {
+		o.push("der " + (Math.ceil(a.xMax - b.xMax) | 0));
+	}
+	if(a.yMin < b.yMin - 1.5) {
+		o.push("arriba " + (Math.ceil(b.yMin - a.yMin) | 0));
+	}
+	if(a.yMax > b.yMax + 1.5) {
+		o.push("abajo " + (Math.ceil(a.yMax - b.yMax) | 0));
+	}
+	return o.join(", ");
+};
+UiFit.quote = function(s) {
+	s = StringTools.replace(StringTools.replace(s,"\n"," / "),"\r","");
+	return "\"" + (s.length > 48 ? HxOverrides.substr(s,0,45) + "..." : s) + "\"";
+};
+UiFit.label = function(i) {
+	var owner = i.parent;
+	if(owner == null) {
+		return "?";
+	}
+	var found = null;
+	var walk = null;
+	walk = function(o) {
+		if(found != null) {
+			return;
+		}
+		var t = ((o) instanceof h2d_Text) ? o : null;
+		if(t != null && t.visible && StringTools.trim(t.text) != "") {
+			found = t.text;
+			return;
+		}
+		var _g_i = 0;
+		var _g_a = o.children;
+		var _g_l = _g_a.length;
+		while(_g_i < _g_l) walk(_g_a[_g_i++]);
+	};
+	walk(owner);
+	var tmp;
+	if(found == null) {
+		var c = js_Boot.getClass(owner);
+		tmp = c.__name__;
+	} else {
+		tmp = UiFit.quote(found);
+	}
+	return "boton " + tmp;
+};
+UiFit.topOf = function(o,ui) {
+	var p = o;
+	while(p.parent != null && p.parent != ui && !((p.parent) instanceof h2d_Scene)) p = p.parent;
+	return p;
+};
+UiFit.check = function(s2d,ui) {
+	var va = Theme.visibleArea();
+	var x0 = va.x;
+	var y0 = va.y;
+	var b = new h2d_col_Bounds();
+	b.xMin = x0;
+	b.yMin = y0;
+	b.xMax = x0 + va.w;
+	b.yMax = y0 + va.h;
+	var huge = 460800.;
+	var texts = [];
+	var inters = [];
+	var pans = [];
+	var order = new haxe_ds_ObjectMap();
+	var n = 0;
+	var walk = null;
+	walk = function(o,clip) {
+		if(!o.visible || o.alpha <= 0.02) {
+			return;
+		}
+		n += 1;
+		order.set(o,n - 1);
+		var sc = ((o) instanceof Screen) ? o : null;
+		if(sc != null && !sc.active) {
+			return;
+		}
+		var m = ((o) instanceof h2d_Mask) ? o : null;
+		if(m != null) {
+			var mb = UiFit.rectOf(m,0,0,m.width,m.height);
+			clip = clip == null ? mb : clip.intersection(mb);
+		}
+		var t = ((o) instanceof h2d_Text) ? o : null;
+		if(t != null && StringTools.trim(t.text) != "") {
+			var b = t.getBounds(s2d);
+			if(clip != null) {
+				if(!UiFit.overlap(b,clip)) {
+					return;
+				}
+				b = b.intersection(clip);
+			}
+			texts.push({ t : t, b : b});
+		}
+		var it = ((o) instanceof h2d_Interactive) ? o : null;
+		if(it != null && it.width * it.height < huge) {
+			var b = UiFit.rectOf(it,0,0,it.width,it.height);
+			if(clip == null || UiFit.overlap(b,clip)) {
+				inters.push({ i : it, b : clip == null ? b : b.intersection(clip)});
+			}
+		}
+		var g = ((o) instanceof h2d_Graphics) ? o : null;
+		if(g != null && UiFit.panels.h.__keys__[g.__id__] != null) {
+			var _g = 0;
+			var _g1 = UiFit.panels.h[g.__id__];
+			while(_g < _g1.length) {
+				var p = _g1[_g];
+				++_g;
+				pans.push({ g : g, top : UiFit.topOf(g,ui), b : UiFit.rectOf(g,p.xMin,p.yMin,p.xMax - p.xMin,p.yMax - p.yMin)});
+			}
+		}
+		var a = o.children;
+		var _g_i = 0;
+		var _g_l = a.length;
+		while(_g_i < _g_l) walk(a[_g_i++],clip);
+	};
+	walk(s2d,null);
+	var out = [];
+	var _g = 0;
+	while(_g < texts.length) {
+		var e = texts[_g];
+		++_g;
+		if(!UiFit.inside(e.b,b)) {
+			out.push("ventana: " + UiFit.quote(e.t.text) + " " + UiFit.r(e.b) + " sale " + UiFit.outBy(e.b,b));
+		}
+	}
+	var _g = 0;
+	while(_g < inters.length) {
+		var e = inters[_g];
+		++_g;
+		if(!UiFit.inside(e.b,b)) {
+			out.push("ventana: " + UiFit.label(e.i) + " " + UiFit.r(e.b) + " sale " + UiFit.outBy(e.b,b));
+		}
+	}
+	var _g = 0;
+	while(_g < texts.length) {
+		var e = texts[_g];
+		++_g;
+		var own = null;
+		var value = e.t.parent;
+		var wd = ((value) instanceof Widget) ? value : null;
+		if(wd != null) {
+			var _g1 = 0;
+			while(_g1 < inters.length) {
+				var x = inters[_g1];
+				++_g1;
+				var tmp;
+				if(x.i.parent == wd) {
+					if(own != null) {
+						var _this = x.b;
+						var _this1 = x.b;
+						var _this2 = own.b;
+						var _this3 = own.b;
+						tmp = (_this.xMax - _this.xMin) * (_this1.yMax - _this1.yMin) > (_this2.xMax - _this2.xMin) * (_this3.yMax - _this3.yMin);
+					} else {
+						tmp = true;
+					}
+				} else {
+					tmp = false;
+				}
+				if(tmp) {
+					own = x;
+				}
+			}
+		}
+		if(own == null) {
+			var cx = (e.b.xMin + e.b.xMax) * 0.5;
+			var cy = (e.b.yMin + e.b.yMax) * 0.5;
+			var _g2 = 0;
+			while(_g2 < inters.length) {
+				var x1 = inters[_g2];
+				++_g2;
+				var tmp1;
+				var tmp2;
+				if(x1.i.parent != null && UiFit.isAncestor(x1.i.parent,e.t)) {
+					var _this4 = x1.b;
+					var x2 = cx;
+					var y = cy;
+					if(cy == null) {
+						y = 0.;
+					}
+					if(cx == null) {
+						x2 = 0.;
+					}
+					var x3 = x2;
+					var y1 = y;
+					if(y1 == null) {
+						y1 = 0.;
+					}
+					if(x3 == null) {
+						x3 = 0.;
+					}
+					var p_x = x3;
+					var p_y = y1;
+					tmp2 = p_x >= _this4.xMin && p_x < _this4.xMax && p_y >= _this4.yMin && p_y < _this4.yMax;
+				} else {
+					tmp2 = false;
+				}
+				if(tmp2) {
+					if(own != null) {
+						var _this5 = x1.b;
+						var _this6 = x1.b;
+						var _this7 = own.b;
+						var _this8 = own.b;
+						tmp1 = (_this5.xMax - _this5.xMin) * (_this6.yMax - _this6.yMin) < (_this7.xMax - _this7.xMin) * (_this8.yMax - _this8.yMin);
+					} else {
+						tmp1 = true;
+					}
+				} else {
+					tmp1 = false;
+				}
+				if(tmp1) {
+					own = x1;
+				}
+			}
+		}
+		if(own != null && !UiFit.inside(e.b,own.b)) {
+			out.push("boton: " + UiFit.quote(e.t.text) + " " + UiFit.r(e.b) + " sale de " + UiFit.label(own.i) + " " + UiFit.r(own.b) + ": " + UiFit.outBy(e.b,own.b));
+		}
+	}
+	var panelCheck = function(o,b,what) {
+		var top = UiFit.topOf(o,ui);
+		var touched = false;
+		var _g = 0;
+		while(_g < pans.length) {
+			var p = pans[_g];
+			++_g;
+			if(p.top != top) {
+				continue;
+			}
+			if(UiFit.inside(b,p.b)) {
+				return;
+			}
+			if(UiFit.overlap(b,p.b)) {
+				touched = true;
+			}
+		}
+		if(!touched) {
+			return;
+		}
+		var best = null;
+		var _g = 0;
+		while(_g < pans.length) {
+			var p = pans[_g];
+			++_g;
+			var panelCheck;
+			if(p.top == top && UiFit.overlap(b,p.b)) {
+				if(best != null) {
+					var _this = p.b;
+					var _this1 = p.b;
+					panelCheck = (_this.xMax - _this.xMin) * (_this1.yMax - _this1.yMin) > (best.xMax - best.xMin) * (best.yMax - best.yMin);
+				} else {
+					panelCheck = true;
+				}
+			} else {
+				panelCheck = false;
+			}
+			if(panelCheck) {
+				best = p.b;
+			}
+		}
+		out.push("panel: " + what + " " + UiFit.r(b) + " sale del panel " + UiFit.r(best) + ": " + UiFit.outBy(b,best));
+	};
+	var _g = 0;
+	while(_g < texts.length) {
+		var e = texts[_g];
+		++_g;
+		panelCheck(e.t,e.b,UiFit.quote(e.t.text));
+	}
+	var _g = 0;
+	while(_g < inters.length) {
+		var e = inters[_g];
+		++_g;
+		panelCheck(e.i,e.b,UiFit.label(e.i));
+	}
+	var covered = function(below,b,above) {
+		var top = UiFit.topOf(above,ui);
+		if(top == UiFit.topOf(below,ui)) {
+			return false;
+		}
+		var _g = 0;
+		while(_g < pans.length) {
+			var p = pans[_g];
+			++_g;
+			if(p.top == top && UiFit.overlap(b,p.b) && order.h[p.g.__id__] > order.h[below.__id__]) {
+				return true;
+			}
+		}
+		return false;
+	};
+	var _g = 0;
+	var _g1 = texts.length;
+	while(_g < _g1) {
+		var i = _g++;
+		var _g2 = i + 1;
+		var _g3 = texts.length;
+		while(_g2 < _g3) {
+			var a = texts[i];
+			var b = texts[_g2++];
+			if(a.t.text == b.t.text || !UiFit.overlap(a.b,b.b)) {
+				continue;
+			}
+			if(order.h[a.t.__id__] > order.h[b.t.__id__]) {
+				var x = a;
+				a = b;
+				b = x;
+			}
+			if(covered(a.t,a.b,b.t)) {
+				continue;
+			}
+			out.push("texto: " + UiFit.quote(b.t.text) + " " + UiFit.r(b.b) + " pisa " + UiFit.quote(a.t.text) + " " + UiFit.r(a.b));
+		}
+	}
+	var _g = 0;
+	var _g1 = inters.length;
+	while(_g < _g1) {
+		var i = _g++;
+		var _g2 = i + 1;
+		var _g3 = inters.length;
+		while(_g2 < _g3) {
+			var a = inters[i];
+			var b = inters[_g2++];
+			var oa = a.i.parent;
+			var ob = b.i.parent;
+			if(oa == null || ob == null || UiFit.isAncestor(oa,ob) || UiFit.isAncestor(ob,oa) || !UiFit.overlap(a.b,b.b)) {
+				continue;
+			}
+			out.push("botones: " + UiFit.label(a.i) + " " + UiFit.r(a.b) + " pisa " + UiFit.label(b.i) + " " + UiFit.r(b.b));
+		}
+	}
+	var _g = 0;
+	while(_g < texts.length) {
+		var e = texts[_g];
+		++_g;
+		var _g1 = 0;
+		while(_g1 < inters.length) {
+			var x = inters[_g1];
+			++_g1;
+			var owner = x.i.parent;
+			if(owner == null || UiFit.isAncestor(owner,e.t) || !UiFit.overlap(e.b,x.b)) {
+				continue;
+			}
+			if(order.h[e.t.__id__] < order.h[owner.__id__]) {
+				continue;
+			}
+			out.push("tapa: " + UiFit.quote(e.t.text) + " " + UiFit.r(e.b) + " encima de " + UiFit.label(x.i) + " " + UiFit.r(x.b));
+		}
+	}
+	return out;
+};
 var UnknownBlocks = function() { };
 $hxClasses["UnknownBlocks"] = UnknownBlocks;
 UnknownBlocks.__name__ = "UnknownBlocks";
@@ -103646,7 +104595,7 @@ WebMain.showLogin = function(login,answered) {
 	box.style.display = "block";
 	var a = d.getElementById("login-button");
 	if(login != null) {
-		a.href = login + "?next=" + encodeURIComponent("/play.html");
+		a.href = login + "?next=" + encodeURIComponent("/play");
 	} else if(answered) {
 		a.style.display = "none";
 		WebMain.setKey("login-message","login.disabled");
@@ -242024,6 +242973,7 @@ GalaxyApp.MAX_SAVES = 3;
 GalaxyApp.OPTION_SECTIONS = ["general","controls","graphics","interface","chat"];
 GalaxyApp.TUTO_MARK = "tutoMark";
 GalaxyApp.JOINED = -1;
+GalaxyApp.TOAST_GAP = 6;
 GalaxyApp.frameTime = GalaxyApp.frameLimit() > 0;
 GalaxyApp.frameMax = GalaxyApp.frameLimit();
 GalaxyApp.SNOW_AREA_REACH = 48.;
@@ -243030,17 +243980,19 @@ Lang.T = (function($this) {
 	_g.h["gift.noinv"] = ["Desde el hangar no.","Not from the hangar.","Pas depuis le hangar."];
 	_g.h["gift.sent"] = ["Regalo enviado a %n%.","Gift sent to %n%.","Cadeau envoyé à %n%."];
 	_g.h["gift.refused"] = ["Regalo no enviado.","Gift not sent.","Cadeau non envoyé."];
-	_g.h["gift.self"] = ["No puedes enviarte un regalo.","You can't send yourself a gift.","Tu ne peux pas t'envoyer un cadeau."];
+	_g.h["gift.self"] = ["No se puede enviar un regalo a uno mismo.","You can't send yourself a gift.","Impossible de s'envoyer un cadeau."];
 	_g.h["gift.nobody"] = ["Ese jugador no existe.","No such player.","Ce joueur n'existe pas."];
+	_g.h["gift.offline"] = ["%n% no está en línea.","%n% is not online.","%n% n'est pas en ligne."];
+	_g.h["gift.tuto"] = ["%n% aún está en el tutorial.","%n% is still in the tutorial.","%n% est encore dans le tutoriel."];
 	_g.h["gift.empty"] = ["El regalo está vacío.","The gift is empty.","Le cadeau est vide."];
 	_g.h["gift.toomany"] = ["%n% ya tiene demasiados regalos esperando.","%n% already has too many gifts waiting.","%n% a déjà trop de cadeaux en attente."];
 	_g.h["gift.error"] = ["No se ha podido guardar el regalo.","The gift could not be saved.","Le cadeau n'a pas pu être enregistré."];
-	_g.h["gift.full"] = ["No hay sitio en tu inventario.","Not enough room in your inventory.","Pas assez de place dans ton inventaire."];
+	_g.h["gift.full"] = ["No hay sitio en el inventario.","Not enough room in your inventory.","Pas assez de place dans l'inventaire."];
 	_g.h["gift.got"] = ["Regalo de %n% recibido.","Gift from %n% received.","Cadeau de %n% récupéré."];
 	_g.h["gift.news.from"] = ["Regalo de %n%","Gift from %n%","Cadeau de %n%"];
 	_g.h["gift.news.many"] = ["%n% regalos","%n% gifts","%n% cadeaux"];
-	_g.h["gift.news.name"] = ["¡Has recibido bloques!","You got blocks!","Tu as reçu des blocs !"];
-	_g.h["gift.news.text"] = ["Recógelos en el Almacén del ordenador de a bordo.","Collect them in Storage on the board computer.","Récupère-les dans le Stockage de l'ordinateur de bord."];
+	_g.h["gift.news.name"] = ["¡Bloques recibidos!","Blocks received!","Blocs reçus !"];
+	_g.h["gift.news.text"] = ["Se recogen en el Almacén del ordenador de a bordo.","Collect them in Storage on the board computer.","À récupérer dans le Stockage de l'ordinateur de bord."];
 	_g.h["gift.from"] = ["Regalo de %n%","Gift from %n%","Cadeau de %n%"];
 	_g.h["gift.more"] = ["+%n% esperando","+%n% waiting","+%n% en attente"];
 	_g.h["gift.claim"] = ["Recibir el regalo","Receive the gift","Recevoir le cadeau"];
@@ -243127,7 +244079,7 @@ Lang.T = (function($this) {
 	_g.h["adm.c.none"] = ["Ningún mensaje","No message","Aucun message"];
 	_g.h["adm.c.count"] = ["%n% mensajes","%n% messages","%n% messages"];
 	_g.h["adm.c.one"] = ["1 mensaje","1 message","1 message"];
-	_g.h["adm.c.some"] = ["Los %n% últimos de %t% mensajes","The last %n% of %t% messages","Les %n% derniers messages sur %t%"];
+	_g.h["adm.c.some"] = ["%n% de %t% mensajes","%n% of %t% messages","%n% messages sur %t%"];
 	_g.h["adm.c.sort"] = ["Orden","Sort","Tri"];
 	_g.h["adm.c.bydate"] = ["Fecha","Date","Date"];
 	_g.h["adm.c.byplayer"] = ["Jugador","Player","Joueur"];
@@ -243320,6 +244272,7 @@ Lang.T = (function($this) {
 	$r = _g;
 	return $r;
 }(this));
+Lang.ELIDE = "aeiouyhAEIOUYHàâäéèêëîïôöùûüÀÂÄÉÈÊËÎÏÔÖÙÛÜœŒæÆ";
 Licenses.MAX = 4;
 Licenses.BONUS_MAX = 9999;
 Licenses.MAIN_COST = 1000;
@@ -243606,6 +244559,8 @@ Msg.ADMIN_PLAYERS = 50;
 Msg.ADMIN_STATS = 400;
 Msg.ADMIN_FINDS = 100;
 Msg.ADMIN_CHAT = 100;
+Msg.ADMIN_ARG_MAX = 240;
+Msg.ADMIN_SEARCH = 40;
 Msg.CHAT_RULES = 32;
 Msg.CHAT_REPLAY = 100;
 Msg.GIFT_SLOTS = 4;
@@ -243618,6 +244573,8 @@ MultiServers.NAME_MAX = 32;
 ServerRow.W = 1000;
 ServerRow.BW = 150;
 ServerRow.BH = 36;
+ServerRow.GAP = 8;
+ServerRow.NAME_GAP = 18;
 ServerListScreen.STEP = 100;
 MultiSession.REPLAY = -2;
 MultiSession.CHAT_MAX = 200;
@@ -243759,7 +244716,8 @@ SecureRandom.lastKeyWeak = false;
 SecureRandom.weakPending = false;
 ServerChatLog.BLOCK = 250;
 ServerChatLog.SLOTS = 20;
-ServerChatLog.FLUSH = 60.;
+ServerChatLog.SAVE_DELAY = 3.;
+ServerChatLog.SAVE_MAX = 10.;
 ServerChatLog.REPLAY_WORLD = 20;
 ServerChatLog.REPLAY_PRIVATE = 50;
 ServerChatLog.REPLAY_PLANET = 20;
@@ -243957,6 +244915,8 @@ Theme.H = 720;
 LimitText.INFINITY = [".##...##.","#..#.#..#","#...#...#","#..#.#..#",".##...##."];
 LimitText.INFINITY_CODE = 8734;
 Slider.BAR_W = 200;
+UiFit.TOL = 1.5;
+UiFit.panels = new haxe_ds_ObjectMap();
 UnknownBlocks.BACKUPS = "backups";
 WebAccountStore.ROOT = "/data/Galaxy55";
 WebAccountStore.META = "/data/account.json";

@@ -31898,26 +31898,10 @@ GameServer.prototype = {
 			s.send(ServerMsg.SNotice("mp.admin.denied",[]));
 			return;
 		}
-		var f_h = Object.create(null);
-		var parts = arg.split("|");
-		var _g = 0;
-		var _g1 = parts.length;
-		while(_g < _g1) {
-			var k = _g++;
-			var part = parts[k];
-			var i = parts[k].indexOf("=");
-			if(i <= 0) {
-				continue;
-			}
-			if(HxOverrides.substr(part,0,i) == "s") {
-				f_h["s"] = HxOverrides.substr(parts.slice(k).join("|"),2,null);
-				break;
-			}
-			f_h[HxOverrides.substr(part,0,i)] = HxOverrides.substr(part,i + 1,null);
-		}
+		var f = AdminArgs.parse(arg);
 		switch(q) {
 		case 0:
-			s.send(this.adminPlayers(Object.prototype.hasOwnProperty.call(f_h,"f") ? f_h["f"] : "",StringTools.trim(Object.prototype.hasOwnProperty.call(f_h,"s") ? f_h["s"] : "")));
+			s.send(this.adminPlayers(Object.prototype.hasOwnProperty.call(f.h,"f") ? f.h["f"] : "",StringTools.trim(Object.prototype.hasOwnProperty.call(f.h,"s") ? f.h["s"] : "")));
 			break;
 		case 1:
 			var play = new haxe_ds_StringMap();
@@ -31953,21 +31937,21 @@ GameServer.prototype = {
 			s.send(ServerMsg.SAdminStats(this.stats.report(this.playersOnline(),play)));
 			break;
 		case 2:
-			var d = Std.parseInt(Object.prototype.hasOwnProperty.call(f_h,"d") ? f_h["d"] : "");
+			var d = Std.parseInt(Object.prototype.hasOwnProperty.call(f.h,"d") ? f.h["d"] : "");
 			var h = this.stats;
-			var h1 = Object.prototype.hasOwnProperty.call(f_h,"a") ? f_h["a"] : "";
-			var h2 = Object.prototype.hasOwnProperty.call(f_h,"b") ? f_h["b"] : "";
-			var h3 = Object.prototype.hasOwnProperty.call(f_h,"p") ? f_h["p"] : "";
+			var h1 = Object.prototype.hasOwnProperty.call(f.h,"a") ? f.h["a"] : "";
+			var h2 = Object.prototype.hasOwnProperty.call(f.h,"b") ? f.h["b"] : "";
+			var h3 = Object.prototype.hasOwnProperty.call(f.h,"p") ? f.h["p"] : "";
 			var h4 = h.history(h1,h2,d == null ? 0 : d,h3);
 			s.send(ServerMsg.SAdminHistory(h4.total,h4.list));
 			break;
 		case 3:
-			var isPrivate = (Object.prototype.hasOwnProperty.call(f_h,"c") ? f_h["c"] : "") == "v";
+			var isPrivate = (Object.prototype.hasOwnProperty.call(f.h,"c") ? f.h["c"] : "") == "v";
 			if(isPrivate && s.role != 2) {
 				s.send(ServerMsg.SNotice("mp.admin.adminonly",[]));
 				return;
 			}
-			var h = this.chatLog.query(isPrivate,Object.prototype.hasOwnProperty.call(f_h,"p") ? f_h["p"] : "",Object.prototype.hasOwnProperty.call(f_h,"s") ? f_h["s"] : "");
+			var h = this.chatLog.query(isPrivate,Object.prototype.hasOwnProperty.call(f.h,"p") ? f.h["p"] : "",Object.prototype.hasOwnProperty.call(f.h,"s") ? f.h["s"] : "",(Object.prototype.hasOwnProperty.call(f.h,"o") ? f.h["o"] : "") == "p");
 			s.send(ServerMsg.SAdminChat(h.total,h.list));
 			break;
 		}
@@ -35997,6 +35981,12 @@ Lang.setCode = function(code) {
 Lang.code = function() {
 	return Lang.CODES[Lang.cur];
 };
+Lang.withName = function(text,name) {
+	if(Lang.cur == 2 && name != null && name.length > 0 && "aeiouyhAEIOUYHàâäéèêëîïôöùûüÀÂÄÉÈÊËÎÏÔÖÙÛÜœŒæÆ".indexOf(name.charAt(0)) >= 0) {
+		text = text.split("de %n%").join("d'%n%").split("De %n%").join("D'%n%");
+	}
+	return text.split("%n%").join(name == null ? "" : name);
+};
 Lang.duration = function(secs) {
 	var s = secs | 0;
 	var h = s / 3600 | 0;
@@ -36877,6 +36867,53 @@ var Grant = {};
 var EconOp = {};
 var Rights = {};
 var AdminQuery = {};
+var AdminArgs = function() { };
+$hxClasses["AdminArgs"] = AdminArgs;
+AdminArgs.__name__ = true;
+AdminArgs.value = function(v) {
+	return v.split("%").join("%25").split("|").join("%7C");
+};
+AdminArgs.parse = function(arg) {
+	var f = new haxe_ds_StringMap();
+	var _g = 0;
+	var _g1 = arg.split("|");
+	while(_g < _g1.length) {
+		var part = _g1[_g];
+		++_g;
+		var i = part.indexOf("=");
+		if(i > 0) {
+			var key = HxOverrides.substr(part,0,i);
+			var value = AdminArgs.decode(HxOverrides.substr(part,i + 1,null));
+			f.h[key] = value;
+		}
+	}
+	return f;
+};
+AdminArgs.decode = function(v) {
+	var out_b = "";
+	var i = 0;
+	while(true) {
+		var j = v.indexOf("%",i);
+		if(j < 0) {
+			break;
+		}
+		var e = HxOverrides.substr(v,j + 1,2);
+		var c = e == "25" ? "%" : e == "7C" ? "|" : null;
+		if(c == null) {
+			var len = j + 1 - i;
+			out_b += len == null ? HxOverrides.substr(v,i,null) : HxOverrides.substr(v,i,len);
+			i = j + 1;
+			continue;
+		}
+		var len1 = j - i;
+		out_b += len1 == null ? HxOverrides.substr(v,i,null) : HxOverrides.substr(v,i,len1);
+		out_b += c == null ? "null" : "" + c;
+		i = j + 3;
+	}
+	var len = v.length - i;
+	out_b += len == null ? HxOverrides.substr(v,i,null) : HxOverrides.substr(v,i,len);
+	return out_b;
+};
 var ClientPlace = {};
 ClientPlace.code = function(w) {
 	if(w == 1) {
@@ -37793,7 +37830,7 @@ Msg.decodeClient = function(b) {
 		m = ClientMsg.CAdminUid(r.uintIn(0,12),r.string(16),r.string(64));
 		break;
 	case 38:
-		m = ClientMsg.CAdminQuery(r.uintIn(0,3),r.string(80));
+		m = ClientMsg.CAdminQuery(r.uintIn(0,3),r.string(240));
 		break;
 	case 39:
 		m = ClientMsg.CDied(r.uintIn(0,8));
@@ -43162,14 +43199,16 @@ NodeHttp.prototype = {
 		}
 	}
 	,serveStatic: function(req,res,method,path) {
+		var _gthis = this;
 		var file = js_node_Path.resolve(this.webRoot,"." + path);
 		if(file != this.webRoot && !StringTools.startsWith(file,this.webRoot + js_node_Path.sep)) {
 			NodeHttp.sendError(res,403,"forbidden","outside the web folder");
 			return;
 		}
 		js_node_Fs.stat(file,function(e,st) {
-			if(e == null && st.isDirectory()) {
-				file = js_node_Path.join(file,"index.html");
+			var page = e != null && haxe_io_Path.extension(path) == "";
+			if(page || e == null && st.isDirectory()) {
+				file = page ? js_node_Path.join(_gthis.webRoot,"index.html") : js_node_Path.join(file,"index.html");
 				js_node_Fs.stat(file,function(e2,st2) {
 					NodeHttp.sendFile(res,method,file,e2 == null && st2.isFile() ? st2 : null);
 				});
@@ -49487,7 +49526,8 @@ SecureRandom.osEntropy = function(force) {
 };
 var ServerChatLog = function(db) {
 	this.rules = new haxe_ds_StringMap();
-	this.flushIn = 60.;
+	this.unsaved = 0.;
+	this.saveIn = -1.;
 	this.db = db;
 	this.pub = new _$ServerChatLog_ChatRing("chatlog:pub");
 	this.priv = new _$ServerChatLog_ChatRing("chatlog:priv");
@@ -49640,12 +49680,19 @@ ServerChatLog.prototype = {
 		var l = { t : Date.now() / 1000, chan : chan, name : name, uid : uid, role : role, place : place == null ? "" : place, gkey : gkey == null ? "" : gkey, to : to == null ? "" : to, toUid : toUid == null ? "" : toUid, toRole : toRole, msg : msg, fName : null, fTo : null, fMsg : null};
 		ServerChatLog.folded(l);
 		(chan == 2 ? this.priv : this.pub).add(l);
+		if(this.saveIn < 0) {
+			this.unsaved = 0;
+		}
+		this.saveIn = 3.;
 	}
-	,query: function(isPrivate,player,text) {
+	,query: function(isPrivate,player,text,byPlayer) {
+		if(byPlayer == null) {
+			byPlayer = false;
+		}
 		var who = ServerStats.fold(StringTools.trim(player));
 		var what = ServerStats.fold(StringTools.trim(text));
 		var total = 0;
-		var out = [];
+		var found = [];
 		var blocks = (isPrivate ? this.priv : this.pub).blocks;
 		var bi = blocks.length;
 		while(--bi >= 0) {
@@ -49660,12 +49707,37 @@ ServerChatLog.prototype = {
 					continue;
 				}
 				++total;
-				if(out.length < 100) {
-					out.push(ServerChatLog.net(l));
+				if(byPlayer || found.length < 100) {
+					found.push(l);
 				}
 			}
 		}
-		return { total : total, list : out};
+		if(byPlayer) {
+			var _g = [];
+			var _g1 = 0;
+			var _g2 = found.length;
+			while(_g1 < _g2) _g.push(_g1++);
+			_g.sort(function(a,b) {
+				var c = Reflect.compare(found[a].fName,found[b].fName);
+				if(c == 0) {
+					c = Reflect.compare(found[a].name,found[b].name);
+				}
+				if(c != 0) {
+					return c;
+				} else {
+					return a - b;
+				}
+			});
+			var _g1 = [];
+			var _g2 = 0;
+			while(_g2 < _g.length) _g1.push(found[_g[_g2++]]);
+			found = _g1;
+		}
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = Math.min(found.length,100) | 0;
+		while(_g1 < _g2) _g.push(ServerChatLog.net(found[_g1++]));
+		return { total : total, list : _g};
 	}
 	,replay: function(uid,gkey) {
 		if(gkey != null) {
@@ -49702,19 +49774,29 @@ ServerChatLog.prototype = {
 		return out;
 	}
 	,tick: function(dt) {
-		if((this.flushIn -= dt) <= 0) {
+		if(this.saveIn < 0) {
+			return;
+		}
+		this.saveIn -= dt;
+		this.unsaved += dt;
+		if(this.saveIn <= 0 || this.unsaved >= 10.) {
 			this.flush();
 		}
 	}
 	,flush: function() {
-		this.flushIn = 60.;
 		if(!this.pub.changed() && !this.priv.changed()) {
+			this.saveIn = -1;
 			return;
 		}
+		this.saveIn = 3.;
+		this.unsaved = 0;
 		this.db.begin();
 		this.pub.save(this.db);
 		this.priv.save(this.db);
 		this.db.commit();
+		this.pub.saved();
+		this.priv.saved();
+		this.saveIn = -1;
 	}
 	,__class__: ServerChatLog
 };
@@ -49802,6 +49884,8 @@ _$ServerChatLog_ChatRing.prototype = {
 		if(this.headChanged) {
 			db.setMeta(this.key,"" + this.head);
 		}
+	}
+	,saved: function() {
 		this.dirty = new haxe_ds_IntMap();
 		this.headChanged = false;
 	}
@@ -50971,6 +51055,17 @@ ServerGifts.prototype = {
 			refuse("gift.nobody");
 			return;
 		}
+		var to = Lambda.find(this.server.playing(),function(o) {
+			return o.uid == uid;
+		});
+		if(to == null) {
+			refuse("gift.offline",[name]);
+			return;
+		}
+		if(to.record == null || to.record.tuto != null) {
+			refuse("gift.tuto",[name]);
+			return;
+		}
 		var cur = info.inv;
 		if(!Lambda.exists(gift,function(g) {
 			if(g != null) {
@@ -51027,15 +51122,7 @@ ServerGifts.prototype = {
 		this.server.worlds.items.sendInv(s);
 		s.send(ServerMsg.SNotice("gift.sent",[name]));
 		this.server.files.log(s.display + " sends a gift to " + name + " (" + uid + "): " + ServerGifts.describe(g.items));
-		var _g = 0;
-		var _g1 = this.server.playing();
-		while(_g < _g1.length) {
-			var o = _g1[_g];
-			++_g;
-			if(o.uid == uid) {
-				this.sendList(o);
-			}
-		}
+		this.sendList(to);
 	}
 	,claim: function(s,id) {
 		var info = s.record;
@@ -54087,7 +54174,10 @@ ServerWorlds.prototype = {
 		}
 		return this.enterRow(s,row);
 	}
-	,leaveInstance: function(s) {
+	,leaveInstance: function(s,depart) {
+		if(depart == null) {
+			depart = true;
+		}
 		var inst = s.instance;
 		if(inst == null) {
 			return;
@@ -54105,7 +54195,9 @@ ServerWorlds.prototype = {
 			var _g1 = inst.players;
 			while(_g < _g1.length) _g1[_g++].send(ServerMsg.SGone(s.id));
 		}
-		this.planetTalk(s,inst,"depart");
+		if(depart) {
+			this.planetTalk(s,inst,"depart");
+		}
 		this.items.release(s);
 		s.instance = null;
 		s.where = "";
@@ -54238,7 +54330,7 @@ ServerWorlds.prototype = {
 			s.record.uni.space = true;
 			this.saveRecord(s);
 		}
-		this.leaveInstance(s);
+		this.leaveInstance(s,this.server.chatLog.rule("joins") == 0);
 		this.commit();
 	}
 	,cometLand: function(s,sys) {
@@ -66982,17 +67074,19 @@ Lang.T = (function($this) {
 	_g.h["gift.noinv"] = ["Desde el hangar no.","Not from the hangar.","Pas depuis le hangar."];
 	_g.h["gift.sent"] = ["Regalo enviado a %n%.","Gift sent to %n%.","Cadeau envoyé à %n%."];
 	_g.h["gift.refused"] = ["Regalo no enviado.","Gift not sent.","Cadeau non envoyé."];
-	_g.h["gift.self"] = ["No puedes enviarte un regalo.","You can't send yourself a gift.","Tu ne peux pas t'envoyer un cadeau."];
+	_g.h["gift.self"] = ["No se puede enviar un regalo a uno mismo.","You can't send yourself a gift.","Impossible de s'envoyer un cadeau."];
 	_g.h["gift.nobody"] = ["Ese jugador no existe.","No such player.","Ce joueur n'existe pas."];
+	_g.h["gift.offline"] = ["%n% no está en línea.","%n% is not online.","%n% n'est pas en ligne."];
+	_g.h["gift.tuto"] = ["%n% aún está en el tutorial.","%n% is still in the tutorial.","%n% est encore dans le tutoriel."];
 	_g.h["gift.empty"] = ["El regalo está vacío.","The gift is empty.","Le cadeau est vide."];
 	_g.h["gift.toomany"] = ["%n% ya tiene demasiados regalos esperando.","%n% already has too many gifts waiting.","%n% a déjà trop de cadeaux en attente."];
 	_g.h["gift.error"] = ["No se ha podido guardar el regalo.","The gift could not be saved.","Le cadeau n'a pas pu être enregistré."];
-	_g.h["gift.full"] = ["No hay sitio en tu inventario.","Not enough room in your inventory.","Pas assez de place dans ton inventaire."];
+	_g.h["gift.full"] = ["No hay sitio en el inventario.","Not enough room in your inventory.","Pas assez de place dans l'inventaire."];
 	_g.h["gift.got"] = ["Regalo de %n% recibido.","Gift from %n% received.","Cadeau de %n% récupéré."];
 	_g.h["gift.news.from"] = ["Regalo de %n%","Gift from %n%","Cadeau de %n%"];
 	_g.h["gift.news.many"] = ["%n% regalos","%n% gifts","%n% cadeaux"];
-	_g.h["gift.news.name"] = ["¡Has recibido bloques!","You got blocks!","Tu as reçu des blocs !"];
-	_g.h["gift.news.text"] = ["Recógelos en el Almacén del ordenador de a bordo.","Collect them in Storage on the board computer.","Récupère-les dans le Stockage de l'ordinateur de bord."];
+	_g.h["gift.news.name"] = ["¡Bloques recibidos!","Blocks received!","Blocs reçus !"];
+	_g.h["gift.news.text"] = ["Se recogen en el Almacén del ordenador de a bordo.","Collect them in Storage on the board computer.","À récupérer dans le Stockage de l'ordinateur de bord."];
 	_g.h["gift.from"] = ["Regalo de %n%","Gift from %n%","Cadeau de %n%"];
 	_g.h["gift.more"] = ["+%n% esperando","+%n% waiting","+%n% en attente"];
 	_g.h["gift.claim"] = ["Recibir el regalo","Receive the gift","Recevoir le cadeau"];
@@ -67079,7 +67173,7 @@ Lang.T = (function($this) {
 	_g.h["adm.c.none"] = ["Ningún mensaje","No message","Aucun message"];
 	_g.h["adm.c.count"] = ["%n% mensajes","%n% messages","%n% messages"];
 	_g.h["adm.c.one"] = ["1 mensaje","1 message","1 message"];
-	_g.h["adm.c.some"] = ["Los %n% últimos de %t% mensajes","The last %n% of %t% messages","Les %n% derniers messages sur %t%"];
+	_g.h["adm.c.some"] = ["%n% de %t% mensajes","%n% of %t% messages","%n% messages sur %t%"];
 	_g.h["adm.c.sort"] = ["Orden","Sort","Tri"];
 	_g.h["adm.c.bydate"] = ["Fecha","Date","Date"];
 	_g.h["adm.c.byplayer"] = ["Jugador","Player","Joueur"];
@@ -67272,6 +67366,7 @@ Lang.T = (function($this) {
 	$r = _g;
 	return $r;
 }(this));
+Lang.ELIDE = "aeiouyhAEIOUYHàâäéèêëîïôöùûüÀÂÄÉÈÊËÎÏÔÖÙÛÜœŒæÆ";
 Licenses.MAX = 4;
 Licenses.BONUS_MAX = 9999;
 Licenses.MAIN_COST = 1000;
@@ -67536,6 +67631,8 @@ Msg.ADMIN_PLAYERS = 50;
 Msg.ADMIN_STATS = 400;
 Msg.ADMIN_FINDS = 100;
 Msg.ADMIN_CHAT = 100;
+Msg.ADMIN_ARG_MAX = 240;
+Msg.ADMIN_SEARCH = 40;
 Msg.CHAT_RULES = 32;
 Msg.CHAT_REPLAY = 100;
 Msg.GIFT_SLOTS = 4;
@@ -67683,7 +67780,8 @@ SecureRandom.lastKeyWeak = false;
 SecureRandom.weakPending = false;
 ServerChatLog.BLOCK = 250;
 ServerChatLog.SLOTS = 20;
-ServerChatLog.FLUSH = 60.;
+ServerChatLog.SAVE_DELAY = 3.;
+ServerChatLog.SAVE_MAX = 10.;
 ServerChatLog.REPLAY_WORLD = 20;
 ServerChatLog.REPLAY_PRIVATE = 50;
 ServerChatLog.REPLAY_PLANET = 20;
