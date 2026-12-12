@@ -957,10 +957,10 @@ class GalaxyApp extends hxd.App {
 		while( mp.notices.length > 0 ) {
 			var n = mp.notices.shift();
 			var text = Lang.t(n.key).split("%n%").join(n.args.length > 0 ? n.args[0] : "").split("%b%").join(n.args.length > 1 ? n.args[1] : "");
-			// la muerte de alguien (DeathCause): tambien en el chat; la propia ya la ha dicho su aviso (GameView.onDeath)
+			// la muerte de alguien (DeathCause), la propia tambien: solo en el chat, en rojo (sin aviso abajo)
 			if( DeathCause.isNotice(n.key) ) {
 				if( chatBox != null ) chatBox.notice(text, Theme.DANGER);
-				if( n.args.length > 0 && n.args[0] == mp.myName ) continue;
+				continue;
 			}
 			showToast(text, 5);
 		}
@@ -4447,7 +4447,10 @@ class GalaxyApp extends hxd.App {
 			onUpgradeChanged();
 		};
 		game.onDeath = function( c : DeathCause ) {
-			// una de las frases de la causa, al azar; lo del equipo, si se acaba de avisar (onEquipmentLeft, onEquipmentKept), debajo
+			// en multijugador la dice el chat (el servidor, CDied): aqui nada
+			if( game.net != null ) return;
+			// en solo, una de las frases de la causa, al azar; lo del equipo, si se acaba de avisar (onEquipmentLeft, onEquipmentKept),
+			// debajo
 			var line = Lang.t(c.key(false, Std.random(DeathCause.LINES)));
 			showToast(toastFrame == hxd.Timer.frameCount && toast.visible ? line + "\n" + toast.text : line, 6);
 		};
