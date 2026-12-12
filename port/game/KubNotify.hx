@@ -8,7 +8,7 @@ import Kubindex.KubNews;
  * recuperado por primera vez, un tipo de planeta o de cometa nuevo. Entran por la derecha, duran unos segundos y se apilan
  * (los mas nuevos arriba, MAX como mucho). Tambien el del contrato especial (Contracts.specialNews), con su explicacion.
  * Es el aviso de informacion por defecto del juego: tambien la carga que le falta al laser (missingCharge).
- * Con left, los mismos avisos arriba a la izquierda, debajo de top (los regalos recibidos, con su marco violeta: KubNews.frame).
+ * Los regalos recibidos van en otro, con su marco violeta (KubNews.frame), debajo de estos (top, stackHeight).
  */
 class KubNotify extends h2d.Object {
 
@@ -21,18 +21,22 @@ class KubNotify extends h2d.Object {
 	static inline var MAX = 4;
 
 	var atlas : h3d.mat.Texture;
-	/** pegado al borde izquierdo (los regalos, GalaxyApp.giftNotify), debajo de top: entra por la izquierda */
-	var left : Bool;
 	/** primera linea de los avisos desde arriba de la ventana */
 	public var top = 12.;
 	var list : Array<{ o : h2d.Object, t : Float, block : Block, time : Float, h : Float, key : String }> = [];
 	/** avisos que esperan a que se vean (later) */
 	var waiting : Array<KubNews> = [];
 
-	public function new( parent : h2d.Object, atlas : h3d.mat.Texture, left = false ) {
+	public function new( parent : h2d.Object, atlas : h3d.mat.Texture ) {
 		super(parent);
 		this.atlas = atlas;
-		this.left = left;
+	}
+
+	/** alto de los avisos en pantalla, con su separacion (otros avisos van debajo: GalaxyApp.giftNotify) */
+	public function stackHeight() : Float {
+		var h = 0.;
+		for( n in list ) h += n.h + GAP;
+		return h;
 	}
 
 	/** aviso que sale cuando se vuelve al juego: con un panel abierto (los contratos) no se ve y se le acabaria el tiempo */
@@ -128,7 +132,7 @@ class KubNotify extends h2d.Object {
 			var n = list[i];
 			var s = Math.min(1, n.t / SLIDE);
 			s = 1 - (1 - s) * (1 - s);
-			n.o.x = left ? va.x + 12 - (1 - s) * (W + 24) : va.x + va.w - W - 12 + (1 - s) * (W + 24);
+			n.o.x = va.x + va.w - W - 12 + (1 - s) * (W + 24);
 			n.o.y = y;
 			n.o.alpha = n.t > n.time - FADE ? (n.time - n.t) / FADE : 1;
 			y += n.h + GAP;

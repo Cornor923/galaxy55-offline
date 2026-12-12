@@ -319,7 +319,7 @@ class GalaxyApp extends hxd.App {
 	var toastFrame = -1;
 	/** avisos de la Base de datos ESCorp (arriba a la derecha) */
 	public var kubNotify : KubNotify;
-	/** multijugador: los regalos recibidos, arriba a la izquierda y en violeta (giftNews) */
+	/** multijugador: los regalos recibidos, arriba a la derecha (debajo de los de kubNotify) y en violeta (giftNews) */
 	public var giftNotify : KubNotify;
 	var orbit = 0.;
 	var autosaveTimer = 0.;
@@ -533,7 +533,7 @@ class GalaxyApp extends hxd.App {
 		// Base de datos ESCorp: lo nuevo se avisa arriba a la derecha, con un aviso ligero
 		kubNotify = new KubNotify(s2d, atlas);
 		Kubindex.onNews = function(n) if( state == Playing ) kubNotify.push(n);
-		giftNotify = new KubNotify(s2d, atlas, true);
+		giftNotify = new KubNotify(s2d, atlas);
 		// contrato especial cobrado (desde el panel de contratos): para que sirve el conteneur, al volver al juego
 		Contracts.onSpecial = function() kubNotify.later(Contracts.specialNews());
 
@@ -5977,15 +5977,9 @@ class GalaxyApp extends hxd.App {
 		// ni en los menus ni con un panel abierto (la tienda, los contratos, la propia base de datos)
 		kubNotify.visible = state == Playing && !paletteOpen;
 		giftNotify.update(dt);
-		// jugando o en el mapa, sin menu ni panel encima; arriba a la izquierda, bajo lo que haya alli (cuenta atras de la cometa, modo,
-		// invisible, ayuda de las teclas)
+		// jugando o en el mapa, sin menu ni panel encima; arriba a la derecha, debajo de los avisos de la Base de datos ESCorp
 		giftNotify.visible = (state == Playing && !paletteOpen) || (state == Exploring && explorer != null && !explorer.paused && current == null);
-		if( giftNotify.visible ) {
-			var va = Theme.visibleArea();
-			var top = 12.;
-			for( t in [cometHud, modeHud, hiddenHud, hud] ) if( t.visible && t.text != "" ) top = Math.max(top, t.y + t.textHeight * t.scaleY + 10);
-			giftNotify.top = top - va.y;
-		}
+		giftNotify.top = 12 + (kubNotify.visible ? kubNotify.stackHeight() : 0);
 		if( toastTime > 0 ) {
 			toastTime -= dt;
 			if( toastTime < 0.6 ) toast.alpha = Math.max(0, toastTime / 0.6);
