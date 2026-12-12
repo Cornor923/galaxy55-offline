@@ -1674,8 +1674,11 @@ class GalaxyApp extends hxd.App {
 		admHistList.done();
 	}
 
-	/** Chat: los privados (solo los administradores), el jugador y el texto buscados */
+	/** Chat: los privados (solo los administradores), el jugador y el texto buscados, y el orden (por jugador o por fecha) */
 	var admChatPrivate = false;
+	var admChatByPlayer = false;
+	/** las reglas del chat (ChatRules.KEYS, en su orden) en la pantalla */
+	var admChatRules = new Array<Selector>();
 	var admChatPlayer = "";
 	var admChatText = "";
 	var admChatSeq = 0;
@@ -1690,8 +1693,9 @@ class GalaxyApp extends hxd.App {
 	}
 
 	/**
-	 * Administracion > Chat: los mensajes guardados en el servidor, del mas nuevo: los 100 ultimos que cumplen los filtros (canal,
-	 * jugador y texto). Los moderadores ven el chat publico (mundo y planeta); los administradores, tambien los privados
+	 * Administracion > Chat: los mensajes guardados en el servidor, del mas nuevo (o por jugador): los 100 ultimos que cumplen los
+	 * filtros (canal, jugador y texto). Los moderadores ven el chat publico (mundo y planeta); los administradores, tambien los
+	 * privados. Debajo, las reglas del chat del servidor (ChatRules): las cambian los administradores, los moderadores las ven
 	 */
 	function buildAdminChat() : Screen {
 		var s = new Screen(ui);
@@ -1724,8 +1728,27 @@ class GalaxyApp extends hxd.App {
 			ch.index = admChatPrivate ? 1 : 0;
 			s.add(ch, 134, y);
 			ch.onChange = function( i ) { admChatPrivate = i == 1; adminQueryChat(); };
-			y += 50;
 		}
+		var sort = new Selector(s, Lang.t("adm.c.sort"), [Lang.t("adm.c.bydate"), Lang.t("adm.c.byplayer")], 500, 44);
+		sort.index = admChatByPlayer ? 1 : 0;
+		s.add(sort, admin ? 646 : 134, y);
+		sort.onChange = function( i ) { admChatByPlayer = i == 1; refreshAdminChat(s); };
+		y += 50;
+		// las reglas del chat, de tres en tres
+		admChatRules = [];
+		var keys = ChatRules.KEYS;
+		for( i in 0...keys.length ) {
+			var k = keys[i], vals = ChatRules.values(k);
+			var names = [for( v in vals ) k == ChatRules.DEATH_GAP ? (v == 0 ? Lang.t("adm.r.nogap") : Lang.t("adm.minutes").split("%n%").join("" + v))
+				: Lang.t(v != 0 ? "yes" : "no")];
+			var r = new Selector(s, Lang.t("adm.r." + k), names, 330, 44);
+			s.add(r, 134 + (i % 3) * 341, y + Std.int(i / 3) * 50);
+			r.enabled = admin;
+			r.onChange = function( j ) if( mp != null && mp.isPlaying() ) mp.client.send(CAdmin(AChatRule, 0, k + "=" + vals[j]));
+			admChatRules.push(r);
+		}
+		syncChatRules();
+		y += Std.int((keys.length + 2) / 3) * 50;
 		admChatInfo = Theme.text(s, Lang.t("adm.loading"), 1.5, Theme.DIM, 134, y + 4);
 		admChatList = new KubScroll(s, 1012, 608 - (y + 36));
 		admChatList.x = 134;
@@ -1760,18 +1783,36 @@ class GalaxyApp extends hxd.App {
 		return admSpan(Theme.DIM, admDate(l.t)) + "  " + admSpan(col, "[" + tag + "] ") + who + admSpan(col, " : " + l.msg);
 	}
 
-	/** Chat: las filas con lo que ha contestado el servidor (cada una de las lineas que necesita) */
+	/** Chat: las reglas como las dice el servidor (SChatRules) */
+	function syncChatRules() {
+		if( mp == null ) return;
+		for( i in 0...admChatRules.length ) {
+			var k = ChatRules.KEYS[i];
+			var j = ChatRules.values(k).indexOf(ChatRules.get(mp.chatRules, k));
+			if( j >= 0 ) admChatRules[i].index = j;
+		}
+	}
+
+	/** Chat: las filas con lo que ha contestado el servidor (cada una de las lineas que necesita), por fecha o por jugador */
 	function refreshAdminChat( ?s : Screen ) {
 		if( s == null && currentName != "adminchat" ) return;
 		var data = mp == null ? null : mp.adminChat;
 		if( admChatList == null || data == null ) return;
 		admChatList.clear();
+		// por jugador: por su nombre, y los de cada uno del mas nuevo (como llegan)
+		var order = [for( i in 0...data.list.length ) i];
+		if( admChatByPlayer )
+			order.sort(function(a, b) {
+				var c = Reflect.compare(data.list[a].name.toLowerCase(), data.list[b].name.toLowerCase());
+				return c != 0 ? c : a - b;
+			});
+		var list = [for( i in order ) data.list[i]];
 		admChatInfo.text = data.total == 0 ? Lang.t("adm.c.none")
 			: data.list.length < data.total ? Lang.t("adm.c.some").split("%n%").join("" + data.list.length).split("%t%").join(admNum(data.total))
 			: data.total == 1 ? Lang.t("adm.c.one")
 			: Lang.t("adm.c.count").split("%n%").join(admNum(data.total));
 		var y = 0., maxH = 0.;
-		for( i in 0...data.list.length ) {
+		for( i in 0...list.length ) {
 			var row = new h2d.Object(admChatList.content);
 			row.y = y;
 			var bgRow = new h2d.Graphics(row);
@@ -1780,7 +1821,7 @@ class GalaxyApp extends hxd.App {
 			tx.setScale(ADM_CHAT_SCALE);
 			tx.maxWidth = 970 / ADM_CHAT_SCALE;
 			tx.setPosition(8, 4);
-			try tx.text = admChatLine(data.list[i]) catch( e : Dynamic ) tx.text = "";
+			try tx.text = admChatLine(list[i]) catch( e : Dynamic ) tx.text = "";
 			var h = Math.ceil(tx.textHeight * ADM_CHAT_SCALE) + 8;
 			if( i % 2 == 0 ) Theme.rect(bgRow, 0, 0, 990, h - 2, 0xFFFFFF, 0.04);
 			y += h;
@@ -5186,6 +5227,8 @@ class GalaxyApp extends hxd.App {
 			refreshAdminHistory();
 		case SAdminChat(_, _):
 			refreshAdminChat();
+		case SChatRules(_):
+			if( currentName == "adminchat" ) syncChatRules();
 		case SInventory(_, inv) if( game == null || game.net == null ):
 			// en el mapa (o cargando) y en la nodriza: el inventario de la partida queda como dice el servidor. En el hangar no: se
 			// juega aparte y el servidor mira el resultado al salir (CSaveShip)

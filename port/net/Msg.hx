@@ -54,7 +54,36 @@ enum abstract AdminOp(Int) to Int from Int {
 	var ALicenseBonus = 10;
 	/** readmitir al jugador prohibido arg (su uid, de la lista de SServerInfo) */
 	var AUnban = 11;
-	public static inline var MAX = 11;
+	/** una regla del chat de todo el servidor (ChatRules): arg "clave=valor"; solo los administradores */
+	var AChatRule = 12;
+	public static inline var MAX = 12;
+}
+
+/**
+ * Reglas del chat de todo el servidor (anadido del port): las pone un administrador (CAdmin AChatRule "clave=valor", Administracion >
+ * Chat) y el servidor las guarda (ServerChatLog) y las manda a todos (SChatRules): avisos de muerte (1/0), minutos entre dos avisos
+ * de muerte del mismo jugador (0: todas) y lineas de entrada y salida de los jugadores (1/0; las pinta cada cliente con SUserJoin y
+ * SUserLeave). Van como lista de claves y valores: una regla nueva no cambia los mensajes
+ */
+class ChatRules {
+	public static inline var DEATHS = "deaths";
+	public static inline var DEATH_GAP = "deathgap";
+	public static inline var JOINS = "joins";
+	/** las reglas, en el orden de la pantalla */
+	public static var KEYS = [DEATHS, DEATH_GAP, JOINS];
+	/** los minutos que se pueden elegir entre dos avisos de muerte del mismo jugador */
+	public static var GAPS = [0, 1, 2, 5, 10, 15];
+
+	public static function defaultOf( k : String ) : Int return k == DEATH_GAP ? 5 : 1;
+
+	/** los valores que puede tener la regla k (vacio: no existe) */
+	public static function values( k : String ) : Array<Int> return k == DEATH_GAP ? GAPS : KEYS.indexOf(k) >= 0 ? [1, 0] : [];
+
+	/** el valor de la regla k en una lista (SChatRules), o el de por defecto */
+	public static function get( l : Array<NetStat>, k : String ) : Int {
+		if( l != null ) for( r in l ) if( r.k == k ) return Std.int(r.v);
+		return defaultOf(k);
+	}
 }
 
 /**
@@ -367,6 +396,13 @@ enum ServerMsg {
 	SHidden( on : Bool );
 	/** Administracion, Chat: los mensajes que cumplen el filtro (total) y los ultimos (ADMIN_CHAT), del mas nuevo */
 	SAdminChat( total : Int, list : Array<NetChatLine> );
+	/** las reglas del chat del servidor (ChatRules): al entrar y cuando un administrador cambia una */
+	SChatRules( rules : Array<NetStat> );
+	/**
+	 * mensajes del chat de antes (ServerChatLog.replay): al entrar, los ultimos del mundo y sus privados (los que ha mandado y
+	 * recibido); al llegar a un planeta, los ultimos del chat de ese planeta. Del mas viejo
+	 */
+	SChatReplay( list : Array<NetChatLine> );
 }
 
 /**
@@ -406,6 +442,20 @@ class Msg {
 	public static inline var ADMIN_FINDS = 100;
 	/** Administracion, Chat: mensajes de una respuesta */
 	public static inline var ADMIN_CHAT = 100;
+	/** SChatRules: reglas de una lista; SChatReplay: mensajes de una lista */
+	public static inline var CHAT_RULES = 32;
+	public static inline var CHAT_REPLAY = 100;
+
+	static function writeChatLine( w : NetWriter, l : NetChatLine ) {
+		w.double(l.t); w.uint(l.chan); w.string(l.name); w.uint(l.role); w.string(l.place); w.string(l.to); w.uint(l.toRole); w.string(l.msg);
+	}
+
+	/** un mensaje del chat guardado (SAdminChat, SChatReplay): solo del mundo, de un planeta o privado */
+	static function readChatLine( r : NetReader ) : NetChatLine {
+		var t = r.double(); var chan = r.uintIn(0, CPrivate); var name = r.string(NAME_MAX + 8); var role = r.uintIn(0, Role.MAX);
+		var place = r.string(32); var to = r.string(NAME_MAX + 8); var toRole = r.uintIn(0, Role.MAX); var msg = r.string(CHAT_MAX);
+		return { t : t, chan : chan, name : name, role : role, place : place, to : to, toRole : toRole, msg : msg };
+	}
 
 	static function writeState( w : NetWriter, s : NetState ) {
 		w.uint(s.id); w.float(s.x); w.float(s.y); w.float(s.z); w.float(s.yaw); w.float(s.pitch);
@@ -840,8 +890,14 @@ class Msg {
 			w.uint(total);
 			w.uint(list.length);
 			for( l in list ) {
-				w.double(l.t); w.uint(l.chan); w.string(l.name); w.uint(l.role); w.string(l.place); w.string(l.to); w.uint(l.toRole); w.string(l.msg);
+				writeChatLine(w, l);
 			}
+		case SChatRules(rules):
+			w.uint(rules.length);
+			for( r in rules ) { w.string(r.k); w.double(r.v); }
+		case SChatReplay(list):
+			w.uint(list.length);
+			for( l in list ) writeChatLine(w, l);
 		}
 		return w.getBytes();
 	}
@@ -989,11 +1045,13 @@ class Msg {
 		case 40:
 			var total = r.uint();
 			var n = r.count(ADMIN_CHAT, 15);
-			SAdminChat(total, [for( _ in 0...n ) {
-				var t = r.double(); var chan = r.uintIn(0, CPrivate); var name = r.string(NAME_MAX + 8); var role = r.uintIn(0, Role.MAX);
-				var place = r.string(32); var to = r.string(NAME_MAX + 8); var toRole = r.uintIn(0, Role.MAX); var msg = r.string(CHAT_MAX);
-				{ t : t, chan : chan, name : name, role : role, place : place, to : to, toRole : toRole, msg : msg };
-			}]);
+			SAdminChat(total, [for( _ in 0...n ) readChatLine(r)]);
+		case 41:
+			var n = r.count(CHAT_RULES, 9);
+			SChatRules([for( _ in 0...n ) { var k = r.string(32); var v = r.double(); { k : k, v : v }; }]);
+		case 42:
+			var n = r.count(CHAT_REPLAY, 15);
+			SChatReplay([for( _ in 0...n ) readChatLine(r)]);
 		case k: throw new NetReader.NetError("unknown server message " + k);
 		}
 		r.done();

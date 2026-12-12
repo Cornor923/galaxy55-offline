@@ -396,6 +396,7 @@ class ServerWorlds {
 		s.staffJoin = staff ? row.gkey : null;
 		s.rights = rightsIn(s, inst.row);
 		server.whereChanged(s);
+		server.planetReplay(s, row.gkey);
 		return inst;
 	}
 

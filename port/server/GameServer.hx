@@ -841,6 +841,8 @@ class GameServer {
 		var row = db.getPlayer(uid);
 		var needGame = s.record == null && (row == null || row.record == "");
 		s.send(SWelcome(s.id, s.display, s.role, s.creative, Sys.time(), needGame));
+		// las reglas del chat antes que nada que las mire (las entradas de los demas)
+		s.send(SChatRules(chatLog.netRules()));
 		// los kubes del servidor antes que la partida: el mundo y la paleta los necesitan
 		kubes.send(s);
 		s.send(SPlayers([for( o in sessions ) if( o.state == SPlay ) netPlayer(o, s)]));
@@ -850,6 +852,15 @@ class GameServer {
 		stats.login(uid, playersOnline(), isOperator(s));
 		if( !needGame ) worlds.onLogin(s);
 		if( s.isManager() ) s.send(serverInfo());
+		// lo ultimo del mundo y sus privados, tambien tras volver a arrancar el servidor (ServerChatLog)
+		var replay = chatLog.replay(s.uid);
+		if( replay.length > 0 ) s.send(SChatReplay(replay));
+	}
+
+	/** s llega al planeta gkey: los ultimos mensajes del chat de ese planeta (ServerWorlds.enterRow) */
+	public function planetReplay( s : Session, gkey : String ) {
+		var l = chatLog.replay(s.uid, gkey);
+		if( l.length > 0 ) s.send(SChatReplay(l));
 	}
 
 	/**
@@ -976,11 +987,11 @@ class GameServer {
 		switch( (chan : ChatChan) ) {
 		case CWorld:
 			files.chat("[world] " + s.display + " (" + s.uid + "): " + msg);
-			chatLog.add(chan, s.display, s.uid, s.role, "", msg);
+			chatLog.add(chan, s.display, s.uid, s.role, "", "", msg);
 			for( o in sessions ) if( o.state == SPlay ) o.send(STalk(s.id, s.display, chan, msg));
 		case CPlanet:
 			files.chat("[planete " + (s.where == "" ? "espace" : s.where) + "] " + s.display + " (" + s.uid + "): " + msg);
-			chatLog.add(chan, s.display, s.uid, s.role, s.instance == null ? "" : s.instance.row.biome, msg);
+			chatLog.add(chan, s.display, s.uid, s.role, s.instance == null ? "" : s.instance.row.biome, s.where, msg);
 			for( o in sessions ) if( o.state == SPlay && o.where == s.where ) o.send(STalk(s.id, s.display, chan, msg));
 		case CPrivate:
 			var t = byId(to);
@@ -989,7 +1000,7 @@ class GameServer {
 				return;
 			}
 			files.chat("[private " + s.display + " (" + s.uid + ") -> " + t.display + " (" + t.uid + ")] " + msg);
-			chatLog.add(chan, s.display, s.uid, s.role, "", msg, t.display, t.uid, t.role);
+			chatLog.add(chan, s.display, s.uid, s.role, "", "", msg, t.display, t.uid, t.role);
 			t.send(STalk(s.id, s.display, chan, msg));
 			if( t != s ) s.send(STalk(s.id, s.display, chan, msg));
 		default:
@@ -1056,6 +1067,9 @@ class GameServer {
 		case AUnban:
 			adminUid(s, op, arg, "");
 			return;
+		case AChatRule:
+			chatRule(s, arg);
+			return;
 		case APassword, AServerName, ALanVisible, ADeathDrop if( fixedOptions ):
 			// el mundo de Eternaltwin: su nombre y sus opciones no se cambian desde el juego (NodeServer)
 			return;
@@ -1085,6 +1099,23 @@ class GameServer {
 		// los gestionnaires ven las opciones como quedan (y el nombrado, que ahora lo es)
 		for( o in sessions ) if( o.state == SPlay && o.isManager() ) o.send(serverInfo());
 		s.send(SNotice("mp.admin.done", []));
+	}
+
+	/**
+	 * Administracion > Chat: un administrador cambia una regla del chat (ChatRules, arg "clave=valor"); vale al momento para todos
+	 * (SChatRules) y se guarda (ServerChatLog.setRule). Tambien en el mundo de Eternaltwin
+	 */
+	function chatRule( s : Session, arg : String ) {
+		if( s.role != Owner ) {
+			s.send(SNotice("mp.admin.adminonly", []));
+			return;
+		}
+		var i = arg.indexOf("=");
+		var k = i > 0 ? arg.substr(0, i) : "", v = i > 0 ? Std.parseInt(arg.substr(i + 1)) : null;
+		if( v == null || !chatLog.setRule(k, v) ) return;
+		files.log(s.display + " sets the chat rule " + k + " to " + v);
+		var rules = SChatRules(chatLog.netRules());
+		for( o in sessions ) if( o.state == SPlay ) o.send(rules);
 	}
 
 	/**
