@@ -7,6 +7,11 @@ conocidos, ver `ERRORES.md` en la raíz); el juego original en Flash, con sus ar
 
 ## Jugar
 
+**En el navegador**, sin instalar nada: [galaxy55.eternaltwin.org](https://galaxy55.eternaltwin.org), con una cuenta de
+Eternaltwin. El menú abre el mundo multijugador de Eternaltwin (un mundo de aventura compartido por todos, que guarda el
+servidor) y hasta 3 mundos en solitario guardados en la cuenta; el servidor y su despliegue se explican en
+[`eternaltwin/README.md`](eternaltwin/README.md).
+
 Compila (ver abajo) y haz doble clic en `jugar.bat`. Abre el menú de inicio: Continuar (la lista de partidas: jugar, modificar o borrar; cada una dice con qué versión del juego se creó y se guardó), Nueva partida, Multijugador (añadido del port, ver más abajo), Editor de kubes (añadido del port: dibujar bloques nuevos y guardarlos como `.kube` en la carpeta `kubes` de los datos), Opciones y Salir.
 En Nueva partida eliges nombre y modo: **Aventura** (como el original, con el inventario vacío) o **Creativo** (añadido nuestro, con bioma y tamaño).
 Personalizar fija la semilla y si al morir se deja el equipo en el suelo (añadido del port, activado si no se cambia); Modificar, en la lista de partidas, lo cambia después.
@@ -112,10 +117,10 @@ El juego busca los gráficos del original en `res\` (paquete portátil) o, si no
 
 ### Linux y macOS
 
-La release trae un zip para Linux (`galaxy55-offline-v1.0-linux.zip`: `sh jugar.sh` en una terminal; con su carpeta `hashlink`,
+La release trae un zip para Linux (`galaxy55-offline-v1.1-linux.zip`: `sh jugar.sh` en una terminal; con su carpeta `hashlink`,
 HashLink 1.16 y SDL3, no hay que instalar nada en Linux de 64 bits con glibc 2.35 o más nuevo) y otro para macOS
-(`galaxy55-offline-v1.0-mac.zip`: `sh compilar.sh` compila una vez el juego en el Mac con el HashLink de Homebrew y hace
-"Galaxy 55.app"). La app de macOS lista para usar (`Galaxy55-1.0-macOS.zip`, procesador Apple, sin firma de Apple: la primera vez
+(`galaxy55-offline-v1.1-mac.zip`: `sh compilar.sh` compila una vez el juego en el Mac con el HashLink de Homebrew y hace
+"Galaxy 55.app"). La app de macOS lista para usar (`Galaxy55-1.1-macOS.zip`, procesador Apple, sin firma de Apple: la primera vez
 hay que permitirla en Ajustes del Sistema > Privacidad y seguridad) la hace el workflow `.github/workflows/mac.yml` en cada
 etiqueta `v*`. Los zips salen de `port/tools/package.ps1`; el HashLink de Linux (`port/tools/build-hl-linux.sh`) y el código C de
 macOS (`port/tools/build-hlc-sources.sh`) se hacen en Linux.
@@ -138,6 +143,10 @@ macOS (`port/tools/build-hlc-sources.sh`) se hacen en Linux.
   (`Identity`) y cliente (`NetClient`).
 - `server/` el servidor del multijugador (`GameServer`, `ServerWorlds`, `ServerItems`, `ServerEcon`, `ServerShip`, `ServerKubes`,
   `ServerDb`, `Upnp`); `ServerMain` es el servidor dedicado.
+- `web/` la versión del navegador (`web.hxml`, `WebMain`, `WebPage`): archivos en memoria guardados en IndexedDB y en la
+  cuenta de Eternaltwin (`WebFs`, `WebIdbStore`, `WebAccountStore`), el WebSocket al servidor (`WsTransport`) y el sitio
+  (`index.html`, `site/`). La sirve el servidor de Node (`node/NodeHttp`: conexión con Eternaltwin, sesiones y archivos de la
+  cuenta; `NodeWsListener`).
 - `explore/` el mapa de estrellas (`Explorer`, con el robot comerciante y las flechas GPS).
 - `shim/` capa de compatibilidad `flash.*` para que los generadores originales compilen en HashLink.
 - `headless/` programas de verificación: el generador (hash Adler-32, agua y bloques), la nave, las partidas (`SaveTest`,
@@ -265,4 +274,24 @@ macOS (`port/tools/build-hlc-sources.sh`) se hacen en Linux.
   el original los rompía todos la carga rosa). Picar sin la carga que hace falta da un aviso (el original no decía nada).
 - Al picar el bloque de debajo, la base de un cristal de hexalita y la planta escondida en la tierra glacial ya no se quedan
   flotando (cambio de este port: fallo del original).
+- Las escaleras son un añadido de este port: siete escaleras (tablones, muros de roca y blindaje), que se ponen de cara al
+  jugador y se suben andando, como las placas. Ninguna cuenta como casco en el hangar, y las cascadas y la lava no las
+  rompen.
+- Los nombres de los sectores, los sistemas y los planetas salen de la semilla del sector (cambio de este port: el original
+  tenía los mismos 12 nombres de sistema en todos los universos). No se guardan: un universo de antes de la v1.1 recibe los
+  nombres nuevos.
+- Las losas de ensamblaje de la nave tienen que tocarse todas, formar un cuadrado de 2x2, tener 2 bloques vacíos encima cada
+  una y alcanzarse a pie (regla de este port: antes de la v1.1 bastaba con una losa accesible). Las naves guardadas antes
+  siguen volando hasta que se guardan otra vez en el hangar.
+- La versión del navegador y su servidor de Eternaltwin son un añadido de este port (el original se jugaba en Flash en
+  galaxy55.com, con su servidor). En el mundo de Eternaltwin el servidor guarda la partida (la pausa no tiene Guardar), solo
+  hay bloques oficiales, el equipo cae siempre al suelo al morir y se comercia con el robot comerciante.
+- Cada muerte tiene su causa y su frase, el chat dice la hora, pone los nombres en color y burbujas encima de los jugadores
+  cercanos, y los jugadores de un planeta ven quién llega y quién se va: añadidos de este port.
+- Los kubes del editor pueden tener un nombre en cada idioma y una receta del sintetizador (página Bloque), y el editor tiene
+  la forma Escalera: añadidos de este port.
+- La Ciudad muerta desaparece: nunca se terminó (probabilidad 0 en el original, solo salía en Nueva partida, en creativo).
+  Una partida cuyo bioma no conoce el juego se abre en Otoño.
+- En creativo, la roca madre puesta por un jugador se puede romper (en solitario, el jugador; en multijugador, un
+  administrador o un moderador); la del terreno, nunca (cambio de este port).
 - Lo que falta está en `PENDIENTES.md`, los fallos en `ERRORES.md` y las ideas para más adelante en `IDEAS.md` (raíz del repositorio).
