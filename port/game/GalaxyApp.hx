@@ -310,12 +310,21 @@ class GalaxyApp extends hxd.App {
 	var helmetOnDone : Void -> Void;
 	var toast : h2d.Text;
 	var toastTime = 0.;
+	/** la imagen (hxd.Timer.frameCount) del ultimo showToast: el aviso de una muerte junta el del equipo, del mismo momento */
+	var toastFrame = -1;
 	/** avisos de la Base de datos ESCorp (arriba a la derecha) */
 	public var kubNotify : KubNotify;
 	var orbit = 0.;
 	var autosaveTimer = 0.;
 	var frames = 0;
 	var captured = false;
+	#if web
+	/** navegador: segundos esperando a que se suelte Echap para capturar el raton (captureMouse); -1 = nada en espera */
+	var lockAfterEsc = -1.;
+	/** "Clic para jugar": el juego quiere el raton y el navegador no se lo ha dado (lockMissing: desde hace cuanto) */
+	var lockHint : h2d.Text;
+	var lockMissing = 0.;
+	#end
 
 	// pruebas automaticas (captura de pantalla)
 	var shotPath : String = null;
@@ -406,6 +415,12 @@ class GalaxyApp extends hxd.App {
 			if( to == Absolute && captured && state == Playing ) haxe.Timer.delay(function() if( captured && state == Playing ) pause(), 0);
 			return null;
 		};
+		// la captura llega cuando el juego ya no la quiere (pedida al volver al juego y un menu abierto antes de que el navegador
+		// contestara): el menu se quedaba sin puntero. Se suelta en cuanto llega
+		js.Browser.document.addEventListener("pointerlockchange", function( _ ) {
+			var d = js.Browser.document;
+			if( d.pointerLockElement != null && hxd.Window.getInstance().mouseMode.match(Absolute) ) d.exitPointerLock();
+		});
 		#else
 		if( Settings.fullscreen && shotPath == null ) win.displayMode = Borderless;
 		else win.resize(W, H);
@@ -488,6 +503,11 @@ class GalaxyApp extends hxd.App {
 		modeHud = Theme.text(s2d, "", 1.6, Theme.CYAN, 14, 50);
 		modeHud.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9 };
 		modeHud.visible = false;
+		#if web
+		lockHint = Theme.text(s2d, "", 2.2, 0xFFFFFF, 0, 0);
+		lockHint.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9 };
+		lockHint.visible = false;
+		#end
 		msgText = Theme.text(s2d, "", 2.2, 0xFFFFFF, 0, 0);
 		msgText.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9 };
 		msgText.textAlign = Center;
@@ -589,6 +609,10 @@ class GalaxyApp extends hxd.App {
 				case "kubes": buildKubes();
 				case "multi": buildMulti();
 				case "mpoptions": buildMpOptions();
+				case "admin": buildAdmin();
+				case "adminrights": buildAdminRights();
+				case "adminstats": buildAdminStats();
+				case "adminhistory": buildAdminHistory();
 				case "mpaccess": buildMpAccess();
 				default: null;
 			}
@@ -923,21 +947,24 @@ class GalaxyApp extends hxd.App {
 		// avisos del servidor (invitaciones, cesiones...) y las entradas y salidas de los demas: arriba, como los demas avisos
 		while( mp.notices.length > 0 ) {
 			var n = mp.notices.shift();
-			showToast(Lang.t(n.key).split("%n%").join(n.args.length > 0 ? n.args[0] : "").split("%b%").join(n.args.length > 1 ? n.args[1] : ""), 5);
+			var text = Lang.t(n.key).split("%n%").join(n.args.length > 0 ? n.args[0] : "").split("%b%").join(n.args.length > 1 ? n.args[1] : "");
+			// la muerte de alguien (DeathCause), la propia tambien: solo en el chat, en rojo (sin aviso abajo)
+			if( DeathCause.isNotice(n.key) ) {
+				if( chatBox != null ) chatBox.notice(text, Theme.DANGER);
+				continue;
+			}
+			showToast(text, 5);
 		}
 		// el historial guarda los ultimos (MultiSession.chatBase): lo quitado sin mostrar se salta
 		if( chatShown < mp.chatBase ) chatShown = mp.chatBase;
 		while( chatShown < mp.chatBase + mp.chat.length ) {
 			var c = mp.chat[chatShown - mp.chatBase];
-			// un mensaje de alguien espera a que haya chat (al empezar a jugar)
-			if( c.chan != CServer && chatBox == null ) break;
+			// los mensajes, las llegadas y las salidas esperan a que haya chat (al empezar a jugar)
+			if( chatBox == null ) break;
 			chatShown++;
-			if( c.chan == CServer ) {
-				if( (c.msg == "join" || c.msg == "leave") && c.name != mp.myName ) showToast(Lang.t("mp." + c.msg).split("%n%").join(c.name), 4);
-			} else if( chatBox != null ) {
-				var tag = c.chan == CPlanet ? "[" + Lang.t("mp.chat.planet") + "] " : c.chan == CPrivate ? "[" + Lang.t("mp.chat.private") + "] " : "";
-				chatBox.add(tag + c.name + " : " + c.msg, c.chan == CPrivate ? Theme.ACCENT : c.chan == CPlanet ? Theme.CYAN : Theme.TEXT);
-			}
+			chatBox.addTalk(c);
+			// lo que dice uno del mismo planeta sale tambien encima de su cabeza (RemotePlayers.say)
+			if( (c.chan == CWorld || c.chan == CPlanet) && c.from >= 0 && game != null && game.net != null ) game.net.remotes.say(c.from, c.msg);
 		}
 		if( joining != null && mp.fingerprint != null && joining.fp != mp.fingerprint ) {
 			joining.fp = mp.fingerprint;
@@ -973,10 +1000,14 @@ class GalaxyApp extends hxd.App {
 	var chatWasTyping = false;
 	var listStamp = -1.;
 
-	/** cada imagen: el chat (T para escribir, jugando) y la lista de jugadores (Tab mantenido), jugando y en el mapa */
+	/**
+	 * cada imagen: el chat (T para escribir, jugando) y la lista de jugadores (Tab mantenido), jugando y en el mapa. El chat dura
+	 * toda la sesion (su historial, a quien contestar y lo ya mandado no se pierden al ir de un planeta a otro): en las cargas
+	 * y en el menu no se ve
+	 */
 	function mpOverlay( dt : Float ) {
-		var on = mp != null && mp.isPlaying() && (state == Playing || state == Exploring || state == Paused);
-		if( !on ) {
+		// (el de una sesion anterior se quita: manda por la suya)
+		if( mp == null || !mp.isPlaying() || (chatBox != null && chatBox.mp != mp) ) {
 			if( chatBox != null ) {
 				chatBox.remove();
 				chatBox = null;
@@ -988,20 +1019,16 @@ class GalaxyApp extends hxd.App {
 			return;
 		}
 		if( chatBox == null ) {
-			chatBox = new ChatBox(s2d);
-			chatBox.onSend = function( chan, to, text ) {
-				if( mp == null || !mp.isPlaying() ) return;
-				if( chan == CPrivate ) {
-					var id = -1;
-					for( p in mp.players ) if( p.name.toLowerCase() == to.toLowerCase() ) id = p.id;
-					if( id < 0 ) {
-						showToast(Lang.t("mp.chat.nobody"), 3);
-						return;
-					}
-					mp.say(text, CPrivate, id);
-				} else mp.say(text, chan);
-			};
+			chatBox = new ChatBox(s2d, mp);
 			playerList = new PlayerList(s2d);
+		}
+		if( state != Playing && state != Exploring && state != Paused ) {
+			if( chatBox.typing ) chatBox.close();
+			chatWasTyping = false;
+			chatBox.visible = false;
+			playerList.visible = false;
+			tabHeld = 0;
+			return;
 		}
 		chatBox.visible = state != Paused;
 		chatBox.update(dt);
@@ -1043,19 +1070,25 @@ class GalaxyApp extends hxd.App {
 		t.x = (W - t.textWidth * t.scaleX) * 0.5;
 		if( mp == null || !mp.isPlaying() ) return s;
 		var manager = mp.isManager();
+		var admin = mp.role == Owner;
 		var l = [for( p in mp.players ) p];
 		l.sort(function(a, b) return a.role != b.role ? b.role - a.role : Reflect.compare(a.name.toLowerCase(), b.name.toLowerCase()));
+		mpOptionKeys = [for( p in l ) "p" + p.id];
 		for( p in l ) {
 			var me = p.id == mp.myId;
-			var acts = !manager || me || p.role == (Owner : Int) ? [] : [p.role == (Manager : Int) ? "demote" : "promote", "kick", "ban"];
-			// sus derechos: los da o los quita el gestionnaire que los tiene (en una partida de aventura compartida, nadie); sus
-			// licencias de mas, cualquier gestionnaire
-			if( acts.length > 0 ) acts.insert(1, "rights");
+			var acts = !manager || me || p.role == (Owner : Int) ? [] : ["kick", "ban"];
+			// nombrar y destituir, sus derechos (los que tiene el administrador) y sus licencias de mas: solo los administradores
+			if( admin && acts.length > 0 ) {
+				acts.insert(0, "rights");
+				acts.insert(0, p.role == (Manager : Int) ? "demote" : "promote");
+			}
 			var tags = [p.role == (Owner : Int) ? Lang.t("mp.role.owner") : p.role == (Manager : Int) ? Lang.t("mp.role.manager") : Lang.t("mp.role.player")];
 			if( p.grants & (GCreative : Int) != 0 ) tags.push(Lang.t("mp.grant.creative"));
 			if( p.grants & (GLicenses : Int) != 0 ) tags.push(Lang.t("mp.grant.licenses"));
 			if( p.bonus > 0 ) tags.push(Lang.t("mp.bonus.tag").split("%b%").join("" + p.bonus));
-			var row = new ServerRow(s, p.name + (me ? "  " + Lang.t("mp.you") : ""), tags.join("  ·  "), acts, false);
+			var row = new ServerRow(s, p.name, tags.join("  ·  "), acts, false);
+			row.setTitleColor(ServerRow.playerColor(p.role, me));
+			row.clickSelects = true;
 			row.setInfo(PlayerList.placeName(p.place), Theme.DIM);
 			s.rows.push(row);
 			s.add(row, s.listX, s.listY);
@@ -1064,10 +1097,12 @@ class GalaxyApp extends hxd.App {
 				if( mp == null || !mp.isPlaying() ) return;
 				switch( a ) {
 				case "rights":
-					askRights(s, id, name, grants, bonus);
+					askRights(s, name, grants, bonus, function( op, arg ) mp.client.send(CAdmin(op, id, arg)), function() haxe.Timer.delay(reopenMpOptions, 300));
 				case "promote", "demote":
-					mp.client.send(CAdmin(a == "promote" ? APromote : ADemote, id, ""));
-					haxe.Timer.delay(reopenMpOptions, 400);
+					askConfirm(s, Lang.t("mp.admin." + a + ".ask").split("%n%").join(name), "", a == "promote" ? Theme.ACCENT : Theme.DANGER, function() {
+						if( mp != null ) mp.client.send(CAdmin(a == "promote" ? APromote : ADemote, id, ""));
+						haxe.Timer.delay(reopenMpOptions, 400);
+					});
 				case "kick", "ban":
 					askConfirm(s, Lang.t("mp.admin." + a + ".ask").split("%n%").join(name), "", Theme.DANGER, function() {
 						if( mp != null ) mp.client.send(CAdmin(a == "kick" ? AKick : ABan, id, ""));
@@ -1075,6 +1110,24 @@ class GalaxyApp extends hxd.App {
 					});
 				default:
 				}
+			};
+		}
+		// los prohibidos, al final de la lista (solo los gestionnaires): Readmitir, con confirmacion
+		var banned = manager && mp.serverInfo != null ? mp.serverInfo.banned : [];
+		for( b in banned ) {
+			var row = new ServerRow(s, b.name, Lang.t("mp.role.banned"), ["unban"], false);
+			row.clickSelects = true;
+			row.setInfo("", Theme.DIM);
+			s.rows.push(row);
+			s.add(row, s.listX, s.listY);
+			mpOptionKeys.push("b" + b.uid);
+			var uid = b.uid, name = b.name;
+			row.onAction = function( a ) {
+				if( mp == null || !mp.isPlaying() || a != "unban" ) return;
+				askConfirm(s, Lang.t("mp.admin.unban.ask").split("%n%").join(name), "", Theme.ACCENT, function() {
+					if( mp != null ) mp.client.send(CAdmin(AUnban, 0, uid));
+					haxe.Timer.delay(reopenMpOptions, 400);
+				});
 			};
 		}
 		s.layout();
@@ -1088,17 +1141,14 @@ class GalaxyApp extends hxd.App {
 			};
 		}
 		if( manager ) {
+			#if !web
+			// navegador: el mundo de Eternaltwin tiene su nombre, su deposito a la muerte y su entrada (la cuenta) fijos
+			// (GameServer.fixedOptions): no hay opciones del servidor
 			var info = mp.serverInfo;
 			var name = new TextField(s, Lang.t("mp.create.name"), info != null ? info.name : mp.serverName, 680, 48, 320);
 			name.maxLen = Msg.SERVER_NAME_MAX;
 			s.add(name, 490, y);
 			name.onEnter = function() if( mp != null ) mp.client.send(CAdmin(AServerName, 0, StringTools.trim(name.text)));
-			#if web
-			// navegador: el mundo de Eternaltwin se entra con la cuenta (sin contrasena) y no tiene red local
-			var drop = new CheckBox(s, Lang.t("deathdrop.option"), info == null || info.deathDrop, 510, 48);
-			s.add(drop, 130, y + 56);
-			drop.onChange = function( v ) if( mp != null ) mp.client.send(CAdmin(ADeathDrop, 0, v ? "1" : "0"));
-			#else
 			// el anfitrion (su servidor esta en este juego) cambia tambien el puerto: Intro y se escucha en el nuevo
 			var host = mp.server;
 			var pw = new TextField(s, Lang.t(info != null && info.password ? "mp.password.change" : "mp.password.set"), "", host != null ? 680 : 1040, 48, 300);
@@ -1121,8 +1171,8 @@ class GalaxyApp extends hxd.App {
 		}
 		var back = new Button(s, Lang.t("back"), 300, 48);
 		s.add(back, (W - 300) * 0.5, 622);
-		back.onActivate = function() show("pause");
-		s.onBack = function() show("pause");
+		back.onActivate = function() show(manager ? "admin" : pauseScreen());
+		s.onBack = function() show(manager ? "admin" : pauseScreen());
 		return s;
 	}
 
@@ -1132,7 +1182,7 @@ class GalaxyApp extends hxd.App {
 	 * o al volver si ha cambiado (ALicenseBonus, una vez: un solo aviso al jugador); al cerrar, la lista vuelve con lo que dice el
 	 * servidor
 	 */
-	function askRights( parent : Screen, id : Int, name : String, grants : Int, bonus : Int ) {
+	function askRights( parent : Screen, name : String, grants : Int, bonus : Int, send : AdminOp -> String -> Void, after : Void -> Void ) {
 		if( (modal != null && modal.parent != null) || mp == null ) return;
 		parent.active = false;
 		var m = new Screen(ui);
@@ -1150,7 +1200,7 @@ class GalaxyApp extends hxd.App {
 			var c = new CheckBox(m, Lang.t(key), grants & (g : Int) != 0, 620, 48);
 			m.add(c, 330, y);
 			y += 56;
-			c.onChange = function( v ) if( mp != null ) mp.client.send(CAdmin(op, id, v ? "1" : "0"));
+			c.onChange = function( v ) if( mp != null ) send(op, v ? "1" : "0");
 		}
 		box(GCreative, "mp.grant.creative", ACreative);
 		box(GLicenses, "mp.grant.licenses", ALicenses);
@@ -1168,7 +1218,7 @@ class GalaxyApp extends hxd.App {
 			field.text = "" + n;
 			if( n == sent ) return;
 			sent = n;
-			mp.client.send(CAdmin(ALicenseBonus, id, "" + n));
+			send(ALicenseBonus, "" + n);
 		}
 		field.onEnter = apply;
 		var back = new Button(m, Lang.t("back"), 250, 52);
@@ -1177,12 +1227,410 @@ class GalaxyApp extends hxd.App {
 			apply();
 			m.remove();
 			parent.active = true;
-			haxe.Timer.delay(reopenMpOptions, 300);
+			after();
 		};
 		back.onActivate = close;
 		m.onBack = close;
 		m.setFocus(0);
 		modal = m;
+	}
+
+	// ---------------------------------------------------------------- Administracion (anadido del port)
+
+	/**
+	 * (Re)abre la pantalla name, construida de nuevo, y pide al servidor lo que ensena (query: Gestion de derechos, Estadisticas,
+	 * Historial). Las respuestas (SAdminPlayers, SAdminStats, SAdminHistory) la rellenan
+	 */
+	function openAdmin( name : String, query = true ) {
+		var old = screens.get(name);
+		screens.remove(name);
+		if( old != null ) old.remove();
+		show(name);
+		if( !query || mp == null || !mp.isPlaying() ) return;
+		switch( name ) {
+		case "adminrights": adminQueryPlayers();
+		case "adminstats": mp.client.send(CAdminQuery(QStats, ""));
+		case "adminhistory": adminQueryHistory();
+		default:
+		}
+	}
+
+	/**
+	 * Pausa > Administracion (administradores y moderadores): Gestion de derechos (todos los que han entrado, conectados o no),
+	 * Estadisticas, Historial de las anomalias descubiertas y los jugadores conectados (con su modo y, fuera del navegador, las
+	 * opciones del servidor)
+	 */
+	function buildAdmin() : Screen {
+		var h = 458;
+		var s = panelFor(560, h, Lang.t("adm.title"));
+		var x = (W - 460) * 0.5, y = (H - h) * 0.5 + 115;
+		var items = [["adm.rights", "adminrights"], ["adm.stats", "adminstats"], ["adm.history", "adminhistory"], ["adm.players", "mpoptions"]];
+		for( i in 0...items.length ) {
+			var b = new Button(s, Lang.t(items[i][0]));
+			s.add(b, x, y + i * 62);
+			var to = items[i][1];
+			b.onActivate = function() openAdmin(to);
+		}
+		var back = new Button(s, Lang.t("back"));
+		s.add(back, x, y + items.length * 62);
+		back.onActivate = function() show(pauseScreen());
+		s.onBack = function() show(pauseScreen());
+		return s;
+	}
+
+	/** la pausa de donde se viene: la del mapa en el espacio, si no la del planeta */
+	function pauseScreen() : String return state == Exploring ? "mappause" : "pause";
+
+	/** Gestion de derechos: lo que se busca (parte del nombre) y el filtro (0 recientes, 1 equipo, 2 prohibidos) */
+	var admSearch = "";
+	var admFilter = 0;
+	var admSeq = 0;
+	/** los jugadores (uid) de las filas, en su orden */
+	var admRowKeys = new Array<String>();
+	var admInfo : h2d.Text;
+
+	function adminQueryPlayers() {
+		if( mp == null || !mp.isPlaying() ) return;
+		mp.client.send(CAdminQuery(QPlayers, "f=" + ["r", "t", "b"][admFilter] + "|s=" + admSearch));
+	}
+
+	/** fecha y hora (del PC) de un momento en segundos desde 1970 */
+	static function admDate( t : Float ) : String return DateTools.format(Date.fromTime(t * 1000), "%d/%m/%Y %H:%M");
+
+	/** un tiempo de juego: en minutes por debajo de la hora, si no en horas */
+	static function admTime( secs : Float ) : String {
+		return secs < 3600 ? Lang.t("adm.minutes").split("%n%").join("" + Math.floor(secs / 60)) : Lang.t("adm.hours").split("%n%").join(admNum(Math.floor(secs / 3600)));
+	}
+
+	/** una cifra entera con sus miles separados */
+	static function admNum( v : Float ) : String {
+		var s = Std.string(Math.round(Math.abs(v)));
+		var out = "";
+		while( s.length > 3 ) {
+			out = " " + s.substr(s.length - 3) + out;
+			s = s.substr(0, s.length - 3);
+		}
+		return (v < 0 ? "-" : "") + s + out;
+	}
+
+	/**
+	 * Administracion > Gestion de derechos: la busqueda por nombre, el filtro y los jugadores (los 20 ultimos que han entrado, o
+	 * los que se buscan), conectados o no. Las filas llegan del servidor (refreshAdminRights) sin rehacer la pantalla: se sigue
+	 * escribiendo en la busqueda mientras llegan
+	 */
+	function buildAdminRights() : Screen {
+		var s = new ServerListScreen(ui);
+		s.listY = 196;
+		s.VISIBLE = 4;
+		var bg = new h2d.Graphics(s);
+		Theme.fullRect(bg, 0x000000, 0.4);
+		Theme.rect(bg, 110, 30, 1060, 660, Theme.PANEL, 0.96);
+		Theme.rect(bg, 110, 30, 1060, 4, Theme.ACCENT);
+		var t = Theme.text(s, Lang.t("adm.rights"), 3.0, Theme.TEXT, 0, 44);
+		t.x = (W - t.textWidth * t.scaleX) * 0.5;
+		var search = new TextField(s, Lang.t("adm.search"), admSearch, 560, 48, 330);
+		search.maxLen = Msg.NAME_MAX;
+		s.add(search, 130, 104);
+		// mientras se escribe: se pide al dejar de teclear un momento
+		search.onType = function( v ) {
+			admSearch = StringTools.trim(v);
+			var seq = ++admSeq;
+			haxe.Timer.delay(function() if( seq == admSeq ) adminQueryPlayers(), 250);
+		};
+		search.onEnter = adminQueryPlayers;
+		var filter = new Selector(s, Lang.t("adm.filter"), [Lang.t("adm.filter.recent"), Lang.t("adm.filter.team"), Lang.t("adm.filter.banned")], 450, 48);
+		filter.index = admFilter;
+		s.add(filter, 700, 104);
+		filter.onChange = function( i ) {
+			admFilter = i;
+			adminQueryPlayers();
+		};
+		admInfo = Theme.text(s, Lang.t("adm.loading"), 1.5, Theme.DIM, 134, 164);
+		var back = new Button(s, Lang.t("back"), 300, 48);
+		s.add(back, (W - 300) * 0.5, 622);
+		back.onActivate = function() show("admin");
+		s.onBack = function() show("admin");
+		admRowKeys = [];
+		s.layout();
+		return s;
+	}
+
+	/** Gestion de derechos: las filas con lo que ha contestado el servidor; sigue elegido el mismo jugador (o el mismo control) */
+	function refreshAdminRights() {
+		var s = Std.downcast(screens.get("adminrights"), ServerListScreen);
+		var data = mp == null ? null : mp.adminPlayers;
+		if( s == null || data == null ) return;
+		var keepRow = s.focus < s.rows.length ? admRowKeys[s.focus] : null;
+		var keepWidget = keepRow == null && s.focus < s.widgets.length ? s.widgets[s.focus] : null;
+		for( r in s.rows ) {
+			r.remove();
+			s.widgets.remove(r);
+		}
+		var admin = mp.role == Owner;
+		var rows = [];
+		admRowKeys = [];
+		for( p in data.list ) {
+			var me = p.online && p.name == mp.myName;
+			var acts = [];
+			if( !me && p.role != (Owner : Int) ) {
+				if( admin ) {
+					acts.push(p.role == (Manager : Int) ? "demote" : "promote");
+					acts.push("rights");
+				}
+				if( p.online ) acts.push("kick");
+				acts.push(p.banned ? "unban" : "ban");
+			}
+			var tags = [p.role == (Owner : Int) ? Lang.t("mp.role.owner") : p.role == (Manager : Int) ? Lang.t("mp.role.manager") : Lang.t("mp.role.player")];
+			if( p.grants & (GCreative : Int) != 0 ) tags.push(Lang.t("mp.grant.creative"));
+			if( p.grants & (GLicenses : Int) != 0 ) tags.push(Lang.t("mp.grant.licenses"));
+			if( p.bonus > 0 ) tags.push(Lang.t("mp.bonus.tag").split("%b%").join("" + p.bonus));
+			if( p.banned ) tags.push(Lang.t("mp.role.banned"));
+			var row = new ServerRow(s, p.name, tags.join("  ·  "), acts, false);
+			row.setTitleColor(ServerRow.playerColor(p.role, me));
+			row.clickSelects = true;
+			row.setInfo(p.online ? Lang.t("adm.online") : Lang.t("adm.seen").split("%d%").join(admDate(p.last)), p.online ? 0x6EE07A : Theme.DIM);
+			s.add(row, s.listX, s.listY);
+			rows.push(row);
+			admRowKeys.push(p.uid);
+			row.onAction = adminRowAction(s, p);
+		}
+		// las filas al principio de los controles (ServerListScreen las cuenta desde el primero)
+		for( r in rows ) s.widgets.remove(r);
+		for( i in 0...rows.length ) s.widgets.insert(i, rows[i]);
+		s.rows = rows;
+		var shown = rows.length;
+		admInfo.text = data.total == 0 ? Lang.t("adm.none")
+			: shown < data.total ? Lang.t("adm.count.some").split("%n%").join("" + shown).split("%t%").join("" + data.total)
+			: data.total == 1 ? Lang.t("adm.count.one")
+			: Lang.t("adm.count").split("%n%").join("" + data.total);
+		s.top = Std.int(Math.max(0, Math.min(s.top, rows.length - s.VISIBLE)));
+		var f = keepRow != null ? admRowKeys.indexOf(keepRow) : keepWidget != null ? s.widgets.indexOf(keepWidget) : -1;
+		if( f < 0 && keepRow != null ) f = Std.int(Math.min(rows.length, s.widgets.length - 1));
+		if( f >= 0 ) s.setFocus(f);
+		s.layout();
+		if( currentName == "adminrights" ) s.holdHover();
+	}
+
+	/** Gestion de derechos: las acciones de la fila del jugador p (con confirmacion, salvo Derechos) */
+	function adminRowAction( s : Screen, p : NetAdminPlayer ) : String -> Void {
+		return function( a ) {
+			if( mp == null || !mp.isPlaying() ) return;
+			var uid = p.uid;
+			function send( op : AdminOp, arg : String ) {
+				if( mp != null ) mp.client.send(CAdminUid(op, uid, arg));
+			}
+			switch( a ) {
+			case "rights":
+				askRights(s, p.name, p.grants, p.bonus, send, function() haxe.Timer.delay(adminQueryPlayers, 300));
+			case "promote", "demote", "kick", "ban", "unban":
+				var op : AdminOp = switch( a ) {
+					case "promote": APromote;
+					case "demote": ADemote;
+					case "kick": AKick;
+					case "ban": ABan;
+					default: AUnban;
+				}
+				askConfirm(s, Lang.t("mp.admin." + a + ".ask").split("%n%").join(p.name), "", a == "promote" || a == "unban" ? Theme.ACCENT : Theme.DANGER, function() {
+					send(op, "");
+					haxe.Timer.delay(adminQueryPlayers, 400);
+				});
+			default:
+			}
+		};
+	}
+
+	/**
+	 * Administracion > Estadisticas: tres columnas (jugadores, exploracion, actividad) con lo que manda el servidor
+	 * (ServerStats.report); la pantalla se rehace al llegar
+	 */
+	function buildAdminStats() : Screen {
+		var s = new Screen(ui);
+		var bg = new h2d.Graphics(s);
+		Theme.fullRect(bg, 0x000000, 0.4);
+		Theme.rect(bg, 110, 30, 1060, 660, Theme.PANEL, 0.96);
+		Theme.rect(bg, 110, 30, 1060, 4, Theme.ACCENT);
+		var t = Theme.text(s, Lang.t("adm.stats"), 3.0, Theme.TEXT, 0, 44);
+		t.x = (W - t.textWidth * t.scaleX) * 0.5;
+		var list = mp == null ? null : mp.adminStats;
+		var back = new Button(s, Lang.t("back"), 300, 48);
+		var again = new Button(s, Lang.t("adm.refresh"), 300, 48);
+		s.add(again, W * 0.5 - 320, 622);
+		s.add(back, W * 0.5 + 20, 622);
+		again.onActivate = function() openAdmin("adminstats");
+		back.onActivate = function() show("admin");
+		s.onBack = function() show("admin");
+		if( list == null ) {
+			Theme.text(s, Lang.t("adm.loading"), 1.8, Theme.DIM, 134, 120);
+			return s;
+		}
+		var v = new Map<String, Float>();
+		var daysL = [], biomesL = [], topPlay = [], topFinds = [];
+		for( st in list ) {
+			var k = st.k;
+			if( StringTools.startsWith(k, "day:") ) daysL.push({ k : k.substr(4), v : st.v });
+			else if( StringTools.startsWith(k, "biome:") ) biomesL.push({ k : k.substr(6), v : st.v });
+			else if( StringTools.startsWith(k, "top.play:") ) topPlay.push({ k : k.substr(9), v : st.v });
+			else if( StringTools.startsWith(k, "top.finds:") ) topFinds.push({ k : k.substr(10), v : st.v });
+			else v.set(k, st.v);
+		}
+		inline function get( k : String ) return v.exists(k) ? v.get(k) : 0.;
+		var cols = [134., 484., 834.], ys = [104., 104., 104.];
+		function line( c : Int, text : String, col : Int, scale = 1.45 ) {
+			var tx = Theme.text(s, text, scale, col, cols[c], ys[c]);
+			tx.maxWidth = 330 / scale;
+			ys[c] += tx.textHeight * scale + 4;
+		}
+		function head( c : Int, key : String ) {
+			if( ys[c] > 110 ) ys[c] += 10;
+			line(c, Lang.t(key), Theme.ACCENT, 1.75);
+		}
+		function stat( c : Int, key : String, n : String ) line(c, Lang.t(key).split("%n%").join(n), Theme.TEXT);
+		// jugadores
+		head(0, "adm.st.players");
+		stat(0, "adm.st.total", admNum(get("players.total")));
+		stat(0, "adm.st.online", admNum(get("players.online")));
+		stat(0, "adm.st.today", admNum(get("players.today")));
+		stat(0, "adm.st.avg7", Std.string(Math.round(get("players.avg7") * 10) / 10));
+		stat(0, "adm.st.avg30", Std.string(Math.round(get("players.avg30") * 10) / 10));
+		stat(0, "adm.st.peak", admNum(get("players.peak")));
+		stat(0, "adm.st.play", admTime(get("players.play")));
+		head(0, "adm.st.days");
+		for( i in 0...Std.int(Math.min(7, daysL.length)) ) {
+			var d = daysL[i].k.split("-");
+			line(0, d[2] + "/" + d[1] + "  ·  " + admNum(daysL[i].v), Theme.TEXT, 1.35);
+		}
+		// exploracion
+		head(1, "adm.st.explore");
+		stat(1, "adm.st.planets", admNum(get("planets")));
+		stat(1, "adm.st.comets", admNum(get("comets")));
+		stat(1, "adm.st.generated", admNum(get("anoms.generated")) + "  (" + Lang.t("adm.st.on").split("%n%").join(admNum(get("anoms.counted"))) + ")");
+		stat(1, "adm.st.found", admNum(get("anoms.found")));
+		stat(1, "adm.st.entries", admNum(get("anoms.entries")));
+		var types = [for( a in KubData.get().anomalies ) if( !a.byBlocks ) a].length;
+		stat(1, "adm.st.types", admNum(get("anoms.types")) + " / " + types);
+		head(1, "adm.st.biomes");
+		for( b in biomesL ) line(1, ExpData.ExpOffline.biomeName(b.k) + "  ·  " + admNum(b.v), Theme.TEXT, 1.35);
+		// actividad
+		head(2, "adm.st.activity");
+		stat(2, "adm.st.place", admNum(get("place")));
+		stat(2, "adm.st.break", admNum(get("break")));
+		stat(2, "adm.st.walk", admNum(get("walk")));
+		stat(2, "adm.st.ship", admNum(get("ship")));
+		stat(2, "adm.st.buy", admNum(get("buy")));
+		stat(2, "adm.st.sell", admNum(get("sell")));
+		stat(2, "adm.st.spent", admNum(get("spent")));
+		stat(2, "adm.st.earned", admNum(get("earned")));
+		head(2, "adm.st.best");
+		for( p in topPlay ) line(2, Lang.t("adm.st.bestplay").split("%p%").join(p.k).split("%n%").join(admTime(p.v)), Theme.TEXT, 1.35);
+		for( p in topFinds ) line(2, Lang.t("adm.st.bestfinds").split("%p%").join(p.k).split("%n%").join(admNum(p.v)), Theme.TEXT, 1.35);
+		var since = Theme.text(s, Lang.t("adm.st.since").split("%d%").join(admDate(get("since"))), 1.3, Theme.DIM, 134, 590);
+		since.maxWidth = 1000 / 1.3;
+		return s;
+	}
+
+	/** Historial: los filtros elegidos (indice en sus listas) y el jugador buscado */
+	var admHistAnomaly = 0;
+	var admHistBiome = 0;
+	var admHistPeriod = 0;
+	var admHistPlayer = "";
+	var admHistSeq = 0;
+	var admHistList : KubScroll;
+	var admHistInfo : h2d.Text;
+	static var ADM_PERIODS = [0, 1, 7, 30];
+
+	/** las anomalias que se pueden elegir en el Historial ("" = todas): las que tienen sitio (no las de bloques sueltos) */
+	function admAnomalies() : Array<String> {
+		var l = [for( a in KubData.get().anomalies ) if( !a.byBlocks ) a.id];
+		l.sort(function(a, b) return Reflect.compare(KubData.get().anomalyName(a).toLowerCase(), KubData.get().anomalyName(b).toLowerCase()));
+		l.unshift("");
+		return l;
+	}
+
+	function admBiomes() : Array<String> {
+		var l = gen.Structures.PLANET_BIOMES.copy();
+		l.unshift("");
+		return l;
+	}
+
+	function adminQueryHistory() {
+		if( mp == null || !mp.isPlaying() ) return;
+		var a = admAnomalies()[admHistAnomaly], b = admBiomes()[admHistBiome];
+		mp.client.send(CAdminQuery(QHistory, "a=" + a + "|b=" + b + "|d=" + ADM_PERIODS[admHistPeriod] + "|p=" + admHistPlayer));
+	}
+
+	/**
+	 * Administracion > Historial: las anomalias descubiertas (la primera vez que cada jugador entra en una), de la mas nueva: las
+	 * 100 ultimas que cumplen los filtros (anomalia, tipo de planeta, periodo y jugador)
+	 */
+	function buildAdminHistory() : Screen {
+		var s = new Screen(ui);
+		var bg = new h2d.Graphics(s);
+		Theme.fullRect(bg, 0x000000, 0.4);
+		Theme.rect(bg, 110, 30, 1060, 660, Theme.PANEL, 0.96);
+		Theme.rect(bg, 110, 30, 1060, 4, Theme.ACCENT);
+		var t = Theme.text(s, Lang.t("adm.history"), 3.0, Theme.TEXT, 0, 44);
+		t.x = (W - t.textWidth * t.scaleX) * 0.5;
+		var anoms = admAnomalies(), biomes = admBiomes();
+		var an = new Selector(s, Lang.t("adm.h.anomaly"), [for( a in anoms ) a == "" ? Lang.t("adm.h.all") : KubData.get().anomalyName(a)], 500, 44);
+		an.index = admHistAnomaly;
+		s.add(an, 134, 100);
+		an.onChange = function( i ) { admHistAnomaly = i; adminQueryHistory(); };
+		var bi = new Selector(s, Lang.t("adm.h.biome"), [for( b in biomes ) b == "" ? Lang.t("adm.h.all") : ExpData.ExpOffline.biomeName(b)], 500, 44);
+		bi.index = admHistBiome;
+		s.add(bi, 646, 100);
+		bi.onChange = function( i ) { admHistBiome = i; adminQueryHistory(); };
+		var pe = new Selector(s, Lang.t("adm.h.period"), [for( k in ["adm.h.always", "adm.h.today", "adm.h.week", "adm.h.month"] ) Lang.t(k)], 500, 44);
+		pe.index = admHistPeriod;
+		s.add(pe, 134, 150);
+		pe.onChange = function( i ) { admHistPeriod = i; adminQueryHistory(); };
+		var who = new TextField(s, Lang.t("adm.h.player"), admHistPlayer, 500, 44, 260);
+		who.maxLen = Msg.NAME_MAX;
+		s.add(who, 646, 150);
+		who.onType = function( v ) {
+			admHistPlayer = StringTools.trim(v);
+			var seq = ++admHistSeq;
+			haxe.Timer.delay(function() if( seq == admHistSeq ) adminQueryHistory(), 250);
+		};
+		who.onEnter = adminQueryHistory;
+		admHistInfo = Theme.text(s, Lang.t("adm.loading"), 1.5, Theme.DIM, 134, 204);
+		admHistList = new KubScroll(s, 1012, 372);
+		admHistList.x = 134;
+		admHistList.y = 236;
+		var back = new Button(s, Lang.t("back"), 300, 48);
+		s.add(back, (W - 300) * 0.5, 622);
+		back.onActivate = function() show("admin");
+		s.onBack = function() show("admin");
+		refreshAdminHistory(s);
+		return s;
+	}
+
+	/** Historial: las filas con lo que ha contestado el servidor (fecha, jugador, anomalia, tipo de planeta) */
+	function refreshAdminHistory( ?s : Screen ) {
+		if( s == null && currentName != "adminhistory" ) return;
+		var data = mp == null ? null : mp.adminHistory;
+		if( admHistList == null || data == null ) return;
+		admHistList.clear();
+		admHistInfo.text = data.total == 0 ? Lang.t("adm.h.none")
+			: data.list.length < data.total ? Lang.t("adm.h.some").split("%n%").join("" + data.list.length).split("%t%").join(admNum(data.total))
+			: data.total == 1 ? Lang.t("adm.h.one")
+			: Lang.t("adm.h.count").split("%n%").join(admNum(data.total));
+		var rowH = 31.;
+		admHistList.itemH = rowH;
+		for( i in 0...data.list.length ) {
+			var f = data.list[i];
+			admHistList.lazy(0, i * rowH, function( o ) {
+				if( i % 2 == 0 ) {
+					var g = new h2d.Graphics(o);
+					Theme.rect(g, 0, 0, 990, rowH - 2, 0xFFFFFF, 0.04);
+				}
+				Theme.text(o, admDate(f.t), 1.35, Theme.DIM, 8, 5);
+				Theme.text(o, f.name, 1.35, Theme.TEXT, 230, 5);
+				Theme.text(o, KubData.get().anomalyName(f.anomaly), 1.35, Theme.CYAN, 480, 5);
+				Theme.text(o, ExpData.ExpOffline.biomeName(f.biome), 1.35, Theme.DIM, 790, 5);
+			});
+		}
+		admHistList.contentH = data.list.length * rowH;
+		admHistList.done();
 	}
 
 	/** Pausa > Opciones del multijugador, campo Puerto del anfitrion: su servidor escucha en el nuevo (GameServer.setPort) */
@@ -1203,12 +1651,30 @@ class GalaxyApp extends hxd.App {
 		showToast(Lang.t("mp.port.changed").split("%n%").join("" + p), 4);
 	}
 
+	/** las filas de Opciones multijugador, en su orden: "p" + id de un jugador, "b" + uid de un prohibido (reopenMpOptions) */
+	var mpOptionKeys = new Array<String>();
+
+	/**
+	 * Opciones multijugador otra vez, con lo que dice el servidor (tras una accion). Sigue elegido el mismo jugador (o el mismo
+	 * control de debajo) y la lista no se mueve: antes el foco volvia a la primera fila y, al mover el raton, saltaba a la de
+	 * debajo del puntero
+	 */
 	function reopenMpOptions() {
 		if( currentName != "mpoptions" ) return;
-		var old = screens.get("mpoptions");
+		var old = Std.downcast(screens.get("mpoptions"), ServerListScreen);
+		var oldKeys = mpOptionKeys;
 		screens.remove("mpoptions");
 		if( old != null ) old.remove();
 		show("mpoptions");
+		var s = Std.downcast(current, ServerListScreen);
+		if( old == null || s == null ) return;
+		var f = old.focus < old.rows.length ? mpOptionKeys.indexOf(oldKeys[old.focus]) : s.rows.length + old.focus - old.rows.length;
+		// su fila ya no esta (expulsado, readmitido): la que queda en su sitio
+		if( f < 0 && old.focus < old.rows.length && s.rows.length > 0 ) f = Std.int(Math.min(old.focus, s.rows.length - 1));
+		s.top = Std.int(Math.max(0, Math.min(old.top, s.rows.length - s.VISIBLE)));
+		if( f >= 0 && f < s.widgets.length ) s.setFocus(f);
+		s.layout();
+		s.holdHover();
 	}
 
 	/** derechos en el planeta en el que se juega (SPlanetData, SRights): con ROwner, Acceso al planeta en el ordenador de a bordo */
@@ -3547,7 +4013,9 @@ class GalaxyApp extends hxd.App {
 	/** para volver al planeta se aterriza en el; Menu principal guarda la partida en el espacio */
 	function buildMapPause() : Screen {
 		var tuto = Tutorial.active(spaceInfo);
-		var h = tuto ? 370 : 308;
+		// multijugador: la Administracion (o los jugadores conectados) tambien desde el espacio
+		var online = mp != null && mp.isPlaying();
+		var h = 308 + (tuto ? 62 : 0) + (online ? 62 : 0);
 		var s = panelFor(560, h, Lang.t("pause.title"));
 		var x = (W - 460) * 0.5;
 		var y = (H - h) * 0.5 + 92;
@@ -3557,10 +4025,18 @@ class GalaxyApp extends hxd.App {
 		s.add(res, x, y);
 		s.add(op, x, y + 62);
 		s.add(mm, x, y + 124);
+		var next = y + 186;
 		if( tuto ) {
 			var skip = new Button(s, TutoText.get("skip"));
-			s.add(skip, x, y + 186);
+			s.add(skip, x, next);
 			skip.onActivate = function() askSkip(s);
+			next += 62;
+		}
+		if( online ) {
+			var staff = mp.isManager();
+			var mo = new Button(s, Lang.t(staff ? "adm.title" : "adm.players"));
+			s.add(mo, x, next);
+			mo.onActivate = function() openAdmin(staff ? "admin" : "mpoptions");
 		}
 		res.onActivate = closeMapPause;
 		op.onActivate = function() show("options");
@@ -3605,14 +4081,11 @@ class GalaxyApp extends hxd.App {
 		}
 		// multijugador: sus opciones (jugadores; para los gestionnaires, la administracion), debajo de lo demas
 		if( online ) {
-			var mo = new Button(s, Lang.t("mp.options"));
+			// los administradores y moderadores: la Administracion; los demas, los jugadores conectados (y su modo)
+			var staff = mp.isManager();
+			var mo = new Button(s, Lang.t(staff ? "adm.title" : "adm.players"));
 			s.add(mo, x, next);
-			mo.onActivate = function() {
-				var old = screens.get("mpoptions");
-				screens.remove("mpoptions");
-				if( old != null ) old.remove();
-				show("mpoptions");
-			};
+			mo.onActivate = function() openAdmin(staff ? "admin" : "mpoptions");
 		}
 		res.onActivate = function() resume();
 		sv.onActivate = function() saveGame(true, true);
@@ -3833,6 +4306,14 @@ class GalaxyApp extends hxd.App {
 			showToast(msg, 4);
 			onUpgradeChanged();
 		};
+		game.onDeath = function( c : DeathCause ) {
+			// en multijugador la dice el chat (el servidor, CDied): aqui nada
+			if( game.net != null ) return;
+			// en solo, una de las frases de la causa, al azar; lo del equipo, si se acaba de avisar (onEquipmentLeft, onEquipmentKept),
+			// debajo
+			var line = Lang.t(c.key(false, Std.random(DeathCause.LINES)));
+			showToast(toastFrame == hxd.Timer.frameCount && toast.visible ? line + "\n" + toast.text : line, 6);
+		};
 		game.onChest = openChest;
 		game.onChestBreak = function(t) if( chest != null && chest.box == t ) closeChest();
 		if( game.info.mothership == true ) game.onHangarExit = backFromMothership;
@@ -3936,6 +4417,13 @@ class GalaxyApp extends hxd.App {
 		// en pruebas (--script/--shot) no se captura: al soltar la captura Heaps lleva el cursor del escritorio a la ventana
 		// (warpMouse), y la ventana de prueba esta minimizada mientras se usa el PC; los guiones no miran con el raton
 		if( TEST_RUN ) return;
+		#if web
+		// navegador: Chrome (sin Keyboard Lock) tambien mira Echap al soltarla y, si el raton esta capturado, lo suelta. Echap
+		// cierra la pausa o un menu al pulsarla: capturado en ese momento, se perdia al soltarla y volvia la pausa, en bucle. Con
+		// Echap abajo, la captura espera a que se suelte (update)
+		lockAfterEsc = on && hxd.Key.isDown(hxd.Key.ESCAPE) ? 0 : -1;
+		if( lockAfterEsc >= 0 ) return;
+		#end
 		hxd.Window.getInstance().mouseMode = on ? Relative(onMouse, true) : Absolute;
 	}
 
@@ -3953,6 +4441,20 @@ class GalaxyApp extends hxd.App {
 		}
 		if( state == Menu && current != null && current.active && Std.isOfType(current, LoadScreen) ) {
 			cast(current, LoadScreen).scroll(e.wheelDelta > 0 ? 1 : -1);
+			return;
+		}
+		// escribiendo en el chat, la rueda sube y baja su historial
+		if( chatBox != null && chatBox.typing ) {
+			chatBox.wheel(e.wheelDelta);
+			return;
+		}
+		// Administracion: la lista de jugadores (y la de los conectados) y el Historial
+		if( current != null && current.active && (currentName == "adminrights" || currentName == "mpoptions") && Std.isOfType(current, ServerListScreen) ) {
+			cast(current, ServerListScreen).scroll(e.wheelDelta > 0 ? 1 : -1);
+			return;
+		}
+		if( current != null && current.active && currentName == "adminhistory" && admHistList != null ) {
+			admHistList.scroll(e.wheelDelta);
 			return;
 		}
 		if( game == null || state != Playing ) return;
@@ -4397,6 +4899,12 @@ class GalaxyApp extends hxd.App {
 			}
 		case SUserJoin(p) if( game != null && game.net != null && p.id == mp.myId ):
 			game.netSwitch = mp.has(GCreative);
+		case SAdminPlayers(_, _):
+			refreshAdminRights();
+		case SAdminStats(_):
+			if( currentName == "adminstats" ) openAdmin("adminstats", false);
+		case SAdminHistory(_, _):
+			refreshAdminHistory();
 		case SInventory(_, inv) if( game == null || game.net == null ):
 			// en el mapa (o cargando) y en la nodriza: el inventario de la partida queda como dice el servidor. En el hangar no: se
 			// juega aparte y el servidor mira el resultado al salir (CSaveShip)
@@ -4758,6 +5266,7 @@ class GalaxyApp extends hxd.App {
 		toast.visible = true;
 		toast.alpha = 1;
 		toastTime = time;
+		toastFrame = hxd.Timer.frameCount;
 		// en los menus, delante de la pantalla abierta (si no, el panel de Multijugador lo tapa)
 		if( state == Menu && toast.parent != null ) toast.parent.addChild(toast);
 	}
@@ -4970,6 +5479,17 @@ class GalaxyApp extends hxd.App {
 		var tp0 = haxe.Timer.stamp();
 		profUpdateStart = tp0;
 		if( mp != null ) mp.pump(state == Paused && !mpLive() ? 0 : dt);
+		#if web
+		// la captura que esperaba a que se soltara Echap (captureMouse); pasado 1 s se pide igual (la ventana pudo perder la tecla)
+		if( lockAfterEsc >= 0 ) {
+			lockAfterEsc += dt;
+			if( !captured ) lockAfterEsc = -1;
+			else if( !hxd.Key.isDown(hxd.Key.ESCAPE) || lockAfterEsc > 1 ) {
+				lockAfterEsc = -1;
+				hxd.Window.getInstance().mouseMode = Relative(onMouse, true);
+			}
+		}
+		#end
 		var tp1 = haxe.Timer.stamp();
 		mpWatch();
 		var tp2 = haxe.Timer.stamp();
@@ -5260,6 +5780,18 @@ class GalaxyApp extends hxd.App {
 			modeHud.textColor = game.creative ? Theme.CYAN : Theme.ACCENT;
 			modeHud.y = 50 + hudShake;
 		}
+		#if web
+		// el navegador no da el raton sin un clic (al entrar en la partida, o al volver con Echap despues de que el navegador lo
+		// soltara): un clic en el juego lo captura (hxd.Window, sin que el clic cuente en el juego)
+		var noLock = captured && state == Playing && game != null && lockAfterEsc < 0 && js.Browser.document.pointerLockElement == null;
+		lockMissing = noLock ? lockMissing + dt : 0;
+		lockHint.visible = lockMissing > 0.4;
+		if( lockHint.visible ) {
+			lockHint.text = Lang.t("web.clicktoplay");
+			lockHint.x = Std.int((W - lockHint.textWidth * lockHint.scaleX) * 0.5);
+			lockHint.y = Std.int(H * 0.5 + 40);
+		}
+		#end
 
 		// F2 (Interface.hx del original): en el planeta, la nave, el hangar y la nodriza, tambien con un menu abierto; no en el mapa
 		if( game != null && (state == Playing || state == Paused) && Keys.pressed("screenshot") && !choosingKey() ) takeScreen();

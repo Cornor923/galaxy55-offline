@@ -12,8 +12,9 @@ class MultiSession {
 	public var client(default, null) : NetClient;
 	public var players = new Map<Int, NetPlayer>();
 	/** los ultimos CHAT_MAX mensajes del chat (antes crecian sin limite en una sesion larga); chatBase: los ya quitados del
-	    principio, para que la cuenta de los mostrados (GalaxyApp.chatShown) siga contando desde el primero */
-	public var chat = new Array<{ from : Int, name : String, chan : Int, msg : String }>();
+	    principio, para que la cuenta de los mostrados (GalaxyApp.chatShown) siga contando desde el primero; at: cuando llego
+	    (Date, para la hora que sale en el chat) */
+	public var chat = new Array<{ from : Int, name : String, chan : Int, msg : String, at : Float }>();
 	public var chatBase(default, null) = 0;
 	static inline var CHAT_MAX = 200;
 	public var myId(default, null) = -1;
@@ -36,7 +37,11 @@ class MultiSession {
 	/** kubes del editor del servidor (SKubeDef), por su numero */
 	public var kubes = new Array<KubeCore.NetKube>();
 	/** opciones del servidor (solo a los gestionnaires, SServerInfo) */
-	public var serverInfo : { name : String, lan : Bool, deathDrop : Bool, password : Bool };
+	public var serverInfo : { name : String, lan : Bool, deathDrop : Bool, password : Bool, banned : Array<NetBanned> };
+	/** Administracion: la ultima respuesta del servidor de Gestion de derechos, Estadisticas e Historial */
+	public var adminPlayers : { total : Int, list : Array<NetAdminPlayer> };
+	public var adminStats : Array<NetStat>;
+	public var adminHistory : { total : Int, list : Array<NetFind> };
 	public var onMessage : ServerMsg -> Void;
 	/** jugador nuevo en el servidor: empezar sin preguntar (false = sin tutorial; pruebas). null = la interfaz pregunta */
 	public var autoNewGame : Null<Bool>;
@@ -153,14 +158,14 @@ class MultiSession {
 					role = p.role;
 					grants = p.grants;
 				}
-				if( !known ) addChat({ from : -1, name : p.name, chan : CServer, msg : "join" });
+				if( !known ) addChat(-1, p.name, CServer, "join");
 			case SUserLeave(id):
 				var p = players.get(id);
 				players.remove(id);
-				if( p != null ) addChat({ from : -1, name : p.name, chan : CServer, msg : "leave" });
+				if( p != null ) addChat(-1, p.name, CServer, "leave");
 			case STalk(from, name, chan, msg):
 				// from -1: la consola del servidor dedicado (GameServer.consoleSay), con el nombre en el idioma del jugador
-				addChat({ from : from, name : from < 0 ? Lang.t("mp.chat.server") : name, chan : chan, msg : msg });
+				addChat(from, from < 0 ? Lang.t("mp.chat.server") : name, chan, msg);
 			case SNotice(key, args):
 				notices.push({ key : key, args : args });
 			case SForeign(l):
@@ -169,8 +174,14 @@ class MultiSession {
 				creative = c;
 			case SKubeDef(i, k):
 				kubes[i] = k;
-			case SServerInfo(name, lan, dd, pw):
-				serverInfo = { name : name, lan : lan, deathDrop : dd, password : pw };
+			case SServerInfo(name, lan, dd, pw, banned):
+				serverInfo = { name : name, lan : lan, deathDrop : dd, password : pw, banned : banned };
+			case SAdminPlayers(total, list):
+				adminPlayers = { total : total, list : list };
+			case SAdminStats(list):
+				adminStats = list;
+			case SAdminHistory(total, list):
+				adminHistory = { total : total, list : list };
 			default:
 			}
 			if( onMessage != null ) onMessage(m);
@@ -184,8 +195,8 @@ class MultiSession {
 		endReason = r;
 	}
 
-	function addChat( c : { from : Int, name : String, chan : Int, msg : String } ) {
-		chat.push(c);
+	function addChat( from : Int, name : String, chan : Int, msg : String ) {
+		chat.push({ from : from, name : name, chan : chan, msg : msg, at : Date.now().getTime() });
 		if( chat.length > CHAT_MAX ) {
 			var n = chat.length - CHAT_MAX;
 			chat.splice(0, n);

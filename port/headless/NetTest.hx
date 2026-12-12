@@ -4,6 +4,7 @@ import NetClient.NetEvent;
 import Transport;
 import EscorpUpgrades;
 import Common;
+import DeathCause;
 
 /**
  * Pruebas del multijugador sin ventana (anadido del port): mensajes (ida y vuelta de cada uno; mensajes rotos, cortos, al azar e
@@ -51,6 +52,7 @@ class NetTest {
 
 	static function main() {
 		messages();
+		deathTextsTest();
 		identityTest(Sys.args().length > 0 ? Sys.args()[0] + "_identite" : "port/out/net_test_identite");
 		// siempre el mismo terreno (si no, cada partida nueva tiene su semilla al azar y lo que se rompe cambia)
 		ServerWorlds.fixedSeed = 4242;
@@ -120,11 +122,12 @@ class NetTest {
 		check("alice nombra gestionnaire a bob", until(() -> sys.io.File.getContent(dir + "/gestionnaires.txt").indexOf("# Bob") >= 0));
 		bob.client.send(CAdmin(AKick, alice.id, ""));
 		check("nadie expulsa al propietario", until(() -> bob.notice("mp.admin.owner")));
-		// el creativo es un derecho aparte del papel (Grant, droits.txt): lo da un gestionnaire que lo tiene, nunca al propietario
+		// el creativo es un derecho aparte del papel (Grant, droits.txt): lo da un administrador que lo tiene, nunca a otro
+		// administrador; un moderador (gestionnaire) solo expulsa, prohibe y readmite
 		bob.client.send(CSetMode(true));
 		until(() -> false, 0.3);
 		check("un gestionnaire sin el derecho no pasa a creativo", !bob.has(m -> m.match(SMode(true))));
-		check("un gestionnaire sin el derecho no lo da", newNotice(bob, "mp.admin.nogrant", () -> bob.client.send(CAdmin(ACreative, carol.id, "1"))));
+		check("un moderador no da derechos", newNotice(bob, "mp.admin.adminonly", () -> bob.client.send(CAdmin(ACreative, carol.id, "1"))));
 		alice.client.send(CAdmin(ACreative, bob.id, "1"));
 		check("el propietario da el creativo a bob", until(() -> seenGrants(bob) == (GCreative : Int))
 			&& sys.io.File.getContent(dir + "/droits.txt").indexOf(" creative # Bob") >= 0);
@@ -132,12 +135,13 @@ class NetTest {
 			&& seenGrantsOf(carol, bob.id) == 0 && seenGrantsOf(carol, alice.id) == 0, seenGrantsOf(carol, bob.id) + " " + seenGrantsOf(carol, alice.id));
 		bob.client.send(CSetMode(true));
 		check("un gestionnaire con el derecho pasa a creativo", until(() -> bob.has(m -> m.match(SMode(true)))));
-		bob.client.send(CAdmin(ACreative, carol.id, "1"));
-		check("bob da el creativo a carol (jugadora)", until(() -> seenGrants(carol) == (GCreative : Int)));
+		check("un moderador con el derecho tampoco lo da", newNotice(bob, "mp.admin.adminonly", () -> bob.client.send(CAdmin(ACreative, carol.id, "1"))));
+		alice.client.send(CAdmin(ACreative, carol.id, "1"));
+		check("alice da el creativo a carol (jugadora)", until(() -> seenGrants(carol) == (GCreative : Int)));
 		carol.client.send(CSetMode(true));
 		check("una jugadora con el derecho pasa a creativo", until(() -> carol.has(m -> m.match(SMode(true)))));
-		check("bob no da las licencias sin limite (no las tiene)", newNotice(bob, "mp.admin.nogrant", () -> bob.client.send(CAdmin(ALicenses, carol.id, "1"))));
-		check("nadie toca los derechos del propietario", newNotice(bob, "mp.admin.owner", () -> bob.client.send(CAdmin(ACreative, alice.id, "0"))));
+		check("bob no da las licencias sin limite (moderador)", newNotice(bob, "mp.admin.adminonly", () -> bob.client.send(CAdmin(ALicenses, carol.id, "1"))));
+		check("un moderador no toca los derechos del propietario", newNotice(bob, "mp.admin.adminonly", () -> bob.client.send(CAdmin(ACreative, alice.id, "0"))));
 		check("licencias de mas: sin partida en el servidor no se dan", newNotice(alice, "mp.bonus.nogame", () -> alice.client.send(CAdmin(ALicenseBonus, carol.id, "2"))));
 		alice.client.send(CAdmin(ACreative, bob.id, "0"));
 		check("sin el derecho bob vuelve a supervivencia", until(() -> bob.has(m -> m.match(SMode(false))) && seenGrants(bob) == 0));
@@ -357,6 +361,7 @@ class NetTest {
 		check("mundo: el cambio llega", until(() -> w.has(m -> switch( m ) { case SChanges(l): Lambda.exists(l, c -> c.key == key && c.v == 0); default: false; })));
 		w.client.send(CBreak(3, bx, by, bz, b.index));
 		check("mundo: romper dos veces: no", until(() -> w.has(m -> m.match(SSetResult(3, false, 0)))));
+		adminWorldChecks(w, inst, st);
 		var rock = Block.get(BRock);
 		w.client.send(CPlace(4, bx, by, bz, rock.index, 0, 1));
 		check("mundo: poner roca", until(() -> w.has(m -> m.match(SSetResult(4, true, _))) && inst.world.block(bx, by, bz) == rock));
@@ -915,6 +920,7 @@ class NetTest {
 		laserTest(p, ps, inst, st, bx, by, bz);
 		bedrockTest(p, q, ps, inst, st, bx, by, bz);
 		licenseBonusTest(p, q);
+		deathNotices(p, q);
 		var qinv0 = count(lastInv(q), rock.index);
 		ps.record.inv.t[0] = { k : rock.index, n : 5 };
 		server.worlds.items.sendInv(ps);
@@ -1255,7 +1261,7 @@ class NetTest {
 		p.client.send(CAdmin(APromote, q.id, ""));
 		until(() -> qs.role == Manager);
 		check("nombrado gestionnaire, ve los derechos de los demas", until(() -> seenGrantsOf(q, p.id) == Grant.ALL));
-		check("licencias de mas: un gestionnaire no toca al propietario", newNotice(q, "mp.admin.owner", () -> q.client.send(CAdmin(ALicenseBonus, p.id, "2"))));
+		check("licencias de mas: un moderador no las da", newNotice(q, "mp.admin.adminonly", () -> q.client.send(CAdmin(ALicenseBonus, p.id, "2"))));
 		p.client.send(CAdmin(ADemote, q.id, ""));
 		until(() -> qs.role == Player);
 		check("destituido, deja de verlos", until(() -> seenGrantsOf(q, p.id) == 0));
@@ -2123,6 +2129,39 @@ class NetTest {
 
 	/** derechos (Grant) de c en la ultima lista de jugadores que le ha llegado (-1 sin lista) */
 	/** los derechos de id en la lista de jugadores de c (lo ultimo que le ha llegado; -1 si nada) */
+	/**
+	 * Administracion en el mundo de prueba (w, propietario, en el planeta inst; st = su sitio): lo roto cuenta en Estadisticas y la
+	 * primera entrada en una anomalia la ve el servidor (CState, no en creativo) y sale en el Historial
+	 */
+	static function adminWorldChecks( w : TestClient, inst : PlanetInstance, st : NetState ) {
+		check("administracion: los bloques rotos cuentan", server.stats.count("break") >= 1, "" + server.stats.count("break"));
+		var an = inst.world.anomalies();
+		if( an.length > 0 ) {
+			var wasCreative = @:privateAccess server.sessionById(w.id).creative;
+			w.client.send(CSetMode(false));
+			until(() -> !@:privateAccess server.sessionById(w.id).creative);
+			var a = an[0];
+			w.client.send(CState({ id : 0, x : a.x + 0.5, y : a.y + 0.5, z : a.z + 1., yaw : 0., pitch : 0., flags : 0, charge : -1, hx : 0., hy : 0., hz : 0. }));
+			w.client.send(CAdminQuery(QHistory, ""));
+			check("administracion: la anomalia descubierta sale en el Historial", until(() -> w.has(m -> switch( m ) {
+				case SAdminHistory(t, l): t >= 1 && l.length > 0 && l[0].anomaly == a.n && l[0].name == "Wanda";
+				default: false;
+			})), w.lastEvent());
+			w.client.send(CAdminQuery(QHistory, "a=nada"));
+			check("administracion: el Historial filtra por anomalia", until(() -> w.has(m -> m.match(SAdminHistory(0, _)))));
+			w.client.send(CState(st));
+			if( wasCreative ) {
+				w.client.send(CSetMode(true));
+				until(() -> @:privateAccess server.sessionById(w.id).creative);
+			}
+		} else Sys.println("     (planeta de prueba sin anomalias: no se prueba el Historial)");
+		w.client.send(CAdminQuery(QStats, ""));
+		check("administracion: Estadisticas", until(() -> w.has(m -> switch( m ) {
+			case SAdminStats(l): Lambda.exists(l, s -> s.k == "break" && s.v >= 1) && Lambda.exists(l, s -> s.k == "players.total" && s.v >= 1);
+			default: false;
+		})));
+	}
+
 	static function seenGrantsOf( c : TestClient, id : Int ) : Int {
 		var g = -1;
 		for( m in c.msgs ) switch( m ) {
@@ -2141,6 +2180,100 @@ class NetTest {
 			default:
 		}
 		return g;
+	}
+
+	/** los avisos de muerte (DeathCause) que han llegado a c: "clave|pseudo" */
+	static function deathsHeard( c : TestClient ) : Array<String> {
+		var out = [];
+		for( m in c.msgs )
+			switch( m ) {
+			case SNotice(k, a) if( DeathCause.isNotice(k) ): out.push(k + "|" + a.join(","));
+			default:
+			}
+		return out;
+	}
+
+	/**
+	 * Avisos de muerte (anadido del port): CDied llega a todos, el muerto tambien (para su chat), como SNotice
+	 * "death.<causa>.otherN" con su pseudo, la misma frase para todos; una muerte por jugador cada DEATH_NOTICE_GAP (las de en
+	 * medio no se cuentan, aunque vuelva a entrar); en creativo no se dice nada; una causa que no existe cierra la conexion al
+	 * leerla (Msg.decodeClient)
+	 */
+	static function deathNotices( p : TestClient, q : TestClient ) {
+		var gap = ServerItems.DEATH_NOTICE_GAP;
+		ServerItems.DEATH_NOTICE_GAP = 1.5;
+		var np = deathsHeard(p).length, nq = deathsHeard(q).length;
+		p.client.send(CDied(DLava));
+		check("muerte: CDied llega a todos", until(() -> deathsHeard(p).length > np && deathsHeard(q).length > nq));
+		var lp = deathsHeard(p)[np], lq = deathsHeard(q)[nq];
+		check("muerte: la misma frase de los demas para todos, con la causa y el pseudo", lp == lq && StringTools.startsWith(lp, "death.lava.other")
+			&& StringTools.endsWith(lp, "|" + p.name), lp + " / " + lq);
+		nq = deathsHeard(q).length;
+		p.client.send(CDied(DFall));
+		until(() -> false, 0.5);
+		check("muerte: otra enseguida no se cuenta", deathsHeard(q).length == nq);
+		until(() -> false, 1.2);
+		p.client.send(CDied(DAcid));
+		check("muerte: pasado el plazo, se cuenta otra vez", until(() -> deathsHeard(q).length > nq) && StringTools.startsWith(deathsHeard(q)[nq], "death.acid.other"));
+		// por identidad: volver a entrar no deja contar otra antes de tiempo
+		ServerItems.DEATH_NOTICE_GAP = 300;
+		var r = add(new TestClient("Rita", secret(22)));
+		r.tcp(55097);
+		until(() -> r.welcome != null);
+		r.client.send(CNewGame(false));
+		until(() -> r.has(m -> m.match(SRecord(_))));
+		nq = deathsHeard(q).length;
+		r.client.send(CDied(DSand));
+		check("muerte: la de un jugador nuevo se cuenta", until(() -> deathsHeard(q).length > nq) && StringTools.endsWith(deathsHeard(q)[nq], "|Rita"));
+		r.client.close();
+		clients.remove(r);
+		var r2 = add(new TestClient("Rita", secret(22)));
+		r2.tcp(55097);
+		until(() -> r2.has(m -> m.match(SRecord(_))));
+		nq = deathsHeard(q).length;
+		r2.client.send(CDied(DSand));
+		until(() -> false, 0.5);
+		check("muerte: volver a entrar no deja contar otra antes de tiempo", deathsHeard(q).length == nq);
+		r2.client.close();
+		clients.remove(r2);
+		ServerItems.DEATH_NOTICE_GAP = 0;
+		var seen = new Map<String, Bool>();
+		for( i in 0...8 ) {
+			nq = deathsHeard(q).length;
+			q.client.send(CDied(DFall));
+			until(() -> deathsHeard(q).length > nq, 2);
+			if( deathsHeard(q).length > nq ) seen.set(deathsHeard(q)[nq], true);
+			until(() -> false, 0.3);
+		}
+		check("muerte: las frases cambian al azar", Lambda.count(seen) >= 2, [for( k in seen.keys() ) k].join(" "));
+		p.client.send(CSetMode(true));
+		until(() -> p.has(m -> m.match(SMode(true))));
+		nq = deathsHeard(q).length;
+		p.client.send(CDied(DBomb));
+		p.client.send(CSetMode(false));
+		until(() -> p.has(m -> m.match(SMode(false))));
+		until(() -> false, 0.3);
+		check("muerte: en creativo no se cuenta", deathsHeard(q).length == nq);
+		ServerItems.DEATH_NOTICE_GAP = gap;
+		var w = new NetWriter();
+		w.byte(Type.enumIndex(CDied(0)));
+		w.uint(DeathCause.MAX + 1);
+		check("muerte: causa que no existe rechazada al leer", rejects(() -> Msg.decodeClient(w.getBytes())));
+	}
+
+	/** las frases de cada causa de muerte (DeathCause) en Lang, en los tres idiomas: las de los demas con %n%, las propias sin el */
+	static function deathTextsTest() {
+		var lang = Lang.cur, bad = [];
+		for( l in 0...Lang.CODES.length ) {
+			Lang.cur = l;
+			for( k in DeathCause.allKeys() ) {
+				var t = Lang.t(k);
+				if( t == k || t == "" || (t.indexOf("%n%") >= 0) != (k.split(".")[2].indexOf("other") == 0) ) bad.push(Lang.CODES[l] + ":" + k);
+			}
+		}
+		Lang.cur = lang;
+		check("muerte: todas las frases en los tres idiomas", bad.length == 0, bad.join(" "));
+		check("muerte: causas por nombre", DeathCause.byName("lava") == DLava && DeathCause.byName("bomb") == DBomb && DeathCause.byName("x") == null);
 	}
 
 	static function noticeCount( c : TestClient, key : String ) : Int {
@@ -2228,6 +2361,80 @@ class NetTest {
 		check("aventura compartida: un gestionnaire no pasa a creativo", !g.has(m -> m.match(SMode(true))));
 		fillLicenses(uidOf(h));
 		check("aventura compartida: el anfitrion tiene el limite de licencias", lands(h) == false);
+		server.stop();
+
+		// el mundo de Eternaltwin (NodeServer: adventureGrants, fixedOptions): de aventura, pero los derechos dados (por un operador,
+		// o en droits.txt) valen; el propietario no los tiene por serlo; nombre y deposito a la muerte fijos
+		h = host("_eternaltwin", true, false, false);
+		server.adventureGrants = true;
+		server.fixedOptions = true;
+		check("mundo de Eternaltwin: el propietario sin derechos", seenGrants(h) == 0 && server.grantsOf(uidOf(h)) == 0);
+		g = guest();
+		sys.io.File.saveContent(dir + "_eternaltwin/droits.txt", uidOf(g) + " creative licenses # Gina\n");
+		check("mundo de Eternaltwin: los derechos dados valen", until(() -> seenGrants(g) == Grant.ALL, 4), "" + seenGrants(g));
+		g.client.send(CSetMode(true));
+		check("mundo de Eternaltwin: con el derecho pasa a creativo", until(() -> g.has(m -> m.match(SMode(true)))));
+		fillLicenses(uidOf(g));
+		check("mundo de Eternaltwin: con el derecho, sin limite de licencias", lands(g) == true);
+		var sname = server.files.options.name;
+		h.client.send(CAdmin(AServerName, 0, "Otro nombre"));
+		h.client.send(CAdmin(ADeathDrop, 0, "0"));
+		until(() -> false, 0.3);
+		check("mundo de Eternaltwin: nombre y deposito a la muerte no se cambian en el juego", server.files.options.name == sname && server.files.options.deathDrop,
+			server.files.options.name + " " + server.files.options.deathDrop);
+		// prohibir y readmitir desde el juego: el prohibido sale en SServerInfo (a los gestionnaires) y AUnban lo readmite
+		var gu = uidOf(g);
+		h.client.send(CAdmin(ABan, g.id, ""));
+		check("prohibir: el prohibido sale", until(() -> g.kicked == RBanned), g.lastEvent());
+		check("prohibir: los gestionnaires lo ven en la lista de prohibidos", until(() -> h.has(m -> switch( m ) {
+			case SServerInfo(_, _, _, _, b): Lambda.exists(b, x -> x.uid == gu && x.name != "");
+			default: false;
+		})));
+		h.client.send(CAdmin(AUnban, 0, gu));
+		check("readmitir: ya no esta prohibido", until(() -> !server.files.banned.exists(gu)));
+		g = guest();
+		check("readmitir: vuelve a entrar", g.welcome != null && g.kicked == null, g.lastEvent());
+		// Administracion: los moderadores solo expulsan, prohiben y readmiten; los administradores cambian a un jugador desconectado
+		// por su uid; Gestion de derechos lista a todos los que han entrado, con busqueda y filtros
+		h.client.send(CAdmin(APromote, g.id, ""));
+		until(() -> g.has(m -> switch( m ) { case SUserJoin(p): p.id == g.id && p.role == (Manager : Int); default: false; }));
+		var mia = add(new TestClient("Mia", secret(63)));
+		mia.local(server.connectLocal());
+		until(() -> mia.welcome != null);
+		mia.client.send(CNewGame(false));
+		until(() -> mia.has(m -> m.match(SRecord(_))));
+		var mu = uidOf(mia);
+		check("administracion: un moderador no nombra", newNotice(g, "mp.admin.adminonly", () -> g.client.send(CAdminUid(APromote, mu, ""))));
+		check("administracion: un moderador no da derechos", newNotice(g, "mp.admin.adminonly", () -> g.client.send(CAdminUid(ALicenseBonus, mu, "3"))));
+		check("administracion: un moderador no toca a un administrador", newNotice(g, "mp.admin.owner", () -> g.client.send(CAdminUid(ABan, uidOf(h), ""))));
+		g.client.send(CAdminUid(ABan, mu, ""));
+		check("administracion: un moderador prohibe (por uid)", until(() -> mia.kicked == RBanned && server.files.banned.exists(mu)));
+		g.client.send(CAdminUid(AUnban, mu, ""));
+		check("administracion: y readmite", until(() -> !server.files.banned.exists(mu)));
+		// Mia ya no esta: el administrador la nombra y le da licencias de mas sin que este conectada
+		h.client.send(CAdminUid(APromote, mu, ""));
+		check("administracion: nombrar a alguien desconectado", until(() -> server.files.managers.exists(mu)));
+		h.client.send(CAdminUid(ALicenseBonus, mu, "7"));
+		check("administracion: licencias de mas a alguien desconectado (en su partida)", until(() -> {
+			var row = server.db.getPlayer(mu);
+			row != null && row.record.indexOf('"licenseBonus":7') >= 0;
+		}));
+		function players( arg : String ) : Array<NetAdminPlayer> {
+			var got : Array<NetAdminPlayer> = null;
+			var from = h.msgs.length;
+			h.client.send(CAdminQuery(QPlayers, arg));
+			until(() -> {
+				for( i in from...h.msgs.length ) switch( h.msgs[i] ) { case SAdminPlayers(_, l): got = l; default: }
+				got != null;
+			});
+			return got == null ? [] : got;
+		}
+		var l = players("f=r|s=");
+		var miaRow = Lambda.find(l, p -> p.uid == mu);
+		check("administracion: Gestion de derechos lista a los desconectados", l.length == 3 && miaRow != null && !miaRow.online && miaRow.role == (Manager : Int)
+			&& miaRow.bonus == 7 && Lambda.exists(l, p -> p.uid == uidOf(g) && p.online), [for( p in l ) p.name + (p.online ? "+" : "-") + p.role].join(" "));
+		check("administracion: busqueda por nombre (sin mayusculas)", players("f=r|s=MI").length == 1 && players("f=r|s=zzz").length == 0);
+		check("administracion: filtro equipo", players("f=t|s=").length == 3);
 		server.stop();
 
 		h = host("_creatif", false, true, false);
@@ -2840,7 +3047,7 @@ class NetTest {
 			&& b.kicked == null && !b.closed, b.lastEvent());
 		var sn = rep("S", Msg.SERVER_NAME_MAX - 1) + emoji;
 		a.client.send(CAdmin(AServerName, 0, sn + "T"));
-		check("textos: nombre del servidor cortado por caracteres", until(() -> a.has(m -> switch( m ) { case SServerInfo(n, _, _, _): n == sn; default: false; })),
+		check("textos: nombre del servidor cortado por caracteres", until(() -> a.has(m -> switch( m ) { case SServerInfo(n, _, _, _, _): n == sn; default: false; })),
 			server.files.options.name);
 		var e = add(new TestClient("Eli", secret(84)));
 		e.local(server.connectLocal());
@@ -3023,7 +3230,8 @@ class NetTest {
 			CCreative(7, 1, 5, 9), CChestOpen(1, 2, 3), CChestMove(1, 2, 3, 4, [{ k : 5, n : 1 }, null], { t : [null], charges : [] }), CChestClose,
 			CActivate(4, 5, 6), CEcon(9, EBuy, "b12", 3), CShipOffset(-37, 34), CShipSet(3, 4, 5, 6, 7, 8, 2), CShipCraft(1, 2, 3),
 			CStorage(4, { t : [null, { k : 3, n : 2 }], charges : [{ c : 1, n : 4 }] }, { t : [{ k : 5, n : 1 }], charges : [] }),
-			CSaveShip(2, haxe.io.Bytes.ofString("nave"), { t : [null], charges : [] }), CShipMove(56, 78), CLeaveAccess("ab12cd34", 31)];
+			CSaveShip(2, haxe.io.Bytes.ofString("nave"), { t : [null], charges : [] }), CShipMove(56, 78),
+			CAdminUid(AUnban, "0123456789abcdef", ""), CAdminQuery(QPlayers, "f=r|s=bo"), CDied(DLava), CLeaveAccess("ab12cd34", 31)];
 		var ss : Array<ServerMsg> = [SServerHello("srv", b32, b32, b64, true), SWelcome(3, "Bob#2", Manager, true, 123.5, false),
 			SRefuse(RBanned, "x"), SPong(1.25, 2.5), SPlayers([{ id : 1, name : "a", role : 2, grants : 3, bonus : 0, place : "" }]),
 			SUserJoin({ id : 2, name : "b", role : 0, grants : 1, bonus : 10, place : "Planète de X" }), SUserLeave(9), STalk(-1, "srv", CServer, "m"),
@@ -3037,10 +3245,13 @@ class NetTest {
 			SInventory(3, { t : [{ k : 5, n : 2 }, null], charges : [{ c : 0, n : 4 }] }),
 			SAddLoot({ id : 1, x : 1.5, y : 2.5, z : 3.5, vx : 0.25, vy : -0.25, vz : 0, gi : 5, n : 2, delay : 0, container : true }),
 			SDeleteLoot(1), SLootCount(1, 2), SLootRest(1, 1.5, 2.5, 3.5), SChest(1, 2, 3, 4, [null, { k : 5, n : 1 }], "Bob"), SHit(20), SBomb(1.5, 2.5, 3.5),
-			SPatch("credits", "120"), SShipCells([{ key : 77, v : 3 }]), SServerInfo("Mi server", true, false, true), SShipMove(12, 34),
+			SPatch("credits", "120"), SShipCells([{ key : 77, v : 3 }]), SServerInfo("Mi server", true, false, true, [{ uid : "0123456789abcdef", name : "Pepe" }]), SShipMove(12, 34),
 			SKubeDef(3, { id : "acier", name : "Acier", names : ["Acero", "Steel", ""], recipe : { count : 2, layers : [{ shape : 1, size : 2, ref : "BRock" },
 				{ shape : 0, size : 1, ref : "kube:beton" }] }, shape : 2, render : 0, box : [0, 0, 0, 32, 16, 32], light : 6, reach : 2, noCollide : false,
-				faces : haxe.io.Bytes.alloc(KubeCore.FACES.length * KubeCore.FACE_BYTES) }), SKubesEnd(4)];
+				faces : haxe.io.Bytes.alloc(KubeCore.FACES.length * KubeCore.FACE_BYTES) }), SKubesEnd(4),
+			SAdminPlayers(3, [{ uid : "0123456789abcdef", name : "Pepe", role : 1, grants : 2, bonus : 5, banned : true, online : false, last : 1765400000.5 }]),
+			SAdminStats([{ k : "place", v : 12 }, { k : "day:2026-12-11", v : 3.5 }]),
+			SAdminHistory(7, [{ t : 1765400000.25, name : "Bob", anomaly : "pyramid", biome : "BIMars" }])];
 		var names = [for( c in cs ) Type.enumConstructor(c)];
 		for( n in Type.getEnumConstructs(ClientMsg) ) check("muestra de " + n, names.indexOf(n) >= 0);
 		names = [for( s in ss ) Type.enumConstructor(s)];

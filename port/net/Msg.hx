@@ -52,7 +52,9 @@ enum abstract AdminOp(Int) to Int from Int {
 	var ALicenses = 9;
 	/** licencias de mas del jugador target (Licenses.bonus): arg = cuantas, de 0 a Licenses.BONUS_MAX */
 	var ALicenseBonus = 10;
-	public static inline var MAX = 10;
+	/** readmitir al jugador prohibido arg (su uid, de la lista de SServerInfo) */
+	var AUnban = 11;
+	public static inline var MAX = 11;
 }
 
 /**
@@ -128,6 +130,31 @@ enum abstract Rights(Int) to Int from Int {
 
 /** invitado de un planeta (id publico del jugador, su ultimo pseudo y su id de sesion si esta conectado, 0 si no) */
 typedef NetGuest = { pub : String, name : String, id : Int };
+
+/** un jugador prohibido en el servidor (SServerInfo, para los gestionnaires): su uid y su nombre */
+typedef NetBanned = { uid : String, name : String };
+
+/**
+ * Administracion, Gestion de derechos (SAdminPlayers): un jugador que ha entrado alguna vez, conectado o no. last = su ultima
+ * entrada (segundos desde 1970)
+ */
+typedef NetAdminPlayer = { uid : String, name : String, role : Int, grants : Int, bonus : Int, banned : Bool, online : Bool, last : Float };
+
+/** Administracion, Estadisticas (SAdminStats): una cifra; k dice cual (ServerStats.report) */
+typedef NetStat = { k : String, v : Float };
+
+/** Administracion, Historial (SAdminHistory): la primera entrada de un jugador en una anomalia (t: segundos desde 1970) */
+typedef NetFind = { t : Float, name : String, anomaly : String, biome : String };
+
+/** lo que pide la Administracion (CAdminQuery) */
+enum abstract AdminQuery(Int) to Int from Int {
+	/** arg "f=<r|t|b>|s=<busqueda>": recientes, equipo (administradores y moderadores) o prohibidos, por nombre */
+	var QPlayers = 0;
+	var QStats = 1;
+	/** arg "a=<anomalia>|b=<bioma>|d=<dias>|p=<jugador>" (vacio = todo) */
+	var QHistory = 2;
+	public static inline var MAX = 2;
+}
 
 /** planeta de otra galaxia al que el jugador tiene acceso y su estado para el (ExpData: PInvited, PVisit, PForbidden...); guest: esta
     invitado (CInvite) y puede renunciar al acceso (CLeaveAccess), no solo entrar con la visita de todo el servidor */
@@ -219,6 +246,12 @@ enum ClientMsg {
 	CSaveShip( seq : Int, ship : haxe.io.Bytes, inv : NetInv );
 	/** el propietario ha aterrizado su nave en (x, y) de su planeta: el punto de aterrizaje de todos */
 	CShipMove( x : Int, y : Int );
+	/** Administracion: AdminOp sobre el jugador uid, conectado o no (los de jugador: nombrar, destituir, expulsar, prohibir...) */
+	CAdminUid( op : Int, uid : String, arg : String );
+	/** Administracion: pedir una lista (AdminQuery); contesta SAdminPlayers, SAdminStats o SAdminHistory */
+	CAdminQuery( q : Int, arg : String );
+	/** ha muerto de cause (DeathCause): el servidor lo cuenta a todos (SNotice "death.<causa>.otherN") */
+	CDied( cause : Int );
 	/** invitado: renuncia al acceso al planeta pid de la galaxia de otro (id publico); si esta en el, vuelve al espacio */
 	CLeaveAccess( galaxy : String, pid : Int );
 }
@@ -277,14 +310,19 @@ enum ServerMsg {
 	SPatch( key : String, json : String );
 	/** su nave: celdas cambiadas por el servidor (clave de la nave, como SChanges) */
 	SShipCells( list : Array<NetChange> );
-	/** a los gestionnaires: las opciones del servidor (para Pausa > Opciones multijugador) */
-	SServerInfo( name : String, lan : Bool, deathDrop : Bool, password : Bool );
+	/** a los gestionnaires: las opciones del servidor y los jugadores prohibidos (para Pausa > Opciones multijugador) */
+	SServerInfo( name : String, lan : Bool, deathDrop : Bool, password : Bool, banned : Array<NetBanned> );
 	/** el propietario ha llevado su nave a (x, y): cada uno lleva alli la suya */
 	SShipMove( x : Int, y : Int );
 	/** al entrar: el kube del editor numero i del servidor, en bruto (KubeCore.NetKube: nada que descomprimir ni guardar) */
 	SKubeDef( i : Int, k : KubeCore.NetKube );
 	/** fin de los kubes del servidor: hay n numeros (los que no han llegado no tienen kube) */
 	SKubesEnd( n : Int );
+	/** Administracion, Gestion de derechos: los que cumplen el filtro (total) y los primeros (ADMIN_PLAYERS) */
+	SAdminPlayers( total : Int, list : Array<NetAdminPlayer> );
+	SAdminStats( list : Array<NetStat> );
+	/** Administracion, Historial: los descubrimientos que cumplen el filtro (total) y los ultimos (ADMIN_FINDS), del mas nuevo */
+	SAdminHistory( total : Int, list : Array<NetFind> );
 }
 
 /**
@@ -294,7 +332,7 @@ enum ServerMsg {
  */
 class Msg {
 
-	public static inline var PROTOCOL = 16;
+	public static inline var PROTOCOL = 18;
 	/** cambios de celdas en un mensaje, y bytes de un terreno descomprimido */
 	public static inline var CHANGES_MAX = 1 << 16;
 	public static inline var EDITS_MAX = 64 << 20;
@@ -318,6 +356,10 @@ class Msg {
 	public static inline var PASSWORD_MAX = 64;
 	public static inline var SERVER_NAME_MAX = 48;
 	public static inline var PLAYERS_MAX = 4096;
+	/** Administracion: jugadores de una respuesta de Gestion de derechos, cifras de las Estadisticas, filas del Historial */
+	public static inline var ADMIN_PLAYERS = 50;
+	public static inline var ADMIN_STATS = 400;
+	public static inline var ADMIN_FINDS = 100;
 
 	static function writeState( w : NetWriter, s : NetState ) {
 		w.uint(s.id); w.float(s.x); w.float(s.y); w.float(s.z); w.float(s.yaw); w.float(s.pitch);
@@ -495,6 +537,12 @@ class Msg {
 			w.uint(seq); w.bytes(ship); writeInv(w, inv);
 		case CShipMove(x, y):
 			w.uint(x); w.uint(y);
+		case CAdminUid(op, uid, arg):
+			w.uint(op); w.string(uid); w.string(arg);
+		case CAdminQuery(q, arg):
+			w.uint(q); w.string(arg);
+		case CDied(cause):
+			w.uint(cause);
 		case CLeaveAccess(galaxy, pid):
 			w.string(galaxy); w.uint(pid);
 		}
@@ -599,6 +647,13 @@ class Msg {
 			var x = r.uintIn(0, COORD_MAX); var y = r.uintIn(0, COORD_MAX);
 			CShipMove(x, y);
 		case 37:
+			var op = r.uintIn(0, AdminOp.MAX); var uid = r.string(16); var arg = r.string(64);
+			CAdminUid(op, uid, arg);
+		case 38:
+			var q = r.uintIn(0, AdminQuery.MAX); var arg = r.string(80);
+			CAdminQuery(q, arg);
+		case 39: CDied(r.uintIn(0, DeathCause.MAX));
+		case 40:
 			var g = r.string(16); var pid = r.uintIn(0, 1 << 20);
 			CLeaveAccess(g, pid);
 		case k: throw new NetReader.NetError("unknown client message " + k);
@@ -670,8 +725,10 @@ class Msg {
 		case SShipCells(list):
 			w.uint(list.length);
 			for( c in list ) { w.uint(c.key); w.uint(c.v); }
-		case SServerInfo(name, lan, deathDrop, password):
+		case SServerInfo(name, lan, deathDrop, password, banned):
 			w.string(name); w.bool(lan); w.bool(deathDrop); w.bool(password);
+			w.uint(banned.length);
+			for( b in banned ) { w.string(b.uid); w.string(b.name); }
 		case SShipMove(x, y):
 			w.uint(x); w.uint(y);
 		case SKubeDef(i, k):
@@ -709,6 +766,19 @@ class Msg {
 			w.bool(creative);
 		case SKicked(reason, detail):
 			w.uint(reason); w.string(detail);
+		case SAdminPlayers(total, list):
+			w.uint(total);
+			w.uint(list.length);
+			for( p in list ) {
+				w.string(p.uid); w.string(p.name); w.uint(p.role); w.uint(p.grants); w.uint(p.bonus); w.bool(p.banned); w.bool(p.online); w.double(p.last);
+			}
+		case SAdminStats(list):
+			w.uint(list.length);
+			for( st in list ) { w.string(st.k); w.double(st.v); }
+		case SAdminHistory(total, list):
+			w.uint(total);
+			w.uint(list.length);
+			for( f in list ) { w.double(f.t); w.string(f.name); w.string(f.anomaly); w.string(f.biome); }
 		}
 		return w.getBytes();
 	}
@@ -808,7 +878,9 @@ class Msg {
 			SShipCells([for( _ in 0...n ) { var k = r.uint(); var v = r.uint(); { key : k, v : v }; }]);
 		case 32:
 			var name = r.string(SERVER_NAME_MAX); var lan = r.bool(); var dd = r.bool(); var pw = r.bool();
-			SServerInfo(name, lan, dd, pw);
+			var n = r.count(PLAYERS_MAX, 2);
+			var banned = [for( _ in 0...n ) { var uid = r.string(16); var bn = r.string(NAME_MAX + 8); { uid : uid, name : bn }; }];
+			SServerInfo(name, lan, dd, pw, banned);
 		case 33:
 			var x = r.uintIn(0, COORD_MAX); var y = r.uintIn(0, COORD_MAX);
 			SShipMove(x, y);
@@ -832,6 +904,24 @@ class Msg {
 			if( !KubeCore.valid(k) ) throw new NetReader.NetError("invalid kube");
 			SKubeDef(i, k);
 		case 35: SKubesEnd(r.uintIn(0, KubeCore.MAX));
+		case 36:
+			var total = r.uint();
+			var n = r.count(ADMIN_PLAYERS, 12);
+			SAdminPlayers(total, [for( _ in 0...n ) {
+				var uid = r.string(16); var name = r.string(NAME_MAX + 8); var role = r.uintIn(0, Role.MAX); var grants = r.uintIn(0, Grant.ALL);
+				var bonus = r.uintIn(0, Licenses.BONUS_MAX); var banned = r.bool(); var online = r.bool(); var last = r.double();
+				{ uid : uid, name : name, role : role, grants : grants, bonus : bonus, banned : banned, online : online, last : last };
+			}]);
+		case 37:
+			var n = r.count(ADMIN_STATS, 9);
+			SAdminStats([for( _ in 0...n ) { var k = r.string(80); var v = r.double(); { k : k, v : v }; }]);
+		case 38:
+			var total = r.uint();
+			var n = r.count(ADMIN_FINDS, 11);
+			SAdminHistory(total, [for( _ in 0...n ) {
+				var t = r.double(); var name = r.string(NAME_MAX + 8); var a = r.string(32); var b = r.string(32);
+				{ t : t, name : name, anomaly : a, biome : b };
+			}]);
 		case k: throw new NetReader.NetError("unknown server message " + k);
 		}
 		r.done();
