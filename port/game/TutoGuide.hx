@@ -19,8 +19,9 @@ class TutoGuide {
 	var arrow : h2d.Graphics;
 	var dist : h2d.Text;
 	var shown : String;
-	/** borde de abajo del recuadro (en la zona visible): la flecha del borde de la pantalla queda por debajo */
-	var panelBottom = 0.;
+	/** borde de abajo del recuadro (en la zona visible, 0 sin recuadro): la flecha del borde de la pantalla queda por debajo, y el
+	    aviso de los regalos (GalaxyApp.giftNotify) tambien */
+	public var panelBottom(default, null) = 0.;
 	var time = 0.;
 	var auras : Array<h3d.scene.Mesh> = [];
 	var auraWorld : World;

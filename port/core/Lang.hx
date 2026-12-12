@@ -757,6 +757,7 @@ class Lang {
 		"gift.news.many" => ["%n% regalos", "%n% gifts", "%n% cadeaux"],
 		"gift.news.name" => ["¡Has recibido bloques!", "You got blocks!", "Tu as reçu des blocs !"],
 		"gift.news.text" => ["Recógelos en el Almacén del ordenador de a bordo.", "Collect them in Storage on the board computer.", "Récupère-les dans le Stockage de l'ordinateur de bord."],
+		"gift.news.tuto" => ["Recógelos en el Almacén del ordenador de a bordo al acabar el tutorial.", "Collect them in Storage on the board computer once the tutorial is over.", "Récupère-les dans le Stockage de l'ordinateur de bord, une fois le tutoriel fini."],
 		"gift.from" => ["Regalo de %n%", "Gift from %n%", "Cadeau de %n%"],
 		"gift.more" => ["+%n% esperando", "+%n% waiting", "+%n% en attente"],
 		"gift.claim" => ["Recibir el regalo", "Receive the gift", "Recevoir le cadeau"],
@@ -1041,6 +1042,19 @@ class Lang {
 	}
 
 	public static function code() : String return CODES[cur];
+
+	/** primeras letras de un nombre delante de las que el frances elide "de" (Cadeau d'Alba, d'Élodie, d'Hugo) */
+	static inline var ELIDE = "aeiouyhAEIOUYHàâäéèêëîïôöùûüÀÂÄÉÈÊËÎÏÔÖÙÛÜœŒæÆ";
+
+	/**
+	 * text con %n% = name. En frances, "de %n%" pasa a "d'%n%" delante de una vocal o de una h (Cadeau d'Alba): la h aspirada de
+	 * un pseudo no se puede saber y es rara en los nombres. En espanol e ingles no cambia nada
+	 */
+	public static function withName( text : String, name : String ) : String {
+		if( cur == 2 && name != null && name.length > 0 && ELIDE.indexOf(name.charAt(0)) >= 0 )
+			text = text.split("de %n%").join("d'%n%").split("De %n%").join("D'%n%");
+		return text.split("%n%").join(name == null ? "" : name);
+	}
 
 	/** 1h 05m / 12m 30s */
 	public static function duration( secs : Float ) : String {

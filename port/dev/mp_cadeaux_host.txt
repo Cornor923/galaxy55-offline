@@ -24,7 +24,8 @@ waitfor mpsaidleave 20000
 wait 30
 pause
 mp adminopen adminrights
-wait 40
+waitfor mpadminrows2 1200
+wait 20
 print menu
 rowfocus 1 gift
 wait 10

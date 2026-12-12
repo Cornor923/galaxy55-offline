@@ -2587,6 +2587,14 @@ class NetTest {
 		var mapped = haxe.Json.parse(ServerNames.mapGifts(haxe.Json.stringify({ next : 2, l : [{ id : 1, from : adUid, name : "Ada", t : 0, items : [{ k : 3, n : 2 }, null, { k : 1, n : 5 }, null] }] }), [0, 0, 0, 7]));
 		var mi : Array<Dynamic> = mapped.l[0].items;
 		check("regalos: renumerados con la tabla de bloques", mi.length == 4 && mi[0].k == 7 && mi[0].n == 2 && mi[1] == null && mi[2] == null, haxe.Json.stringify(mapped));
+		// "de %n%" con elision en frances (Lang.withName: Cadeau d'Alba); en espanol nada cambia
+		var lc = Lang.cur;
+		Lang.cur = 2;
+		var fr = [for( n in ["Alba", "Bo", "Élodie", "Hugo", "Yann", "42"] ) Lang.withName("Cadeau de %n%", n)].join("|");
+		Lang.cur = 0;
+		var es = Lang.withName("Regalo de %n%", "Alba");
+		Lang.cur = lc;
+		check("regalos: elision de de en frances", fr == "Cadeau d'Alba|Cadeau de Bo|Cadeau d'Élodie|Cadeau d'Hugo|Cadeau d'Yann|Cadeau de 42" && es == "Regalo de Alba", fr + " / " + es);
 		server.stop();
 		clients = [];
 	}

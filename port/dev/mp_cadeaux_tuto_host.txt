@@ -1,0 +1,45 @@
+# multijugador (anadido del port), con port/dev/mp_cadeaux_tuto_guest.txt: un regalo a un jugador que esta en el tutorial (el
+# Stockage no se abre en el tutorial). El anfitrion (administrador) le manda 2 pilas mientras esta desconectado. Capturas
+# port/out/mp_cadeau_tuto_*.png
+# port/dev/multirun.ps1 -ScriptList "port/dev/mp_cadeaux_tuto_host.txt,port/dev/mp_cadeaux_tuto_guest.txt" -Timeout 900
+setlang fr
+waitfor planet
+pseudo Alba
+mp host 55272
+waitfor map 6000
+waitfor system
+expplanet 0
+waitfor window
+expbutton
+waitfor planet 6000
+mp give 1 BWood 40
+mp give 1 BLamp 5
+wait 30
+print inv
+# el invitado entra (con el tutorial) y se va
+waitfor mpplayers2 30000
+waitfor mpsaidleave 30000
+wait 30
+pause
+mp adminopen adminrights
+waitfor mpadminrows2 1200
+wait 20
+print menu
+rowact 1 gift
+wait 10
+slots drag 1:0 0:0
+slots drag 1:1 0:1
+wait 10
+print gifts
+mp giftsend
+wait 10
+button 1
+wait 30
+print inv
+close
+# el invitado vuelve, pasa el tutorial y lo recoge
+waitfor mpplayers2 30000
+waitfor mpsaidfini 60000
+wait 30
+mp leave
+waitfor mpend 600

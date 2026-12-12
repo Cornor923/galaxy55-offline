@@ -877,6 +877,8 @@ class Dev {
 			case w if( StringTools.startsWith(w, "mpgrant") ): app.mp != null && app.mp.grants == Std.parseInt(w.substr(7));
 			// mponN: otro jugador esta en tu planeta N (lo que ve Liberar una licencia)
 			case w if( StringTools.startsWith(w, "mpon") ): @:privateAccess app.playersOn(Std.parseInt(w.substr(4))).length > 0;
+			// mpadminrowsN: Gestion de derechos tiene la respuesta del servidor con N jugadores o mas (SAdminPlayers)
+			case w if( StringTools.startsWith(w, "mpadminrows") ): app.mp != null && app.mp.adminPlayers != null && app.mp.adminPlayers.list.length >= Std.parseInt(w.substr(11));
 			// mpgiftsN: me esperan N regalos (SGifts)
 			case w if( StringTools.startsWith(w, "mpgifts") ): app.mp != null && app.mp.gifts.length == Std.parseInt(w.substr(7));
 			// mpatX: otro jugador esta en X en la lista de jugadores (NetPlayer.place sin "|planeta"): S espacio, H hangar, M nave
@@ -1905,6 +1907,11 @@ class Dev {
 		case "join":
 			var m = MultiSession.join("127.0.0.1", Std.parseInt(a[2]), a.length > 3 ? a[3] : "", null, 0);
 			m.autoNewGame = false;
+			app.startMulti(m);
+		case "jointuto":
+			// mp jointuto PUERTO: como join, pero un jugador nuevo empieza con el tutorial
+			var m = MultiSession.join("127.0.0.1", Std.parseInt(a[2]), "", null, 1);
+			m.autoNewGame = true;
 			app.startMulti(m);
 		case "joinat":
 			// mp joinat HOST PUERTO: un servidor de otro equipo o sistema (pruebas entre Windows, Linux y macOS)
