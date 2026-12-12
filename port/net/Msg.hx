@@ -54,7 +54,38 @@ enum abstract AdminOp(Int) to Int from Int {
 	var ALicenseBonus = 10;
 	/** readmitir al jugador prohibido arg (su uid, de la lista de SServerInfo) */
 	var AUnban = 11;
-	public static inline var MAX = 11;
+	/** una regla del chat de todo el servidor (ChatRules): arg "clave=valor"; solo los administradores */
+	var AChatRule = 12;
+	public static inline var MAX = 12;
+}
+
+/**
+ * Reglas del chat de todo el servidor (anadido del port): las pone un administrador (CAdmin AChatRule "clave=valor", Administracion >
+ * Chat) y el servidor las guarda (ServerChatLog) y las manda a todos (SChatRules): avisos de muerte (1/0), minutos entre dos avisos
+ * de muerte del mismo jugador (0: todas), lineas de entrada y salida de los jugadores (1/0; las pinta cada cliente con SUserJoin y
+ * SUserLeave) y de llegada y salida de un planeta (1/0: ServerWorlds.planetTalk). Van como lista de claves y valores: una regla
+ * nueva no cambia los mensajes
+ */
+class ChatRules {
+	public static inline var DEATHS = "deaths";
+	public static inline var DEATH_GAP = "deathgap";
+	public static inline var JOINS = "joins";
+	public static inline var PLANET = "planet";
+	/** las reglas, en el orden de la pantalla */
+	public static var KEYS = [DEATHS, DEATH_GAP, JOINS, PLANET];
+	/** los minutos que se pueden elegir entre dos avisos de muerte del mismo jugador */
+	public static var GAPS = [0, 1, 2, 5, 10, 15];
+
+	public static function defaultOf( k : String ) : Int return k == DEATH_GAP ? 5 : 1;
+
+	/** los valores que puede tener la regla k (vacio: no existe) */
+	public static function values( k : String ) : Array<Int> return k == DEATH_GAP ? GAPS : KEYS.indexOf(k) >= 0 ? [1, 0] : [];
+
+	/** el valor de la regla k en una lista (SChatRules), o el de por defecto */
+	public static function get( l : Array<NetStat>, k : String ) : Int {
+		if( l != null ) for( r in l ) if( r.k == k ) return Std.int(r.v);
+		return defaultOf(k);
+	}
 }
 
 /**
@@ -146,6 +177,12 @@ typedef NetStat = { k : String, v : Float };
 /** Administracion, Historial (SAdminHistory): la primera entrada de un jugador en una anomalia (t: segundos desde 1970) */
 typedef NetFind = { t : Float, name : String, anomaly : String, biome : String };
 
+/**
+ * Administracion, Chat (SAdminChat): un mensaje del chat (t: segundos desde 1970). chan: CWorld, CPlanet o CPrivate; role: el papel
+ * del que habla al decirlo; place: el bioma del planeta en CPlanet ("" = el espacio); to y toRole: a quien va un privado
+ */
+typedef NetChatLine = { t : Float, chan : Int, name : String, role : Int, place : String, to : String, toRole : Int, msg : String };
+
 /** lo que pide la Administracion (CAdminQuery) */
 enum abstract AdminQuery(Int) to Int from Int {
 	/** arg "f=<r|t|b>|s=<busqueda>": recientes, equipo (administradores y moderadores) o prohibidos, por nombre */
@@ -153,7 +190,12 @@ enum abstract AdminQuery(Int) to Int from Int {
 	var QStats = 1;
 	/** arg "a=<anomalia>|b=<bioma>|d=<dias>|p=<jugador>" (vacio = todo) */
 	var QHistory = 2;
-	public static inline var MAX = 2;
+	/**
+	 * arg "c=<p|v>|p=<jugador>|s=<texto>": publicos (mundo y planeta; moderadores y administradores) o privados (solo los
+	 * administradores), de un jugador (el que habla o, en los privados, al que va) y con un texto. s va el ultimo y entero
+	 */
+	var QChat = 3;
+	public static inline var MAX = 3;
 }
 
 /** planeta de otra galaxia al que el jugador tiene acceso y su estado para el (ExpData: PInvited, PVisit, PForbidden...); guest: esta
@@ -358,6 +400,15 @@ enum ServerMsg {
 	SAdminHistory( total : Int, list : Array<NetFind> );
 	/** el jugador es invisible para los demas (CHide) o ya no (lo ha pedido, ha dejado el creativo o de ser administrador) */
 	SHidden( on : Bool );
+	/** Administracion, Chat: los mensajes que cumplen el filtro (total) y los ultimos (ADMIN_CHAT), del mas nuevo */
+	SAdminChat( total : Int, list : Array<NetChatLine> );
+	/** las reglas del chat del servidor (ChatRules): al entrar y cuando un administrador cambia una */
+	SChatRules( rules : Array<NetStat> );
+	/**
+	 * mensajes del chat de antes (ServerChatLog.replay): al entrar, los ultimos del mundo y sus privados (los que ha mandado y
+	 * recibido); al llegar a un planeta, los ultimos del chat de ese planeta. Del mas viejo
+	 */
+	SChatReplay( list : Array<NetChatLine> );
 }
 
 /**
@@ -398,6 +449,22 @@ class Msg {
 	public static inline var ADMIN_PLAYERS = 50;
 	public static inline var ADMIN_STATS = 400;
 	public static inline var ADMIN_FINDS = 100;
+	/** Administracion, Chat: mensajes de una respuesta */
+	public static inline var ADMIN_CHAT = 100;
+	/** SChatRules: reglas de una lista; SChatReplay: mensajes de una lista */
+	public static inline var CHAT_RULES = 32;
+	public static inline var CHAT_REPLAY = 100;
+
+	static function writeChatLine( w : NetWriter, l : NetChatLine ) {
+		w.double(l.t); w.uint(l.chan); w.string(l.name); w.uint(l.role); w.string(l.place); w.string(l.to); w.uint(l.toRole); w.string(l.msg);
+	}
+
+	/** un mensaje del chat guardado (SAdminChat, SChatReplay): solo del mundo, de un planeta o privado */
+	static function readChatLine( r : NetReader ) : NetChatLine {
+		var t = r.double(); var chan = r.uintIn(0, CPrivate); var name = r.string(NAME_MAX + 8); var role = r.uintIn(0, Role.MAX);
+		var place = r.string(32); var to = r.string(NAME_MAX + 8); var toRole = r.uintIn(0, Role.MAX); var msg = r.string(CHAT_MAX);
+		return { t : t, chan : chan, name : name, role : role, place : place, to : to, toRole : toRole, msg : msg };
+	}
 
 	static function writeState( w : NetWriter, s : NetState ) {
 		w.uint(s.id); w.float(s.x); w.float(s.y); w.float(s.z); w.float(s.yaw); w.float(s.pitch);
@@ -828,6 +895,18 @@ class Msg {
 			for( f in list ) { w.double(f.t); w.string(f.name); w.string(f.anomaly); w.string(f.biome); }
 		case SHidden(on):
 			w.bool(on);
+		case SAdminChat(total, list):
+			w.uint(total);
+			w.uint(list.length);
+			for( l in list ) {
+				writeChatLine(w, l);
+			}
+		case SChatRules(rules):
+			w.uint(rules.length);
+			for( r in rules ) { w.string(r.k); w.double(r.v); }
+		case SChatReplay(list):
+			w.uint(list.length);
+			for( l in list ) writeChatLine(w, l);
 		}
 		return w.getBytes();
 	}
@@ -972,6 +1051,16 @@ class Msg {
 				{ t : t, name : name, anomaly : a, biome : b };
 			}]);
 		case 39: SHidden(r.bool());
+		case 40:
+			var total = r.uint();
+			var n = r.count(ADMIN_CHAT, 15);
+			SAdminChat(total, [for( _ in 0...n ) readChatLine(r)]);
+		case 41:
+			var n = r.count(CHAT_RULES, 9);
+			SChatRules([for( _ in 0...n ) { var k = r.string(32); var v = r.double(); { k : k, v : v }; }]);
+		case 42:
+			var n = r.count(CHAT_REPLAY, 15);
+			SChatReplay([for( _ in 0...n ) readChatLine(r)]);
 		case k: throw new NetReader.NetError("unknown server message " + k);
 		}
 		r.done();

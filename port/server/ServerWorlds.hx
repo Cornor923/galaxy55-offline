@@ -397,6 +397,7 @@ class ServerWorlds {
 		s.staffJoin = staff ? row.gkey : null;
 		s.rights = rightsIn(s, inst.row);
 		server.whereChanged(s);
+		server.planetReplay(s, row.gkey);
 		return inst;
 	}
 
@@ -429,10 +430,11 @@ class ServerWorlds {
 	/**
 	 * la linea gris del chat de los que estan en el planeta inst cuando s llega (aterriza, se conecta en el, Rejoindre) o se va
 	 * (despega, se desconecta, lo echan): Msg.TALK_ARRIVE / TALK_DEPART. s ya no esta o aun no esta en inst.players: a el no le
-	 * llega. Un administrador invisible no se anuncia, ni al hacerse invisible o visible estando alli (GameServer.setHidden)
+	 * llega. Un administrador invisible no se anuncia, ni al hacerse invisible o visible estando alli (GameServer.setHidden). Nada si
+	 * un administrador las ha quitado (regla del chat ChatRules.PLANET)
 	 */
 	function planetTalk( s : Session, inst : PlanetInstance, what : String ) {
-		if( s.hidden ) return;
+		if( s.hidden || server.chatLog.rule(ChatRules.PLANET) == 0 ) return;
 		for( o in inst.players ) if( o != s ) o.send(STalk(s.id, s.display, CServer, what));
 	}
 
