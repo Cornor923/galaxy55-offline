@@ -30474,7 +30474,9 @@ var GameServer = function(dir,store,name) {
 	this.keys = this.files.serverKeys();
 	this.fingerprint = Handshake.fingerprint(this.keys.pk);
 	this.stats = new ServerStats(this.db);
+	this.chatLog = new ServerChatLog(this.db);
 	this.worlds = new ServerWorlds(this,this.db);
+	this.gifts = new ServerGifts(this,this.db);
 	this.kubes = new ServerKubes(this.files);
 	this.dir = dir;
 	this.files.log("server \"" + this.files.options.name + "\" ready (fingerprint " + this.fingerprint + ", randomness: " + SecureRandom.source + ")");
@@ -30746,6 +30748,14 @@ GameServer.prototype = {
 			this.db.rollback();
 			this.error("the statistics",_g1);
 		}
+		try {
+			this.chatLog.tick(dt);
+		} catch( _g ) {
+			haxe_NativeStackTrace.lastError = _g;
+			var _g1 = haxe_Exception.caught(_g).unwrap();
+			this.db.rollback();
+			this.error("the chat history",_g1);
+		}
 		var _g = 0;
 		var _g1 = this.sessions.slice();
 		while(_g < _g1.length) {
@@ -30925,6 +30935,10 @@ GameServer.prototype = {
 		case 42:
 			return s.heavyRate.take();
 		case 43:
+			return s.heavyRate.take();
+		case 44:
+			return s.heavyRate.take();
+		case 45:
 			return s.heavyRate.take();
 		default:
 			return true;
@@ -31144,6 +31158,13 @@ GameServer.prototype = {
 			this.files.log("server error [saving the statistics]: " + Std.string(_g1));
 		}
 		try {
+			this.chatLog.flush();
+		} catch( _g ) {
+			haxe_NativeStackTrace.lastError = _g;
+			var _g1 = haxe_Exception.caught(_g).unwrap();
+			this.files.log("server error [saving the chat history]: " + Std.string(_g1));
+		}
+		try {
 			this.db.close();
 		} catch( _g ) {
 			haxe_NativeStackTrace.lastError = _g;
@@ -31162,7 +31183,7 @@ GameServer.prototype = {
 				var _g1 = m.version;
 				var _g2 = m.content;
 				var _g3 = m.eph;
-				if(_g != 21 || _g1 != "1.0" || _g2 != GameVersion.contentHash()) {
+				if(_g != 22 || _g1 != "1.0" || _g2 != GameVersion.contentHash()) {
 					s.send(ServerMsg.SRefuse(0,"1.0"));
 					this.files.log("connection " + s.id + " refused: version " + _g1 + " (protocol " + _g + ", content " + _g2 + ")");
 					this.close(s);
@@ -31248,6 +31269,12 @@ GameServer.prototype = {
 					s.send(ServerMsg.SNotice("mp.admin.adminonly",[]));
 				}
 				this.setHidden(s,_g);
+				break;
+			case 44:
+				this.gifts.send(s,m.uid,m.gift,m.inv);
+				break;
+			case 45:
+				this.gifts.claim(s,m.id);
 				break;
 			default:
 				if(s.state == _$GameServer_SessionState.SPlay && this.worlds.handle(s,m)) {
@@ -31351,6 +31378,7 @@ GameServer.prototype = {
 		var row = this.db.getPlayer(uid);
 		var needGame = s.record == null && (row == null || row.record == "");
 		s.send(ServerMsg.SWelcome(s.id,s.display,s.role,s.creative,Date.now() / 1000,needGame));
+		s.send(ServerMsg.SChatRules(this.chatLog.netRules()));
 		this.kubes.send(s);
 		var _g = [];
 		var _g1 = 0;
@@ -31383,6 +31411,17 @@ GameServer.prototype = {
 		}
 		if(s.role == 1 || s.role == 2) {
 			s.send(this.serverInfo());
+		}
+		var replay = this.chatLog.replay(s.uid);
+		if(replay.length > 0) {
+			s.send(ServerMsg.SChatReplay(replay));
+		}
+		this.gifts.sendList(s);
+	}
+	,planetReplay: function(s,gkey) {
+		var l = this.chatLog.replay(s.uid,gkey);
+		if(l.length > 0) {
+			s.send(ServerMsg.SChatReplay(l));
 		}
 	}
 	,netPlayer: function(p,viewer) {
@@ -31521,6 +31560,7 @@ GameServer.prototype = {
 		switch(chan) {
 		case 0:
 			this.files.chat("[world] " + s.display + " (" + s.uid + "): " + msg);
+			this.chatLog.add(chan,s.display,s.uid,s.role,"","",msg);
 			var _g = 0;
 			var _g1 = this.sessions;
 			while(_g < _g1.length) {
@@ -31533,6 +31573,7 @@ GameServer.prototype = {
 			break;
 		case 1:
 			this.files.chat("[planete " + (s.where == "" ? "espace" : s.where) + "] " + s.display + " (" + s.uid + "): " + msg);
+			this.chatLog.add(chan,s.display,s.uid,s.role,s.instance == null ? "" : s.instance.row.biome,s.where,msg);
 			var _g = 0;
 			var _g1 = this.sessions;
 			while(_g < _g1.length) {
@@ -31550,6 +31591,7 @@ GameServer.prototype = {
 				return;
 			}
 			this.files.chat("[private " + s.display + " (" + s.uid + ") -> " + t.display + " (" + t.uid + ")] " + msg);
+			this.chatLog.add(chan,s.display,s.uid,s.role,"","",msg,t.display,t.uid,t.role);
 			t.send(ServerMsg.STalk(s.id,s.display,chan,msg));
 			if(t != s) {
 				s.send(ServerMsg.STalk(s.id,s.display,chan,msg));
@@ -31686,6 +31728,9 @@ GameServer.prototype = {
 		case 11:
 			this.adminUid(s,op,arg,"");
 			return;
+		case 12:
+			this.chatRule(s,arg);
+			return;
 		}
 		var _g = 0;
 		var _g1 = this.sessions;
@@ -31697,6 +31742,29 @@ GameServer.prototype = {
 			}
 		}
 		s.send(ServerMsg.SNotice("mp.admin.done",[]));
+	}
+	,chatRule: function(s,arg) {
+		if(s.role != 2) {
+			s.send(ServerMsg.SNotice("mp.admin.adminonly",[]));
+			return;
+		}
+		var i = arg.indexOf("=");
+		var k = i > 0 ? HxOverrides.substr(arg,0,i) : "";
+		var v = i > 0 ? Std.parseInt(HxOverrides.substr(arg,i + 1,null)) : null;
+		if(v == null || !this.chatLog.setRule(k,v)) {
+			return;
+		}
+		this.files.log(s.display + " sets the chat rule " + k + " to " + v);
+		var rules = ServerMsg.SChatRules(this.chatLog.netRules());
+		var _g = 0;
+		var _g1 = this.sessions;
+		while(_g < _g1.length) {
+			var o = _g1[_g];
+			++_g;
+			if(o.state == _$GameServer_SessionState.SPlay) {
+				o.send(rules);
+			}
+		}
 	}
 	,adminUid: function(s,op,uid,arg) {
 		if(!(s.role == 1 || s.role == 2)) {
@@ -31831,15 +31899,21 @@ GameServer.prototype = {
 			return;
 		}
 		var f_h = Object.create(null);
+		var parts = arg.split("|");
 		var _g = 0;
-		var _g1 = arg.split("|");
-		while(_g < _g1.length) {
-			var part = _g1[_g];
-			++_g;
-			var i = part.indexOf("=");
-			if(i > 0) {
-				f_h[HxOverrides.substr(part,0,i)] = HxOverrides.substr(part,i + 1,null);
+		var _g1 = parts.length;
+		while(_g < _g1) {
+			var k = _g++;
+			var part = parts[k];
+			var i = parts[k].indexOf("=");
+			if(i <= 0) {
+				continue;
 			}
+			if(HxOverrides.substr(part,0,i) == "s") {
+				f_h["s"] = HxOverrides.substr(parts.slice(k).join("|"),2,null);
+				break;
+			}
+			f_h[HxOverrides.substr(part,0,i)] = HxOverrides.substr(part,i + 1,null);
 		}
 		switch(q) {
 		case 0:
@@ -31886,6 +31960,15 @@ GameServer.prototype = {
 			var h3 = Object.prototype.hasOwnProperty.call(f_h,"p") ? f_h["p"] : "";
 			var h4 = h.history(h1,h2,d == null ? 0 : d,h3);
 			s.send(ServerMsg.SAdminHistory(h4.total,h4.list));
+			break;
+		case 3:
+			var isPrivate = (Object.prototype.hasOwnProperty.call(f_h,"c") ? f_h["c"] : "") == "v";
+			if(isPrivate && s.role != 2) {
+				s.send(ServerMsg.SNotice("mp.admin.adminonly",[]));
+				return;
+			}
+			var h = this.chatLog.query(isPrivate,Object.prototype.hasOwnProperty.call(f_h,"p") ? f_h["p"] : "",Object.prototype.hasOwnProperty.call(f_h,"s") ? f_h["s"] : "");
+			s.send(ServerMsg.SAdminChat(h.total,h.list));
 			break;
 		}
 	}
@@ -36758,6 +36841,38 @@ var RefuseReason = {};
 var Role = {};
 var ChatChan = {};
 var AdminOp = {};
+var ChatRules = function() { };
+$hxClasses["ChatRules"] = ChatRules;
+ChatRules.__name__ = true;
+ChatRules.defaultOf = function(k) {
+	if(k == "deathgap") {
+		return 5;
+	} else {
+		return 1;
+	}
+};
+ChatRules.values = function(k) {
+	if(k == "deathgap") {
+		return ChatRules.GAPS;
+	} else if(ChatRules.KEYS.indexOf(k) >= 0) {
+		return [1,0];
+	} else {
+		return [];
+	}
+};
+ChatRules.get = function(l,k) {
+	if(l != null) {
+		var _g = 0;
+		while(_g < l.length) {
+			var r = l[_g];
+			++_g;
+			if(r.k == k) {
+				return r.v | 0;
+			}
+		}
+	}
+	return ChatRules.defaultOf(k);
+};
 var Grant = {};
 var EconOp = {};
 var Rights = {};
@@ -36817,8 +36932,10 @@ var ClientMsg = $hxEnums["ClientMsg"] = { __ename__:true,__constructs__:null
 	,CWhere: ($_=function(w) { return {_hx_index:41,w:w,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CWhere",$_.__params__ = ["w"],$_)
 	,CStaffJoin: ($_=function(target) { return {_hx_index:42,target:target,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CStaffJoin",$_.__params__ = ["target"],$_)
 	,CHide: ($_=function(on) { return {_hx_index:43,on:on,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CHide",$_.__params__ = ["on"],$_)
+	,CGiftSend: ($_=function(uid,gift,inv) { return {_hx_index:44,uid:uid,gift:gift,inv:inv,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CGiftSend",$_.__params__ = ["uid","gift","inv"],$_)
+	,CGiftClaim: ($_=function(id) { return {_hx_index:45,id:id,__enum__:"ClientMsg",toString:$estr}; },$_._hx_name="CGiftClaim",$_.__params__ = ["id"],$_)
 };
-ClientMsg.__constructs__ = [ClientMsg.CHello,ClientMsg.CLogin,ClientMsg.CPing,ClientMsg.CTalk,ClientMsg.CAdmin,ClientMsg.CSetMode,ClientMsg.CBye,ClientMsg.CNewGame,ClientMsg.CLand,ClientMsg.CTakeoff,ClientMsg.CState,ClientMsg.CBreak,ClientMsg.CPlace,ClientMsg.CSaveRecord,ClientMsg.CAccess,ClientMsg.CInvite,ClientMsg.CRemoveGuest,ClientMsg.CTransfer,ClientMsg.CAbandon,ClientMsg.CGetAccess,ClientMsg.CCharge,ClientMsg.CPick,ClientMsg.CThrow,ClientMsg.CInvLayout,ClientMsg.CDeath,ClientMsg.CCreative,ClientMsg.CChestOpen,ClientMsg.CChestMove,ClientMsg.CChestClose,ClientMsg.CActivate,ClientMsg.CEcon,ClientMsg.CShipOffset,ClientMsg.CShipSet,ClientMsg.CShipCraft,ClientMsg.CStorage,ClientMsg.CSaveShip,ClientMsg.CShipMove,ClientMsg.CAdminUid,ClientMsg.CAdminQuery,ClientMsg.CDied,ClientMsg.CLeaveAccess,ClientMsg.CWhere,ClientMsg.CStaffJoin,ClientMsg.CHide];
+ClientMsg.__constructs__ = [ClientMsg.CHello,ClientMsg.CLogin,ClientMsg.CPing,ClientMsg.CTalk,ClientMsg.CAdmin,ClientMsg.CSetMode,ClientMsg.CBye,ClientMsg.CNewGame,ClientMsg.CLand,ClientMsg.CTakeoff,ClientMsg.CState,ClientMsg.CBreak,ClientMsg.CPlace,ClientMsg.CSaveRecord,ClientMsg.CAccess,ClientMsg.CInvite,ClientMsg.CRemoveGuest,ClientMsg.CTransfer,ClientMsg.CAbandon,ClientMsg.CGetAccess,ClientMsg.CCharge,ClientMsg.CPick,ClientMsg.CThrow,ClientMsg.CInvLayout,ClientMsg.CDeath,ClientMsg.CCreative,ClientMsg.CChestOpen,ClientMsg.CChestMove,ClientMsg.CChestClose,ClientMsg.CActivate,ClientMsg.CEcon,ClientMsg.CShipOffset,ClientMsg.CShipSet,ClientMsg.CShipCraft,ClientMsg.CStorage,ClientMsg.CSaveShip,ClientMsg.CShipMove,ClientMsg.CAdminUid,ClientMsg.CAdminQuery,ClientMsg.CDied,ClientMsg.CLeaveAccess,ClientMsg.CWhere,ClientMsg.CStaffJoin,ClientMsg.CHide,ClientMsg.CGiftSend,ClientMsg.CGiftClaim];
 var ServerMsg = $hxEnums["ServerMsg"] = { __ename__:true,__constructs__:null
 	,SServerHello: ($_=function(name,pk,eph,sig,password) { return {_hx_index:0,name:name,pk:pk,eph:eph,sig:sig,password:password,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SServerHello",$_.__params__ = ["name","pk","eph","sig","password"],$_)
 	,SWelcome: ($_=function(id,name,role,creative,clock,firstTime) { return {_hx_index:1,id:id,name:name,role:role,creative:creative,clock:clock,firstTime:firstTime,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SWelcome",$_.__params__ = ["id","name","role","creative","clock","firstTime"],$_)
@@ -36860,8 +36977,12 @@ var ServerMsg = $hxEnums["ServerMsg"] = { __ename__:true,__constructs__:null
 	,SAdminStats: ($_=function(list) { return {_hx_index:37,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAdminStats",$_.__params__ = ["list"],$_)
 	,SAdminHistory: ($_=function(total,list) { return {_hx_index:38,total:total,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAdminHistory",$_.__params__ = ["total","list"],$_)
 	,SHidden: ($_=function(on) { return {_hx_index:39,on:on,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SHidden",$_.__params__ = ["on"],$_)
+	,SAdminChat: ($_=function(total,list) { return {_hx_index:40,total:total,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SAdminChat",$_.__params__ = ["total","list"],$_)
+	,SChatRules: ($_=function(rules) { return {_hx_index:41,rules:rules,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SChatRules",$_.__params__ = ["rules"],$_)
+	,SChatReplay: ($_=function(list) { return {_hx_index:42,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SChatReplay",$_.__params__ = ["list"],$_)
+	,SGifts: ($_=function(list) { return {_hx_index:43,list:list,__enum__:"ServerMsg",toString:$estr}; },$_._hx_name="SGifts",$_.__params__ = ["list"],$_)
 };
-ServerMsg.__constructs__ = [ServerMsg.SServerHello,ServerMsg.SWelcome,ServerMsg.SRefuse,ServerMsg.SPong,ServerMsg.SPlayers,ServerMsg.SUserJoin,ServerMsg.SUserLeave,ServerMsg.STalk,ServerMsg.SNotice,ServerMsg.SMode,ServerMsg.SKicked,ServerMsg.SRecord,ServerMsg.SPlanetData,ServerMsg.SChanges,ServerMsg.SSetResult,ServerMsg.SStates,ServerMsg.SGone,ServerMsg.SReduceWater,ServerMsg.SAccess,ServerMsg.SForeign,ServerMsg.SPlanetLost,ServerMsg.SRights,ServerMsg.SInventory,ServerMsg.SAddLoot,ServerMsg.SDeleteLoot,ServerMsg.SLootCount,ServerMsg.SLootRest,ServerMsg.SChest,ServerMsg.SHit,ServerMsg.SBomb,ServerMsg.SPatch,ServerMsg.SShipCells,ServerMsg.SServerInfo,ServerMsg.SShipMove,ServerMsg.SKubeDef,ServerMsg.SKubesEnd,ServerMsg.SAdminPlayers,ServerMsg.SAdminStats,ServerMsg.SAdminHistory,ServerMsg.SHidden];
+ServerMsg.__constructs__ = [ServerMsg.SServerHello,ServerMsg.SWelcome,ServerMsg.SRefuse,ServerMsg.SPong,ServerMsg.SPlayers,ServerMsg.SUserJoin,ServerMsg.SUserLeave,ServerMsg.STalk,ServerMsg.SNotice,ServerMsg.SMode,ServerMsg.SKicked,ServerMsg.SRecord,ServerMsg.SPlanetData,ServerMsg.SChanges,ServerMsg.SSetResult,ServerMsg.SStates,ServerMsg.SGone,ServerMsg.SReduceWater,ServerMsg.SAccess,ServerMsg.SForeign,ServerMsg.SPlanetLost,ServerMsg.SRights,ServerMsg.SInventory,ServerMsg.SAddLoot,ServerMsg.SDeleteLoot,ServerMsg.SLootCount,ServerMsg.SLootRest,ServerMsg.SChest,ServerMsg.SHit,ServerMsg.SBomb,ServerMsg.SPatch,ServerMsg.SShipCells,ServerMsg.SServerInfo,ServerMsg.SShipMove,ServerMsg.SKubeDef,ServerMsg.SKubesEnd,ServerMsg.SAdminPlayers,ServerMsg.SAdminStats,ServerMsg.SAdminHistory,ServerMsg.SHidden,ServerMsg.SAdminChat,ServerMsg.SChatRules,ServerMsg.SChatReplay,ServerMsg.SGifts];
 var NetWriter = function(size) {
 	if(size == null) {
 		size = 256;
@@ -37153,6 +37274,19 @@ haxe_io_Bytes.prototype = {
 var Msg = function() { };
 $hxClasses["Msg"] = Msg;
 Msg.__name__ = true;
+Msg.writeChatLine = function(w,l) {
+	w.double(l.t);
+	w.uint(l.chan);
+	w.string(l.name);
+	w.uint(l.role);
+	w.string(l.place);
+	w.string(l.to);
+	w.uint(l.toRole);
+	w.string(l.msg);
+};
+Msg.readChatLine = function(r) {
+	return { t : r.double(), chan : r.uintIn(0,2), name : r.string(32), role : r.uintIn(0,2), place : r.string(32), to : r.string(32), toRole : r.uintIn(0,2), msg : r.string(200)};
+};
 Msg.writeState = function(w,s) {
 	w.uint(s.id);
 	w.float(s.x);
@@ -37528,6 +37662,14 @@ Msg.encodeClient = function(m) {
 	case 43:
 		w.byte(m.on ? 1 : 0);
 		break;
+	case 44:
+		w.string(m.uid);
+		Msg.writeSlots(w,m.gift);
+		Msg.writeSlots(w,m.inv);
+		break;
+	case 45:
+		w.uint(m.id);
+		break;
 	}
 	return w.getBytes();
 };
@@ -37549,7 +37691,7 @@ Msg.decodeClient = function(b) {
 		m = ClientMsg.CTalk(r.uintIn(0,3),r.int(),r.string(200));
 		break;
 	case 4:
-		m = ClientMsg.CAdmin(r.uintIn(0,11),r.int(),r.string(64));
+		m = ClientMsg.CAdmin(r.uintIn(0,12),r.int(),r.string(64));
 		break;
 	case 5:
 		m = ClientMsg.CSetMode(r.bool());
@@ -37648,10 +37790,10 @@ Msg.decodeClient = function(b) {
 		m = ClientMsg.CShipMove(r.uintIn(0,4096),r.uintIn(0,4096));
 		break;
 	case 37:
-		m = ClientMsg.CAdminUid(r.uintIn(0,11),r.string(16),r.string(64));
+		m = ClientMsg.CAdminUid(r.uintIn(0,12),r.string(16),r.string(64));
 		break;
 	case 38:
-		m = ClientMsg.CAdminQuery(r.uintIn(0,2),r.string(80));
+		m = ClientMsg.CAdminQuery(r.uintIn(0,3),r.string(80));
 		break;
 	case 39:
 		m = ClientMsg.CDied(r.uintIn(0,8));
@@ -37667,6 +37809,18 @@ Msg.decodeClient = function(b) {
 		break;
 	case 43:
 		m = ClientMsg.CHide(r.bool());
+		break;
+	case 44:
+		var uid = r.string(16);
+		var gift = Msg.readSlots(r);
+		var inv = Msg.readSlots(r);
+		if(gift.length != 4) {
+			throw haxe_Exception.thrown(new NetError("gift slots " + gift.length));
+		}
+		m = ClientMsg.CGiftSend(uid,gift,inv);
+		break;
+	case 45:
+		m = ClientMsg.CGiftClaim(r.uint());
 		break;
 	default:
 		throw haxe_Exception.thrown(new NetError("unknown client message " + _g));
@@ -38044,6 +38198,43 @@ Msg.encodeServer = function(m) {
 	case 39:
 		w.byte(m.on ? 1 : 0);
 		break;
+	case 40:
+		var _g = m.list;
+		w.uint(m.total);
+		w.uint(_g.length);
+		var _g1 = 0;
+		while(_g1 < _g.length) Msg.writeChatLine(w,_g[_g1++]);
+		break;
+	case 41:
+		var _g = m.rules;
+		w.uint(_g.length);
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var r = _g[_g1];
+			++_g1;
+			w.string(r.k);
+			w.double(r.v);
+		}
+		break;
+	case 42:
+		var _g = m.list;
+		w.uint(_g.length);
+		var _g1 = 0;
+		while(_g1 < _g.length) Msg.writeChatLine(w,_g[_g1++]);
+		break;
+	case 43:
+		var _g = m.list;
+		w.uint(_g.length);
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var g = _g[_g1];
+			++_g1;
+			w.uint(g.id);
+			w.string(g.from);
+			w.double(g.t);
+			Msg.writeSlots(w,g.items);
+		}
+		break;
 	}
 	return w.getBytes();
 };
@@ -38316,6 +38507,54 @@ Msg.decodeServer = function(b) {
 		break;
 	case 39:
 		m = ServerMsg.SHidden(r.bool());
+		break;
+	case 40:
+		var total = r.uint();
+		var n = r.count(100,15);
+		var _g1 = [];
+		var _g2 = 0;
+		while(_g2 < n) {
+			++_g2;
+			_g1.push(Msg.readChatLine(r));
+		}
+		m = ServerMsg.SAdminChat(total,_g1);
+		break;
+	case 41:
+		var n = r.count(32,9);
+		var _g1 = [];
+		var _g2 = 0;
+		while(_g2 < n) {
+			++_g2;
+			_g1.push({ k : r.string(32), v : r.double()});
+		}
+		m = ServerMsg.SChatRules(_g1);
+		break;
+	case 42:
+		var n = r.count(100,15);
+		var _g1 = [];
+		var _g2 = 0;
+		while(_g2 < n) {
+			++_g2;
+			_g1.push(Msg.readChatLine(r));
+		}
+		m = ServerMsg.SChatReplay(_g1);
+		break;
+	case 43:
+		var n = r.count(20,5);
+		var _g1 = [];
+		var _g2 = 0;
+		while(_g2 < n) {
+			++_g2;
+			var id = r.uint();
+			var from = r.string(32);
+			var t = r.double();
+			var items = Msg.readSlots(r);
+			if(items.length != 4) {
+				throw haxe_Exception.thrown(new NetError("gift slots " + items.length));
+			}
+			_g1.push({ id : id, from : from, t : t, items : items});
+		}
+		m = ServerMsg.SGifts(_g1);
 		break;
 	default:
 		throw haxe_Exception.thrown(new NetError("unknown server message " + _g));
@@ -49246,6 +49485,328 @@ SecureRandom.jitter = function(n) {
 SecureRandom.osEntropy = function(force) {
 	return js_node_buffer__$Buffer_Helper.bytesOfBuffer(js_node_Crypto.randomBytes(64));
 };
+var ServerChatLog = function(db) {
+	this.rules = new haxe_ds_StringMap();
+	this.flushIn = 60.;
+	this.db = db;
+	this.pub = new _$ServerChatLog_ChatRing("chatlog:pub");
+	this.priv = new _$ServerChatLog_ChatRing("chatlog:priv");
+	this.pub.load(db);
+	this.priv.load(db);
+	var raw = db.meta("chatrules");
+	var o;
+	if(raw == null || raw == "") {
+		o = null;
+	} else {
+		try {
+			o = JSON.parse(raw);
+		} catch( _g ) {
+			haxe_NativeStackTrace.lastError = _g;
+			o = null;
+		}
+	}
+	var _g = 0;
+	var _g1 = ChatRules.KEYS;
+	while(_g < _g1.length) {
+		var k = _g1[_g];
+		++_g;
+		var v = o == null ? null : Reflect.field(o,k);
+		var this1 = this.rules;
+		var value = typeof(v) == "number" && ((v | 0) === v) && ChatRules.values(k).indexOf(v) >= 0 ? v : ChatRules.defaultOf(k);
+		this1.h[k] = value;
+	}
+};
+$hxClasses["ServerChatLog"] = ServerChatLog;
+ServerChatLog.__name__ = true;
+ServerChatLog.folded = function(l) {
+	l.fName = ServerStats.fold(l.name);
+	l.fTo = ServerStats.fold(l.to);
+	l.fMsg = ServerStats.fold(l.msg);
+};
+ServerChatLog.net = function(l) {
+	return { t : l.t, chan : l.chan, name : l.name, role : l.role, place : l.place, to : l.to, toRole : l.toRole, msg : l.msg};
+};
+ServerChatLog.last = function(blocks,n,keep) {
+	var out = [];
+	var bi = blocks.length;
+	while(--bi >= 0 && out.length < n) {
+		var b = blocks[bi];
+		var i = b.length;
+		while(--i >= 0 && out.length < n) if(keep(b[i])) {
+			out.push(ServerChatLog.net(b[i]));
+		}
+	}
+	out.reverse();
+	return out;
+};
+ServerChatLog.fromJson = function(a) {
+	if(!((a) instanceof Array)) {
+		return null;
+	}
+	var v = a;
+	if(v.length < 11) {
+		return null;
+	}
+	var num = function(x) {
+		if(typeof(x) == "number" && ((x | 0) === x) || typeof(x) == "number") {
+			return x;
+		} else {
+			return NaN;
+		}
+	};
+	var str = function(x) {
+		if(typeof(x) == "string") {
+			return x;
+		} else {
+			return null;
+		}
+	};
+	var t = num(v[0]);
+	var chan = num(v[1]);
+	var role = num(v[4]);
+	var toRole = num(v[8]);
+	var name = str(v[2]);
+	var uid = str(v[3]);
+	var place = str(v[5]);
+	var to = str(v[6]);
+	var toUid = str(v[7]);
+	var msg = str(v[9]);
+	var gkey = str(v[10]);
+	if(!isFinite(t) || name == null || uid == null || place == null || to == null || toUid == null || msg == null || gkey == null) {
+		return null;
+	}
+	if(!(chan == 0 || chan == 1 || chan == 2)) {
+		return null;
+	}
+	if(!(role >= 0 && role <= 2) || !(toRole >= 0 && toRole <= 2)) {
+		return null;
+	}
+	var l = { t : t, chan : chan | 0, name : name, uid : uid, role : role | 0, place : place, gkey : gkey, to : to, toUid : toUid, toRole : toRole | 0, msg : msg, fName : null, fTo : null, fMsg : null};
+	ServerChatLog.folded(l);
+	return l;
+};
+ServerChatLog.toJson = function(l) {
+	return [l.t,l.chan,l.name,l.uid,l.role,l.place,l.to,l.toUid,l.toRole,l.msg,l.gkey];
+};
+ServerChatLog.prototype = {
+	rule: function(k) {
+		if(Object.prototype.hasOwnProperty.call(this.rules.h,k)) {
+			return this.rules.h[k];
+		} else {
+			return ChatRules.defaultOf(k);
+		}
+	}
+	,netRules: function() {
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = ChatRules.KEYS;
+		while(_g1 < _g2.length) {
+			var k = _g2[_g1];
+			++_g1;
+			_g.push({ k : k, v : this.rule(k)});
+		}
+		return _g;
+	}
+	,setRule: function(k,v) {
+		if(ChatRules.values(k).indexOf(v) < 0) {
+			return false;
+		}
+		this.rules.h[k] = v;
+		var o = { };
+		var h = this.rules.h;
+		var _g_keys = Object.keys(h);
+		var _g_length = _g_keys.length;
+		var _g_current = 0;
+		while(_g_current < _g_length) {
+			var key = _g_keys[_g_current++];
+			o[key] = h[key];
+		}
+		this.db.begin();
+		this.db.setMeta("chatrules",JSON.stringify(o));
+		this.db.commit();
+		return true;
+	}
+	,size: function(isPrivate) {
+		var n = 0;
+		var _g = 0;
+		var _g1 = (isPrivate ? this.priv : this.pub).blocks;
+		while(_g < _g1.length) n += _g1[_g++].length;
+		return n;
+	}
+	,add: function(chan,name,uid,role,place,gkey,msg,to,toUid,toRole) {
+		if(toRole == null) {
+			toRole = 0;
+		}
+		var l = { t : Date.now() / 1000, chan : chan, name : name, uid : uid, role : role, place : place == null ? "" : place, gkey : gkey == null ? "" : gkey, to : to == null ? "" : to, toUid : toUid == null ? "" : toUid, toRole : toRole, msg : msg, fName : null, fTo : null, fMsg : null};
+		ServerChatLog.folded(l);
+		(chan == 2 ? this.priv : this.pub).add(l);
+	}
+	,query: function(isPrivate,player,text) {
+		var who = ServerStats.fold(StringTools.trim(player));
+		var what = ServerStats.fold(StringTools.trim(text));
+		var total = 0;
+		var out = [];
+		var blocks = (isPrivate ? this.priv : this.pub).blocks;
+		var bi = blocks.length;
+		while(--bi >= 0) {
+			var b = blocks[bi];
+			var i = b.length;
+			while(--i >= 0) {
+				var l = b[i];
+				if(who != "" && l.fName.indexOf(who) < 0 && (l.fTo == "" || l.fTo.indexOf(who) < 0)) {
+					continue;
+				}
+				if(what != "" && l.fMsg.indexOf(what) < 0) {
+					continue;
+				}
+				++total;
+				if(out.length < 100) {
+					out.push(ServerChatLog.net(l));
+				}
+			}
+		}
+		return { total : total, list : out};
+	}
+	,replay: function(uid,gkey) {
+		if(gkey != null) {
+			if(gkey == "") {
+				return [];
+			} else {
+				return ServerChatLog.last(this.pub.blocks,20,function(l) {
+					if(l.chan == 1) {
+						return l.gkey == gkey;
+					} else {
+						return false;
+					}
+				});
+			}
+		}
+		var out = ServerChatLog.last(this.pub.blocks,20,function(l) {
+			return l.chan == 0;
+		}).concat(ServerChatLog.last(this.priv.blocks,50,function(l) {
+			if(l.uid != uid) {
+				return l.toUid == uid;
+			} else {
+				return true;
+			}
+		}));
+		out.sort(function(a,b) {
+			if(a.t < b.t) {
+				return -1;
+			} else if(a.t > b.t) {
+				return 1;
+			} else {
+				return 0;
+			}
+		});
+		return out;
+	}
+	,tick: function(dt) {
+		if((this.flushIn -= dt) <= 0) {
+			this.flush();
+		}
+	}
+	,flush: function() {
+		this.flushIn = 60.;
+		if(!this.pub.changed() && !this.priv.changed()) {
+			return;
+		}
+		this.db.begin();
+		this.pub.save(this.db);
+		this.priv.save(this.db);
+		this.db.commit();
+	}
+	,__class__: ServerChatLog
+};
+var _$ServerChatLog_ChatRing = function(key) {
+	this.dirty = new haxe_ds_IntMap();
+	this.headChanged = false;
+	this.head = -1;
+	this.blocks = [];
+	this.key = key;
+};
+$hxClasses["_ServerChatLog.ChatRing"] = _$ServerChatLog_ChatRing;
+_$ServerChatLog_ChatRing.__name__ = true;
+_$ServerChatLog_ChatRing.prototype = {
+	slotKey: function(b) {
+		return this.key + ":" + b % 20;
+	}
+	,load: function(db) {
+		var h = Std.parseInt(db.meta(this.key) == null ? "" : db.meta(this.key));
+		if(h == null || h < 0) {
+			return;
+		}
+		this.head = h;
+		var b = Math.max(0,h - 20 + 1) | 0;
+		while(b <= h) {
+			var raw = db.meta(this.slotKey(b));
+			var list;
+			if(raw == null || raw == "") {
+				list = null;
+			} else {
+				try {
+					list = JSON.parse(raw);
+				} catch( _g ) {
+					haxe_NativeStackTrace.lastError = _g;
+					list = null;
+				}
+			}
+			var block = [];
+			if(((list) instanceof Array)) {
+				var _g1 = 0;
+				var _g2 = list;
+				while(_g1 < _g2.length) {
+					var l = ServerChatLog.fromJson(_g2[_g1++]);
+					if(l != null) {
+						block.push(l);
+					}
+				}
+			}
+			this.blocks.push(block);
+			++b;
+		}
+	}
+	,add: function(l) {
+		if(this.head < 0 || this.blocks.length == 0 || this.blocks[this.blocks.length - 1].length >= 250) {
+			this.head++;
+			this.blocks.push([]);
+			if(this.blocks.length > 20) {
+				this.blocks.shift();
+			}
+			this.headChanged = true;
+		}
+		this.blocks[this.blocks.length - 1].push(l);
+		this.dirty.h[this.head] = true;
+	}
+	,changed: function() {
+		if(!this.headChanged) {
+			return this.dirty.keys().hasNext();
+		} else {
+			return true;
+		}
+	}
+	,save: function(db) {
+		var first = this.head - this.blocks.length + 1;
+		var b = this.dirty.keys();
+		while(b.hasNext()) {
+			var b1 = b.next();
+			if(b1 >= first) {
+				var tmp = this.slotKey(b1);
+				var _g = [];
+				var _g1 = 0;
+				var _g2 = this.blocks[b1 - first];
+				while(_g1 < _g2.length) _g.push(ServerChatLog.toJson(_g2[_g1++]));
+				db.setMeta(tmp,JSON.stringify(_g));
+			}
+		}
+		if(this.headChanged) {
+			db.setMeta(this.key,"" + this.head);
+		}
+		this.dirty = new haxe_ds_IntMap();
+		this.headChanged = false;
+	}
+	,__class__: _$ServerChatLog_ChatRing
+};
 var ServerDb = function(path,store) {
 	this.namesLen = -1;
 	this.inTx = false;
@@ -49581,6 +50142,30 @@ ServerDb.prototype = {
 			}
 			this.setRecord(uid,v);
 			++n;
+		}
+		if(map != null) {
+			var _g = 0;
+			var _g1 = this.store.playerUids();
+			while(_g < _g1.length) {
+				var uid = _g1[_g];
+				++_g;
+				var j = this.meta("gifts:" + uid);
+				if(j == null || j == "") {
+					continue;
+				}
+				var v;
+				try {
+					v = ServerNames.mapGifts(j,map);
+				} catch( _g2 ) {
+					haxe_NativeStackTrace.lastError = _g2;
+					v = null;
+				}
+				if(v == null) {
+					continue;
+				}
+				this.setMeta("gifts:" + uid,v);
+				++n;
+			}
 		}
 		return n;
 	}
@@ -50216,6 +50801,298 @@ ServerFiles.prototype = {
 	}
 	,__class__: ServerFiles
 };
+var ServerGifts = function(server,db) {
+	this.server = server;
+	this.db = db;
+};
+$hxClasses["ServerGifts"] = ServerGifts;
+ServerGifts.__name__ = true;
+ServerGifts.slot = function(s) {
+	var tmp;
+	var tmp1;
+	if(s != null) {
+		var v = s.k;
+		tmp1 = !(typeof(v) == "number" && ((v | 0) === v));
+	} else {
+		tmp1 = true;
+	}
+	if(!tmp1) {
+		var v = s.n;
+		tmp = !(typeof(v) == "number" && ((v | 0) === v));
+	} else {
+		tmp = true;
+	}
+	if(tmp) {
+		return null;
+	}
+	var k = s.k;
+	var n = s.n;
+	if(k <= 0 || k >= Block.all.length || n <= 0) {
+		return null;
+	} else {
+		return { k : k, n : n};
+	}
+};
+ServerGifts.describe = function(items) {
+	var _g = [];
+	var _g1 = 0;
+	while(_g1 < items.length) {
+		var x = items[_g1];
+		++_g1;
+		if(x != null) {
+			_g.push(x.n + " " + Std.string(Block.all[x.k].k));
+		}
+	}
+	return _g.join(", ");
+};
+ServerGifts.copySlots = function(t) {
+	var _g = [];
+	var _g1 = 0;
+	while(_g1 < t.length) {
+		var x = t[_g1];
+		++_g1;
+		_g.push(x == null || x.n <= 0 ? null : { k : x.k, n : x.n});
+	}
+	return _g;
+};
+ServerGifts.prototype = {
+	canSend: function(s) {
+		if(!ServerGifts.ALL_PLAYERS) {
+			return s.role == 2;
+		} else {
+			return true;
+		}
+	}
+	,load: function(uid) {
+		var v = this.db.meta("gifts:" + uid);
+		var o;
+		if(v == null || v == "") {
+			o = null;
+		} else {
+			try {
+				o = JSON.parse(v);
+			} catch( _g ) {
+				haxe_NativeStackTrace.lastError = _g;
+				o = null;
+			}
+		}
+		var box = { next : 1, l : []};
+		if(o == null) {
+			return box;
+		}
+		var next = o.next;
+		if(typeof(next) == "number" && ((next | 0) === next) && next > 0) {
+			box.next = next;
+		}
+		var l = ((o.l) instanceof Array) ? o.l : [];
+		var _g = 0;
+		while(_g < l.length) {
+			var g = l[_g];
+			++_g;
+			var tmp;
+			if(g != null) {
+				var v = g.id;
+				tmp = !(typeof(v) == "number" && ((v | 0) === v));
+			} else {
+				tmp = true;
+			}
+			if(tmp) {
+				continue;
+			}
+			var a = ((g.items) instanceof Array) ? g.items : [];
+			var _g1 = [];
+			_g1.push(ServerGifts.slot(0 < a.length ? a[0] : null));
+			_g1.push(ServerGifts.slot(1 < a.length ? a[1] : null));
+			_g1.push(ServerGifts.slot(2 < a.length ? a[2] : null));
+			_g1.push(ServerGifts.slot(3 < a.length ? a[3] : null));
+			box.l.push({ id : g.id, from : Std.string(g.from), name : g.name == null ? "?" : Std.string(g.name), t : typeof(g.t) == "number" ? g.t : 0., items : _g1});
+			if(g.id >= box.next) {
+				box.next = g.id + 1;
+			}
+		}
+		return box;
+	}
+	,netList: function(uid) {
+		var _g = [];
+		var _g1 = 0;
+		var _g2 = this.load(uid).l;
+		while(_g1 < _g2.length) {
+			var g = _g2[_g1];
+			++_g1;
+			var name = this.db.displayOf(g.from);
+			_g.push({ id : g.id, from : SafeText.cut(name != null ? name : g.name,32), t : g.t, items : g.items});
+		}
+		return _g;
+	}
+	,sendList: function(s) {
+		if(s.uid != null) {
+			s.send(ServerMsg.SGifts(this.netList(s.uid)));
+		}
+	}
+	,write: function(s,uid,box) {
+		try {
+			this.db.begin();
+			this.db.setRecord(s.uid,JSON.stringify(s.record));
+			this.db.setMeta("gifts:" + uid,JSON.stringify(box));
+			this.db.commit();
+			return true;
+		} catch( _g ) {
+			haxe_NativeStackTrace.lastError = _g;
+			var _g1 = haxe_Exception.caught(_g).unwrap();
+			this.db.rollback();
+			this.server.files.log("cannot save a gift (" + Std.string(_g1) + ")");
+			return false;
+		}
+	}
+	,send: function(s,uid,gift,inv) {
+		var _gthis = this;
+		var info = s.record;
+		if(info == null || info.inv == null) {
+			return;
+		}
+		if(!this.canSend(s)) {
+			s.send(ServerMsg.SNotice("mp.admin.adminonly",[]));
+			return;
+		}
+		var refuse = function(key,args) {
+			s.send(ServerMsg.SNotice(key,args == null ? [] : args));
+			_gthis.server.worlds.items.sendInv(s);
+		};
+		if(s.clientPlace == 1) {
+			refuse("gift.refused");
+			return;
+		}
+		if(uid == s.uid) {
+			refuse("gift.self");
+			return;
+		}
+		var name = this.db.displayOf(uid);
+		if(name == null) {
+			refuse("gift.nobody");
+			return;
+		}
+		var cur = info.inv;
+		if(!Lambda.exists(gift,function(g) {
+			if(g != null) {
+				return g.n > 0;
+			} else {
+				return false;
+			}
+		})) {
+			refuse("gift.empty");
+			return;
+		}
+		var ok = gift.length == 4 && inv.length == cur.t.length && ServerItems.validSlots(gift,cur.maxWeight) && ServerItems.validSlots(inv,cur.maxWeight,cur.t) && !Lambda.exists(gift,function(g) {
+			if(g != null) {
+				return Block.all[g.k].charge != null;
+			} else {
+				return false;
+			}
+		});
+		if(ok) {
+			ok = ServerItems.sameTotals(ServerItems.totals(cur.t,null),ServerItems.totals(gift,null,ServerItems.totals(inv,null)));
+		}
+		if(!ok) {
+			this.server.files.log("gift refused from " + s.display + ": does not add up");
+			refuse("gift.refused");
+			return;
+		}
+		var box = this.load(uid);
+		if(box.l.length >= 20) {
+			refuse("gift.toomany",[name]);
+			return;
+		}
+		var before = ServerGifts.copySlots(cur.t);
+		var _g = 0;
+		var _g1 = cur.t.length;
+		while(_g < _g1) {
+			var i = _g++;
+			cur.t[i] = inv[i] == null ? null : { k : inv[i].k, n : inv[i].n};
+		}
+		var s1 = s.uid;
+		var s2 = s.display;
+		var g = { id : box.next++, from : s1, name : s2, t : Date.now() / 1000, items : ServerGifts.copySlots(gift)};
+		box.l.push(g);
+		if(!this.write(s,uid,box)) {
+			var _g = 0;
+			var _g1 = cur.t.length;
+			while(_g < _g1) {
+				var i = _g++;
+				cur.t[i] = before[i];
+			}
+			refuse("gift.error");
+			return;
+		}
+		this.server.worlds.saveRecord(s);
+		this.server.worlds.items.sendInv(s);
+		s.send(ServerMsg.SNotice("gift.sent",[name]));
+		this.server.files.log(s.display + " sends a gift to " + name + " (" + uid + "): " + ServerGifts.describe(g.items));
+		var _g = 0;
+		var _g1 = this.server.playing();
+		while(_g < _g1.length) {
+			var o = _g1[_g];
+			++_g;
+			if(o.uid == uid) {
+				this.sendList(o);
+			}
+		}
+	}
+	,claim: function(s,id) {
+		var info = s.record;
+		if(info == null || info.inv == null) {
+			return;
+		}
+		var box = this.load(s.uid);
+		var g = Lambda.find(box.l,function(x) {
+			return x.id == id;
+		});
+		if(g == null || s.clientPlace == 1) {
+			this.sendList(s);
+			return;
+		}
+		var test = new Inv(Inv.copy(info.inv));
+		var _g = 0;
+		var _g1 = g.items;
+		while(_g < _g1.length) {
+			var x = _g1[_g];
+			++_g;
+			if(x != null && test.addBlocks(Block.all[x.k],x.n) != x.n) {
+				s.send(ServerMsg.SNotice("gift.full",[]));
+				return;
+			}
+		}
+		var before = ServerGifts.copySlots(info.inv.t);
+		var inv = new Inv(info.inv);
+		var _g = 0;
+		var _g1 = g.items;
+		while(_g < _g1.length) {
+			var x = _g1[_g];
+			++_g;
+			if(x != null) {
+				inv.addBlocks(Block.all[x.k],x.n);
+			}
+		}
+		HxOverrides.remove(box.l,g);
+		if(!this.write(s,s.uid,box)) {
+			var _g = 0;
+			var _g1 = info.inv.t.length;
+			while(_g < _g1) {
+				var i = _g++;
+				info.inv.t[i] = before[i];
+			}
+			s.send(ServerMsg.SNotice("gift.error",[]));
+			this.server.worlds.items.sendInv(s);
+			return;
+		}
+		this.server.worlds.saveRecord(s);
+		this.server.worlds.items.sendInv(s);
+		this.sendList(s);
+		var from = this.db.displayOf(g.from);
+		s.send(ServerMsg.SNotice("gift.got",[from != null ? from : g.name]));
+		this.server.files.log(s.display + " receives the gift of " + g.name + ": " + ServerGifts.describe(g.items));
+	}
+	,__class__: ServerGifts
+};
 var ServerDrop = function() {
 	this.rested = false;
 	this.delay = 0.;
@@ -50802,13 +51679,13 @@ ServerItems.prototype = {
 		s.send(ServerMsg.SPatch("escorp",JSON.stringify(EscorpUpgrades.state(info))));
 	}
 	,died: function(s,cause) {
-		if(s.creative) {
+		if(s.creative || this.server.chatLog.rule("deaths") == 0) {
 			return;
 		}
 		var hrtime = process.hrtime();
 		var now = hrtime[0] + hrtime[1] / 1e9;
 		var last = this.deathNoticed.h[s.uid];
-		if(last != null && now - last < ServerItems.DEATH_NOTICE_GAP) {
+		if(last != null && now - last < this.server.chatLog.rule("deathgap") * ServerItems.GAP_MINUTE) {
 			return;
 		}
 		if(!s.chatRate.take()) {
@@ -51622,6 +52499,22 @@ ServerNames.mapCharges = function(a,map) {
 };
 ServerNames.mapChest = function(json,map) {
 	return JSON.stringify(ServerNames.mapSlots(JSON.parse(json),map));
+};
+ServerNames.mapGifts = function(json,map) {
+	var o = JSON.parse(json);
+	if(o == null || !((o.l) instanceof Array)) {
+		return json;
+	}
+	var l = o.l;
+	var _g = 0;
+	while(_g < l.length) {
+		var g = l[_g];
+		++_g;
+		if(g != null) {
+			g.items = ServerNames.mapSlots(g.items,map);
+		}
+	}
+	return JSON.stringify(o);
 };
 ServerNames.mapLoot = function(json,map,cmap) {
 	var o = JSON.parse(json);
@@ -53184,6 +54077,7 @@ ServerWorlds.prototype = {
 		s.staffJoin = staff ? row.gkey : null;
 		s.rights = this.rightsIn(s,inst.row);
 		this.server.whereChanged(s);
+		this.server.planetReplay(s,row.gkey);
 		return inst;
 	}
 	,enter: function(s,gkey,pid) {
@@ -53221,7 +54115,7 @@ ServerWorlds.prototype = {
 		this.server.whereChanged(s);
 	}
 	,planetTalk: function(s,inst,what) {
-		if(s.hidden) {
+		if(s.hidden || this.server.chatLog.rule("planet") == 0) {
 			return;
 		}
 		var _g = 0;
@@ -54677,6 +55571,23 @@ Settings.load = function() {
 		if(typeof(v) == "number" && ((v | 0) === v) && o.hostPort > 0 && o.hostPort < 65536) {
 			Settings.hostPort = o.hostPort;
 		}
+		var tmp;
+		var tmp1;
+		if(typeof(o.chatCleared) != "number") {
+			var v = o.chatCleared;
+			tmp1 = typeof(v) == "number" && ((v | 0) === v);
+		} else {
+			tmp1 = true;
+		}
+		if(tmp1) {
+			var f = o.chatCleared;
+			tmp = isFinite(f);
+		} else {
+			tmp = false;
+		}
+		if(tmp) {
+			Settings.chatCleared = o.chatCleared;
+		}
 		if(Settings.keysLoad != null) {
 			Settings.keysLoad(o.keys);
 		}
@@ -54693,7 +55604,7 @@ Settings.myPseudo = function() {
 	return Settings.pseudo;
 };
 Settings.save = function() {
-	var o = { lang : Settings.lang, mouseSens : Settings.mouseSens, fov : Settings.fov, volume : Settings.volume, fullscreen : Settings.fullscreen, invertY : Settings.invertY, turnKeys : Settings.turnKeys, wheelWrap : Settings.wheelWrap, helpText : Settings.showHelp, placePreview : Settings.placePreview, selectBox : Settings.selectBox, waterWaves : Settings.waterWaves, targetName : Settings.targetName, chatMyDeath : Settings.chatMyDeath, chatDeaths : Settings.chatDeaths, chatJoins : Settings.chatJoins, chatPlanet : Settings.chatPlanet, vsync : Settings.vsync, maxFps : Settings.maxFps, pseudo : Settings.pseudo, hostPort : Settings.hostPort, keys : Settings.keysSave != null ? Settings.keysSave() : null};
+	var o = { lang : Settings.lang, mouseSens : Settings.mouseSens, fov : Settings.fov, volume : Settings.volume, fullscreen : Settings.fullscreen, invertY : Settings.invertY, turnKeys : Settings.turnKeys, wheelWrap : Settings.wheelWrap, helpText : Settings.showHelp, placePreview : Settings.placePreview, selectBox : Settings.selectBox, waterWaves : Settings.waterWaves, targetName : Settings.targetName, chatMyDeath : Settings.chatMyDeath, chatDeaths : Settings.chatDeaths, chatJoins : Settings.chatJoins, chatPlanet : Settings.chatPlanet, vsync : Settings.vsync, maxFps : Settings.maxFps, pseudo : Settings.pseudo, hostPort : Settings.hostPort, chatCleared : Settings.chatCleared, keys : Settings.keysSave != null ? Settings.keysSave() : null};
 	try {
 		js_node_Fs.writeFileSync(Settings.dir() + "/settings.json",JSON.stringify(o,null,"  "));
 	} catch( _g ) {
@@ -66032,6 +66943,7 @@ Lang.T = (function($this) {
 	_g.h["mp.chat.help.r"] = ["/r texto: responder al último privado","/r text: reply to the last private message","/r texte : répondre au dernier message privé"];
 	_g.h["mp.chat.help.up"] = ["Flecha arriba: tus últimos mensajes","Up arrow: your last messages","Flèche haut : tes derniers messages"];
 	_g.h["mp.chat.help.wheel"] = ["Rueda o RePág: mensajes anteriores","Mouse wheel or Page Up: older messages","Molette ou Page préc. : messages plus anciens"];
+	_g.h["mp.chat.help.clear"] = ["/clear: vaciar el chat","/clear: clear the chat","/clear : vider le chat"];
 	_g.h["mp.chat.help.help"] = ["/help: esta lista","/help: this list","/help : cette liste"];
 	_g.h["mp.chat.unknown"] = ["Comando desconocido. /help para ver la lista.","Unknown command. /help for the list.","Commande inconnue. /help pour la liste."];
 	_g.h["mp.chat.to"] = ["a %n%","to %n%","à %n%"];
@@ -66061,6 +66973,29 @@ Lang.T = (function($this) {
 	_g.h["admin.hidden.on"] = ["Eres invisible para los demás.","You are invisible to others.","Tu es invisible pour les autres."];
 	_g.h["admin.hidden.off"] = ["Vuelves a ser visible.","You are visible again.","Tu es de nouveau visible."];
 	_g.h["admin.hidden.hud"] = ["Invisible","Invisible","Invisible"];
+	_g.h["mp.act.gift"] = ["Regalo","Gift","Cadeau"];
+	_g.h["gift.title"] = ["Regalo para %n%","Gift for %n%","Cadeau pour %n%"];
+	_g.h["gift.blocks"] = ["Bloques que enviar","Blocks to send","Blocs à envoyer"];
+	_g.h["gift.send"] = ["Enviar","Send","Envoyer"];
+	_g.h["gift.cancel"] = ["Cancelar","Cancel","Annuler"];
+	_g.h["gift.ask"] = ["¿Enviar este regalo a %n%?","Send this gift to %n%?","Envoyer ce cadeau à %n% ?"];
+	_g.h["gift.noinv"] = ["Desde el hangar no.","Not from the hangar.","Pas depuis le hangar."];
+	_g.h["gift.sent"] = ["Regalo enviado a %n%.","Gift sent to %n%.","Cadeau envoyé à %n%."];
+	_g.h["gift.refused"] = ["Regalo no enviado.","Gift not sent.","Cadeau non envoyé."];
+	_g.h["gift.self"] = ["No puedes enviarte un regalo.","You can't send yourself a gift.","Tu ne peux pas t'envoyer un cadeau."];
+	_g.h["gift.nobody"] = ["Ese jugador no existe.","No such player.","Ce joueur n'existe pas."];
+	_g.h["gift.empty"] = ["El regalo está vacío.","The gift is empty.","Le cadeau est vide."];
+	_g.h["gift.toomany"] = ["%n% ya tiene demasiados regalos esperando.","%n% already has too many gifts waiting.","%n% a déjà trop de cadeaux en attente."];
+	_g.h["gift.error"] = ["No se ha podido guardar el regalo.","The gift could not be saved.","Le cadeau n'a pas pu être enregistré."];
+	_g.h["gift.full"] = ["No hay sitio en tu inventario.","Not enough room in your inventory.","Pas assez de place dans ton inventaire."];
+	_g.h["gift.got"] = ["Regalo de %n% recibido.","Gift from %n% received.","Cadeau de %n% récupéré."];
+	_g.h["gift.news.from"] = ["Regalo de %n%","Gift from %n%","Cadeau de %n%"];
+	_g.h["gift.news.many"] = ["%n% regalos","%n% gifts","%n% cadeaux"];
+	_g.h["gift.news.name"] = ["¡Has recibido bloques!","You got blocks!","Tu as reçu des blocs !"];
+	_g.h["gift.news.text"] = ["Recógelos en el Almacén del ordenador de a bordo.","Collect them in Storage on the board computer.","Récupère-les dans le Stockage de l'ordinateur de bord."];
+	_g.h["gift.from"] = ["Regalo de %n%","Gift from %n%","Cadeau de %n%"];
+	_g.h["gift.more"] = ["+%n% esperando","+%n% waiting","+%n% en attente"];
+	_g.h["gift.claim"] = ["Recibir el regalo","Receive the gift","Recevoir le cadeau"];
 	_g.h["mp.rights.title"] = ["Derechos de %n%","%n%'s rights","Droits de %n%"];
 	_g.h["mp.grant.creative"] = ["Modo creativo","Creative mode","Mode créatif"];
 	_g.h["mp.grant.licenses"] = ["Licencias sin límite","Unlimited licenses","Licences illimitées"];
@@ -66136,6 +67071,23 @@ Lang.T = (function($this) {
 	_g.h["adm.h.count"] = ["%n% descubrimientos","%n% discoveries","%n% découvertes"];
 	_g.h["adm.h.one"] = ["1 descubrimiento","1 discovery","1 découverte"];
 	_g.h["adm.h.some"] = ["Los %n% últimos de %t% descubrimientos","The last %n% of %t% discoveries","Les %n% dernières découvertes sur %t%"];
+	_g.h["adm.chat"] = ["Chat","Chat","Chat"];
+	_g.h["adm.c.channel"] = ["Canal","Channel","Canal"];
+	_g.h["adm.c.public"] = ["Público","Public","Public"];
+	_g.h["adm.c.private"] = ["Privado","Private","Privé"];
+	_g.h["adm.c.text"] = ["Mensaje","Message","Message"];
+	_g.h["adm.c.none"] = ["Ningún mensaje","No message","Aucun message"];
+	_g.h["adm.c.count"] = ["%n% mensajes","%n% messages","%n% messages"];
+	_g.h["adm.c.one"] = ["1 mensaje","1 message","1 message"];
+	_g.h["adm.c.some"] = ["Los %n% últimos de %t% mensajes","The last %n% of %t% messages","Les %n% derniers messages sur %t%"];
+	_g.h["adm.c.sort"] = ["Orden","Sort","Tri"];
+	_g.h["adm.c.bydate"] = ["Fecha","Date","Date"];
+	_g.h["adm.c.byplayer"] = ["Jugador","Player","Joueur"];
+	_g.h["adm.r.deaths"] = ["Muertes","Deaths","Avis de mort"];
+	_g.h["adm.r.deathgap"] = ["Plazo","Delay","Délai"];
+	_g.h["adm.r.nogap"] = ["Ninguno","None","Aucun"];
+	_g.h["adm.r.joins"] = ["Conexiones","Joins","Connexions"];
+	_g.h["adm.r.planet"] = ["Llegadas","Arrivals","Arrivées"];
 	_g.h["mp.admin.promote.ask"] = ["¿Hacer moderador a %n%?","Make %n% a moderator?","Nommer %n% modérateur ?"];
 	_g.h["mp.admin.demote.ask"] = ["¿Quitar a %n% de moderador?","Remove %n% as moderator?","Retirer %n% des modérateurs ?"];
 	_g.h["mp.admin.unban.ask"] = ["¿Readmitir a %n% en este servidor?","Let %n% back on this server?","Débannir %n% de ce serveur ?"];
@@ -66525,7 +67477,14 @@ AdminOp.ACreative = 8;
 AdminOp.ALicenses = 9;
 AdminOp.ALicenseBonus = 10;
 AdminOp.AUnban = 11;
-AdminOp.MAX = 11;
+AdminOp.AChatRule = 12;
+AdminOp.MAX = 12;
+ChatRules.DEATHS = "deaths";
+ChatRules.DEATH_GAP = "deathgap";
+ChatRules.JOINS = "joins";
+ChatRules.PLANET = "planet";
+ChatRules.KEYS = ["deaths","deathgap","joins","planet"];
+ChatRules.GAPS = [0,1,2,5,10,15];
 Grant.GCreative = 1;
 Grant.GLicenses = 2;
 Grant.ALL = 3;
@@ -66552,12 +67511,13 @@ Rights.EXPLORER = 31;
 AdminQuery.QPlayers = 0;
 AdminQuery.QStats = 1;
 AdminQuery.QHistory = 2;
-AdminQuery.MAX = 2;
+AdminQuery.QChat = 3;
+AdminQuery.MAX = 3;
 ClientPlace.WNone = 0;
 ClientPlace.WHangar = 1;
 ClientPlace.WMother = 2;
 ClientPlace.MAX = 2;
-Msg.PROTOCOL = 21;
+Msg.PROTOCOL = 22;
 Msg.CHANGES_MAX = 65536;
 Msg.EDITS_MAX = 67108864;
 Msg.PLANET_FRAME = 67112960;
@@ -66575,6 +67535,11 @@ Msg.PLAYERS_MAX = 4096;
 Msg.ADMIN_PLAYERS = 50;
 Msg.ADMIN_STATS = 400;
 Msg.ADMIN_FINDS = 100;
+Msg.ADMIN_CHAT = 100;
+Msg.CHAT_RULES = 32;
+Msg.CHAT_REPLAY = 100;
+Msg.GIFT_SLOTS = 4;
+Msg.GIFTS_MAX = 20;
 Msg.COORD_MAX = 4096;
 Msg.Z_MAX = 512;
 Msg.writer = new NetWriter(1024);
@@ -66716,11 +67681,20 @@ SecureRandom.osMixed = false;
 SecureRandom.source = "";
 SecureRandom.lastKeyWeak = false;
 SecureRandom.weakPending = false;
+ServerChatLog.BLOCK = 250;
+ServerChatLog.SLOTS = 20;
+ServerChatLog.FLUSH = 60.;
+ServerChatLog.REPLAY_WORLD = 20;
+ServerChatLog.REPLAY_PRIVATE = 50;
+ServerChatLog.REPLAY_PLANET = 20;
 ServerDb.VERSION = 2;
+ServerDb.GIFTS_KEY = "gifts:";
+ServerGifts.KEY = "gifts:";
+ServerGifts.ALL_PLAYERS = false;
 ServerItems.PICK_REACH = 2.5;
 ServerItems.DEATH_DELAY = 100.;
 ServerItems.USE_REACH = 10.;
-ServerItems.DEATH_NOTICE_GAP = 300.;
+ServerItems.GAP_MINUTE = 60.;
 ServerShip.LOOT_BASE = 268435456;
 ServerStats.MARGIN = 12;
 ServerStats.FLUSH = 60.;
@@ -66752,6 +67726,7 @@ Settings.vsync = true;
 Settings.maxFps = 0;
 Settings.FPS_STEPS = [0,30,60,120,144,240];
 Settings.hostPort = 55055;
+Settings.chatCleared = 0.;
 Settings.firstRun = false;
 Stair.FACE_DX = [0,0,-1,1,0,0];
 Stair.FACE_DY = [0,0,0,0,-1,1];
