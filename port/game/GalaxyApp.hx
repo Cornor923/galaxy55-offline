@@ -5837,88 +5837,19 @@ class GalaxyApp extends hxd.App {
 
 	/** aviso abajo de la pantalla durante `time` segundos (el ultimo 0,6 s se desvanece) */
 	function showToast( msg : String, time = 2.2 ) {
-		// los largos (licencias) pasan a otra linea, hacia arriba: la ultima queda donde siempre
-		toast.setScale(TOAST_SCALE);
+		// los largos (licencias) pasan a otra linea, hacia arriba: la ultima queda donde siempre; en el mapa, encima de la barra
+		// de abajo de la ventana del planeta (sus botones)
 		toast.maxWidth = (W - 120) / toast.scaleX;
 		toast.textAlign = Center;
 		toast.text = msg;
 		toast.x = 60;
+		toast.y = (state == Exploring ? 548 : state == Menu ? 470 : 640) - (toast.textHeight - toast.font.lineHeight) * toast.scaleY;
 		toast.visible = true;
 		toast.alpha = 1;
 		toastTime = time;
 		toastFrame = hxd.Timer.frameCount;
 		// en los menus, delante de la pantalla abierta (si no, el panel de Multijugador lo tapa)
 		if( state == Menu && toast.parent != null ) toast.parent.addChild(toast);
-		placeToast();
-	}
-
-	/** lo que habia abierto cuando se coloco el aviso (placeToast lo vuelve a colocar si cambia) */
-	var toastOver : Array<h2d.Object> = [];
-	var toastCheck = 0.;
-
-	/** tamano del aviso de abajo (placeToast lo achica si no hay sitio libre para el) */
-	static inline var TOAST_SCALE = 2.4;
-
-	/**
-	 * Altura del aviso: la de siempre (en el mapa, encima de la barra de abajo de la ventana del planeta; en los menus, a media
-	 * altura), salvo si tapa un boton de lo que hay abierto: el Volver de la Administracion, la lista de Multijugador, los botones
-	 * del menu principal. Entonces la altura libre mas cercana de la ventana entera (en una mas alta que 16:9, tambien sus bandas),
-	 * mejor sin tapar tampoco otro texto; un aviso largo para el que no hay sitio libre se achica (hasta el tamano de las lineas
-	 * de estado de Multijugador)
-	 */
-	function placeToast() {
-		toastOver = [current, modal, explorer, shop, contracts, database, storage, chest, invScreen, palette];
-		toastCheck = 0;
-		var buttons = new Array<h2d.col.Bounds>(), texts = new Array<h2d.col.Bounds>();
-		var huge = W * H * 0.5;
-		function walk( o : h2d.Object ) {
-			if( !o.visible || o.alpha <= 0.02 || o == toast ) return;
-			var sc = Std.downcast(o, Screen);
-			if( sc != null && !sc.active ) return;
-			var it = Std.downcast(o, h2d.Interactive);
-			if( it != null && it.width * it.height < huge ) {
-				var a = it.localToGlobal(new h2d.col.Point(0, 0)), b = it.localToGlobal(new h2d.col.Point(it.width, it.height));
-				buttons.push(h2d.col.Bounds.fromValues(a.x, a.y, b.x - a.x, b.y - a.y));
-			}
-			var t = Std.downcast(o, h2d.Text);
-			if( t != null && StringTools.trim(t.text) != "" ) texts.push(t.getBounds(s2d));
-			for( c in o ) walk(c);
-		}
-		walk(s2d);
-		var area = Theme.visibleArea();
-		var best = { scale : TOAST_SCALE, y : 0., cost : 1e9 };
-		for( scale in [TOAST_SCALE, 2.0, 1.7, 1.5] ) {
-			toast.setScale(scale);
-			toast.maxWidth = (W - 120) / scale;
-			var base = (state == Exploring ? 548 : state == Menu ? 470 : 640) - (toast.textHeight - toast.font.lineHeight) * scale;
-			toast.y = base;
-			var tb = toast.getBounds(s2d);
-			function cost( y : Float ) : Float {
-				var c = Math.abs(y - base) / 1000;
-				var b = h2d.col.Bounds.fromValues(tb.xMin, tb.yMin + y - base, tb.width, tb.height);
-				inline function hits( o : h2d.col.Bounds ) return Math.min(b.xMax, o.xMax) - Math.max(b.xMin, o.xMin) > 2 && Math.min(b.yMax, o.yMax) - Math.max(b.yMin, o.yMin) > 2;
-				for( o in buttons ) if( hits(o) ) c += 1000;
-				for( o in texts ) if( hits(o) ) c += 10;
-				return c;
-			}
-			var y = base, c = cost(base);
-			if( c >= 1 ) {
-				var yy = area.y + 6 + (base - tb.yMin);
-				while( yy + (tb.yMax - base) <= area.y + area.h - 6 ) {
-					var cc = cost(yy);
-					if( cc < c ) {
-						y = yy;
-						c = cc;
-					}
-					yy += 2;
-				}
-			}
-			if( c < best.cost ) best = { scale : scale, y : y, cost : c };
-			if( c < 1 ) break;
-		}
-		toast.setScale(best.scale);
-		toast.maxWidth = (W - 120) / best.scale;
-		toast.y = Std.int(best.y);
 	}
 
 	/** partidas de ejemplo para las capturas (--demo-saves: las 3 primeras) y para probar la lista (devsaves N); de la cuarta en
@@ -6380,13 +6311,6 @@ class GalaxyApp extends hxd.App {
 		}
 		if( toastTime > 0 ) {
 			toastTime -= dt;
-			// se abre o se cierra algo mientras se ve (un menu, una ventana, la del planeta en el mapa): otra vez donde no tape
-			if( (toastCheck += dt) > 0.2 ) {
-				var now : Array<h2d.Object> = [current, modal, explorer, shop, contracts, database, storage, chest, invScreen, palette];
-				var same = true;
-				for( i in 0...now.length ) if( now[i] != toastOver[i] ) same = false;
-				if( !same || (explorer != null && state == Exploring) ) placeToast() else toastCheck = 0;
-			}
 			if( toastTime < 0.6 ) toast.alpha = Math.max(0, toastTime / 0.6);
 			if( toastTime <= 0 ) toast.visible = false;
 		}
