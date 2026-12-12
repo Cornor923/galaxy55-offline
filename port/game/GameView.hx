@@ -169,21 +169,9 @@ class GameView {
 		parts = new Parts(world, atlas);
 		hand = new Hand(world, atlas);
 		if( info.mothership == true ) {
-			// nave nodriza del robot comerciante: se aparece en la primera bahia
+			// nave nodriza del robot comerciante
 			Mothership.data();
-			var b = Mothership.spawnAt != null ? Mothership.spawnAt : Mothership.bay(0);
-			px = b.x + 0.5;
-			py = b.y + 0.5;
-			pz = b.z;
-			// sobre el teletransportador de tu nave, aparcada en tu plaza
-			var s = Mothership.shipSpawn;
-			if( s != null ) {
-				px = s.x;
-				py = s.y;
-				pz = s.z;
-			}
-			yaw = Math.PI / 2;
-			pitch = 0;
+			motherSpawn();
 			// partida guardada dentro de la nodriza: donde estaba (GalaxyApp.finishLoading)
 			var at = info.inMother;
 			if( at != null ) {
@@ -757,7 +745,9 @@ class GameView {
 			life = 100;
 			oxygen = 100;
 			gravity = 0;
-			gotoShip(true);
+			// cambio del port: muerto en la nave nodriza, se vuelve a tu nave aparcada en ella (gotoShip, sin nave, sacaba de la
+			// nodriza al mapa como Mayus+K)
+			if( info.mothership == true ) motherSpawn() else gotoShip(true);
 			if( left != null ) DeathDropsPlay.spawn(this, left);
 		} };
 	}
@@ -1506,6 +1496,27 @@ class GameView {
 	}
 
 	/** Hero.gotoShip: aparece en la nave (encima del teletransportador) o en el suelo, bajo ella */
+	/**
+	 * En la nave nodriza (anadido del port): sobre el teletransportador de tu nave, aparcada en tu plaza, o si no en la primera
+	 * bahia. Al entrar en ella y al morir dentro (returnToShip)
+	 */
+	function motherSpawn() {
+		var b = Mothership.spawnAt != null ? Mothership.spawnAt : Mothership.bay(0);
+		px = b.x + 0.5;
+		py = b.y + 0.5;
+		pz = b.z;
+		var s = Mothership.shipSpawn;
+		if( s != null ) {
+			px = s.x;
+			py = s.y;
+			pz = s.z;
+		}
+		yaw = Math.PI / 2;
+		pitch = 0;
+		gravity = 0;
+		oldSpeedX = oldSpeedY = 0;
+	}
+
 	public function gotoShip( inside : Bool ) {
 		enteringShip = -1;
 		if( ship == null ) {

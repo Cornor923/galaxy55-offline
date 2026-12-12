@@ -1,0 +1,46 @@
+# morir en la nave nodriza del robot comerciante: se vuelve a aparecer en ella, sobre el teletransportador de tu nave aparcada
+# en tu plaza, con la vida llena y el equipo (en la nodriza no se deja: DeathDropsPlay). Antes la muerte sacaba de la nodriza
+# (como Mayus+K, que sigue siendo la salida): a la nave del planeta o, acoplado desde el mapa, al espacio
+wait 3
+# 1) entrando desde el ordenador de la nave, en el planeta
+ship
+wait 10
+mothership
+waitfor mother
+wait 60
+print pos
+print inv
+# unos pasos lejos de la nave y morir: fundido rojo
+nudge 4 0
+wait 10
+print pos
+die
+wait 150
+print pos
+print mode
+vitals
+print inv
+shot muerte_nodriza
+# Mayus+K (la orden ship, como la tecla sin nave: gotoShip): sale de la nodriza, a la nave del planeta
+ship
+wait 150
+print pos
+# 2) acoplado al robot desde el mapa: muerto dentro, sigue en la nodriza (antes, al espacio)
+ship
+wait 10
+explore
+wait 200
+expgo 2400 1000
+waitfor sector
+exprobot
+waitfor window
+expbutton
+waitfor mother
+wait 60
+nudge 4 0
+wait 10
+die
+wait 150
+print pos
+print mode
+vitals
