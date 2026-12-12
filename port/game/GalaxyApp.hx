@@ -319,7 +319,7 @@ class GalaxyApp extends hxd.App {
 	var toastFrame = -1;
 	/** avisos de la Base de datos ESCorp (arriba a la derecha) */
 	public var kubNotify : KubNotify;
-	/** multijugador: los regalos recibidos, arriba a la izquierda y en violeta (giftNews) */
+	/** multijugador: los regalos recibidos, arriba a la derecha (debajo de los de kubNotify) y en violeta (giftNews) */
 	public var giftNotify : KubNotify;
 	var orbit = 0.;
 	var autosaveTimer = 0.;
@@ -541,7 +541,7 @@ class GalaxyApp extends hxd.App {
 		// Base de datos ESCorp: lo nuevo se avisa arriba a la derecha, con un aviso ligero
 		kubNotify = new KubNotify(s2d, atlas);
 		Kubindex.onNews = function(n) if( state == Playing ) kubNotify.push(n);
-		giftNotify = new KubNotify(s2d, atlas, true);
+		giftNotify = new KubNotify(s2d, atlas);
 		// contrato especial cobrado (desde el panel de contratos): para que sirve el conteneur, al volver al juego
 		Contracts.onSpecial = function() kubNotify.later(Contracts.specialNews());
 
@@ -996,7 +996,8 @@ class GalaxyApp extends hxd.App {
 		// avisos del servidor (invitaciones, cesiones...) y las entradas y salidas de los demas: arriba, como los demas avisos
 		while( mp.notices.length > 0 ) {
 			var n = mp.notices.shift();
-			var text = Lang.t(n.key).split("%n%").join(n.args.length > 0 ? n.args[0] : "").split("%b%").join(n.args.length > 1 ? n.args[1] : "");
+			// "de %n%" con elision en frances (Lang.withName: Cadeau d'Alba récupéré)
+			var text = Lang.withName(Lang.t(n.key), n.args.length > 0 ? n.args[0] : "").split("%b%").join(n.args.length > 1 ? n.args[1] : "");
 			// la muerte de alguien (DeathCause), la propia tambien: solo en el chat, en rojo (sin aviso abajo); Opciones > Chat las
 			// esconde, la propia aparte
 			if( DeathCause.isNotice(n.key) ) {
@@ -1005,10 +1006,16 @@ class GalaxyApp extends hxd.App {
 			}
 			showToast(text, 5);
 		}
-		// regalos recien llegados (los que esperaban al entrar, o uno mandado mientras se juega): el aviso violeta, al volver al juego
-		if( mp.giftNews.length > 0 ) {
-			giftNotify.later(giftNews(mp.giftNews));
+		// regalos recien llegados (los que esperaban al entrar, o uno mandado mientras se juega): el aviso violeta, al volver al juego.
+		// Al entrar se espera a tener la partida; en el tutorial (el Stockage no se abre) no se dice nada hasta acabarlo o pasarlo
+		var gi = curInfo();
+		if( mp.giftNews.length > 0 && gi != null ) {
+			if( Tutorial.active(gi) ) giftAfterTuto = true else giftNotify.later(giftNews(mp.giftNews));
 			mp.giftNews = [];
+		}
+		if( giftAfterTuto && gi != null && !Tutorial.active(gi) ) {
+			giftAfterTuto = false;
+			if( mp.gifts.length > 0 ) giftNotify.later(giftNews(mp.gifts));
 		}
 		// el historial guarda los ultimos (MultiSession.chatBase): lo quitado sin mostrar se salta
 		if( chatShown < mp.chatBase ) chatShown = mp.chatBase;
@@ -1436,8 +1443,9 @@ class GalaxyApp extends hxd.App {
 			// conectado y en un planeta (su sitio en la lista de jugadores, por su pseudo: unico en el servidor): Rejoindre
 			var on = p.online && !me ? onlinePlayer(p.name) : null;
 			if( on != null && joinable(on.place) ) acts.push("goto");
-			// Cadeau: a cualquiera que haya entrado alguna vez, conectado o no (los administradores, ServerGifts.canSend)
-			if( !me && admin ) acts.push("gift");
+			// Cadeau: a un jugador conectado (los administradores, ServerGifts.canSend; el servidor mira tambien que no este en el
+			// tutorial)
+			if( !me && admin && p.online ) acts.push("gift");
 			if( !me && p.role != (Owner : Int) ) {
 				if( admin ) {
 					acts.push(p.role == (Manager : Int) ? "demote" : "promote");
@@ -1569,17 +1577,14 @@ class GalaxyApp extends hxd.App {
 		s.remove();
 	}
 
-	/** el aviso de regalos recibidos: de quien (o cuantos), el primer bloque del ultimo y donde se recogen */
+	/** regalos que esperan desde el tutorial (el Stockage esta desactivado): se anuncian al acabarlo o pasarlo (mpWatch) */
+	var giftAfterTuto = false;
+
+	/** el aviso de regalos recibidos: de quien (o cuantos) y donde se recogen, siempre con el Kube de Noel */
 	function giftNews( l : Array<NetGift> ) : Kubindex.KubNews {
 		var last = l[l.length - 1];
-		var b : Block = null;
-		for( x in last.items )
-			if( x != null ) {
-				b = Block.all[x.k];
-				break;
-			}
-		var title = l.length == 1 ? Lang.t("gift.news.from").split("%n%").join(last.from) : Lang.t("gift.news.many").split("%n%").join("" + l.length);
-		return { title : title, name : Lang.t("gift.news.name"), text : Lang.t("gift.news.text"), block : b, time : 9, frame : Theme.VIOLET, bar : Theme.VIOLET };
+		var title = l.length == 1 ? Lang.withName(Lang.t("gift.news.from"), last.from) : Lang.t("gift.news.many").split("%n%").join("" + l.length);
+		return { title : title, name : Lang.t("gift.news.name"), text : Lang.t("gift.news.text"), block : Block.get(BKubeNoel), time : 9, frame : Theme.VIOLET, bar : Theme.VIOLET };
 	}
 
 	/**
@@ -5312,6 +5317,7 @@ class GalaxyApp extends hxd.App {
 		mp = m;
 		chatShown = 0;
 		hiddenToast = false;
+		giftAfterTuto = false;
 		mp.onMessage = onMpMessage;
 	}
 
@@ -6263,14 +6269,9 @@ class GalaxyApp extends hxd.App {
 		// ni en los menus ni con un panel abierto (la tienda, los contratos, la propia base de datos)
 		kubNotify.visible = state == Playing && !paletteOpen;
 		giftNotify.update(dt);
-		// jugando o en el mapa, sin menu ni panel encima; arriba a la izquierda, bajo lo que haya alli (cuenta atras de la cometa, modo,
-		// invisible, ayuda de las teclas)
+		// jugando o en el mapa, sin menu ni panel encima; arriba a la derecha, debajo de los avisos de la Base de datos ESCorp
 		giftNotify.visible = (state == Playing && !paletteOpen) || (state == Exploring && explorer != null && !explorer.paused && current == null);
-		if( giftNotify.visible ) {
-			var top = 12.;
-			for( t in [cometHud, modeHud, hiddenHud, hud] ) if( t.visible && t.text != "" ) top = Math.max(top, t.y + t.textHeight * t.scaleY + 10);
-			giftNotify.top = top - Theme.visibleArea().y;
-		}
+		giftNotify.top = 12 + (kubNotify.visible ? kubNotify.stackHeight() : 0);
 		if( toastTime > 0 ) {
 			toastTime -= dt;
 			if( toastTime < 0.6 ) toast.alpha = Math.max(0, toastTime / 0.6);

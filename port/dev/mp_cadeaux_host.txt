@@ -1,6 +1,6 @@
-# multijugador (anadido del port), con port/dev/mp_cadeaux_guest.txt: regalos de bloques (ServerGifts). El invitado entra una vez y se
-# va; el anfitrion (administrador) le manda 4 pilas desde Pause > Administration > Gestion des droits > Cadeau mientras esta
-# desconectado; el invitado vuelve, ve el aviso violeta y recoge el regalo en el Stockage. Capturas port/out/mp_cadeau_*.png
+# multijugador (anadido del port), con port/dev/mp_cadeaux_guest.txt: regalos de bloques (ServerGifts). El invitado entra y aterriza;
+# el anfitrion (administrador) le manda 4 pilas desde Pause > Administration > Gestion des droits > Cadeau; el invitado ve el aviso
+# violeta y recoge el regalo en el Stockage. Capturas port/out/mp_cadeau_*.png
 # port/dev/multirun.ps1 -ScriptList "port/dev/mp_cadeaux_host.txt,port/dev/mp_cadeaux_guest.txt" -Timeout 600
 setlang fr
 waitfor planet
@@ -18,18 +18,20 @@ mp give 1 BLamp 5
 mp give 1 BChest 3
 wait 30
 print inv
-# el invitado entra y se va
+# el invitado entra y aterriza
 waitfor mpplayers2 20000
-waitfor mpsaidleave 20000
+waitfor mpsaidpret 30000
 wait 30
 pause
 mp adminopen adminrights
-wait 40
+waitfor mpadminrows2 1200
+wait 20
 print menu
-rowfocus 1 gift
+# conectados los dos: Brune (la ultima en entrar) va primero
+rowfocus 0 gift
 wait 10
 shot mp_cadeau_droits
-rowact 1 gift
+rowact 0 gift
 wait 10
 print screen
 print slots
@@ -51,8 +53,7 @@ wait 30
 print screen
 print inv
 shot mp_cadeau_envoye
-# el invitado vuelve y lo recoge
-waitfor mpplayers2 30000
+close
 waitfor mpsaidfini 30000
 wait 30
 mp leave

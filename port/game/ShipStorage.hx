@@ -108,7 +108,7 @@ class ShipStorage extends h2d.Object {
 		Theme.rect(bg, px + 16, y - 4, w - 32, GIFT_H - 14, col, 0.12);
 		Theme.rect(bg, px + 16, y - 4, 3, GIFT_H - 14, col);
 		var when = DateTools.format(Date.fromTime(gift.t * 1000), "%d/%m/%Y %H:%M");
-		Theme.text(this, Lang.t("gift.from").split("%n%").join(gift.from) + "  ·  " + when, 1.6, col, px + 28, y + 2);
+		Theme.text(this, Lang.withName(Lang.t("gift.from"), gift.from) + "  ·  " + when, 1.6, col, px + 28, y + 2);
 		if( count > 1 ) {
 			var more = Theme.text(this, Lang.t("gift.more").split("%n%").join("" + (count - 1)), 1.5, Theme.DIM);
 			more.x = px + w - 28 - more.textWidth * more.scaleX;
