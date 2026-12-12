@@ -17,12 +17,12 @@
   it; on a floor or a ceiling, towards where you look), you walk up them without jumping and walk down without falling.
   Waterfalls and lava do not break them; in the hangar none of them counts as hull (Armoured Stairs in a wall leave a hole). The
   robot buys them but does not sell them. The kube editor has the Stairs shape.
-- **Reworked chat** (port addition): the time on each line and names in colour (yours in green), also in the player list (Tab);
-  more history while typing (wheel, Page Up and Page Down), Up and Down to recall what you sent, `/r` to answer the last private
-  message, `/clear` to empty the chat and `/help` to see all this. What nearby players say shows for a few seconds in a bubble
-  above their name. The chat lasts the whole session and earlier lines show again when you log in and when you land. Players
-  arriving on and leaving the planet show in grey, and Options > Chat hides your own deaths, other players' deaths, joins and
-  leaves, and planet arrivals and departures.
+- **Reworked chat** (port addition): messages up to 255 characters (200 before), the time on each line and names in colour
+  (yours in green), also in the player list (Tab); more history while typing (wheel, Page Up and Page Down), Up and Down to
+  recall what you sent, `/r` to answer the last private message, `/clear` to empty the chat and `/help` to see all this. What
+  nearby players say shows for a few seconds in a bubble above their name. The chat lasts the whole session and earlier lines
+  show again when you log in and when you land. Players arriving on and leaving the planet show in grey, and Options > Chat
+  hides your own deaths, other players' deaths, joins and leaves, and planet arrivals and departures.
 - **Deaths by cause** (port addition): fall, lava, acid water, drowning, quicksand, embers, stinging dryads, ancient bomb or
   other, with 8 lines per cause. Solo, the line shows at the bottom of the screen; in multiplayer it goes to everyone's chat, in
   red, at most once every 5 minutes per player.
@@ -53,9 +53,12 @@
 - In creative, the player (in multiplayer, an administrator or a moderator) breaks bedrock placed by a player; the terrain's
   bedrock still cannot be broken (PR 183).
 - Fixes: in multiplayer the tutorial goes on after landing (it kept asking to go down through the teleporter, PR 190); editor
-  kubes keep their name after a mystery kube (PR 180); bottom notices no longer cover the buttons of menus, panels or the map;
-  buttons, texts and notices stay inside their panels and the window (long pseudos, inventory bar under the menus, recipe cards,
-  password window); the chat and player names no longer show over menu screens.
+  kubes keep their name after a mystery kube (PR 180); bottom notices no longer cover the buttons of menus, panels or the
+  map; buttons, texts and notices stay inside their panels and the window (long pseudos, inventory bar under the menus,
+  recipe cards, password window); the chat and player names no longer show over menu screens; an emoji is no longer cut into
+  pieces at the end of a message and shows as one character; the chat and pseudos drop invisible characters, right-to-left
+  overrides and stacked accents; a very long word no longer runs out of the chat or the bubbles; a name list, a history or
+  gifts that are too long no longer disconnect from the server.
 - Test bench and server (PRs 177, 178 and 189): the multiplayer server also compiles for Node.js with PostgreSQL and deploys with
   Katal (`port/eternaltwin/README.md`); the ESCorp database can show a description for each block (no texts yet), with an export
   and import tool for whoever writes them; WsBots checks a server through its WebSocket and `port/dev/ui_fit.ps1` checks that

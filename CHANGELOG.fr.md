@@ -17,13 +17,13 @@
   plafond, vers où l'on regarde), se montent en marchant, sans sauter, et se descendent sans chute. Les cascades et la lave ne
   les cassent pas ; au hangar, aucun ne compte comme coque (un Escalier blindé dans un mur laisse un trou). Le robot les achète
   mais ne les vend pas. L'Éditeur de Kubes a la forme Escalier.
-- **Chat refait** (ajout du port) : l'heure sur chaque ligne et les noms en couleur (le sien en vert), aussi dans la liste des
-  joueurs (Tab) ; plus d'historique pendant la saisie (molette, Page précédente et Page suivante), Haut et Bas pour retrouver ce
-  qui a été envoyé, `/r` pour répondre au dernier message privé, `/clear` pour vider le chat et `/help` pour voir tout cela. Ce
-  que disent les joueurs proches s'affiche quelques secondes dans une bulle au-dessus de leur nom. Le chat dure toute la session
-  et ce qui a été dit avant revient à la connexion et à l'atterrissage. Les arrivées et départs de joueurs sur la planète
-  s'affichent en gris, et Options > Chat de discussion masque ses propres morts, celles des autres, les connexions et
-  déconnexions, et les arrivées et départs.
+- **Chat refait** (ajout du port) : messages jusqu'à 255 caractères (avant 200), l'heure sur chaque ligne et les noms en
+  couleur (le sien en vert), aussi dans la liste des joueurs (Tab) ; plus d'historique pendant la saisie (molette, Page
+  précédente et Page suivante), Haut et Bas pour retrouver ce qui a été envoyé, `/r` pour répondre au dernier message privé,
+  `/clear` pour vider le chat et `/help` pour voir tout cela. Ce que disent les joueurs proches s'affiche quelques secondes
+  dans une bulle au-dessus de leur nom. Le chat dure toute la session et ce qui a été dit avant revient à la connexion et à
+  l'atterrissage. Les arrivées et départs de joueurs sur la planète s'affichent en gris, et Options > Chat de discussion
+  masque ses propres morts, celles des autres, les connexions et déconnexions, et les arrivées et départs.
 - **Morts par cause** (ajout du port) : chute, lave, eau acide, noyade, sable mouvant, braises, dryades urticantes, bombe
   antique ou autre, avec 8 phrases par cause. En solo, la phrase s'affiche en bas de l'écran ; en multijoueur, elle va dans le
   chat de tous, en rouge, au plus une fois toutes les 5 minutes par joueur.
@@ -58,8 +58,11 @@
 - Corrections : en multijoueur, le tutoriel continue après l'atterrissage (il demandait sans fin de descendre par le
   téléporteur, PR 190) ; les kubes de l'éditeur gardent leur nom après un Kube mystère (PR 180) ; les avis du bas ne couvrent
   plus les boutons des menus, des panneaux ni de la carte ; boutons, textes et avis restent dans leurs panneaux et dans la
-  fenêtre (pseudos longs, barre d'inventaire sous les menus, fiches de recettes, fenêtre de mot de passe) ; le chat et les noms
-  des joueurs ne passent plus par-dessus les écrans de menu.
+  fenêtre (pseudos longs, barre d'inventaire sous les menus, fiches de recettes, fenêtre de mot de passe) ; le chat et les
+  noms des joueurs ne passent plus par-dessus les écrans de menu ; un émoji n'est plus coupé en morceaux à la fin d'un
+  message et s'affiche comme un seul caractère ; le chat et les pseudos retirent les caractères invisibles, l'inversion
+  droite-gauche et les accents empilés ; un mot très long ne sort plus du chat ni des bulles ; une liste de noms, un
+  historique ou des cadeaux trop longs ne déconnectent plus du serveur.
 - Banc d'essai et serveur (PR 177, 178 et 189) : le serveur multijoueur se compile aussi pour Node.js avec PostgreSQL et se
   déploie avec Katal (`port/eternaltwin/README.md`) ; la base de données ESCorp peut afficher une description pour chaque bloc
   (pas encore de textes), avec un outil d'export et d'import pour qui les écrira ; WsBots vérifie un serveur par son WebSocket et

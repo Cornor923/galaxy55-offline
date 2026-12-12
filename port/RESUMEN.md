@@ -529,6 +529,11 @@ etiqueta `flash-version` y la rama `flash`, con sus SWF y archivos de compilaci�
     `feat/kube-editor-discord` (ventana del Discord; dev `kubeinvite`).
   - `feat/gifts`: `GiftScreen`, `CGiftSend`, `CGiftClaim` y `SGifts`, guardados en `meta` (`gifts:<uid>`).
   - `fix/toast-over-buttons` (`placeToast`), `fix/chat-behind-screens` y `fix/ui-fit` (`UiFit`, `port/dev/ui_fit.ps1`).
+  - `fix/chat-safety` (lote C, protocolo 23): `Msg.CHAT_MAX` 200 -> 255 en puntos de código; `SafeText.cut` no deja trozos de
+    emoji y `SafeText.clean` quita invisibles, U+202E, saltos de línea y marcas apiladas (más de 4) en chat, privados,
+    pseudos y nombres de servidor y de kube; `Theme.shown` dibuja un emoji como un solo glifo y `Theme.breakLong` corta las
+    palabras largas; todo texto o lista codificado se corta a lo que lee el otro lado. NetTest `chatSafetyTest` (y
+    `net_test.hl --textos`), guiones `mp_seguridad_host/guest` y `port/dev/web_seguridad.js` (contra un servidor de Node).
 
 ## Qué falló y cómo se resolvió
 | Problema | Causa | Solución |

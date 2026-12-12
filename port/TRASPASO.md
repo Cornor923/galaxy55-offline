@@ -438,20 +438,19 @@ A tener en cuenta:
 `feat/planet-access-simple`, `feat/player-places`, `feat/staff-join`, `feat/admin-invisible`,
 `fix/kube-editor-no-boxed-plants`, `fix/kube-editor-stairs`, `feat/kube-editor-discord`, `feat/chat-options`,
 `feat/admin-chat-log`, `feat/gifts`, `fix/toast-over-buttons` y `fix/chat-behind-screens`; después `fix/ui-fit` y, al final,
-`chore/eternaltwin-build` con `build/` reconstruido una sola vez. Los números de PR se ponen aquí, en RESUMEN y en los
-changelogs cuando existan.
+`chore/eternaltwin-build` con `build/` reconstruido una sola vez. Lote C, ya terminado: `fix/chat-safety`. Los números de PR
+se ponen aquí, en RESUMEN y en los changelogs cuando existan.
 A tener en cuenta:
-- Protocolo 22. Cliente 37-45: `CAdminUid`, `CAdminQuery`, `CDied`, `CLeaveAccess`, `CWhere`, `CStaffJoin`, `CHide`,
-  `CGiftSend`, `CGiftClaim`; servidor 36-43: `SAdminPlayers`, `SAdminStats`, `SAdminHistory`, `SHidden`, `SAdminChat`,
-  `SChatRules`, `SChatReplay`, `SGifts`.
+- Protocolo 22 (23 con `fix/chat-safety`: `CHAT_MAX` 255). Cliente 37-45: `CAdminUid`, `CAdminQuery`, `CDied`,
+  `CLeaveAccess`, `CWhere`, `CStaffJoin`, `CHide`, `CGiftSend`, `CGiftClaim`; servidor 36-43: `SAdminPlayers`, `SAdminStats`,
+  `SAdminHistory`, `SHidden`, `SAdminChat`, `SChatRules`, `SChatReplay`, `SGifts`.
 - Lo nuevo que guarda el servidor (estadísticas, historial de anomalías, historial y reglas del chat, regalos) va en la tabla
   `meta`: ni SQLite ni PostgreSQL necesitan tablas nuevas.
 - `settings.json`: `chatMyDeath`, `chatDeaths`, `chatJoins`, `chatPlanet` y `chatCleared` (en la web, en la cuenta).
 - Los papeles se llaman Administrador (propietario y operadores) y Moderador (gestores); los moderadores solo expulsan,
   prohíben y levantan la prohibición.
-- Para un lote siguiente (en curso el 2026-12-12): `fix/chat-safety` (limpieza del texto del chat y de los pseudos,
-  `CHAT_MAX` 255), `fix/mp-followups`, `fix/solo-followups` y `perf/loading`. `fix/chat-safety` y `fix/mp-followups` suben
-  las dos el protocolo a 23: la segunda que entre tiene que pasar a 24.
+- Para un lote siguiente (en curso el 2026-12-12): `fix/mp-followups`, `fix/solo-followups` y `perf/loading`.
+  `fix/mp-followups` también sube el protocolo a 23: tras `fix/chat-safety` tiene que pasar a 24.
 
 ## v1.1 preparada (2026-12-12)
 Changelogs ES/EN/FR con la sección "v1.1" (PR 177-195 y el lote Eternaltwin) y ERRORES/BUGS con su línea v1.1; enlaces de los
