@@ -429,8 +429,9 @@ class ServerWorlds {
 
 	/**
 	 * la linea gris del chat de los que estan en el planeta inst cuando s llega (aterriza, se conecta en el, Rejoindre) o se va
-	 * (despega, lo echan del planeta): Msg.TALK_ARRIVE / TALK_DEPART. Al desconectarse, solo la de desconexion (onLeave). s ya no esta o aun no esta en inst.players: a el no le
-	 * llega. Un administrador invisible no se anuncia, ni al hacerse invisible o visible estando alli (GameServer.setHidden)
+	 * (despega, lo echan del planeta): Msg.TALK_ARRIVE / TALK_DEPART; al desconectarse, solo la de desconexion (onLeave). s ya no
+	 * esta o aun no esta en inst.players: a el no le llega. Un administrador invisible no se anuncia, ni al hacerse invisible o
+	 * visible estando alli (GameServer.setHidden)
 	 */
 	function planetTalk( s : Session, inst : PlanetInstance, what : String ) {
 		if( s.hidden ) return;
