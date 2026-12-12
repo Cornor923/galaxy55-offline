@@ -2445,9 +2445,9 @@ class NetTest {
 
 	/**
 	 * Llegadas y salidas del planeta en el chat (ServerWorlds.planetTalk): los que estan en el planeta reciben una linea gris
-	 * cuando alguien llega (Rejoindre, aterriza invitado) o se va (despega, se desconecta), con su pseudo; ni el mismo, ni los de
-	 * otro planeta, ni los del espacio. Un administrador invisible no se anuncia: ni al llegar o irse, ni al hacerse invisible o
-	 * visible alli, ni al desconectarse
+	 * cuando alguien llega (Rejoindre, aterriza invitado) o se va (despega), con su pseudo; ni el mismo, ni los de otro planeta,
+	 * ni los del espacio. Al desconectarse, solo la linea de desconexion (SUserLeave). Un administrador invisible no se anuncia:
+	 * ni al llegar o irse, ni al hacerse invisible o visible alli, ni al desconectarse
 	 */
 	static function planetLinesTest( dir : String ) {
 		deleteDir(dir);
@@ -2491,7 +2491,11 @@ class NetTest {
 		check("llegadas: Ada vuelve: Pia y Jon lo ven", r.ok == true && until(() -> planetLines(pl, ad.id, Msg.TALK_ARRIVE) == 2 && planetLines(jo, ad.id, Msg.TALK_ARRIVE) == 1));
 		check("llegadas: Jon nada de si mismo", planetLines(jo, jo.id, Msg.TALK_ARRIVE) == 0 && planetLines(jo, jo.id, Msg.TALK_DEPART) == 0);
 		jo.client.close();
-		check("llegadas: Jon se desconecta: Pia y Ada lo ven", until(() -> planetLines(pl, jo.id, Msg.TALK_DEPART) == 1 && planetLines(ad, jo.id, Msg.TALK_DEPART) == 1));
+		// al desconectarse, solo la linea de desconexion (SUserLeave), no tambien la de salida del planeta
+		function gone( c : TestClient ) return c.has(m -> switch( m ) { case SUserLeave(id): id == jo.id; default: false; });
+		check("llegadas: Jon se desconecta: Pia y Ada lo ven", until(() -> gone(pl) && gone(ad)));
+		until(() -> false, 0.3);
+		check("llegadas: Jon se desconecta: sin linea de salida del planeta", planetLines(pl, jo.id, Msg.TALK_DEPART) == 0 && planetLines(ad, jo.id, Msg.TALK_DEPART) == 0);
 		// la regla del chat del servidor (ChatRules.PLANET): un administrador las quita para todos y vuelve a ponerlas
 		ad.client.send(CAdmin(AChatRule, 0, "planet=0"));
 		check("llegadas: el administrador las quita para todo el servidor", until(() -> server.chatLog.rule(ChatRules.PLANET) == 0));
