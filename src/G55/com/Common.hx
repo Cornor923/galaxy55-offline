@@ -595,6 +595,11 @@ enum BlockFlag {
 	// anadido del port: como BFCoverable, pero con el bloque que lo cubre al quedar al aire (la hierba): los kubes del editor no van
 	// seguidos en BlockKind (la tierra y el suelo de Gray Haven)
 	BFCover( b : BlockKind );
+	// anadido del port: se pisa al poner, como las hierbas (Block.canOverride), y suelta lo que daria al romperlo (hierba alta y
+	// sbelelebs: sin iman no sostienen nada y en el original no se podia poner apuntandolas)
+	BFPlaceOver;
+	// anadido del port: cura (BFHeal) o hace dano (BFDamage) tambien al tocarlo de lado (GameView.updateLife), no solo al pisarlo
+	BFSideContact;
 }
 
 typedef BlockData = {

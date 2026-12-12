@@ -399,7 +399,6 @@ class GalaxyApp extends hxd.App {
 		s3d.renderer = new GameRenderer();
 		GameRng.applyArgs();
 		CalendarEvents.applyArgs();
-		PortRules.apply();
 		for( a in Sys.args() ) {
 			if( StringTools.startsWith(a, "--shot=") ) shotPath = a.substr(7);
 			else if( StringTools.startsWith(a, "--screen=") ) shotScreen = a.substr(9);
