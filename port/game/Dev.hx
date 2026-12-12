@@ -1913,14 +1913,6 @@ class Dev {
 			Sys.println(g == null || g.net == null ? "remotos: sin partida multijugador" : g.net.devInfo());
 			return;
 		}
-		if( a[1] == "overlay" ) {
-			// lo que se ve encima del juego en multijugador: el chat y los nombres de los demas (no con una pantalla encima, menuOpen)
-			var c = @:privateAccess app.chatBox;
-			var names = g == null || g.net == null ? null : @:privateAccess g.net.remotes.s2d;
-			Sys.println("encima: menu=" + (@:privateAccess app.menuOpen() ? 1 : 0) + " chat=" + (c == null ? "-" : c.visible ? "1" : "0")
-				+ " nombres=" + (names == null ? "-" : names.visible ? "1" : "0"));
-			return;
-		}
 		if( a[1] == "mp" ) {
 			// y si el juego tiene el raton (sin cursor): al acabar la sesion en plena partida tiene que soltarlo
 			Sys.println((app.mp == null ? "mp ninguno" : app.mp.devInfo()) + " raton=" + (@:privateAccess app.captured ? "capturado" : "libre"));
@@ -1929,6 +1921,14 @@ class Dev {
 		if( a[1] == "cellhash" && g != null ) {
 			// multijugador: la misma suma que da el servidor (server.hl --gen SEMILLA BIOMA TAMANO) para el terreno generado
 			Sys.println("cellhash " + g.world.seed + " " + g.world.biomeName + " " + (g.world.size >> 7) + ": " + g.world.cellHash());
+			return;
+		}
+		if( a[1] == "overlay" ) {
+			// lo que se ve encima del juego en multijugador: el chat y los nombres de los demas (no con una pantalla encima, menuOpen)
+			var c = @:privateAccess app.chatBox;
+			var names = g == null || g.net == null ? null : @:privateAccess g.net.remotes.s2d;
+			Sys.println("encima: menu=" + (@:privateAccess app.menuOpen() ? 1 : 0) + " chat=" + (c == null ? "-" : c.visible ? "1" : "0")
+				+ " nombres=" + (names == null ? "-" : names.visible ? "1" : "0"));
 			return;
 		}
 		if( a[1] == "screen" ) {
