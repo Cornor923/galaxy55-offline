@@ -1268,7 +1268,10 @@ class Dev {
 				case "expplanet": app.explorer.devClickPlanet(Std.parseInt(a[1]));
 				case "expbutton": app.explorer.devPressButton(a.length > 1 ? Std.parseInt(a[1]) : 0);
 				case "toast":
-					@:privateAccess app.showToast(a.slice(1).join(" "), 6);
+					// toast CLAVE [SEGUNDOS]: el aviso de abajo con Lang.t(CLAVE) (0,7 s, los scripts ui_fit); toast TEXTO: con el texto tal
+					// cual (6 s, toast_boutons.txt). Donde lo pone el juego (placeToast)
+					var key = a.length <= 3 && Lang.t(a[1]) != a[1] && (a.length < 3 || !Math.isNaN(f(a[2])));
+					@:privateAccess app.showToast(key ? Lang.t(a[1]) : a.slice(1).join(" "), key ? (a.length > 2 ? f(a[2]) : 0.7) : 6);
 				case "rowact":
 					// rowact N ACCION: la accion ACCION de la fila N de la pantalla abierta (ServerListScreen), como al pulsarla
 					var l = Std.downcast(@:privateAccess app.current, MultiServers.ServerListScreen), i = Std.parseInt(a[1]);
@@ -1473,10 +1476,6 @@ class Dev {
 					var head = "uifit " + (a.length > 1 ? a[1] + " " : "") + "(" + e.width + "x" + e.height + " " + Lang.code() + ", " + @:privateAccess app.currentName + ")";
 					Sys.println(head + (bad.length == 0 ? ": OK" : ": " + bad.length));
 					for( b in bad ) Sys.println("  " + b);
-				case "toast":
-					// toast CLAVE|TEXTO [SEGUNDOS]: el aviso de abajo con ese texto de Lang (o el texto tal cual), donde lo pone el juego
-					var txt = Lang.t(a[1]);
-					@:privateAccess app.showToast(txt, a.length > 2 ? f(a[2]) : 0.7);
 				case "buttonk":
 					// buttonk CLAVE: activa el control de la ventana o del menu abierto cuyo texto es Lang.t(CLAVE) (Anadir, Crear...)
 					var s = @:privateAccess (app.modal != null && app.modal.parent != null ? app.modal : app.current), done = false;
