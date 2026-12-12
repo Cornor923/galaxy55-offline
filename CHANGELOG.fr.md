@@ -56,10 +56,11 @@
 - En créatif, le joueur (en multijoueur, un administrateur ou un modérateur) casse la roche mère posée par un joueur ; celle du
   terrain reste incassable (PR 183).
 - Corrections : en multijoueur, le tutoriel continue après l'atterrissage (il demandait sans fin de descendre par le
-  téléporteur, PR 190) ; les kubes de l'éditeur gardent leur nom après un Kube mystère (PR 180) ; les avis du bas ne couvrent
-  plus les boutons des menus, des panneaux ni de la carte ; boutons, textes et avis restent dans leurs panneaux et dans la
-  fenêtre (pseudos longs, barre d'inventaire sous les menus, fiches de recettes, fenêtre de mot de passe) ; le chat et les
-  noms des joueurs ne passent plus par-dessus les écrans de menu ; un émoji n'est plus coupé en morceaux à la fin d'un
+  téléporteur, PR 190) ; en multijoueur, poser au hangar un escalier, une porte ou un tableau tourné ne fait plus refuser le
+  vaisseau par le serveur ; les kubes de l'éditeur gardent leur nom après un Kube mystère (PR 180) ; les avis du bas ne
+  couvrent plus les boutons des menus, des panneaux ni de la carte ; boutons, textes et avis restent dans leurs panneaux et
+  dans la fenêtre (pseudos longs, barre d'inventaire sous les menus, fiches de recettes, fenêtre de mot de passe) ; le chat
+  et les noms des joueurs ne passent plus par-dessus les écrans de menu ; un émoji n'est plus coupé en morceaux à la fin d'un
   message et s'affiche comme un seul caractère ; le chat et les pseudos retirent les caractères invisibles, l'inversion
   droite-gauche et les accents empilés ; un mot très long ne sort plus du chat ni des bulles ; une liste de noms, un
   historique ou des cadeaux trop longs ne déconnectent plus du serveur.

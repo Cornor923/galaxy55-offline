@@ -52,7 +52,8 @@
   changes in place, instead of closing the game (PR 181).
 - In creative, the player (in multiplayer, an administrator or a moderator) breaks bedrock placed by a player; the terrain's
   bedrock still cannot be broken (PR 183).
-- Fixes: in multiplayer the tutorial goes on after landing (it kept asking to go down through the teleporter, PR 190); editor
+- Fixes: in multiplayer the tutorial goes on after landing (it kept asking to go down through the teleporter, PR 190); in
+  multiplayer, placing a turned stair, door or painting in the hangar no longer makes the server refuse the ship; editor
   kubes keep their name after a mystery kube (PR 180); bottom notices no longer cover the buttons of menus, panels or the
   map; buttons, texts and notices stay inside their panels and the window (long pseudos, inventory bar under the menus,
   recipe cards, password window); the chat and player names no longer show over menu screens; an emoji is no longer cut into

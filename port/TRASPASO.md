@@ -438,8 +438,9 @@ A tener en cuenta:
 `feat/planet-access-simple`, `feat/player-places`, `feat/staff-join`, `feat/admin-invisible`,
 `fix/kube-editor-no-boxed-plants`, `fix/kube-editor-stairs`, `feat/kube-editor-discord`, `feat/chat-options`,
 `feat/admin-chat-log`, `feat/gifts`, `fix/toast-over-buttons` y `fix/chat-behind-screens`; después `fix/ui-fit` y, al final,
-`chore/eternaltwin-build` con `build/` reconstruido una sola vez. Lote C, ya terminado: `fix/chat-safety`. Los números de PR
-se ponen aquí, en RESUMEN y en los changelogs cuando existan.
+`chore/eternaltwin-build` con `build/` reconstruido una sola vez. Lote C, ya terminado: `fix/chat-safety` y
+`fix/hangar-stair-turns` (escaleras, puertas y cuadros girados en el hangar). Los números de PR se ponen aquí, en RESUMEN y
+en los changelogs cuando existan.
 A tener en cuenta:
 - Protocolo 22 (23 con `fix/chat-safety`: `CHAT_MAX` 255). Cliente 37-45: `CAdminUid`, `CAdminQuery`, `CDied`,
   `CLeaveAccess`, `CWhere`, `CStaffJoin`, `CHide`, `CGiftSend`, `CGiftClaim`; servidor 36-43: `SAdminPlayers`, `SAdminStats`,

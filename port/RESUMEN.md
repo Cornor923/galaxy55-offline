@@ -534,6 +534,10 @@ etiqueta `flash-version` y la rama `flash`, con sus SWF y archivos de compilaci�
     pseudos y nombres de servidor y de kube; `Theme.shown` dibuja un emoji como un solo glifo y `Theme.breakLong` corta las
     palabras largas; todo texto o lista codificado se corta a lo que lee el otro lado. NetTest `chatSafetyTest` (y
     `net_test.hl --textos`), guiones `mp_seguridad_host/guest` y `port/dev/web_seguridad.js` (contra un servidor de Node).
+  - `fix/hangar-stair-turns` (lote C, desde upstream/main): `Hangar.delta` gasta lo puesto como su `getMain()`, como
+    `ServerItems.placesFrom`; una escalera girada (`…StairsTurn1-3`), una puerta en Y o un cuadro girado puestos en el hangar
+    hacían que el servidor rechazara la nave (`counts (…: has 0, could have -1)`). NetTest `hangarTest`: escalera girada
+    puesta y quitada.
 
 ## Qué falló y cómo se resolvió
 | Problema | Causa | Solución |
