@@ -61016,8 +61016,9 @@ Hangar.delta = function(old,neu) {
 			}
 		}
 		if(ib != 0) {
-			var value1 = out.h.hasOwnProperty(ib) ? out.h[ib] : 0;
-			out.h[ib] = value1 + (-1);
+			var k1 = Block.all[ib].getMain().index;
+			var value1 = out.h.hasOwnProperty(k1) ? out.h[k1] : 0;
+			out.h[k1] = value1 + (-1);
 		}
 	}
 	var map = b;
@@ -61026,8 +61027,9 @@ Hangar.delta = function(old,neu) {
 		var key = _g_keys.next();
 		var _g_value = map.get(key);
 		if(!a.h.hasOwnProperty(key) && _g_value != 0) {
-			var value = out.h.hasOwnProperty(_g_value) ? out.h[_g_value] : 0;
-			out.h[_g_value] = value + (-1);
+			var k = Block.all[_g_value].getMain().index;
+			var value = out.h.hasOwnProperty(k) ? out.h[k] : 0;
+			out.h[k] = value + (-1);
 		}
 	}
 	return out;
