@@ -25,7 +25,7 @@ enum abstract DeathCause(Int) to Int from Int {
 	var DBomb = 8;
 	public static inline var MAX = 8;
 	/** frases de cada causa, para quien muere y para los demas (Lang) */
-	public static inline var LINES = 3;
+	public static inline var LINES = 8;
 
 	static final NAMES = ["other", "fall", "lava", "acid", "drown", "sand", "embers", "dryad", "bomb"];
 

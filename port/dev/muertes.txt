@@ -1,5 +1,5 @@
 # avisos al morir (DeathCause, anadido del port): cada causa con lo que mata de verdad, en un banco de pruebas plano (roca de
-# z=50 a 56, aire encima). Tras cada muerte, el aviso (print toast): una de las 3 frases de la causa; la primera, con lo del
+# z=50 a 56, aire encima). Tras cada muerte, el aviso (print toast): una de las 8 frases de la causa; la primera, con lo del
 # equipo debajo (el inventario va al suelo; despues ya no queda nada que dejar). Con la vida baja (life 5) lo lento va deprisa:
 # es la misma causa. Tras cada muerte se espera a que acabe el fundido (con --fixeddt dura mas imagenes: si no, la orden
 # siguiente llega aun muerto y no cuenta). devrun.ps1 -Script port/dev/muertes.txt -Extra "--lang=fr"
