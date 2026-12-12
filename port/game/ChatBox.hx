@@ -37,7 +37,7 @@ class ChatBox extends h2d.Object {
 	public static inline var COL_MODERATOR = 0xFFD84A;
 	public static inline var COL_MEMBER = 0xFFFFFF;
 	/** el texto de los privados (el naranja es el de los administradores) */
-	static inline var COL_PRIVATE = 0xE88CF0;
+	public static inline var COL_PRIVATE = 0xE88CF0;
 
 	public var mp(default, null) : MultiSession;
 	var lines : Array<{ t : h2d.HtmlText, age : Float }> = [];

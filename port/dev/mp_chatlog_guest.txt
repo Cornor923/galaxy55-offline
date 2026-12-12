@@ -1,0 +1,39 @@
+# multijugador (anadido del port): la invitada de port/dev/mp_chatlog_host.txt, en su planeta. Habla en el mundo, en el chat del
+# planeta y en privado; nombrada moderadora, abre Administracion > Chat (solo los publicos)
+setlang fr
+waitfor planet
+pseudo Brune
+wait 300
+mp join 55266
+waitfor map 9000
+waitfor mapready 9000
+waitfor system 9000
+expplanet 0
+waitfor window
+expbutton
+waitfor planet 9000
+waitfor mpsaidBienvenue 30000
+wait 60
+mp say Salut tout le monde
+wait 40
+tap t
+wait 2
+tap tab
+type Il y a de l'eau par ici
+tap enter
+wait 40
+tap t
+wait 2
+type /m Alba tu peux m'aider ?
+tap enter
+wait 40
+mp say fini
+waitfor mprole1 30000
+wait 30
+pause
+mp adminopen adminchat
+wait 40
+print menu
+shot mp_chatlog_moderateur
+mp say vu
+waitfor mpend 9000

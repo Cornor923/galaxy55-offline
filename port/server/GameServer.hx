@@ -135,6 +135,8 @@ class GameServer {
 	public var worlds(default, null) : ServerWorlds;
 	/** Administracion: estadisticas y descubrimientos de anomalias (ServerStats) */
 	public var stats(default, null) : ServerStats;
+	/** Administracion: los ultimos mensajes del chat, publicos y privados (ServerChatLog) */
+	public var chatLog(default, null) : ServerChatLog;
 	/** la partida solo del anfitrion al crear la partida desde ella (MultiSession.host): la del propietario la primera vez */
 	public var hostSave : SaveData.SaveInfo;
 	/**
@@ -233,6 +235,7 @@ class GameServer {
 		keys = files.serverKeys();
 		fingerprint = Handshake.fingerprint(keys.pk);
 		stats = new ServerStats(db);
+		chatLog = new ServerChatLog(db);
 		worlds = new ServerWorlds(this, db);
 		kubes = new ServerKubes(files);
 		this.dir = dir;
@@ -408,6 +411,10 @@ class GameServer {
 		try stats.tick(dt) catch( e : Dynamic ) {
 			db.rollback();
 			error("the statistics", e);
+		}
+		try chatLog.tick(dt) catch( e : Dynamic ) {
+			db.rollback();
+			error("the chat history", e);
 		}
 		// a quien no se ha podido mandar algo durante la vuelta (mensaje demasiado grande): fuera
 		for( s in sessions.copy() ) if( s.failed != null && s.state != SClosed ) sendFailed(s);
@@ -704,6 +711,7 @@ class GameServer {
 		closeLan();
 		try worlds.close() catch( e : Dynamic ) files.log("server error [saving at stop]: " + e);
 		try stats.flush() catch( e : Dynamic ) files.log("server error [saving the statistics]: " + e);
+		try chatLog.flush() catch( e : Dynamic ) files.log("server error [saving the chat history]: " + e);
 		try db.close() catch( e : Dynamic ) files.log("server error [closing the database]: " + e);
 		stopped = true;
 		files.log("server stopped");
@@ -968,9 +976,11 @@ class GameServer {
 		switch( (chan : ChatChan) ) {
 		case CWorld:
 			files.chat("[world] " + s.display + " (" + s.uid + "): " + msg);
+			chatLog.add(chan, s.display, s.uid, s.role, "", msg);
 			for( o in sessions ) if( o.state == SPlay ) o.send(STalk(s.id, s.display, chan, msg));
 		case CPlanet:
 			files.chat("[planete " + (s.where == "" ? "espace" : s.where) + "] " + s.display + " (" + s.uid + "): " + msg);
+			chatLog.add(chan, s.display, s.uid, s.role, s.instance == null ? "" : s.instance.row.biome, msg);
 			for( o in sessions ) if( o.state == SPlay && o.where == s.where ) o.send(STalk(s.id, s.display, chan, msg));
 		case CPrivate:
 			var t = byId(to);
@@ -979,6 +989,7 @@ class GameServer {
 				return;
 			}
 			files.chat("[private " + s.display + " (" + s.uid + ") -> " + t.display + " (" + t.uid + ")] " + msg);
+			chatLog.add(chan, s.display, s.uid, s.role, "", msg, t.display, t.uid, t.role);
 			t.send(STalk(s.id, s.display, chan, msg));
 			if( t != s ) s.send(STalk(s.id, s.display, chan, msg));
 		default:
@@ -1174,9 +1185,16 @@ class GameServer {
 			return;
 		}
 		var f = new Map<String, String>();
-		for( part in arg.split("|") ) {
-			var i = part.indexOf("=");
-			if( i > 0 ) f.set(part.substr(0, i), part.substr(i + 1));
+		var parts = arg.split("|");
+		for( k in 0...parts.length ) {
+			var part = parts[k], i = parts[k].indexOf("=");
+			if( i <= 0 ) continue;
+			// la busqueda (s) va la ultima y entera: puede llevar "|"
+			if( part.substr(0, i) == "s" ) {
+				f.set("s", parts.slice(k).join("|").substr(2));
+				break;
+			}
+			f.set(part.substr(0, i), part.substr(i + 1));
 		}
 		inline function get( k : String ) return f.exists(k) ? f.get(k) : "";
 		switch( (q : AdminQuery) ) {
@@ -1204,6 +1222,15 @@ class GameServer {
 			var d = Std.parseInt(get("d"));
 			var h = stats.history(get("a"), get("b"), d == null ? 0 : d, get("p"));
 			s.send(SAdminHistory(h.total, h.list));
+		case QChat:
+			// los privados, solo los administradores
+			var isPrivate = get("c") == "v";
+			if( isPrivate && s.role != Owner ) {
+				s.send(SNotice("mp.admin.adminonly", []));
+				return;
+			}
+			var h = chatLog.query(isPrivate, get("p"), get("s"));
+			s.send(SAdminChat(h.total, h.list));
 		}
 	}
 
