@@ -536,7 +536,7 @@ class Lang {
 		"mp.chat.server" => ["[Servidor]", "[Server]", "[Serveur]"],
 		"mp.chat.planet" => ["Planeta", "Planet", "Planète"],
 		"mp.chat.private" => ["Privado", "Private", "Privé"],
-		"mp.chat.help" => ["Tab: mundo / planeta  ·  /m pseudo: privado  ·  /r: responder  ·  /help: ayuda", "Tab: world / planet  ·  /m nickname: private  ·  /r: reply  ·  /help: commands", "Tab : monde / planète  ·  /m pseudo : privé  ·  /r : répondre  ·  /help : aide"],
+		"mp.chat.help" => ["Tab: mundo / planeta  ·  /help: ayuda", "Tab: world / planet  ·  /help: commands", "Tab : monde / planète  ·  /help : aide"],
 		"mp.chat.help.title" => ["Comandos del chat:", "Chat commands:", "Commandes du chat :"],
 		"mp.chat.help.tab" => ["Tab: hablar al mundo o al planeta", "Tab: talk to the world or the planet", "Tab : parler au monde ou à la planète"],
 		"mp.chat.help.m" => ["/m pseudo texto: mensaje privado", "/m nickname text: private message", "/m pseudo texte : message privé"],
