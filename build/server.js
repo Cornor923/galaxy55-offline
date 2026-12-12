@@ -31183,8 +31183,8 @@ GameServer.prototype = {
 				var _g1 = m.version;
 				var _g2 = m.content;
 				var _g3 = m.eph;
-				if(_g != 22 || _g1 != "1.0" || _g2 != GameVersion.contentHash()) {
-					s.send(ServerMsg.SRefuse(0,"1.0"));
+				if(_g != 22 || _g1 != "1.1" || _g2 != GameVersion.contentHash()) {
+					s.send(ServerMsg.SRefuse(0,"1.1"));
 					this.files.log("connection " + s.id + " refused: version " + _g1 + " (protocol " + _g + ", content " + _g2 + ")");
 					this.close(s);
 					return;
@@ -32248,7 +32248,7 @@ GameVersion.contentHash = function() {
 		return GameVersion.hash;
 	}
 	var s_b = "";
-	s_b = "" + Std.string("1.0" + "|gen" + 3 + "|");
+	s_b = "" + Std.string("1.1" + "|gen" + 3 + "|");
 	var _g = 0;
 	var _this = BlockKind.__constructs__;
 	var result = new Array(_this.length);
@@ -43386,7 +43386,7 @@ NodeServer.start = function() {
 		process.exit(1);
 	}
 	var config = NodeServer.dbConfig();
-	var v = "Galaxy 55 - server v" + "1.0" + " (Node " + process.version + "): opening the database";
+	var v = "Galaxy 55 - server v" + "1.1" + " (Node " + process.version + "): opening the database";
 	process.stdout.write(Std.string(v));
 	process.stdout.write("\n");
 	PgStore.open(config,NodeServer.env("GALAXY55_DATABASE_SCHEMA"),function(s) {
@@ -43541,7 +43541,7 @@ NodeServer.openHttp = function(port) {
 	}
 	var webDir = NodeServer.env("GALAXY55_WEB_DIR");
 	var config = { selfUrl : NodeServer.env("SELF_URL"), etwinUrl : NodeServer.env("ETERNALTWIN_URL"), clientId : NodeServer.env("ETERNALTWIN_CLIENT_ID"), clientSecret : NodeServer.env("ETERNALTWIN_CLIENT_SECRET"), webDir : webDir, status : function() {
-		return { name : NodeServer.server.files.options.name, version : "1.0", online : NodeServer.server.playersOnline()};
+		return { name : NodeServer.server.files.options.name, version : "1.1", online : NodeServer.server.playersOnline()};
 	}, played : function(etwinId) {
 		var uid = NodeServer.server.db.findIdentity("etwin",etwinId);
 		if(uid == null) {
@@ -47552,7 +47552,7 @@ SaveData.create = function(name,seed,biome,sizeChunks,creative) {
 		creative = false;
 	}
 	var now = new Date().getTime();
-	return { version : 1, id : SaveData.newId(), name : name, seed : seed, biome : biome, sizeChunks : sizeChunks, created : now, saved : now, createdWith : "1.0", savedWith : "1.0", playSeconds : 0, px : -1, py : -1, pz : -1, yaw : 0, pitch : 0, fly : false, inv : creative ? Inv.defaults() : Inv.empty(), edits : [], shipEdits : [], creative : creative, credits : 200, genVersion : 3, events : CalendarEvents.active()};
+	return { version : 1, id : SaveData.newId(), name : name, seed : seed, biome : biome, sizeChunks : sizeChunks, created : now, saved : now, createdWith : "1.1", savedWith : "1.1", playSeconds : 0, px : -1, py : -1, pz : -1, yaw : 0, pitch : 0, fly : false, inv : creative ? Inv.defaults() : Inv.empty(), edits : [], shipEdits : [], creative : creative, credits : 200, genVersion : 3, events : CalendarEvents.active()};
 };
 SaveData.isOldGeneration = function(info) {
 	if(SaveData.genVersion(info.genVersion) < 1) {
@@ -48792,7 +48792,7 @@ SaveData.write = function(info,thumbPng,touch) {
 	try {
 		if(touch) {
 			info.saved = new Date().getTime();
-			info.savedWith = "1.0";
+			info.savedWith = "1.1";
 		}
 		var path = SaveData.archivePath(info.id);
 		var keep;
@@ -66272,7 +66272,7 @@ GameServer.STALL_TIME = 15.;
 GameServer.MAX_OUT = 167772160;
 GameServer.DEFAULT_PORT = 55055;
 GameServer.ADMIN_RECENT = 20;
-GameVersion.VERSION = "1.0";
+GameVersion.VERSION = "1.1";
 Hangar.SX = 17;
 Hangar.SY = 17;
 Hangar.SZ = 14;

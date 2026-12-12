@@ -47573,7 +47573,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		this.gradientPanel(s,900);
 		this.titleBlock(s,110,80,7.5);
 		this.buildWebMain(s,SaveData.list(),280.);
-		this.versionText = Theme.text(s,"v" + "1.0" + " · web",1.4,15265529,0,690);
+		this.versionText = Theme.text(s,"v" + "1.1" + " · web",1.4,15265529,0,690);
 		this.versionText.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.9};
 		this.anchorToWindow();
 		s.onBack = null;
@@ -56130,8 +56130,8 @@ GameServer.prototype = {
 				var _g1 = m.version;
 				var _g2 = m.content;
 				var _g3 = m.eph;
-				if(_g != 22 || _g1 != "1.0" || _g2 != GameVersion.contentHash()) {
-					s.send(ServerMsg.SRefuse(0,"1.0"));
+				if(_g != 22 || _g1 != "1.1" || _g2 != GameVersion.contentHash()) {
+					s.send(ServerMsg.SRefuse(0,"1.1"));
 					this.files.log("connection " + s.id + " refused: version " + _g1 + " (protocol " + _g + ", content " + _g2 + ")");
 					this.close(s);
 					return;
@@ -57207,7 +57207,7 @@ GameVersion.contentHash = function() {
 		return GameVersion.hash;
 	}
 	var s_b = "";
-	s_b = "" + Std.string("1.0" + "|gen" + 3 + "|");
+	s_b = "" + Std.string("1.1" + "|gen" + 3 + "|");
 	var _g = 0;
 	var _this = BlockKind.__constructs__;
 	var result = new Array(_this.length);
@@ -77180,7 +77180,7 @@ ServerRow.prototype = $extend(Widget.prototype,{
 			this.status.set_textColor(8819635);
 			return;
 		}
-		var same = s.version == "1.0" && (s.content == "" || s.content == GameVersion.contentHash());
+		var same = s.version == "1.1" && (s.content == "" || s.content == GameVersion.contentHash());
 		var parts = [Lang.t("mp.status.online"),Lang.t("mp.status.players").split("%n%").join("" + s.players),(s.ping * 1000 | 0) + " ms"];
 		if(s.password) {
 			parts.push(Lang.t("mp.status.password"));
@@ -81595,7 +81595,7 @@ NetClient.prototype = {
 	,start: function(t) {
 		this.channel = new Channel(t);
 		this.eph = Handshake.ephemeral();
-		this.channel.send(Msg.encodeClient(ClientMsg.CHello(22,"1.0",GameVersion.contentHash(),this.eph.pk)));
+		this.channel.send(Msg.encodeClient(ClientMsg.CHello(22,"1.1",GameVersion.contentHash(),this.eph.pk)));
 		this.channel.flush();
 		this.state = _$NetClient_ClientState.CHelloSent;
 	}
@@ -87642,7 +87642,7 @@ SaveData.create = function(name,seed,biome,sizeChunks,creative) {
 		creative = false;
 	}
 	var now = new Date().getTime();
-	return { version : 1, id : SaveData.newId(), name : name, seed : seed, biome : biome, sizeChunks : sizeChunks, created : now, saved : now, createdWith : "1.0", savedWith : "1.0", playSeconds : 0, px : -1, py : -1, pz : -1, yaw : 0, pitch : 0, fly : false, inv : creative ? Inv.defaults() : Inv.empty(), edits : [], shipEdits : [], creative : creative, credits : 200, genVersion : 3, events : CalendarEvents.active()};
+	return { version : 1, id : SaveData.newId(), name : name, seed : seed, biome : biome, sizeChunks : sizeChunks, created : now, saved : now, createdWith : "1.1", savedWith : "1.1", playSeconds : 0, px : -1, py : -1, pz : -1, yaw : 0, pitch : 0, fly : false, inv : creative ? Inv.defaults() : Inv.empty(), edits : [], shipEdits : [], creative : creative, credits : 200, genVersion : 3, events : CalendarEvents.active()};
 };
 SaveData.isOldGeneration = function(info) {
 	if(SaveData.genVersion(info.genVersion) < 1) {
@@ -88882,7 +88882,7 @@ SaveData.write = function(info,thumbPng,touch) {
 	try {
 		if(touch) {
 			info.saved = new Date().getTime();
-			info.savedWith = "1.0";
+			info.savedWith = "1.1";
 		}
 		var path = SaveData.archivePath(info.id);
 		var keep;
@@ -242941,7 +242941,7 @@ hxd_App.UI_CLEAR_COLOR = new h3d_Vector4Impl(0,0,0,0);
 GalaxyApp.W = 1280;
 GalaxyApp.H = 720;
 GalaxyApp.TITLE = "Galaxy 55 (offline)";
-GalaxyApp.VERSION = "1.0";
+GalaxyApp.VERSION = "1.1";
 GalaxyApp.TEST_RUN = Lambda.exists(Sys.args(),function(a) {
 	if(!StringTools.startsWith(a,"--shot=")) {
 		return StringTools.startsWith(a,"--script=");
@@ -242989,7 +242989,7 @@ GameServer.STALL_TIME = 15.;
 GameServer.MAX_OUT = 167772160;
 GameServer.DEFAULT_PORT = 55055;
 GameServer.ADMIN_RECENT = 20;
-GameVersion.VERSION = "1.0";
+GameVersion.VERSION = "1.1";
 GameView.FPS = 32.;
 GameView.VIEW_Z = 1.5;
 GameView.HEAD_POINTS = 8;
