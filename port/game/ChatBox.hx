@@ -7,9 +7,11 @@ import Msg;
  * historial, que sube con la rueda o con RePag/AvPag. Se escribe al canal del mundo o al del planeta (Tab mientras se escribe
  * cambia de uno a otro); "/m pseudo texto" es un mensaje privado, "/r texto" contesta al ultimo que te ha escrito en privado y
  * "/clear" vacia el chat (solo para ti, y lo de antes ya no vuelve al entrar) y "/help" lista todo esto (solo para ti; otra orden
- * con "/" tampoco se manda); las flechas arriba y abajo recuperan lo ya mandado. Las llegadas y salidas de los demas tambien salen
- * aqui (si el servidor las deja: ChatRules), y al entrar los mensajes de antes (SChatReplay), cada uno en su sitio por la hora. Mientras se escribe el juego sigue pero sin controles
- * (GalaxyApp). Todo lo que se manda lo apunta el servidor (chat.log).
+ * con "/" tampoco se manda); las flechas arriba y abajo recuperan lo ya mandado. Las llegadas y salidas de los demas (de la
+ * partida y del planeta donde estas, si el servidor las deja: ChatRules) y las muertes tambien salen aqui; las opciones de
+ * Opciones > Chat las esconden (ChatKind, Settings), solo aqui. Al entrar llegan los mensajes de antes (SChatReplay), cada uno en
+ * su sitio por la hora. Mientras se escribe el juego sigue pero sin controles (GalaxyApp). Todo lo que se manda lo apunta el
+ * servidor (chat.log).
  */
 class ChatBox extends h2d.Object {
 
@@ -42,7 +44,9 @@ class ChatBox extends h2d.Object {
 
 	public var mp(default, null) : MultiSession;
 	/** las lineas, por su hora (at, ms: los mensajes de antes, SChatReplay, van en su sitio) */
-	var lines : Array<{ t : h2d.HtmlText, age : Float, at : Float }> = [];
+	var lines : Array<{ t : h2d.HtmlText, age : Float, kind : ChatKind, at : Float }> = [];
+	/** las opciones de Opciones > Chat con las que se colocaron las lineas (optionMask): si cambian, se vuelven a colocar */
+	var filterSeen = -1;
 	var input : h2d.TextInput;
 	var chanText : h2d.Text;
 	/** la ayuda en la linea vacia */
@@ -134,7 +138,9 @@ class ChatBox extends h2d.Object {
 	public function addTalk( c : { from : Int, name : String, chan : Int, msg : String, at : Float, ?role : Int, ?to : String, ?toRole : Int } ) {
 		var time = span(Theme.DIM, clock(c.at)) + " ";
 		if( c.chan == CServer ) {
-			if( (c.msg == "join" || c.msg == "leave") && c.name != mp.myName ) addLine(time + span(Theme.DIM, Lang.t("mp." + c.msg).split("%n%").join(c.name)), c.at);
+			// las de la partida (MultiSession) y las del planeta donde estas (ServerWorlds.planetTalk); ninguna de ti mismo
+			var kind = c.msg == "join" || c.msg == "leave" ? KJoin : c.msg == Msg.TALK_ARRIVE || c.msg == Msg.TALK_DEPART ? KPlanet : KTalk;
+			if( kind != KTalk && c.name != mp.myName ) addLine(time + span(Theme.DIM, Lang.t("mp." + c.msg).split("%n%").join(c.name)), kind, c.at);
 			return;
 		}
 		var col = c.chan == CPrivate ? COL_PRIVATE : c.chan == CPlanet ? Theme.CYAN : Theme.TEXT;
@@ -157,7 +163,7 @@ class ChatBox extends h2d.Object {
 				}
 		} else if( c.chan == CPrivate )
 			replyTo = c.name;
-		addLine(time + span(col, tag) + who + span(col, " : " + c.msg), c.at);
+		addLine(time + span(col, tag) + who + span(col, " : " + c.msg), KTalk, c.at);
 	}
 
 	/** /clear: el chat vacio, solo aqui; lo de antes tampoco vuelve al entrar otra vez (Settings.chatCleared) */
@@ -168,9 +174,9 @@ class ChatBox extends h2d.Object {
 		layout();
 	}
 
-	/** un aviso del servidor que tambien sale en el chat (la muerte de alguien: DeathCause), con la hora y en su color */
-	public function notice( text : String, col : Int ) {
-		addLine(span(Theme.DIM, clock(Date.now().getTime())) + " " + span(col, text));
+	/** un aviso del servidor que tambien sale en el chat (la muerte de alguien: DeathCause, kind KMyDeath o KDeath), con la hora y en su color */
+	public function notice( text : String, col : Int, kind : ChatKind ) {
+		addLine(span(Theme.DIM, clock(Date.now().getTime())) + " " + span(col, text), kind);
 	}
 
 	/** una linea solo para ti (pseudo que no esta, nadie a quien contestar) */
@@ -178,8 +184,8 @@ class ChatBox extends h2d.Object {
 		addLine(span(Theme.DIM, text));
 	}
 
-	/** una linea a la hora at (ms; por defecto ahora): al final, o en su sitio si es de antes */
-	function addLine( html : String, ?at : Float ) {
+	/** una linea (de que es: kind) a la hora at (ms; por defecto ahora): al final, o en su sitio si es de antes */
+	function addLine( html : String, kind = KTalk, ?at : Float ) {
 		var t = new h2d.HtmlText(Theme.font, this);
 		t.condenseWhite = false;
 		t.setScale(SCALE);
@@ -193,21 +199,33 @@ class ChatBox extends h2d.Object {
 		if( at == null ) at = Date.now().getTime();
 		var i = lines.length;
 		while( i > 0 && lines[i - 1].at > at ) i--;
-		lines.insert(i, { t : t, age : 0., at : at });
+		lines.insert(i, { t : t, age : 0., kind : kind, at : at });
 		while( lines.length > KEEP ) lines.shift().t.remove();
 		// subido en el historial, lo que se esta leyendo no se mueve
-		if( scroll > 0 ) scroll++;
+		if( scroll > 0 && kind.shown() ) scroll++;
 		layout();
+	}
+
+	/** las opciones de Opciones > Chat, en un numero (filterSeen) */
+	static function optionMask() : Int {
+		return (Settings.chatMyDeath ? 1 : 0) | (Settings.chatDeaths ? 2 : 0) | (Settings.chatJoins ? 4 : 0) | (Settings.chatPlanet ? 8 : 0);
+	}
+
+	/** las lineas que dejan ver las opciones de Opciones > Chat, de la mas vieja a la mas nueva (las otras siguen guardadas) */
+	public function visibleLines() : Array<h2d.HtmlText> {
+		return [for( l in lines ) if( l.kind.shown() ) l.t];
 	}
 
 	/** coloca las lineas de abajo arriba: sin escribir, las ultimas; escribiendo, desde donde se ha subido hasta TOP */
 	function layout() {
+		filterSeen = optionMask();
 		for( l in lines ) l.t.visible = false;
-		if( scroll > lines.length - 1 ) scroll = lines.length > 0 ? lines.length - 1 : 0;
-		var y = BOTTOM, i = lines.length - 1 - (typing ? scroll : 0);
+		var vis = visibleLines();
+		if( scroll > vis.length - 1 ) scroll = vis.length > 0 ? vis.length - 1 : 0;
+		var y = BOTTOM, i = vis.length - 1 - (typing ? scroll : 0);
 		shown = 0;
 		while( i >= 0 && (typing || shown < LINES) ) {
-			var t = lines[i].t;
+			var t = vis[i];
 			var h = Std.int(t.textHeight * t.scaleY) + 2;
 			if( typing && shown > 0 && y - h < TOP ) break;
 			y -= h;
@@ -363,6 +381,8 @@ class ChatBox extends h2d.Object {
 	}
 
 	public function update( dt : Float ) {
+		// cambiadas en Opciones > Chat (con el juego en pausa): las escondidas se van y las que vuelven a salir, en su sitio
+		if( filterSeen != optionMask() ) layout();
 		for( l in lines ) {
 			l.age += dt;
 			// escribiendo se ven todas; si no, se apagan
@@ -370,6 +390,28 @@ class ChatBox extends h2d.Object {
 		}
 		hint.visible = typing && input.text == "";
 		if( typing && !input.hasFocus() ) input.focus();
+	}
+}
+
+/**
+ * De que es una linea del chat: las muertes, las llegadas y salidas de la partida (KJoin) y las del planeta (KPlanet) se pueden
+ * esconder en Opciones > Chat (Settings); lo demas sale siempre
+ */
+enum abstract ChatKind(Int) {
+	var KTalk = 0;
+	var KMyDeath = 1;
+	var KDeath = 2;
+	var KJoin = 3;
+	var KPlanet = 4;
+
+	public function shown() : Bool {
+		return switch( abstract ) {
+			case KMyDeath: Settings.chatMyDeath;
+			case KDeath: Settings.chatDeaths;
+			case KJoin: Settings.chatJoins;
+			case KPlanet: Settings.chatPlanet;
+			default: true;
+		};
 	}
 }
 

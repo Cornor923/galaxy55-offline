@@ -62,15 +62,17 @@ enum abstract AdminOp(Int) to Int from Int {
 /**
  * Reglas del chat de todo el servidor (anadido del port): las pone un administrador (CAdmin AChatRule "clave=valor", Administracion >
  * Chat) y el servidor las guarda (ServerChatLog) y las manda a todos (SChatRules): avisos de muerte (1/0), minutos entre dos avisos
- * de muerte del mismo jugador (0: todas) y lineas de entrada y salida de los jugadores (1/0; las pinta cada cliente con SUserJoin y
- * SUserLeave). Van como lista de claves y valores: una regla nueva no cambia los mensajes
+ * de muerte del mismo jugador (0: todas), lineas de entrada y salida de los jugadores (1/0; las pinta cada cliente con SUserJoin y
+ * SUserLeave) y de llegada y salida de un planeta (1/0: ServerWorlds.planetTalk). Van como lista de claves y valores: una regla
+ * nueva no cambia los mensajes
  */
 class ChatRules {
 	public static inline var DEATHS = "deaths";
 	public static inline var DEATH_GAP = "deathgap";
 	public static inline var JOINS = "joins";
+	public static inline var PLANET = "planet";
 	/** las reglas, en el orden de la pantalla */
-	public static var KEYS = [DEATHS, DEATH_GAP, JOINS];
+	public static var KEYS = [DEATHS, DEATH_GAP, JOINS, PLANET];
 	/** los minutos que se pueden elegir entre dos avisos de muerte del mismo jugador */
 	public static var GAPS = [0, 1, 2, 5, 10, 15];
 
@@ -334,6 +336,10 @@ enum ServerMsg {
 	SPlayers( list : Array<NetPlayer> );
 	SUserJoin( p : NetPlayer );
 	SUserLeave( id : Int );
+	/**
+	 * un mensaje del chat; en CServer, msg es Msg.TALK_ARRIVE o TALK_DEPART: el jugador from (name) llega al planeta donde estas o
+	 * se va de el (ServerWorlds.planetTalk)
+	 */
 	STalk( from : Int, name : String, chan : Int, msg : String );
 	/** aviso traducible: clave de Lang y sus valores */
 	SNotice( key : String, args : Array<String> );
@@ -433,6 +439,9 @@ class Msg {
 	/** SPatch: un campo de la partida en JSON */
 	public static inline var PATCH_MAX = 1 << 20;
 	public static inline var CHAT_MAX = 200;
+	/** STalk del canal CServer: alguien llega al planeta donde estas (aterriza, se conecta en el, Rejoindre) o se va de el */
+	public static inline var TALK_ARRIVE = "arrive";
+	public static inline var TALK_DEPART = "depart";
 	public static inline var PASSWORD_MAX = 64;
 	public static inline var SERVER_NAME_MAX = 48;
 	public static inline var PLAYERS_MAX = 4096;
