@@ -3051,7 +3051,8 @@ class GalaxyApp extends hxd.App {
 			rows.push(fov);
 			sel("waterwaves", Settings.waterWaves, v -> Settings.waterWaves = v);
 		case "chat":
-			// las lineas del chat multijugador que se ven (ChatBox.ChatKind): solo aqui, el servidor las manda igual
+			// las lineas del chat multijugador que se ven (ChatBox.ChatKind): solo aqui, el servidor las manda igual. Mis muertes
+			// esconde tambien el aviso de abajo en solo (game.onDeath)
 			sel("chat.mydeath", Settings.chatMyDeath, v -> Settings.chatMyDeath = v);
 			sel("chat.deaths", Settings.chatDeaths, v -> Settings.chatDeaths = v);
 			sel("chat.joins", Settings.chatJoins, v -> Settings.chatJoins = v);
@@ -4806,6 +4807,8 @@ class GalaxyApp extends hxd.App {
 		game.onDeath = function( c : DeathCause ) {
 			// en multijugador la dice el chat (el servidor, CDied): aqui nada
 			if( game.net != null ) return;
+			// Opciones > Chat > Mis muertes en No: tampoco en solo (lo del equipo, si se acaba de avisar, se queda)
+			if( !Settings.chatMyDeath ) return;
 			// en solo, una de las frases de la causa, al azar; lo del equipo, si se acaba de avisar (onEquipmentLeft, onEquipmentKept),
 			// debajo
 			var line = Lang.t(c.key(false, Std.random(DeathCause.LINES)));
