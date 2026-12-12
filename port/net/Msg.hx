@@ -191,11 +191,54 @@ enum abstract AdminQuery(Int) to Int from Int {
 	/** arg "a=<anomalia>|b=<bioma>|d=<dias>|p=<jugador>" (vacio = todo) */
 	var QHistory = 2;
 	/**
-	 * arg "c=<p|v>|p=<jugador>|s=<texto>": publicos (mundo y planeta; moderadores y administradores) o privados (solo los
-	 * administradores), de un jugador (el que habla o, en los privados, al que va) y con un texto. s va el ultimo y entero
+	 * arg "c=<p|v>|o=<d|p>|p=<jugador>|s=<texto>": publicos (mundo y planeta; moderadores y administradores) o privados (solo los
+	 * administradores), de un jugador (el que habla o, en los privados, al que va) y con un texto; por fecha (d, del mas nuevo) o
+	 * por jugador (p). El filtro y el orden valen para todo lo guardado, no solo para lo que se manda (ServerChatLog.query)
 	 */
 	var QChat = 3;
 	public static inline var MAX = 3;
+}
+
+/**
+ * El argumento de CAdminQuery (anadido del port): "clave=valor" separados por "|". En los valores, "%" y "|" van como "%25" y
+ * "%7C" (value): un pseudo o un texto buscado con "|" llega entero, y el orden de las claves da igual
+ */
+class AdminArgs {
+
+	/** un valor, para ponerlo despues de "clave=" */
+	public static function value( v : String ) : String {
+		return v.split("%").join("%25").split("|").join("%7C");
+	}
+
+	/** las claves y sus valores como eran (un "%" que no es "%25" ni "%7C" se queda tal cual) */
+	public static function parse( arg : String ) : Map<String, String> {
+		var f = new Map<String, String>();
+		for( part in arg.split("|") ) {
+			var i = part.indexOf("=");
+			if( i > 0 ) f.set(part.substr(0, i), decode(part.substr(i + 1)));
+		}
+		return f;
+	}
+
+	static function decode( v : String ) : String {
+		var out = new StringBuf(), i = 0;
+		while( true ) {
+			var j = v.indexOf("%", i);
+			if( j < 0 ) break;
+			var e = v.substr(j + 1, 2);
+			var c = e == "25" ? "%" : e == "7C" ? "|" : null;
+			if( c == null ) {
+				out.addSub(v, i, j + 1 - i);
+				i = j + 1;
+				continue;
+			}
+			out.addSub(v, i, j - i);
+			out.add(c);
+			i = j + 3;
+		}
+		out.addSub(v, i, v.length - i);
+		return out.toString();
+	}
 }
 
 /** planeta de otra galaxia al que el jugador tiene acceso y su estado para el (ExpData: PInvited, PVisit, PForbidden...); guest: esta
@@ -400,7 +443,7 @@ enum ServerMsg {
 	SAdminHistory( total : Int, list : Array<NetFind> );
 	/** el jugador es invisible para los demas (CHide) o ya no (lo ha pedido, ha dejado el creativo o de ser administrador) */
 	SHidden( on : Bool );
-	/** Administracion, Chat: los mensajes que cumplen el filtro (total) y los ultimos (ADMIN_CHAT), del mas nuevo */
+	/** Administracion, Chat: los mensajes que cumplen el filtro (total) y los primeros (ADMIN_CHAT) en el orden pedido (QChat) */
 	SAdminChat( total : Int, list : Array<NetChatLine> );
 	/** las reglas del chat del servidor (ChatRules): al entrar y cuando un administrador cambia una */
 	SChatRules( rules : Array<NetStat> );
@@ -451,6 +494,13 @@ class Msg {
 	public static inline var ADMIN_FINDS = 100;
 	/** Administracion, Chat: mensajes de una respuesta */
 	public static inline var ADMIN_CHAT = 100;
+	/**
+	 * el argumento de CAdminQuery, en caracteres: el mas largo (QChat, un pseudo de NAME_MAX y un texto de ADMIN_SEARCH) con cada
+	 * caracter de los valores escapado (AdminArgs: "|" y "%" ocupan 3)
+	 */
+	public static inline var ADMIN_ARG_MAX = 240;
+	/** el texto buscado en el Chat de la Administracion */
+	public static inline var ADMIN_SEARCH = 40;
 	/** SChatRules: reglas de una lista; SChatReplay: mensajes de una lista */
 	public static inline var CHAT_RULES = 32;
 	public static inline var CHAT_REPLAY = 100;
@@ -761,7 +811,7 @@ class Msg {
 			var op = r.uintIn(0, AdminOp.MAX); var uid = r.string(16); var arg = r.string(64);
 			CAdminUid(op, uid, arg);
 		case 38:
-			var q = r.uintIn(0, AdminQuery.MAX); var arg = r.string(80);
+			var q = r.uintIn(0, AdminQuery.MAX); var arg = r.string(ADMIN_ARG_MAX);
 			CAdminQuery(q, arg);
 		case 39: CDied(r.uintIn(0, DeathCause.MAX));
 		case 40:

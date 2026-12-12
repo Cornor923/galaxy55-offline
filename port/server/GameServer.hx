@@ -1209,24 +1209,13 @@ class GameServer {
 	/** Administracion: jugadores de Gestion de derechos sin busqueda (los ultimos que han entrado) */
 	static inline var ADMIN_RECENT = 20;
 
-	/** Administracion: una lista pedida (CAdminQuery). arg: "clave=valor" separados por | */
+	/** Administracion: una lista pedida (CAdminQuery). arg: "clave=valor" separados por |, los valores escapados (AdminArgs) */
 	function adminQuery( s : Session, q : Int, arg : String ) {
 		if( !s.isManager() ) {
 			s.send(SNotice("mp.admin.denied", []));
 			return;
 		}
-		var f = new Map<String, String>();
-		var parts = arg.split("|");
-		for( k in 0...parts.length ) {
-			var part = parts[k], i = parts[k].indexOf("=");
-			if( i <= 0 ) continue;
-			// la busqueda (s) va la ultima y entera: puede llevar "|"
-			if( part.substr(0, i) == "s" ) {
-				f.set("s", parts.slice(k).join("|").substr(2));
-				break;
-			}
-			f.set(part.substr(0, i), part.substr(i + 1));
-		}
+		var f = AdminArgs.parse(arg);
 		inline function get( k : String ) return f.exists(k) ? f.get(k) : "";
 		switch( (q : AdminQuery) ) {
 		case QPlayers:
@@ -1260,7 +1249,7 @@ class GameServer {
 				s.send(SNotice("mp.admin.adminonly", []));
 				return;
 			}
-			var h = chatLog.query(isPrivate, get("p"), get("s"));
+			var h = chatLog.query(isPrivate, get("p"), get("s"), get("o") == "p");
 			s.send(SAdminChat(h.total, h.list));
 		}
 	}

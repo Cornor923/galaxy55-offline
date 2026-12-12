@@ -1308,7 +1308,7 @@ class GalaxyApp extends hxd.App {
 
 	function adminQueryPlayers() {
 		if( mp == null || !mp.isPlaying() ) return;
-		mp.client.send(CAdminQuery(QPlayers, "f=" + ["r", "t", "b"][admFilter] + "|s=" + admSearch));
+		mp.client.send(CAdminQuery(QPlayers, "f=" + ["r", "t", "b"][admFilter] + "|s=" + AdminArgs.value(admSearch)));
 	}
 
 	/** fecha y hora (del PC) de un momento en segundos desde 1970 */
@@ -1597,7 +1597,8 @@ class GalaxyApp extends hxd.App {
 	function adminQueryHistory() {
 		if( mp == null || !mp.isPlaying() ) return;
 		var a = admAnomalies()[admHistAnomaly], b = admBiomes()[admHistBiome];
-		mp.client.send(CAdminQuery(QHistory, "a=" + a + "|b=" + b + "|d=" + ADM_PERIODS[admHistPeriod] + "|p=" + admHistPlayer));
+		mp.client.send(CAdminQuery(QHistory, "a=" + AdminArgs.value(a) + "|b=" + AdminArgs.value(b) + "|d=" + ADM_PERIODS[admHistPeriod]
+			+ "|p=" + AdminArgs.value(admHistPlayer)));
 	}
 
 	/**
@@ -1690,12 +1691,14 @@ class GalaxyApp extends hxd.App {
 	function adminQueryChat() {
 		if( mp == null || !mp.isPlaying() ) return;
 		var priv = admChatPrivate && mp.role == Owner;
-		mp.client.send(CAdminQuery(QChat, "c=" + (priv ? "v" : "p") + "|p=" + admChatPlayer + "|s=" + admChatText));
+		// el filtro y el orden, en el servidor: sobre todo lo guardado, no solo sobre los ADMIN_CHAT que llegan
+		mp.client.send(CAdminQuery(QChat, "c=" + (priv ? "v" : "p") + "|o=" + (admChatByPlayer ? "p" : "d") + "|p=" + AdminArgs.value(admChatPlayer)
+			+ "|s=" + AdminArgs.value(admChatText)));
 	}
 
 	/**
-	 * Administracion > Chat: los mensajes guardados en el servidor, del mas nuevo (o por jugador): los 100 ultimos que cumplen los
-	 * filtros (canal, jugador y texto). Los moderadores ven el chat publico (mundo y planeta); los administradores, tambien los
+	 * Administracion > Chat: los mensajes guardados en el servidor, del mas nuevo (o por jugador): los 100 primeros de todos los que
+	 * cumplen los filtros (canal, jugador y texto), ordenados y filtrados en el servidor. Los moderadores ven el chat publico (mundo y planeta); los administradores, tambien los
 	 * privados. Debajo, las reglas del chat del servidor (ChatRules): las cambian los administradores, los moderadores las ven
 	 */
 	function buildAdminChat() : Screen {
@@ -1719,7 +1722,7 @@ class GalaxyApp extends hxd.App {
 		who.onType = function( v ) typed(v, function( x ) admChatPlayer = x);
 		who.onEnter = adminQueryChat;
 		var what = new TextField(s, Lang.t("adm.c.text"), admChatText, 500, 44, 300);
-		what.maxLen = 40;
+		what.maxLen = Msg.ADMIN_SEARCH;
 		s.add(what, 646, 100);
 		what.onType = function( v ) typed(v, function( x ) admChatText = x);
 		what.onEnter = adminQueryChat;
@@ -1733,7 +1736,7 @@ class GalaxyApp extends hxd.App {
 		var sort = new Selector(s, Lang.t("adm.c.sort"), [Lang.t("adm.c.bydate"), Lang.t("adm.c.byplayer")], 500, 44);
 		sort.index = admChatByPlayer ? 1 : 0;
 		s.add(sort, admin ? 646 : 134, y);
-		sort.onChange = function( i ) { admChatByPlayer = i == 1; refreshAdminChat(s); };
+		sort.onChange = function( i ) { admChatByPlayer = i == 1; adminQueryChat(); };
 		y += 50;
 		// las reglas del chat, de dos en dos
 		admChatRules = [];
@@ -1794,20 +1797,13 @@ class GalaxyApp extends hxd.App {
 		}
 	}
 
-	/** Chat: las filas con lo que ha contestado el servidor (cada una de las lineas que necesita), por fecha o por jugador */
+	/** Chat: las filas con lo que ha contestado el servidor (cada una de las lineas que necesita), en su orden (por fecha o por jugador) */
 	function refreshAdminChat( ?s : Screen ) {
 		if( s == null && currentName != "adminchat" ) return;
 		var data = mp == null ? null : mp.adminChat;
 		if( admChatList == null || data == null ) return;
 		admChatList.clear();
-		// por jugador: por su nombre, y los de cada uno del mas nuevo (como llegan)
-		var order = [for( i in 0...data.list.length ) i];
-		if( admChatByPlayer )
-			order.sort(function(a, b) {
-				var c = Reflect.compare(data.list[a].name.toLowerCase(), data.list[b].name.toLowerCase());
-				return c != 0 ? c : a - b;
-			});
-		var list = [for( i in order ) data.list[i]];
+		var list = data.list;
 		admChatInfo.text = data.total == 0 ? Lang.t("adm.c.none")
 			: data.list.length < data.total ? Lang.t("adm.c.some").split("%n%").join("" + data.list.length).split("%t%").join(admNum(data.total))
 			: data.total == 1 ? Lang.t("adm.c.one")

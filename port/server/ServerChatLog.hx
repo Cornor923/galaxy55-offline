@@ -99,12 +99,13 @@ class ServerChatLog {
 	}
 
 	/**
-	 * Chat de la Administracion: los mensajes de la lista (privados o publicos) que cumplen el filtro, del mas nuevo; total = cuantos
-	 * lo cumplen. player: parte del nombre del que habla o, en los privados, del que lo recibe; text: parte del mensaje ("" = todo)
+	 * Chat de la Administracion: los mensajes de la lista (privados o publicos) que cumplen el filtro, los primeros ADMIN_CHAT del
+	 * mas nuevo o, byPlayer, por el nombre del que habla (y los de cada uno del mas nuevo), de todo lo guardado; total = cuantos lo
+	 * cumplen. player: parte del nombre del que habla o, en los privados, del que lo recibe; text: parte del mensaje ("" = todo)
 	 */
-	public function query( isPrivate : Bool, player : String, text : String ) : { total : Int, list : Array<NetChatLine> } {
+	public function query( isPrivate : Bool, player : String, text : String, byPlayer = false ) : { total : Int, list : Array<NetChatLine> } {
 		var who = ServerStats.fold(StringTools.trim(player)), what = ServerStats.fold(StringTools.trim(text));
-		var total = 0, out = new Array<NetChatLine>();
+		var total = 0, found = new Array<ChatLogLine>();
 		var blocks = (isPrivate ? priv : pub).blocks;
 		var bi = blocks.length;
 		while( --bi >= 0 ) {
@@ -115,10 +116,21 @@ class ServerChatLog {
 				if( who != "" && l.fName.indexOf(who) < 0 && (l.fTo == "" || l.fTo.indexOf(who) < 0) ) continue;
 				if( what != "" && l.fMsg.indexOf(what) < 0 ) continue;
 				total++;
-				if( out.length < Msg.ADMIN_CHAT ) out.push(net(l));
+				// por fecha llegan ya en orden: basta con los primeros; por jugador hacen falta todos
+				if( byPlayer || found.length < Msg.ADMIN_CHAT ) found.push(l);
 			}
 		}
-		return { total : total, list : out };
+		if( byPlayer ) {
+			// los de un mismo nombre, como estaban (del mas nuevo): el sort de Haxe no es estable, decide el indice
+			var order = [for( k in 0...found.length ) k];
+			order.sort(function(a, b) {
+				var c = Reflect.compare(found[a].fName, found[b].fName);
+				if( c == 0 ) c = Reflect.compare(found[a].name, found[b].name);
+				return c != 0 ? c : a - b;
+			});
+			found = [for( k in order ) found[k]];
+		}
+		return { total : total, list : [for( k in 0...Std.int(Math.min(found.length, Msg.ADMIN_CHAT)) ) net(found[k])] };
 	}
 
 	static function net( l : ChatLogLine ) : NetChatLine {
