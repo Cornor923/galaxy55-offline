@@ -193,6 +193,12 @@ typedef NetLoot = { id : Int, x : Float, y : Float, z : Float, vx : Float, vy : 
 /** bonus: sus licencias de mas (Licenses.bonus) */
 typedef NetPlayer = { id : Int, name : String, role : Int, grants : Int, bonus : Int, place : String };
 
+/**
+ * Un regalo que espera a su destinatario (SGifts, ServerGifts; anadido del port): su numero, quien lo manda (pseudo), cuando
+ * (segundos desde 1970) y los bloques (Msg.GIFT_SLOTS casillas, null = vacia)
+ */
+typedef NetGift = { id : Int, from : String, t : Float, items : Array<Null<{ k : Int, n : Int }>> };
+
 enum ClientMsg {
 	/** primer mensaje, sin cifrar: protocolo, version del juego, huella del contenido y clave X25519 efimera */
 	CHello( proto : Int, version : String, content : String, eph : Bytes );
@@ -283,6 +289,13 @@ enum ClientMsg {
 	 * el espacio en la lista de jugadores; el servidor contesta SHidden (GameServer.setHidden)
 	 */
 	CHide( on : Bool );
+	/**
+	 * mandar un regalo al jugador uid (conectado o no): las GIFT_SLOTS casillas de gift y el inventario tal como queda sin ellas
+	 * (los totales de los dos deben ser los del inventario de antes: ServerGifts.send). Por ahora solo los administradores
+	 */
+	CGiftSend( uid : String, gift : Array<Null<{ k : Int, n : Int }>>, inv : Array<Null<{ k : Int, n : Int }>> );
+	/** recoger el regalo id (Stockage del ordenador de a bordo): todo al inventario, o nada si no cabe (ServerGifts.claim) */
+	CGiftClaim( id : Int );
 }
 
 enum ServerMsg {
@@ -358,6 +371,8 @@ enum ServerMsg {
 	SAdminHistory( total : Int, list : Array<NetFind> );
 	/** el jugador es invisible para los demas (CHide) o ya no (lo ha pedido, ha dejado el creativo o de ser administrador) */
 	SHidden( on : Bool );
+	/** los regalos que esperan al jugador (al entrar, al llegarle uno y al recoger uno), del mas viejo al mas nuevo */
+	SGifts( list : Array<NetGift> );
 }
 
 /**
@@ -367,7 +382,7 @@ enum ServerMsg {
  */
 class Msg {
 
-	public static inline var PROTOCOL = 20;
+	public static inline var PROTOCOL = 21;
 	/** cambios de celdas en un mensaje, y bytes de un terreno descomprimido */
 	public static inline var CHANGES_MAX = 1 << 16;
 	public static inline var EDITS_MAX = 64 << 20;
@@ -398,6 +413,9 @@ class Msg {
 	public static inline var ADMIN_PLAYERS = 50;
 	public static inline var ADMIN_STATS = 400;
 	public static inline var ADMIN_FINDS = 100;
+	/** casillas de un regalo (CGiftSend) y regalos que pueden esperar a un jugador (ServerGifts) */
+	public static inline var GIFT_SLOTS = 4;
+	public static inline var GIFTS_MAX = 20;
 
 	static function writeState( w : NetWriter, s : NetState ) {
 		w.uint(s.id); w.float(s.x); w.float(s.y); w.float(s.z); w.float(s.yaw); w.float(s.pitch);
@@ -589,6 +607,10 @@ class Msg {
 			w.uint(target);
 		case CHide(on):
 			w.bool(on);
+		case CGiftSend(uid, gift, inv):
+			w.string(uid); writeSlots(w, gift); writeSlots(w, inv);
+		case CGiftClaim(id):
+			w.uint(id);
 		}
 		return w.getBytes();
 	}
@@ -703,6 +725,11 @@ class Msg {
 		case 41: CWhere(r.uintIn(0, ClientPlace.MAX));
 		case 42: CStaffJoin(r.uint());
 		case 43: CHide(r.bool());
+		case 44:
+			var uid = r.string(16); var gift = readSlots(r); var inv = readSlots(r);
+			if( gift.length != GIFT_SLOTS ) throw new NetReader.NetError("gift slots " + gift.length);
+			CGiftSend(uid, gift, inv);
+		case 45: CGiftClaim(r.uint());
 		case k: throw new NetReader.NetError("unknown client message " + k);
 		}
 		r.done();
@@ -828,6 +855,9 @@ class Msg {
 			for( f in list ) { w.double(f.t); w.string(f.name); w.string(f.anomaly); w.string(f.biome); }
 		case SHidden(on):
 			w.bool(on);
+		case SGifts(list):
+			w.uint(list.length);
+			for( g in list ) { w.uint(g.id); w.string(g.from); w.double(g.t); writeSlots(w, g.items); }
 		}
 		return w.getBytes();
 	}
@@ -972,6 +1002,13 @@ class Msg {
 				{ t : t, name : name, anomaly : a, biome : b };
 			}]);
 		case 39: SHidden(r.bool());
+		case 40:
+			var n = r.count(GIFTS_MAX, 5);
+			SGifts([for( _ in 0...n ) {
+				var id = r.uint(); var from = r.string(NAME_MAX + 8); var t = r.double(); var items = readSlots(r);
+				if( items.length != GIFT_SLOTS ) throw new NetReader.NetError("gift slots " + items.length);
+				{ id : id, from : from, t : t, items : items };
+			}]);
 		case k: throw new NetReader.NetError("unknown server message " + k);
 		}
 		r.done();
