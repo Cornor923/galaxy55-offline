@@ -431,7 +431,8 @@ class DataGen {
 		{ id : BGrayHavenStairsTurn2, type : BTReduced, texture : [37,42], texUp : [38,42], texDown : [38,42], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFStair(2)], matter : BRock, name : "-", basePrice : null },
 		{ id : BGrayHavenStairsTurn3, type : BTReduced, texture : [37,42], texUp : [38,42], texDown : [38,42], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFStair(3)], matter : BRock, name : "-", basePrice : null },
 		{ id : BPinkCrystal, type : BTFull, texture : [39,42], texUp : [40,42], texDown : [40,42], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : 2.0, weight : null, flags : [BFLight(15.0,3.75),BFNoShade,BFDrop(BPinkCharge,1)], matter : null, name : "Cristal rose", basePrice : 100, family : FHardRock },
-		{ id : BGrayHavenEtherium, type : BTFull, texture : [41,42], texUp : [42,42], texDown : [42,42], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : 2.0, weight : null, flags : [BFDrop(BBlueCharge,3),BFLight(10.0,3.0)], matter : null, name : "Etherium de Gray Haven", basePrice : 100, family : FCrystal }
+		{ id : BGrayHavenEtherium, type : BTFull, texture : [41,42], texUp : [42,42], texDown : [42,42], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : 2.0, weight : null, flags : [BFDrop(BBlueCharge,3),BFLight(10.0,3.0)], matter : null, name : "Etherium de Gray Haven", basePrice : 100, family : FCrystal },
+		{ id : BGrayHavenCitronox, type : BTFull, texture : [43,42], texUp : [44,42], texDown : [44,42], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFLight(10.0,3.0)], matter : null, name : "Citronox de Gray Haven", basePrice : 100, family : FStandard }
 	];
 
 	public static var BIOMES : Array<BiomeData> = [
@@ -609,7 +610,8 @@ class DataGen {
 		{ id : 106, schema : [CSSingle(BGlass),CSSingle(BCavePlantCeil)], out : BGlassBoxCavePlantCeil, count : null },
 		{ id : 83, schema : [CSLine(BGrayHavenRocks,2),CSLine(BGrayHavenRocks,2)], out : BGrayHavenWall, count : 2 },
 		{ id : 84, schema : [CSBase(BGrayHavenRocks,2),CSBase(BGrayHavenRocks,2)], out : BGrayHavenWallSquare, count : 2 },
-		{ id : 85, schema : [CSLine(BGrayHavenRocks,2),CSSingle(BGrayHavenRocks)], out : BGrayHavenStairs, count : 2 }
+		{ id : 85, schema : [CSLine(BGrayHavenRocks,2),CSSingle(BGrayHavenRocks)], out : BGrayHavenStairs, count : 2 },
+		{ id : 92, schema : [CSSingle(BGrayHavenCitronox)], out : BYellowCharge, count : 15 }
 	];
 
 }

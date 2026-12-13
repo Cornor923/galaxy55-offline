@@ -1792,23 +1792,56 @@ class BiomeGenerator extends Generator {
 			}
 	}
 
-	/** corales en los sitios abiertos (llano y mesetas): grupos de 1 a 4 bloques, alguno de dos de alto; casi ninguno en el bosque */
+	/**
+	 * corales en los sitios abiertos (llano y mesetas): grupos de 1 a 4 bloques, alguno de dos de alto; casi ninguno en el bosque.
+	 * En cada grupo, de 0 a 2 bloques de citronox de mas (ghCitronox), puestos despues de todos los corales: no quitan ninguno
+	 */
 	function ghCorals() {
 		var coral = alloc(BGrayHavenLandCoral);
+		var heaps = [];
 		for( y in 0...size )
 			for( x in 0...size ) {
 				var p = x + y * size;
 				var h = hval(p);
 				if( !ghGround(p, h) ) continue;
 				if( rnd.rand() >= (ghForest.get(p) == 0 ? 0.0025 : 0.0001) ) continue;
+				var placed = false;
 				for( i in 0...1 + rnd.random(3) ) {
 					var cx = real(x + rnd.random(3) - 1), cy = real(y + rnd.random(3) - 1);
 					var cp = cx + cy * size, ch = hval(cp);
 					if( ch != h || !ghGround(cp, ch) ) continue;
 					set(cx, cy, ch, coral);
+					placed = true;
 					if( rnd.random(6) == 0 ) oset(cx, cy, ch + 1, coral);
 				}
+				if( placed ) heaps.push(p);
 			}
+		var cit = stream(biomeName + "/decor/citronox");
+		for( p in heaps ) ghCitronox(cit, coral, p % size, Std.int(p / size), hval(p));
+	}
+
+	/**
+	 * El citronox de Gray Haven de un grupo de corales: la mitad de los grupos ninguno, un tercio uno y un sexto dos, junto a los
+	 * corales (en el suelo libre de su cuadro de 3 x 3) o encima de uno. Con su propio azar: los corales salen igual que sin el
+	 */
+	function ghCitronox( cit : gen.Rng, coral : Int, x : Int, y : Int, h : Int ) {
+		var r = cit.random(6);
+		var n = r < 3 ? 0 : r < 5 ? 1 : 2;
+		if( n == 0 ) return;
+		var citronox = alloc(BGrayHavenCitronox);
+		for( k in 0...12 ) {
+			if( n == 0 ) break;
+			var cx = real(x + cit.random(3) - 1), cy = real(y + cit.random(3) - 1);
+			var cp = cx + cy * size, ch = hval(cp);
+			if( ch != h ) continue;
+			if( ghGround(cp, ch) ) {
+				set(cx, cy, ch, citronox);
+				n--;
+			} else if( get(cx, cy, ch) == coral && get(cx, cy, ch + 1) == EMPTY ) {
+				set(cx, cy, ch + 1, citronox);
+				n--;
+			}
+		}
 	}
 
 	/**
@@ -1844,7 +1877,7 @@ class BiomeGenerator extends Generator {
 	function ghSoilCover() {
 		var flowers = alloc(BGrayHavenFloweringSoil);
 		var skip = [for( id in 0...blocks.length ) id == EMPTY || (btrans[id] && id != WATER)];
-		for( k in [BGrayHavenLeaves, BGrayHavenLeavesEasy, BGrayHavenTreeTrunk, BGrayHavenLandCoral, BGrayHavenCactiStem, BGrayHavenCactiFruit] ) {
+		for( k in [BGrayHavenLeaves, BGrayHavenLeavesEasy, BGrayHavenTreeTrunk, BGrayHavenLandCoral, BGrayHavenCitronox, BGrayHavenCactiStem, BGrayHavenCactiFruit] ) {
 			var id = alloc(k);
 			while( skip.length <= id ) skip.push(false);
 			skip[id] = true;

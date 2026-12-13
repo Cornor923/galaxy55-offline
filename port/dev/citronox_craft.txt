@@ -1,0 +1,35 @@
+# Citronox de Gray Haven: se mina sin carga y tarda lo mismo que el coral terrestre (familia Standard); en el sintetizador da
+# 15 cargas de citronox (receta 92). En el planeta: los dos bloques delante del jugador, mine dice cuanto tarda cada uno. A bordo:
+# un citronox en la zona del sintetizador, print msg (lo que dara), print drops (lo que suelta) y print charges (lo recogido).
+# Uso: powershell -File port/dev/devrun.ps1 -Script port/dev/citronox_craft.txt -Timeout 300 -Extra "--lang=fr"
+wait 3
+charge CYellow 0
+find ship
+set fx+4 fy fz BGrayHavenCitronox
+set fx+4 fy+2 fz BGrayHavenLandCoral
+tp fx+2.5 fy+0.5 fz 0 -0.2
+wait 20
+mine fx+4 fy+2 fz
+wait 150
+mine fx+4 fy fz
+wait 150
+set fx+4 fy fz BGrayHavenCitronox
+wait 10
+mine fx+4 fy fz
+wait 150
+print inv
+print charges
+ship
+wait 10
+tpl 62.5 63.5 3.0 3.14 -0.45
+wait 5
+setl 59 62 3 BGrayHavenCitronox
+wait 5
+print msg
+shot citronox_synthe
+activatel 61 62 4
+wait 40
+print drops
+wait 120
+print charges
+quit
