@@ -102,6 +102,8 @@ class SaveNames {
 		b.matter = b;
 		Block.setBlockFamily(b, FStandard);
 		@:privateAccess b.name = name;
+		// su ficha del Kubindex (BlockNames.entry) es la del kube misterioso
+		@:privateAccess b.ownNames = @:privateAccess src.ownNames;
 		Block.all.push(b);
 		placeholders.set(name, b);
 		placeholderNames.set(b.index, name);

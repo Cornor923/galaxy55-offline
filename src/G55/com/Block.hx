@@ -30,6 +30,10 @@ class Block {
 
 	public var index : Int;
 	var name : String;
+	/** anadido del port: nombre propio en cada idioma (Names.ES, EN, FR: DataGen nameEs, nameEn, name); null = sin nombre propio */
+	var ownNames : Array<String>;
+	/** anadido del port: el nombre que se ve en cada idioma, el propio o el del bloque del que lo toma (baseOf); "-" = interno */
+	var shownNames : Array<String>;
 	public var type : BlockType;
 	public var special : BlockFlag;
 	public var flags : Array<BlockFlag>;
@@ -240,9 +244,14 @@ class Block {
 		return 1;
 	}
 
+	/** anadido del port: nombre propio en ese idioma (Names.ES, EN, FR), sin el del bloque del que lo toma; null si no tiene */
+	public function ownName( lang : Int ) : String {
+		return ownNames == null ? null : ownNames[lang];
+	}
+
 	public function getName() {
-		var d = Names.NAMES[index];
-		var n = d != null ? d.name : null;
+		// los kubes del editor y los bloques de remplazo (anadidos despues de initBlocks) no tienen shownNames: su name
+		var n = shownNames != null ? shownNames[Names.lang] : null;
 		if( n == null || n == "" )
 			n = this.name;
 		if( n == null || n == "" ) {
@@ -286,6 +295,7 @@ class Block {
 			b.flags = d.flags;
 			if( d.name != "-" )
 				b.name = d.name;
+			b.ownNames = [for( n in [d.nameEs, d.nameEn, d.name] ) n == null || n == "" || n == "-" ? null : n];
 			var tex = if( d.texture.length > 0 ) getTexture(b, d.texture) else 0xFFF;
 			b.tlr = b.tu = b.td = tex;
 			if( d.texUp.length > 0 )
@@ -399,6 +409,17 @@ class Block {
 		}
 		// la dureza y la carga, al final: la familia de un bloque puede ser la de su bloque principal (getMain), que necesita todas las banderas
 		for( b in blocks ) resolveBlockFamily(b, bdata[b.index]);
+		// anadido del port: un bloque sin nombre propio (variantes nevadas, giradas, abiertas; roca rota, lava que corre) lleva el
+		// del bloque del que sale; el original solo nombraba lo que cabe en el inventario. Los internos se quedan con "-"
+		for( b in blocks ) b.shownNames = [for( n in b.ownNames ) n == null ? "-" : n];
+		for( b in blocks ) {
+			if( b.k == BKubeEditor ) continue;
+			for( l in 0...b.shownNames.length ) {
+				var m = b, n = 0;
+				while( m != null && m.shownNames[l] == "-" && n++ < 8 ) m = baseOf(m);
+				if( m != null && m != b ) b.shownNames[l] = m.shownNames[l];
+			}
+		}
 		return blocks;
 	}
 
@@ -441,6 +462,22 @@ class Block {
 	/** la familia de un bloque que no sale de DataGen.BLOCKS (kubes del editor, bloques de remplazo de SaveNames), sin power propio */
 	public static function setBlockFamily( b : Block, f : BlockFamilyKind ) {
 		applyBlockFamily(b, f, FFOwn, null);
+	}
+
+	/** anadido del port: bloque del que toma el nombre uno sin nombre propio, o null */
+	public static function baseOf( b : Block ) : Block {
+		// cubierto (nieve, hierba), girado o puerta abierta: el principal, como en getDrop
+		var m = b.getMain();
+		if( m != b ) return m;
+		// lava que corre (BLava2-5): la fuente (las cascadas no se pueden apuntar)
+		if( b.hasProp(PCanPick) )
+			for( s in all ) if( s != b && s.propagate == b ) return s;
+		// roca rota: lo que suelta siempre, si es un bloque (no las cargas ni las hierbas con suerte)
+		var d = b.getDrop();
+		if( d != null && d.b != b && d.b.charge == null && b.getDropChance() == 100 ) return d.b;
+		// agua de cada planeta (oscura, helada): agua
+		if( b.type == BTWater && b.k != BWater ) return get(BWater);
+		return null;
 	}
 
 }

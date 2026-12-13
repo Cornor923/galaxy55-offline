@@ -385,13 +385,13 @@ class Chiffrage {
 
 	// ---------------------------------------------------------------- el informe
 
-	/** nombre en frances de un bloque (BlockNames, o NOMBRES, o el de BlockKind) */
+	/** nombre en frances de un bloque (DataGen, o NOMBRES, o el de BlockKind) */
 	static function nombreBloque( k : String ) : String {
 		if( NOMBRES.exists(k) ) return NOMBRES.get(k);
 		var b = try Block.get(Type.createEnum(BlockKind, k)) catch( e : Dynamic ) null;
 		if( b == null ) return k;
-		var n = BlockNames.table(2)[b.index];
-		return n == null || n.name == null || n.name == "-" ? k : n.name;
+		var n = b.ownName(Names.FR);
+		return n == null ? k : n;
 	}
 
 	static var anomalias : Map<String, String>;
