@@ -26,6 +26,8 @@ typedef KubInfo = {
 	var crafts : Array<{ id : Int, n : Int }>;
 	/** anomalias cruzadas (id de kubindex.json) */
 	var anomalies : Array<String>;
+	/** cada anomalia cerca de la que se ha pasado (nearKey: planeta y su numero), para el detector de anomalias */
+	var near : Array<String>;
 	/** fichas nuevas desde la ultima vez que se miraron en la base de datos */
 	var fresh : Array<String>;
 }
@@ -48,6 +50,8 @@ typedef KubNews = {
 	@:optional var key : String;
 	/** color de la franja de la izquierda (Theme.ACCENT si no se dice; la carga que falta, en rojo) */
 	@:optional var bar : Int;
+	/** marco alrededor de todo el aviso y color del titulo (el de un regalo, en violeta: GalaxyApp.giftNews) */
+	@:optional var frame : Int;
 }
 
 /** Estado de una ficha para el jugador. */
@@ -66,7 +70,8 @@ enum abstract KubState(Int) to Int {
  *   cae;
  * - una receta se descubre al recuperar uno de sus kubes (ingredientes o resultado);
  * - un tipo de planeta o de cometa se descubre al aterrizar en uno, una anomalia al pasar cerca de una (hasta entonces sale
- *   como "???" en los sitios de sus kubes);
+ *   como "???" en los sitios de sus kubes); con el detector de anomalias (mejora ESCorp), pasar por primera vez cerca de otra de un
+ *   tipo ya identificado tambien avisa (approach);
  * - las cargas (citronox, etherium, rosa) tienen su propia categoria: se recuperan al tenerlas.
  * - los kubes de tu nave se conocen desde el principio (shipKnown). Las cargas no son fichas: salen en las recetas que las dan.
  * En creativo se sabe todo (Kubindex.full) y no se apunta nada.
@@ -81,7 +86,7 @@ class Kubindex {
 	static var lastSeen : { kub : KubInfo, index : Int };
 
 	public static function empty() : KubInfo {
-		return { seen : [], got : [], stats : [], planets : [], comets : [], crafts : [], anomalies : [], fresh : [] };
+		return { seen : [], got : [], stats : [], planets : [], comets : [], crafts : [], anomalies : [], near : [], fresh : [] };
 	}
 
 	/** crea los datos si la partida no los tiene (antes de copiarla para el hangar o la nodriza: las copias los comparten) */
@@ -93,7 +98,8 @@ class Kubindex {
 	/** creativo: todo se sabe */
 	public static inline function full( info : SaveInfo ) return info.creative == true;
 
-	static inline function key( e : Block ) return Type.enumConstructor(e.k);
+	/** un kube del editor (todos son BKubeEditor) por su archivo: "editor:<archivo>#0" (SaveNames) */
+	static function key( e : Block ) return e.k == BKubeEditor ? SaveNames.nameOf(e) : Type.enumConstructor(e.k);
 
 	// ---------------------------------------------------------------- consultas
 
@@ -141,7 +147,32 @@ class Kubindex {
 		return false;
 	}
 
-	/** se ha pasado cerca de una anomalia de ese tipo (GameView.updateAnomalies) */
+	/**
+	 * se pasa cerca de la anomalia numero i (WorldData.anomalies) del planeta donde se juega, de tipo id (GameView.updateAnomalies):
+	 * su tipo queda identificado (encounter) y ella apuntada (near). Con el detector de anomalias (EscorpUpgrades.ANOMALY_DETECTOR)
+	 * encendido, la primera vez que se pasa cerca de una cuyo tipo ya estaba identificado, un aviso: nunca a la vez que el de
+	 * identificar su tipo. Se apunta tambien sin el detector (al comprarlo, las ya vistas no avisan)
+	 */
+	public static function approach( info : SaveInfo, i : Int, id : String ) {
+		if( full(info) ) return;
+		var k = ensure(info), known = k.anomalies.indexOf(id) >= 0;
+		encounter(info, id);
+		var key = nearKey(info, i);
+		if( k.near.indexOf(key) >= 0 ) return;
+		k.near.push(key);
+		if( known && EscorpUpgrades.isOn(info, EscorpUpgrades.ANOMALY_DETECTOR) && onNews != null )
+			onNews({ title : KubText.get("kub.nearanomaly"), name : KubData.get().anomalyName(id), colors : [ACCENT] });
+	}
+
+	/**
+	 * la anomalia numero i del planeta donde se juega: su numero en la galaxia (uni.planetId) y su semilla, que lo distingue de un
+	 * planeta de otro jugador con el mismo numero (en una galaxia, las semillas se repiten: la del sistema mas el numero del planeta)
+	 */
+	static function nearKey( info : SaveInfo, i : Int ) : String {
+		return (info.uni != null ? info.uni.planetId : 0) + "/" + info.seed + ":" + i;
+	}
+
+	/** se ha pasado cerca de una anomalia de ese tipo (approach) */
 	public static function encounter( info : SaveInfo, id : String ) {
 		if( full(info) ) return;
 		var k = ensure(info);
@@ -256,11 +287,11 @@ class Kubindex {
 	}
 
 	/** se ha fabricado la receta r y han salido outs (Data.craftRoll): en una al azar se apunta lo que ha salido */
-	public static function crafted( info : SaveInfo, r : CraftRule, ?outs : Array<{ k : BlockKind, n : Int }> ) {
+	public static function crafted( info : SaveInfo, r : CraftRule, ?outs : Array<{ b : Block, n : Int }> ) {
 		if( full(info) || r == null ) return;
 		if( r.random != null && outs != null )
 			for( o in outs ) {
-				var e = KubData.get().entryOf(Block.get(o.k));
+				var e = KubData.get().entryOf(o.b);
 				if( e == null ) continue;
 				var s = stat(info, e);
 				s.r = (s.r == null ? 0 : s.r) + o.n;
@@ -275,8 +306,7 @@ class Kubindex {
 
 	/** se juega en un planeta o una cometa: queda explorado (y su tipo descubierto) */
 	public static function visit( info : SaveInfo ) {
-		// la Ciudad muerta (nunca sale en el mapa) no esta en la base de datos
-		if( full(info) || info.hangar == true || info.mothership == true || !KubData.get().biomeIndexed(info.biome) ) return;
+		if( full(info) || info.hangar == true || info.mothership == true ) return;
 		var k = ensure(info);
 		var isNew = explored(info, info.biome) == 0;
 		if( info.comet != null ) {

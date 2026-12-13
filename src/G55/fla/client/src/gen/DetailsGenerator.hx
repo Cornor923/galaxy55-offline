@@ -281,7 +281,7 @@ class DetailsGenerator extends BiomeGenerator {
 	 * superficie; en Marte las grutas son tan pocas que en uno pequeno no sale ninguno en ellas, y en los otros cambian mucho de un
 	 * planeta a otro. Medidos contando los de la etapa de las grutas y los de la de los bonus, de 12 a 40 planetas por caso y sin
 	 * lo que cambia el numero de paquetes que sale (los de las estructuras no llegan a 1), y corregidos con 50 a 100 planetas de la
-	 * version 4 (Gray Haven, Marte); fuera de Marte, uno para los tres tamanos. Lo que sale despues: GenMain --bonus
+	 * version 5 (Gray Haven, Marte); fuera de Marte, uno para los tres tamanos. Lo que sale despues: GenMain --bonus
 	 */
 	static var BONUS_RECIPE : haxe.ds.Map<String, Array<Float>> = [
 		"BIAutumn" => [110., 110., 110.],
@@ -290,7 +290,6 @@ class DetailsGenerator extends BiomeGenerator {
 		"BIMars" => [46., 62., 81.],
 		"BIMoon" => [43., 43., 43.],
 		"BIAcidForest" => [43., 43., 43.],
-		"BIDeadCity" => [48., 48., 48.],
 	];
 	/** la receta de un bioma que no esta en BONUS_RECIPE, con grutas y sin ellas */
 	static inline var BONUS_RECIPE_CAVES = 110.;
@@ -300,11 +299,11 @@ class DetailsGenerator extends BiomeGenerator {
 	var bonusCaves = false;
 
 	/**
-	 * cuantas veces la receta del original: 1 antes de la version 4; desde la 4, los cristales que tocan por la densidad de su
+	 * cuantas veces la receta del original: 1 antes de la version 5; desde la 5, los cristales que tocan por la densidad de su
 	 * tamano (BONUS_DENSITY, BONUS_CAVE_EXTRA) entre los que pone la receta en su bioma (BONUS_RECIPE)
 	 */
 	function bonusScale() : Float {
-		if( version < 4 ) return 1.;
+		if( version < 5 ) return 1.;
 		var i = Std.int(size / 128) - 1;
 		if( i < 0 ) i = 0;
 		if( i >= BONUS_DENSITY.length ) i = BONUS_DENSITY.length - 1;
@@ -1152,6 +1151,13 @@ class DetailsGenerator extends BiomeGenerator {
 			[BAcidHerb1, BAcidHerb2],
 		]);
 
+		// version 4: lo que la terre fertile puede sustituir, un bloque lleno del suelo (no uno de los arboles de este bosquet:
+		// tronco, hojas, fruto, que tambien pueden estar en el aire)
+		function ground( x : Int, y : Int, z : Int ) {
+			var b = get(x, y, z);
+			return isSolidAt(x, y, z) && b != trunk && b != leaves[0] && b != leaves[1] && (fruit == null || b != fruit);
+		}
+
 		initPerlin(20);
 		circle(rnd.random(32)+8,rnd.random(32)+8, function(dx,dy) {
 			var x=x+dx, y=y+dy, z=height(x,y);
@@ -1160,7 +1166,10 @@ class DetailsGenerator extends BiomeGenerator {
 					tree(x,y,z, trunk, rnd.random(100)<85 ? leaves[0] : leaves[1], fruit, flat);
 				else if( rnd.random(100)<60 && perlin2D(x,y)<0  )
 					set(x,y,z, herbs[rnd.random(2)] );
-				if( rnd.random(100)<70 && perlin2D(x,y)<0.5  )
+				// version 4: la terre fertile solo sustituye el suelo (ground). Esta linea va fuera del if de arriba (faltan llaves en
+				// el original): ponia la terre fertile a la altura del mapa aunque los agujeros 3D (addHolesLater) o un crater hubieran
+				// vaciado alli el suelo, y quedaban capas y cortinas de terre fertile en el aire. El azar se tira igual
+				if( rnd.random(100)<70 && perlin2D(x,y)<0.5 && (version < 4 || ground(x, y, z - 1)) )
 					set(x,y,z-1, alloc(BPlantSoil) );
 		});
 		return true;

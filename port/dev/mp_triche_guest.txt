@@ -1,0 +1,116 @@
+# multijugador (anadido del port): el invitado de port/dev/mp_triche_host.txt. Primero juega normal, sin ningun salto: baja de su
+# nave por el teletransportador, anda, salta, vuela con el jetpack, muere, vuelve a su nave, la pilota y baja otra vez, y vuela
+# con el juego lento (mp_triche_lento). Despues
+# ("fin") salta 60 bloques de golpe tres veces: el servidor le devuelve cada vez a donde estaba ("Action interdite",
+# mp_triche_corrige) y sigue jugando.
+setlang fr
+waitfor planet
+pseudo Gil
+wait 300
+mp join 55286
+waitfor map 9000
+waitfor mpforeign 9000
+wait 60
+mp landforeign
+waitfor planet 9000
+wait 400
+print mode
+planet
+wait 60
+walk 1
+wait 300
+walk 1 0.5
+wait 300
+jet 1
+wait 400
+walk 1
+wait 600
+jet 0
+walk -1
+wait 300
+walk 0
+wait 120
+jet 1
+wait 20
+jet 0
+wait 60
+jet 1
+wait 20
+jet 0
+wait 60
+# morir (CDied, CDeath): de vuelta a la nave
+hurt 200
+wait 400
+planet
+wait 60
+walk 1
+jet 1
+wait 400
+jet 0
+walk 0
+wait 60
+# a su nave desde donde este, pilotarla y bajar donde aterriza
+ship
+wait 120
+pilot
+pilotkeys 1 0
+wait 300
+pilotkeys 1 1
+wait 300
+pilotkeys 0 0
+pilotland
+wait 400
+planet
+wait 60
+walk 1
+wait 300
+walk 0
+wait 60
+# el jetpack con el juego lento: a 4 imagenes por segundo corre a 0.4x del reloj (GameView.update avanza 0.1 s por imagen como
+# mucho) y a 1 por segundo los estados llegan de segundo en segundo, como los que retiene la red. El tiempo en el aire es el del
+# juego: nada (antes, "Vol stationnaire")
+maxfps 4
+walk 1
+jet 1
+wait 60
+jet 0
+wait 4
+jet 1
+wait 3
+jet 0
+wait 3
+jet 1
+wait 3
+jet 0
+wait 3
+jet 1
+wait 3
+jet 0
+wait 12
+shot mp_triche_lento
+maxfps 1
+jet 1
+wait 14
+jet 0
+wait 6
+walk 0
+maxfps 0
+wait 120
+print remotes
+mp say fin
+wait 60
+print pos
+# trampas: 3 saltos de 60 bloques de golpe; cada vez, de vuelta donde estaba
+nudge 60 0
+wait 20
+shot mp_triche_corrige
+wait 100
+print pos
+nudge 0 60
+wait 120
+nudge -60 0
+wait 120
+print pos
+mp say triche
+waitfor mpend 6000
+print mp

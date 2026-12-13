@@ -16,6 +16,11 @@ class ServerKubes {
 	var files : ServerFiles;
 	/** los numeros de la ultima lectura de kubes.json (el archivo de cada numero) */
 	var known : Array<String>;
+	/**
+	 * sin kubes del editor: los que habia en kubes.json quedan como aire (GameServer.officialKubesOnly, servidor de Eternaltwin,
+	 * donde solo estan los bloques oficiales del juego)
+	 */
+	public var officialOnly = false;
 
 	public function new( files : ServerFiles ) {
 		this.files = files;
@@ -50,7 +55,7 @@ class ServerKubes {
 		#if nodejs
 		// servidor de Eternaltwin: los .kube son filas de la tabla kubes (PgStore), id = nombre del archivo sin .kube
 		var data = new Map<String, haxe.io.Bytes>();
-		for( k in PgStore.current.kubes ) {
+		if( !officialOnly ) for( k in PgStore.current.kubes ) {
 			var id = k.id.toLowerCase();
 			if( !~/^[a-z0-9_.-]{1,40}$/.match(id) || found.exists(id) ) continue;
 			found.set(id, id);
@@ -60,7 +65,7 @@ class ServerKubes {
 		inline function kubeBytes( id : String ) return data.get(id);
 		#else
 		inline function kubeBytes( id : String ) return sys.io.File.getBytes(found.get(id));
-		if( dir != null && sys.FileSystem.exists(dir) && sys.FileSystem.isDirectory(dir) ) {
+		if( !officialOnly && dir != null && sys.FileSystem.exists(dir) && sys.FileSystem.isDirectory(dir) ) {
 			var names = sys.FileSystem.readDirectory(dir);
 			names.sort(Reflect.compare);
 			for( n in names ) {
@@ -89,6 +94,8 @@ class ServerKubes {
 				for( b in blocks ) KubeCore.reset(b, "-");
 		}
 		known = order.copy();
+		// sus recetas (las de los que se fabrican) pasan al sintetizador del servidor, con el numero de cada kube (KubeRecipes)
+		KubeRecipes.apply([for( i in 0...list.length ) if( list[i] != null ) { i : i, id : list[i].id, recipe : list[i].recipe }]);
 		if( !ServerFiles.writeAtomic(orderFile, haxe.Json.stringify(order)) )
 			files.log("cannot write kubes.json (" + ServerFiles.lastWriteError + "): the numbers of new kubes are not kept");
 		if( loaded > 0 ) files.log(loaded + " editor kubes (" + #if nodejs "table kubes" #else dir #end + ")");
@@ -104,8 +111,8 @@ class ServerKubes {
 	public function blockOf( id : String, variant : Int ) : Block {
 		for( i in 0...list.length )
 			if( list[i] != null && list[i].id == id ) {
-				// variantes de su forma (EditorKubes.Slot.variants): la puerta y el tableau 4, el plano 2, lo demas 1
-				var s = KubeCore.SHAPES[list[i].shape].id, n = s == "door" || s == "painting" ? 4 : s == "plane" ? 2 : 1;
+				// variantes de su forma (EditorKubes.Slot.variants): la puerta, el tableau y la escalera 4, el plano 2, lo demas 1
+				var s = KubeCore.SHAPES[list[i].shape].id, n = s == "door" || s == "painting" || s == "stairs" ? 4 : s == "plane" ? 2 : 1;
 				return KubeCore.blocksFor(i)[variant >= 0 && variant < n ? variant : 0];
 			}
 		return null;

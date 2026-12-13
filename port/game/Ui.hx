@@ -8,6 +8,8 @@ class Theme {
 	public static inline var DIM = 0x8693B3;
 	public static inline var DISABLED = 0x4A5470;
 	public static inline var DANGER = 0xFF5C5C;
+	/** los regalos (aviso al recibirlos, su parte del Stockage, la pantalla para mandarlos) */
+	public static inline var VIOLET = 0xA678FF;
 
 	/** zona de diseno de la interfaz: la escena 2D usa LetterBox(W, H) (GalaxyApp) */
 	public static inline var W = 1280;
@@ -18,11 +20,94 @@ class Theme {
 	public static function init() {
 		font = hxd.res.DefaultFont.get();
 		font.tile.getTexture().filter = Nearest;
+		similarLetters();
+	}
+
+	/**
+	 * cambio del port: la fuente (Pixel Operator) trae el latin de Europa occidental y nada mas. Cada letra con acento que no tiene
+	 * (la c con caron del checo, la l con barra del polaco, la o con doble agudo del hungaro, la s con cedilla del turco, las del
+	 * vietnamita...) se pinta con la mas parecida que tiene (Accents.base: la letra sin ese acento). h2d.TextInput no deja escribir
+	 * un caracter sin glifo: esos jugadores no podian escribir su nombre ni hablar en el chat, y su texto salia con "?". El texto no
+	 * cambia, se manda y se guarda con sus letras; solo se pintan asi
+	 */
+	static function similarLetters() {
+		var glyphs = @:privateAccess font.glyphs;
+		for( c in Accents.letters() ) {
+			if( glyphs.get(c) != null ) continue;
+			var b = Accents.base(c);
+			while( b >= 0 && glyphs.get(b) == null ) b = Accents.base(b);
+			if( b >= 0 ) glyphs.set(c, glyphs.get(b));
+		}
+	}
+
+	/**
+	 * cambio del port: un acento que llega solo despues de su letra (el teclado vietnamita de Windows, algunos IME, el juego web con
+	 * una letra y su marca en dos pulsaciones) se junta con la letra que hay antes del cursor (Accents.join). h2d.TextInput lo
+	 * tiraba, la fuente no tiene glifo para una marca, y la letra se quedaba sin el
+	 */
+	public static function joinMarks( t : h2d.TextInput ) {
+		var before = t.onTextInput;
+		t.onTextInput = function( e : hxd.Event ) {
+			before(e);
+			if( e.cancel || !Accents.isMark(e.charCode) || t.cursorIndex <= 0 || t.selectionRange != null || !t.canEdit ) return;
+			var at = t.cursorIndex - 1, j = Accents.join(StringTools.fastCodeAt(t.text, at), e.charCode);
+			if( j < 0 ) return;
+			// la letra con su acento en lugar de la de antes; handleKey ya no escribe la marca
+			e.cancel = true;
+			t.text = t.text.substr(0, at) + String.fromCharCode(j) + t.text.substr(at + 1);
+			t.cursorIndex = at + 1;
+			t.onChange();
+		};
+	}
+
+	/**
+	 * un texto para la fuente (la de Heaps, con lo que trae: latin y poco mas): cada emoji, con todas sus piezas, y cada caracter que
+	 * no tiene, un solo "?"; las marcas que se combinan, fuera (SafeText.shown). Antes un emoji salia "??" (una por unidad UTF-16) y
+	 * cada pieza de una familia o una bandera otra mas. Los textos del juego (Lang) no cambian. La o y la e unidas, que la fuente no
+	 * tiene, en dos letras (como en las descripciones de los kubes, KubDescTool): con una sola, "c" + oe + "ur" se leia "cour"
+	 */
+	public static function shown( s : String ) : String {
+		if( s != null && (s.indexOf("\u0153") >= 0 || s.indexOf("\u0152") >= 0) )
+			s = s.split("\u0153").join("oe").split("\u0152").join("OE");
+		return SafeText.shown(s, hasGlyph, 0xFFFD);
+	}
+
+	/** la fuente pinta c (o uno parecido: Charset, una letra con acento sin el); los controles (salto de linea) los trata Text */
+	static function hasGlyph( c : Int ) : Bool {
+		return c < 32 || font.charset.resolveChar(c, @:privateAccess font.glyphs) != null;
+	}
+
+	/**
+	 * s con un salto de linea dentro de cada palabra mas ancha que maxW (pixeles de la fuente, sin escala): Text y HtmlText solo
+	 * cortan en los espacios, y una palabra muy larga (255 letras seguidas en el chat) se salia del chat o del bocadillo. Para un
+	 * texto ya pasado por shown (sin pares de sustitutos)
+	 */
+	public static function breakLong( s : String, maxW : Float ) : String {
+		var out : StringBuf = null, w = 0., from = 0;
+		for( i in 0...s.length ) {
+			var c = StringTools.fastCodeAt(s, i);
+			if( c == " ".code || c == "\n".code ) {
+				w = 0;
+				continue;
+			}
+			var cw = font.getChar(c).width + 1;
+			if( w > 0 && w + cw > maxW && (c < 0xDC00 || c > 0xDFFF) ) {
+				if( out == null ) out = new StringBuf();
+				out.addSub(s, from, i - from);
+				out.addChar("\n".code);
+				from = i;
+				w = 0;
+			}
+			w += cw;
+		}
+		if( out == null ) return s;
+		out.addSub(s, from, s.length - from);
+		return out.toString();
 	}
 
 	public static function text( parent : h2d.Object, str : String, scale : Float, color : Int, ?x : Float = 0, ?y : Float = 0 ) : h2d.Text {
 		var t = new h2d.Text(font, parent);
-		t.text = str;
+		t.text = shown(str);
 		t.setScale(scale);
 		t.textColor = color;
 		t.x = x;
@@ -36,11 +121,29 @@ class Theme {
 		t.y = Std.int((h - t.textHeight * t.scaleY) * 0.5);
 	}
 
+	/**
+	 * un titulo en maxW: mas pequeno (hasta minScale) si no cabe en una linea y, si aun no cabe, en varias lineas centradas.
+	 * Devuelve lo que ha crecido hacia abajo respecto a una linea a su escala de antes
+	 */
+	public static function fitWidth( t : h2d.Text, maxW : Float, minScale : Float ) : Float {
+		var s0 = t.scaleY, h0 = t.textHeight * s0;
+		while( t.textWidth * t.scaleX > maxW && t.scaleX > minScale ) t.setScale(Math.max(minScale, t.scaleX - 0.1));
+		if( t.textWidth * t.scaleX > maxW ) {
+			t.maxWidth = maxW / t.scaleX;
+			t.textAlign = Center;
+		}
+		return Math.max(0, t.textHeight * t.scaleY - h0);
+	}
+
 	public static function rect( g : h2d.Graphics, x : Float, y : Float, w : Float, h : Float, color : Int, alpha : Float = 1.0 ) {
 		g.beginFill(color, alpha);
 		g.drawRect(x, y, w, h);
 		g.endFill();
+		if( onRect != null ) onRect(g, x, y, w, h, color, alpha);
 	}
+
+	/** Dev (UiFit, orden uifit): cada rectangulo dibujado, para saber donde estan los paneles; null al jugar */
+	public static var onRect : (h2d.Graphics, Float, Float, Float, Float, Int, Float) -> Void;
 
 	/** limite de un contador: "/ 24", o "/ ∞" con max < 0 (LimitText) */
 	public static function limit( parent : h2d.Object, max : Int, scale : Float, color : Int ) : LimitText {
@@ -78,12 +181,13 @@ class Theme {
 /** Control con foco: se navega con teclado, mando o raton. */
 /**
  * Limite de un contador (anadido del port): "/ 24" o, sin limite (max < 0), "/ ∞". La fuente (DefaultFont, Pixel Operator) no
- * tiene el signo infinito: se dibuja en pixeles de la fuente (INFINITY, 9 x 5, a la altura del guion), del mismo color y a la
+ * tiene el signo infinito: se dibuja en pixeles de la fuente (INFINITY_PIXELS, 9 x 5, a la altura del guion), del mismo color y a la
  * misma escala, con el avance de una letra. Su ancho (con la escala) en `width`, para alinearlo a la derecha.
  */
 class LimitText extends h2d.Object {
 
-	static var INFINITY = [".##...##.", "#..#.#..#", "#...#...#", "#..#.#..#", ".##...##."];
+	// no INFINITY a secas: en HashLink/C el campo choca con la macro de math.h y el codigo C no compila (app de macOS)
+	static var INFINITY_PIXELS = [".##...##.", "#..#.#..#", "#...#...#", "#..#.#..#", ".##...##."];
 	static inline var INFINITY_CODE = 0x221E;
 
 	public var width(default, null) : Float;
@@ -98,11 +202,11 @@ class LimitText extends h2d.Object {
 		var g = new h2d.Graphics(this);
 		g.x = width;
 		g.beginFill(color);
-		for( row in 0...INFINITY.length )
-			for( col in 0...INFINITY[row].length )
-				if( INFINITY[row].charAt(col) == "#" ) g.drawRect((1 + col) * scale, (6 + row) * scale, scale, scale);
+		for( row in 0...INFINITY_PIXELS.length )
+			for( col in 0...INFINITY_PIXELS[row].length )
+				if( INFINITY_PIXELS[row].charAt(col) == "#" ) g.drawRect((1 + col) * scale, (6 + row) * scale, scale, scale);
 		g.endFill();
-		width += (INFINITY[0].length + 2) * scale;
+		width += (INFINITY_PIXELS[0].length + 2) * scale;
 	}
 }
 
@@ -440,7 +544,9 @@ class TextField extends Widget {
 		input.x = w - 22 - inputW;
 		input.y = (h - Theme.font.lineHeight * 2.2) * 0.5;
 		input.inputWidth = Std.int(inputW / 2.2);
-		input.backgroundColor = 0x33000000;		input.onFocus = function(_) { typing = true; focused = true; }
+		input.backgroundColor = 0x33000000;
+		Theme.joinMarks(input);
+		input.onFocus = function(_) { typing = true; focused = true; }
 		input.onFocusLost = function(_) {
 			typing = false;
 			stoppedFrame = hxd.Timer.frameCount;
@@ -455,8 +561,9 @@ class TextField extends Widget {
 				if( s != input.text ) input.text = s;
 			}
 			// cambio del port: maxLen en caracteres y sin medio emoji (SafeText). Ctrl+V no pasa por el filtro de la fuente y
-			// Retroceso quita media pareja: un sustituto suelto en el pseudo cerraba el juego al mandarlo (Bytes.ofString)
-			var t = SafeText.cut(input.text, maxLen);
+			// Retroceso quita media pareja: un sustituto suelto en el pseudo cerraba el juego al mandarlo (Bytes.ofString). Lo
+			// pegado con las letras y sus acentos por separado, junto (Accents.compose)
+			var t = SafeText.cut(Accents.compose(input.text), maxLen);
 			if( t != input.text ) input.text = t;
 			if( onType != null ) onType(input.text);
 		};

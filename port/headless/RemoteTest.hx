@@ -5,7 +5,8 @@ import NetTest.TestClient;
 /**
  * Prueba de un servidor que ya esta en marcha, por TCP (anadido del port: el servidor de Eternaltwin en Node, o uno de HashLink):
  * dos jugadores entran, se ven y se hablan; el primero empieza una partida, aterriza, comprueba que el servidor tiene el mismo
- * terreno que el (lo rompe y pone una roca donde el lo calcula) y lo guarda. Despues de parar y arrancar el servidor, `check`
+ * terreno que el (lo rompe y pone un bloque comprado donde el lo calcula) y lo guarda. El de Node, con GALAXY55_PORT (el TCP es
+ * solo para pruebas) y GALAXY55_REQUIRE_ETWIN=0 (estos jugadores no tienen cuenta de Eternaltwin). Despues de parar y arrancar el servidor, `check`
  * comprueba que todo sigue (su partida y la roca, por la base de datos).
  *   hl port/out/remote_test.hl HOST PUERTO setup ESTADO.json   (ESTADO: lo que check tiene que encontrar)
  *   hl port/out/remote_test.hl HOST PUERTO check ESTADO.json
@@ -107,15 +108,21 @@ class RemoteTest {
 		var bx = Std.int(sp.x), by = Std.int(sp.y), bz = Std.int(sp.z) - 1;
 		var b = local.block(bx, by, bz);
 		var key = ((bx + by * local.size) << WorldData.ZBITS) | bz;
+		// como el juego: aparece en su nave y baja por el teletransportador (el anti-triche del servidor, ServerAnticheat.arrive)
+		alice.client.send(CState({ id : 0, x : sp.x, y : sp.y, z : WorldData.SHIP_Z + 2., yaw : 0., pitch : 0., flags : 0, charge : -1, hx : 0., hy : 0., hz : 0. }));
 		alice.client.send(CState({ id : 0, x : sp.x, y : sp.y, z : sp.z, yaw : 0., pitch : 0., flags : 0, charge : -1, hx : 0., hy : 0., hz : 0. }));
 		// lo que el servidor tiene en esa celda es lo mismo que el cliente: lo rompe, y una segunda vez no (ya no esta)
 		alice.client.send(CBreak(1, bx, by, bz, b.index));
 		check("romper el bloque de debajo (mismo terreno en los dos)", until(() -> alice.has(m -> m.match(SSetResult(1, true, _))), 30), alice.lastEvent());
 		alice.client.send(CBreak(2, bx, by, bz, b.index));
 		check("romper dos veces: no", until(() -> alice.has(m -> m.match(SSetResult(2, false, 0)))));
-		var rock = Block.get(BRock);
+		// se pone lo que se ha comprado (en el servidor de Eternaltwin no hay creativo para nadie, ni para el dueno)
+		var w = firstWare();
+		alice.client.send(CEcon(9, EBuy, w.key, 1));
+		until(() -> alice.has(m -> m.match(SInventory(9, _))));
+		var rock = w.block;
 		alice.client.send(CPlace(3, bx, by, bz, rock.index, 0, 1));
-		check("poner roca", until(() -> alice.has(m -> m.match(SSetResult(3, true, _)))));
+		check("poner " + rock.k + " (comprado)", until(() -> alice.has(m -> m.match(SSetResult(3, true, _)))), alice.lastEvent());
 		check("el cambio llega", until(() -> alice.has(m -> switch( m ) { case SChanges(l): Lambda.exists(l, c -> c.key == key && (c.v & 0xFFFF) == rock.index); default: false; })));
 		// en otra celda que el cliente calcula: el servidor dice lo mismo
 		var ox = (bx + 5) % local.size, oy = (by + 3) % local.size;
@@ -174,13 +181,19 @@ class RemoteTest {
 		return false;
 	}
 
+	/** lo primero que vende el robot (un bloque, no una carga) */
+	static function firstWare() : Market.Ware {
+		var w : Market.Ware = null;
+		for( x in Market.wares ) if( w == null && x.onSale && x.charge == null && x.base > 0 ) w = x;
+		return w;
+	}
+
 	/** reglas del servidor con Bob: comprar y vender al robot (creditos e inventario), y morir en su planeta (contenedor) */
 	static function bobGame( bob : TestClient ) : Int {
 		bob.client.send(CNewGame(false));
 		var rec = record(bob);
 		check("bob: partida nueva", rec != null);
-		var w : Market.Ware = null;
-		for( x in Market.wares ) if( w == null && x.onSale && x.charge == null && x.base > 0 ) w = x;
+		var w = firstWare();
 		var start : Int = rec.credits == null ? Market.START_CREDITS : rec.credits;
 		bob.client.send(CEcon(1, EBuy, w.key, 3));
 		until(() -> bob.has(m -> m.match(SInventory(1, _))));
@@ -196,6 +209,7 @@ class RemoteTest {
 			var local = new WorldData(pd.seed, pd.biome, pd.size, null, null, pd.gv, CalendarEvents.decode(pd.events));
 			while( !local.genStep(haxe.Timer.stamp(), 1000) ) {}
 			var sp = local.spawnPoint();
+			bob.client.send(CState({ id : 0, x : sp.x, y : sp.y, z : WorldData.SHIP_Z + 2., yaw : 0., pitch : 0., flags : 0, charge : -1, hx : 0., hy : 0., hz : 0. }));
 			bob.client.send(CState({ id : 0, x : sp.x, y : sp.y, z : sp.z, yaw : 0., pitch : 0., flags : 0, charge : -1, hx : 0., hy : 0., hz : 0. }));
 			until(() -> false, 0.3);
 			bob.client.send(CDeath(false));
@@ -222,7 +236,7 @@ class RemoteTest {
 				i += 2;
 			}
 		}
-		check("la roca sigue en su planeta (base de datos)", found, pd == null ? "sin planeta" : pd.edits.length + " valores");
+		check("el bloque puesto sigue en su planeta (base de datos)", found, pd == null ? "sin planeta" : pd.edits.length + " valores");
 		var bob = connect(host, port, "Bob", 102);
 		var brec = record(bob);
 		var credits : Int = st.bobCredits;
@@ -235,8 +249,8 @@ class RemoteTest {
 	}
 
 	/**
-	 * Los kubes del editor que manda el servidor (SKubeDef) son los de port/kubes leidos aqui (KubeCore.fromKubeFile): con el
-	 * servidor de Node, el zip y los PNG de cada .kube se leen igual que en HashLink (node server.js --import-kubes port/kubes)
+	 * Los kubes del editor que manda el servidor (SKubeDef) son los de port/kubes leidos aqui (KubeCore.fromKubeFile), con un
+	 * servidor de HashLink que tenga esos kubes; el de Eternaltwin (Node) no manda ninguno: solo los bloques oficiales
 	 */
 	static function kubesCheck( c : TestClient ) {
 		var got = [for( m in c.msgs ) switch( m ) { case SKubeDef(_, k): k; default: null; }].filter(k -> k != null);

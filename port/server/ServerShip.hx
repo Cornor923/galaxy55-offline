@@ -33,7 +33,7 @@ class ServerShip {
 		// como Ship.makeWorld: una puerta abierta vuelve cerrada; las claves negativas son del mar
 		var e = info.shipEdits;
 		var edits = e == null ? null : [for( i in 0...e.length ) i & 1 == 1 && e[i - 1] >= 0 ? ShipData.shipId(Block.all[e[i] & 0xFFFF]) | (e[i] & ~0xFFFF) : e[i]];
-		var biome = info.biome != null ? info.biome : "BIAutumn";
+		var biome = info.biome != null ? info.biome : SaveNames.DEFAULT_BIOME;
 		world = new WorldData(info.seed, biome, 1, edits, data);
 		while( !world.genStep(haxe.Timer.stamp(), 1e9) ) {}
 		crafts = data.crafts;
@@ -126,11 +126,11 @@ class ServerShip {
 		var outs = Data.craftRoll(r);
 		Kubindex.crafted(info, r, outs);
 		for( o in outs )
-			for( i in 0...o.n ) spawn(Block.get(o.k), 1, c.out.x + 0.5, c.out.y + 0.5, c.out.z + 0.25, 30);
+			for( i in 0...o.n ) spawn(o.b, 1, c.out.x + 0.5, c.out.y + 0.5, c.out.z + 0.25, 30);
 		worlds.markRecord(s);
 		if( changes.length > 0 ) s.send(SShipCells(changes));
 		worlds.items.sendInv(s);
-		worlds.server.files.log(s.display + " crafts " + Block.get(r.out).k + (fromInv ? " from their inventory" : ""));
+		worlds.server.files.log(s.display + " crafts " + SaveNames.nameOf(Data.craftOut(r)) + (fromInv ? " from their inventory" : ""));
 	}
 
 	// ---------------------------------------------------------------- sueltos de a bordo
@@ -251,7 +251,8 @@ class ServerShip {
 	 * CSaveShip: al salir del hangar con una nave nueva. El hangar se juega en el cliente (como en solo) y aqui se mira el
 	 * resultado: que la nave sea valida (Hangar.serverCheck) y que el inventario no tenga mas de lo que daba la nave de antes
 	 * menos la nueva (Hangar.delta: lo quitado da lo suyo, lo puesto se gasta; lo que se quedo en el suelo del hangar se pierde,
-	 * como en solo). Nada de lo que no se tenia puede salir del hangar. Si vale, la nave de a bordo se rehace.
+	 * como en solo). Nada de lo que no se tenia puede salir del hangar. Las cantinas de la nave no se tocan alli: una con algo
+	 * dentro que hay a bordo tiene que seguir en la nave nueva (ShipChests). Si vale, la nave de a bordo se rehace.
 	 */
 	public static function saveShip( s : Session, worlds : ServerWorlds, seq : Int, ship : haxe.io.Bytes, ni : NetInv ) {
 		var info = s.record;
@@ -275,10 +276,19 @@ class ServerShip {
 				}
 			}
 		}
+		// cada cantina con algo dentro que hay a bordo (en el plano o en una zona del sintetizador) sigue en la nave nueva
+		// (ShipChests: su contenido es el de a bordo); si no, ese contenido se quedaria sin cantina. Las vacias que ya no estan se borran
+		var after = why == null ? ShipChests.containers(ShipData.load(ship)) : null;
+		if( why == null ) {
+			var w = worlds.shipOf(s).world;
+			for( c in ShipChests.lost(info.chests, k -> after.exists(k)) )
+				if( ShipChests.inWorld(w, c.key) ) why = "a canteen with something inside is gone (" + c.key + ")";
+		}
 		s.ack = seq;
 		if( why == null ) {
 			info.shipData = haxe.crypto.Base64.encode(ship);
 			info.shipEdits = [];
+			ShipChests.prune(info.chests, k -> after.exists(k));
 			for( i in 0...cur.t.length ) cur.t[i] = ni.t[i] == null ? null : { k : ni.t[i].k, n : ni.t[i].n };
 			s.ship = null;
 			worlds.markRecord(s);

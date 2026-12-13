@@ -83,6 +83,12 @@ class ServerDb {
 		store.rollback();
 	}
 
+	/** meta de los regalos que esperan a un jugador: GIFTS_KEY + su uid (ServerGifts) */
+	public static inline var GIFTS_KEY = "gifts:";
+
+	/** meta de la bienvenida de un jugador nuevo: WELCOME_KEY + su uid, "1" la espera (en el tutorial) y "0" ya dada (ServerWorlds.welcomeNew) */
+	public static inline var WELCOME_KEY = "welcome:";
+
 	public function meta( k : String ) : Null<String> return store.meta(k);
 
 	public function setMeta( k : String, v : String ) store.setMeta(k, v);
@@ -111,7 +117,7 @@ class ServerDb {
 	 * Todos los planetas guardados (para los accesos: pocos por jugador), en una sola consulta (cambio del port: antes una por
 	 * planeta; en HashLink un getPlanet dentro del bucle lo cortaba tras la primera fila y solo se veia un planeta)
 	 */
-	public function allPlanets() : Array<PlanetRow> return store.allPlanets();
+	public function allPlanets() : Array<PlanetRow> return [for( p in store.allPlanets() ) knownBiome(p)];
 
 	public function getPlayer( uid : String ) : Null<PlayerRow> return store.getPlayer(uid);
 
@@ -132,11 +138,19 @@ class ServerDb {
 
 	public function playerCount() : Int return store.playerCount();
 
+	public function playerInfos() : Array<{ uid : String, display : String, last : Float }> return store.playerInfos();
+
 
 	// ---------------------------------------------------------------- planetas
 
 	/** planeta guardado (gkey = galaxia del descubridor + ":" + id del planeta), null si nadie ha aterrizado aun */
-	public function getPlanet( gkey : String ) : Null<PlanetRow> return store.getPlanet(gkey);
+	public function getPlanet( gkey : String ) : Null<PlanetRow> return knownBiome(store.getPlanet(gkey));
+
+	/** un planeta con un bioma que este servidor no conoce (quitado, o de una version con mas biomas) pasa al de por defecto */
+	static function knownBiome( p : PlanetRow ) : PlanetRow {
+		if( p != null ) p.biome = SaveNames.biome(p.biome);
+		return p;
+	}
 
 	public function putPlanet( p : PlanetRow ) store.putPlanet(p);
 
@@ -275,6 +289,16 @@ class ServerDb {
 			setRecord(uid, v);
 			n++;
 		}
+		// los regalos que esperan (ServerGifts, meta "gifts:<uid>")
+		if( map != null )
+			for( uid in store.playerUids() ) {
+				var j = meta(GIFTS_KEY + uid);
+				if( j == null || j == "" ) continue;
+				var v = try ServerNames.mapGifts(j, map) catch( e : Dynamic ) null;
+				if( v == null ) continue;
+				setMeta(GIFTS_KEY + uid, v);
+				n++;
+			}
 		return n;
 	}
 

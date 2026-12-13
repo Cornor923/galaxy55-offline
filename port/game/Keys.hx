@@ -51,7 +51,8 @@ class Keys {
 			a("right", "move", FOOT | PILOT, [K.D, K.RIGHT, K.NUMPAD_6]),
 			// X tambien hace avanzar (GameView.update): es "avanzar despacio"
 			a("slow", "move", FOOT, [K.X]),
-			a("jump", "move", FOOT, [K.SPACE, K.CTRL]),
+			// navegador: sin Ctrl (Ctrl + W, avanzar, cierra la pestana fuera de pantalla completa)
+			a("jump", "move", FOOT, #if web [K.SPACE] #else [K.SPACE, K.CTRL] #end),
 			a("action", "action", FOOT, [K.MOUSE_LEFT, K.E, K.SHIFT]),
 			a("synth", "action", FOOT, [K.MOUSE_RIGHT]),
 			a("copy", "action", FOOT, [K.MOUSE_MIDDLE]),
@@ -66,7 +67,8 @@ class Keys {
 			a("palette", "interface", FOOT, [K.I]),
 			a("save", "interface", FOOT | PILOT, [K.F5]),
 			a("screenshot", "interface", FOOT | PILOT, [K.F2]),
-			a("leave", "pilot", PILOT, [K.E]),
+			// Espacio e Intro tambien: en el navegador Echap suelta el raton (hace falta un clic para volver)
+			a("leave", "pilot", PILOT, [K.SPACE, K.ENTER, K.E, K.NUMPAD_ENTER]),
 		]);
 		byId = [for( x in l ) x.id => x];
 		cur = [for( x in l ) x.id => padded(x.def)];
@@ -81,16 +83,42 @@ class Keys {
 
 	/** con la cantina abierta (menuKeys = false) las flechas e Intro son de su ventana (Chest.update) y no cuentan */
 	public static function down( id : String, menuKeys = true ) : Bool {
+		#if web
+		if( touch.exists(id) ) return true;
+		#end
 		for( k in cur.get(id) )
 			if( k != NONE && K.isDown(k & CODE) && modsDown(k) && (menuKeys || !isMenuKey(k)) ) return true;
 		return false;
 	}
 
 	public static function pressed( id : String, menuKeys = true ) : Bool {
+		#if web
+		if( touch.get(id) == K.getFrame() - 1 ) return true;
+		#end
 		for( k in cur.get(id) )
 			if( k != NONE && K.isPressed(k & CODE) && modsDown(k) && (menuKeys || !isMenuKey(k)) ) return true;
 		return false;
 	}
+
+	#if web
+	/**
+	 * navegador, commandes tactiles (TouchPad): las acciones que un boton de la pantalla tiene pulsadas, con la imagen en que se
+	 * pulsaron (hxd.Key.getFrame, como una tecla): cuentan como su tecla, sea cual sea (las teclas se pueden cambiar)
+	 */
+	static var touch = new Map<String, Int>();
+
+	public static function touchPress( id : String ) {
+		if( !touch.exists(id) ) touch.set(id, K.getFrame());
+	}
+
+	/** false si se pulso en esta misma imagen: el juego aun no la ha visto (TouchPad la suelta despues) */
+	public static function touchRelease( id : String ) : Bool {
+		var f = touch.get(id);
+		if( f != null && f >= K.getFrame() ) return false;
+		touch.remove(id);
+		return true;
+	}
+	#end
 
 	static function modsDown( k : Int ) : Bool {
 		return (k & MOD_SHIFT == 0 || K.isDown(K.SHIFT)) && (k & MOD_CTRL == 0 || K.isDown(K.CTRL)) && (k & MOD_ALT == 0 || K.isDown(K.ALT));

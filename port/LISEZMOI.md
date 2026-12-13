@@ -7,14 +7,22 @@ connus, voir `BUGS.fr.md` à la racine du dépôt) ; le jeu Flash d'origine, ave
 
 ## Jouer
 
-Compile-le (voir plus bas) et double-clique sur `jugar.bat`, ou télécharge le zip portable depuis la
-[release](../../../releases/tag/v1.0) et lance `Galaxy55.exe`. Le menu de démarrage propose Continuer (la liste des parties : jouer, modifier ou supprimer ; chacune indique avec quelle version du jeu elle a été créée et enregistrée), Nouvelle partie, Multijoueur (ajout du portage, voir plus bas), Éditeur de Kubes (ajout du portage : dessiner de nouveaux blocs et les enregistrer en `.kube` dans le dossier `kubes` des données), Options et Quitter.
-Dans Nouvelle partie, tu choisis le nom et le mode : **Aventure** (comme dans l'original, inventaire vide) ou **Créatif** (notre ajout, avec biome et taille).
+**Dans le navigateur**, sans rien installer : [galaxy55.eternaltwin.org](https://galaxy55.eternaltwin.org), avec un compte
+Eternaltwin. Le menu ouvre le monde multijoueur Eternaltwin (un monde d'aventure partagé par tous, gardé par le serveur) et
+jusqu'à 3 mondes en solo gardés dans le compte ; le serveur et son déploiement sont décrits dans
+[`eternaltwin/README.md`](eternaltwin/README.md). Sur un téléphone ou une tablette, le jeu affiche des commandes tactiles
+(manette à gauche, glisser pour regarder, boutons pour l'action, le saut, l'inventaire, le chat et la pause ; une case se choisit
+en la touchant dans la barre) ; le bouton Plein écran occupe tout l'écran, ou toute la page si le navigateur n'a pas de plein
+écran (iPhone).
+
+Compilez-le (voir plus bas) et double-cliquez sur `jugar.bat`, ou téléchargez le zip portable depuis la
+[release](../../../releases/tag/v1.1) et lancez `Galaxy55.exe`. Le menu de démarrage propose Continuer (la liste des parties : jouer, modifier ou supprimer ; chacune indique avec quelle version du jeu elle a été créée et enregistrée), Nouvelle partie, Multijoueur (ajout du portage, voir plus bas), Éditeur de Kubes (ajout du portage : dessiner de nouveaux blocs et les enregistrer en `.kube` dans le dossier `kubes` des données), Options et Quitter.
+Dans Nouvelle partie, vous choisissez le nom et le mode : **Aventure** (comme dans l'original, inventaire vide) ou **Créatif** (notre ajout, avec biome et taille).
 Personnaliser fixe la graine (« Seed ») et le dépôt de l'équipement à la mort (ajout du port, activé sauf changement) ; Modifier, dans la liste des parties, le change ensuite.
 Les parties (un fichier `.g55` par partie, dans `saves`) et les réglages sont enregistrés dans `%APPDATA%\Galaxy55\` (modifiable avec la variable d'environnement `GALAXY55_DATA`), et les captures d'écran (F2) dans son dossier `screenshots`.
-Ton identité du multijoueur (`identite.g55`) et ta liste de serveurs (`multijoueur.json`) y vont aussi ; le serveur d'une partie hébergée garde ses données dans `saves/<partie>.serveur`.
-Le jeu y écrit aussi `gpu.txt`, avec la carte graphique et le pilote : joins-le si tu signales un bug d'affichage.
-Le format des sauvegardes peut changer d'une version à l'autre : ne compte pas sur le fait que les parties d'aujourd'hui fonctionnent toujours.
+Votre identité du multijoueur (`identite.g55`) et votre liste de serveurs (`multijoueur.json`) y vont aussi ; le serveur d'une partie hébergée garde ses données dans `saves/<partie>.serveur`.
+Le jeu y écrit aussi `gpu.txt`, avec la carte graphique et le pilote : joignez-le si vous signalez un bug d'affichage.
+Le format des sauvegardes peut changer d'une version à l'autre : ne comptez pas sur le fait que les parties d'aujourd'hui fonctionnent toujours.
 
 ## Commandes
 
@@ -28,18 +36,18 @@ Elles se changent dans Options > Contrôles > Personnaliser les touches (ajout d
 | Marcher lentement | X |
 | Casque | H l'enlève ou le remet |
 | Coordonnées et FPS | F les affiche ou les masque (masquées au départ, comme dans l'original) |
-| Creuser ou poser | clic gauche, E ou Maj (maintenir). Main vide : tu creuses ; avec un bloc, tu le poses si quelque chose le soutient |
+| Creuser ou poser | clic gauche, E ou Maj (maintenir). Main vide : vous creusez ; avec un bloc, vous le posez si quelque chose le soutient |
 | Choisir une case | 1–0 ou molette de la souris (passe d'un bout de la barre à l'autre ; se désactive dans Options > Contrôles) ; Tab = laser de minage (main vide) |
 | Jeter la pile choisie | R ou Suppr |
 | Activer (ordinateur de bord, portes, bombe antique) | viser, appuyer et relâcher. En maintenant jusqu'à ce que le bloc casse, on le creuse : c'est ainsi qu'on ramasse une bombe antique sans la faire exploser (il faut une charge d'etherium, comme pour la roche antique). L'ordinateur du synthétiseur marche aussi avec un bloc en main et au clic droit (changement du portage) |
 | Conteneur ESCorp (coffre) | viser, appuyer et relâcher. Le jeu continue : glisser-déposer entre le conteneur et l'inventaire (clic droit la moitié ou un, Maj/Ctrl + clic la moitié/un, double clic rassemble ; ou flèches et Entrée, ou croix, A et X), glisser hors de la fenêtre fait regarder et s'éloigner le ferme (Échap et B aussi) |
-| Retourner au vaisseau | Maj+K (laisse ce que tu portes dans un conteneur, voir plus bas), ou entrer dans le rayon de lumière d'atterrissage |
-| Piloter le vaisseau (ajout du portage) | ordinateur de bord > Piloter le vaisseau : WASD ou stick gauche le déplacent au-dessus de la planète, la souris ou le stick droit tournent la caméra, E, Échap, B ou Start le laissent où il est (il freine, se redresse et atterrit tout seul) |
+| Retourner au vaisseau | Maj+K (laisse ce que vous portez dans un conteneur, voir plus bas), ou entrer dans le rayon de lumière d'atterrissage |
+| Piloter le vaisseau (ajout du portage) | ordinateur de bord > Vaisseau > Piloter le vaisseau : WASD ou stick gauche le déplacent au-dessus de la planète, la souris ou le stick droit tournent la caméra, E, Échap, B ou Start le laissent où il est (il freine, se redresse et atterrit tout seul) |
 | Inventaire et palette | I : en aventure, l'écran d'inventaire (glisser, partager les piles, jeter dehors) ; en créatif, la palette de blocs (clic = mettre le bloc dans la case choisie, molette = page) |
 | Pause | Échap |
 | Sauvegarde rapide | F5 |
 | Capture d'écran | F2 : un PNG sans le casque ni le HUD, à la taille de la fenêtre, dans `%APPDATA%\Galaxy55\screenshots\` |
-| Multijoueur (ajout du portage) | T ouvre le chat (Tab en écrivant : monde ou planète ; `/m pseudo texte` : privé) ; Tab maintenu affiche les joueurs (un appui court choisit toujours le laser de minage) |
+| Multijoueur (ajout du portage) | T ou Entrée ouvre le chat, sur une planète ou dans l'espace (en pilotant, Entrée quitte le vaisseau ; Tab en écrivant : monde ou planète, dans l'espace les joueurs qui y sont ; `/m pseudo texte` : privé, `/r texte` : répondre, `/clear` : vider le chat, `/help` : commandes du chat ; flèche haut : messages déjà envoyés ; molette ou Page préc./suiv. : historique) ; Tab maintenu affiche les joueurs (un appui court choisit toujours le laser de minage). Ce que disent les joueurs proches s'affiche aussi dans une bulle au-dessus de leur nom. Options > Chat de discussion masque les morts, les connexions et les arrivées sur la planète. En se connectant, on retrouve les derniers messages du monde et ses messages privés ; en arrivant sur une planète, les derniers de son chat |
 
 Il n'y a pas de touche pour courir, comme dans l'original. Manette : stick gauche pour se déplacer, stick droit pour regarder,
 A saute et jetpack, B marche lentement, RT creuse, LT pose, RB/LB ou croix droite/gauche changent de case, Y jette, Back casque,
@@ -48,9 +56,9 @@ Start pause. Menus : flèches/Entrée/Échap, souris ou manette.
 ## Multijoueur (ajout du portage)
 
 Menu principal > Multijoueur : les serveurs enregistrés et les parties du réseau local, avec leur état, leurs joueurs, le ping
-et s'ils ont ta version. Rejoindre demande le mot de passe s'il le faut et, la première fois, si tu veux faire le tutoriel :
-chaque joueur commence dans sa propre galaxie. Il n'y a pas de compte : ton identité est le fichier `identite.g55` du dossier
-des données ; copie-le pour jouer avec elle sur un autre PC et ne le donne à personne. Tout le monde, serveur compris, doit
+et s'ils ont votre version. Rejoindre demande le mot de passe s'il le faut et, la première fois, si vous voulez faire le tutoriel :
+chaque joueur commence dans sa propre galaxie. Il n'y a pas de compte : votre identité est le fichier `identite.g55` du dossier
+des données ; copiez-le pour jouer avec elle sur un autre PC et ne le donnez à personne. Tout le monde, serveur compris, doit
 avoir la même version du jeu ; les joueurs Windows, Linux et macOS jouent ensemble.
 - **Créer une partie** héberge depuis le jeu une partie enregistrée (ou une nouvelle) : nom du serveur, port (55055 sauf
   changement), mot de passe, « Visible sur le réseau local », « Ouvrir sur Internet (UPnP) » et dépôt de l'équipement à la mort.
@@ -67,26 +75,41 @@ avoir la même version du jeu ; les joueurs Windows, Linux et macOS jouent ensem
   (mode créatif et licences illimitées de chaque joueur), `monde.sqlite` (les mondes et les parties des joueurs), `kubes.json`,
   `serveur.log` et `chat.log`. `gestionnaires.txt` et `droits.txt` se modifient à la main : ils sont relus tout seuls.
 - En jeu : chat et liste des joueurs (voir Commandes) et Pause > Options multijoueur, où les gestionnaires nomment des
-  gestionnaires, expulsent, bannissent, donnent des droits (seulement ceux qu'ils ont) et changent le nom, le mot de passe, le
-  réseau local et le dépôt de l'équipement (l'hôte, aussi le port). Tes planètes s'ouvrent aux autres dans Licences
-  d'exploration > « Ouvrir à d'autres explorateurs » : explorateurs (ils construisent, cassent et fabriquent) ou visiteurs (ils
-  visitent seulement).
+  gestionnaires, expulsent, bannissent, donnent des droits (seulement ceux qu'ils ont) et changent le nom, le mot de passe,
+  le réseau local et le dépôt de l'équipement (l'hôte, aussi le port). Dans Droits, ils donnent aussi à un autre joueur le
+  nombre de licences bonus qu'ils veulent, et peuvent les lui retirer (sans descendre sous zéro ; il garde ses planètes). Les
+  droits et les licences bonus d'un joueur, seuls lui et les gestionnaires les voient. Ordinateur de bord > Accès à la
+  planète liste vos invités et les joueurs connectés : un clic donne ou retire l'accès à votre planète, et la céder se fait sur
+  la ligne ; les invités construisent, cassent et fabriquent comme le propriétaire. Un invité peut renoncer à une planète
+  depuis sa fenêtre sur la carte ou depuis l'ordinateur de bord. Les administrateurs peuvent offrir des blocs à un joueur
+  (Administration > Gestion des droits > Cadeau) : un avis s'affiche en haut à droite et le cadeau se récupère dans le
+  Stockage de l'ordinateur de bord. Les modérateurs et administrateurs peuvent aussi Rejoindre un joueur sur sa planète
+  (Joueurs connectés ou Gestion des droits) : leur vaisseau s'y pose (un modérateur sans accès ne fait que regarder, un
+  administrateur peut tout faire) et au décollage il repart directement dans son secteur. Dans le chat, un administrateur
+  peut aussi taper `/join pseudo` pour rejoindre ce joueur (sans recharger la planète s'il y est déjà), et `/seed` pour avoir
+  la seed, la taille et la version du générateur de la planète où il est, avec les options d'une partie de test qui la recrée
+  (copiées dans le presse-papiers). En créatif, un administrateur peut
+  Devenir invisible depuis la palette (I) : les autres ne le voient plus du tout (ni cône, ni nom, ni laser, ni jetpack) et
+  la liste des joueurs le met dans l'espace ; lui voit toujours tout le monde, le chat de planète et ce qu'il construit.
+  Quitter le créatif le rend de nouveau visible. Dans Administration > Chat, modérateurs et administrateurs relisent les
+  messages publics gardés par le serveur (les administrateurs aussi les privés) et les administrateurs règlent le chat du
+  serveur : avis de mort et délai entre deux, connexions, arrivées sur les planètes.
 
 ## Compiler
 
 Il faut (Windows) :
 1. **Haxe 4.3.x** (https://haxe.org/download/) et **HashLink 1.16** pour Windows (https://github.com/HaxeFoundation/hashlink/releases).
-   Ajoute les dossiers au `PATH` ; `haxe` et `hl` doivent fonctionner dans un terminal.
+   Ajoutez les dossiers au `PATH` ; `haxe` et `hl` doivent fonctionner dans un terminal.
 2. Les bibliothèques Haxe :
 
        haxelib install format
        haxelib git heaps https://github.com/HeapsIO/heaps
        haxelib git hashlink https://github.com/HaxeFoundation/hashlink
-       haxelib dev hlsdl <dossier-où-tu-as-cloné-hashlink>/libs/sdl
+       haxelib dev hlsdl <dossier-où-vous-avez-cloné-hashlink>/libs/sdl
 
-   (`hlsdl` a besoin des sources de HashLink : clone ce dépôt et fais pointer `haxelib dev` vers son dossier `libs/sdl`.)
+   (`hlsdl` a besoin des sources de HashLink : clonez ce dépôt et faites pointer `haxelib dev` vers son dossier `libs/sdl`.)
    C'est ainsi qu'est configurée la machine de développement (Heaps de la branche principale, HashLink 1.16, sans droits
-   d'administrateur). **Ce n'a pas été testé depuis zéro sur une autre machine** : si quelque chose échoue, ouvre une *issue*.
+   d'administrateur). **Ce n'a pas été testé depuis zéro sur une autre machine** : si quelque chose échoue, ouvrez une *issue*.
 3. Depuis la racine du dépôt :
 
        haxe port\game.hxml          jeu complet avec les menus   (-> port\out\galaxy55.hl)
@@ -97,27 +120,27 @@ Il faut (Windows) :
        haxe port\server_node.hxml   le même serveur pour Node.js et PostgreSQL, pour Eternaltwin (-> build\server.js ;
                                     il faut haxelib install hxnodejs ; voir port\eternaltwin\README.md)
 
-`jugar.bat` cherche `hl` dans le `PATH` ; s'il est ailleurs, indique d'abord son chemin dans la variable `HL`.
+`jugar.bat` cherche `hl` dans le `PATH` ; s'il est ailleurs, indiquez d'abord son chemin dans la variable `HL`.
 
 ### Version DirectX (optionnelle)
 
 Pour les machines sans OpenGL 3.2 (par exemple des machines virtuelles avec un GPU partagé), il existe une version DirectX 11 :
 
-       haxelib dev hldx <dossier-où-tu-as-cloné-hashlink>/libs/directx
+       haxelib dev hldx <dossier-où-vous-avez-cloné-hashlink>/libs/directx
        haxe port\game_dx.hxml       (-> port\out\galaxy55_dx.hl, à lancer avec jugar_dx.bat)
 
-Problème connu : si les sources de `hldx` sont plus récentes que ton `directx.hdll` (binaire de HashLink 1.16 + hashlink de git),
-changer le mode d'affichage échoue avec « Primitive or library is missing ». Corrige-le dans `libs/directx/dx/Window.hx`,
-`set_displayMode` : entoure le corps de `try { ... } catch( e : Dynamic ) { winSetFullscreen(win, mode != Windowed); }`. Utiliser
-un `hldx` qui correspond à ta version de HashLink évite le problème.
+Problème connu : si les sources de `hldx` sont plus récentes que votre `directx.hdll` (binaire de HashLink 1.16 + hashlink de git),
+changer le mode d'affichage échoue avec « Primitive or library is missing ». Corrigez-le dans `libs/directx/dx/Window.hx`,
+`set_displayMode` : entourez le corps de `try { ... } catch( e : Dynamic ) { winSetFullscreen(win, mode != Windowed); }`. Utiliser
+un `hldx` qui correspond à votre version de HashLink évite le problème.
 Le jeu cherche les graphismes d'origine dans `res\` (paquet portable) ou, à défaut, dans `src\G55\fla\client\gfx\` ; la variable `GALAXY55_RES` impose un autre dossier.
 
 ### Linux et macOS
 
-La release contient un zip pour Linux (`galaxy55-offline-v1.0-linux.zip` : `sh jugar.sh` dans un terminal ; avec son dossier
+La release contient un zip pour Linux (`galaxy55-offline-v1.1-linux.zip` : `sh jugar.sh` dans un terminal ; avec son dossier
 `hashlink`, HashLink 1.16 et SDL3, rien à installer sur un Linux 64 bits avec glibc 2.35 ou plus récent) et un pour macOS
-(`galaxy55-offline-v1.0-mac.zip` : `sh compilar.sh` compile une fois le jeu sur le Mac avec le HashLink de Homebrew et fabrique
-« Galaxy 55.app »). L'app macOS toute prête (`Galaxy55-1.0-macOS.zip`, puce Apple, non signée par Apple : la première fois, il
+(`galaxy55-offline-v1.1-mac.zip` : `sh compilar.sh` compile une fois le jeu sur le Mac avec le HashLink de Homebrew et fabrique
+« Galaxy 55.app »). L'app macOS toute prête (`Galaxy55-1.1-macOS.zip`, puce Apple, non signée par Apple : la première fois, il
 faut l'autoriser dans Réglages Système > Confidentialité et sécurité) est fabriquée par le workflow `.github/workflows/mac.yml`
 pour chaque tag `v*`. Les zips sortent de `port/tools/package.ps1` ; le HashLink de Linux (`port/tools/build-hl-linux.sh`) et le
 code C de macOS (`port/tools/build-hlc-sources.sh`) se font sous Linux.
@@ -140,10 +163,19 @@ code C de macOS (`port/tools/build-hlc-sources.sh`) se font sous Linux.
   identité (`Identity`) et client (`NetClient`).
 - `server/` le serveur multijoueur (`GameServer`, `ServerWorlds`, `ServerItems`, `ServerEcon`, `ServerShip`, `ServerKubes`,
   `ServerDb`, `Upnp`) ; `ServerMain` est le serveur dédié.
+- `node/` le même serveur en Node.js pour Eternaltwin (`NodeServer`) : PostgreSQL au lieu de SQLite et du dossier du serveur
+  (`PgStore`), TCP (`NodeTransport`, `NodeListener`), HTTP et WebSocket pour le navigateur (`NodeHttp`, `NodeWsListener`,
+  `WebStore`) et `NodeCompat`, qui donne à JavaScript les entiers de HashLink (champs qui commencent à 0,
+  `Math.ceil`/`floor`/`round` sans -0) : les planètes sortent identiques. On déploie `build/` avec le `package.json` de la
+  racine (voir `eternaltwin/README.md`).
+- `web/` la version navigateur (`web.hxml`, `WebMain`, `WebPage`) : fichiers en mémoire enregistrés dans IndexedDB et dans le
+  compte Eternaltwin (`WebFs`, `WebIdbStore`, `WebAccountStore`), le WebSocket vers le serveur (`WsTransport`), les commandes tactiles (`TouchPad`) et le site
+  (`index.html`, `site/`).
 - `explore/` la carte stellaire (`Explorer`, avec le robot marchand et les flèches GPS).
 - `shim/` couche de compatibilité `flash.*` pour que les générateurs d'origine compilent en HashLink.
 - `headless/` programmes de vérification : le générateur (empreinte Adler-32, eau et blocs), le vaisseau, les sauvegardes
-  (`SaveTest`, `SaveTool`), le réseau du multijoueur (`NetTest`) et le chiffrement (`CryptoTest`). Avec la version 0 du
+  (`SaveTest`, `SaveTool`), le réseau du multijoueur (`NetTest`), le chiffrement (`CryptoTest`) et les noms de la carte
+  stellaire (`NameTest`). Avec la version 0 du
   générateur, les mondes étaient identiques à ceux de Flash ; depuis la version 1 (v0.9), `gen_ref.txt` garde les planètes de
   référence de chaque version (aujourd'hui de la 1 à la 3 ; chaque planète retient la version de sa première visite).
 
@@ -152,7 +184,7 @@ code C de macOS (`port/tools/build-hlc-sources.sh`) se font sous Linux.
 - La neige du biome d'hiver est un ajout du port : l'original ne l'a pas.
 - Le mode créatif et sa palette sont un ajout du port. Une partie créative peut passer en survie et revenir, et la palette a
   aussi les blocs sans prix qui donnent des charges (cristaux d'hexalite, plantes de citronox et d'etherium...). En créatif, la
-  touche F dit aussi dans quelle anomalie tu te trouves.
+  touche F dit aussi dans quelle anomalie vous êtes.
 - Le menu de l'ordinateur de bord a son propre style, comme dans la version Flash (l'original était une page web).
   Commercer, Contrats ESCorp et Améliorations ESCorp sont dans son sous-menu « Contacter l'ESCorp » (ajout du port).
 - Les améliorations ESCorp sont un ajout du port, payées en hexalite :
@@ -161,10 +193,10 @@ code C de macOS (`port/tools/build-hlc-sources.sh`) se font sous Linux.
   d'exploration supplémentaire (une de plus par niveau, 500 x niveau, jusqu'à 10 en plus de la planète principale), sauvegarde
   d'équipement sur les comètes (250) et sur la planète principale (500 ; liée à la principale actuelle, perdue si elle change),
   activables et désactivables gratuitement, et bouées de sauvetage (50 l'unité : une mort ou un Maj+K qui laisserait
-  l'équipement en consomme une et tu gardes tout). Les sauvegardes et les bouées n'apparaissent pas si la partie (ou le serveur
+  l'équipement en consomme une et vous gardez tout). Les sauvegardes et les bouées n'apparaissent pas si la partie (ou le serveur
   multijoueur) ne laisse pas l'équipement au sol ; la licence, avec des licences illimitées. En multijoueur, le serveur rejoue
   chaque achat. Les cristaux verts n'avaient pas de nom dans l'original : celui d'hexalite est du portage.
-- La fenêtre du conteneur ESCorp montre aussi ton inventaire, se manie par glisser-déposer comme l'écran d'inventaire (I en
+- La fenêtre du conteneur ESCorp montre aussi votre inventaire, se manie par glisser-déposer comme l'écran d'inventaire (I en
   aventure, ajout du port lui aussi), se ferme aussi avec Échap, B ou Fermer et se manie au clavier et à la manette (tant qu'elle est ouverte, les flèches déplacent sa sélection et pas le joueur). Son contenu est gardé dans
   la partie (dans l'original, sur le serveur) et tombe au sol quand on le casse.
 - La boutique du robot marchand (dans l'original, c'était un panneau web), son vaisseau sur la carte stellaire et la flèche
@@ -206,7 +238,7 @@ code C de macOS (`port/tools/build-hlc-sources.sh`) se font sous Linux.
   va et s'incline dans les virages ; quand on le laisse, il reprend son orientation habituelle avant d'atterrir (ses blocs,
   coffres et synthétiseurs ne tournent pas). L'endroit est enregistré par planète ; sans le
   piloter, le vaisseau atterrit au même endroit que d'habitude.
-- Options ajoutées : ombre du bloc que tu vas poser, nom du bloc visé, cacher le cadre de sélection, désactiver les vagues de l'eau et
+- Options ajoutées : ombre du bloc que vous allez poser, nom du bloc visé, cacher le cadre de sélection, désactiver les vagues de l'eau et
   molette en boucle (dans l'original, elle s'arrêtait aux deux bouts de la barre). L'aide des touches à l'écran est désactivée
   par défaut (Options > Interface > Aide à l'écran).
 - Le turbo mineur fait creuser trois fois plus vite jusqu'à 15 blocs autour de lui (5 dans l'original) et se récupère quand
@@ -243,8 +275,8 @@ code C de macOS (`port/tools/build-hlc-sources.sh`) se font sous Linux.
 - Le stockage du vaisseau (ordinateur de bord > Stockage) est un ajout du port : 4 cases de blocs, comme un conteneur, et les
   charges sans cases (Citronox jusqu'à 24, etherium 12, roses 2), l'hexalite sans limite (et 10 charges roses au plus dans
   l'inventaire), davantage avec les améliorations ESCorp. Celui de l'original était sur le serveur et il est perdu.
-- À la mort ou avec Maj+K, ce que tu portes (blocs et charges, pas les crédits) reste dans un petit conteneur ESCorp là où tu
-  étais, qui n'expire pas et est gardé dans la partie (dans l'original, le serveur le laissait, en butin qui expirait, et le
+- À la mort ou avec Maj+K, ce que vous portez (blocs et charges, pas les crédits) reste dans un petit conteneur ESCorp là où
+  vous étiez, qui n'expire pas et est gardé dans la partie (dans l'original, le serveur le laissait, en butin qui expirait, et le
   mode local ne retirait rien). C'est une option de la partie, activée sauf changement ; rien en créatif, dans le tutoriel,
   dans le hangar, dans le vaisseau-mère ni à bord du vaisseau (mourir à bord ne coûte rien, au-dessus de n'importe quelle
   planète ou comète). Les sauvegardes d'équipement ESCorp (sur une comète, sur la planète principale) et les bouées de
@@ -277,4 +309,24 @@ code C de macOS (`port/tools/build-hlc-sources.sh`) se font sous Linux.
   (l'original ne disait rien).
 - Miner le bloc dessous ne laisse plus flotter la base d'un cristal d'hexalite ni la plante cachée dans la terre glaciale
   (changement du portage : bug de l'original).
+- Les escaliers sont un ajout de ce portage : sept escaliers (planches, murs de roche et blindage), posés face au joueur et
+  montés en marchant, comme les plaques. Aucun ne compte comme coque au hangar, et les cascades et la lave ne les cassent
+  pas.
+- Les noms des secteurs, des systèmes et des planètes viennent de la graine du secteur (changement de ce portage : l'original
+  avait les mêmes 12 noms de système dans tous les univers). Ils ne sont pas sauvegardés : un univers d'avant la v1.1 prend
+  les nouveaux noms.
+- Les dalles d'assemblage du vaisseau doivent toutes se toucher, former un carré de 2x2, avoir chacune 2 blocs vides
+  au-dessus et s'atteindre à pied (règle de ce portage : avant la v1.1, une dalle accessible suffisait). Les vaisseaux
+  sauvegardés avant volent comme avant jusqu'à leur prochaine sauvegarde au hangar.
+- La version navigateur et son serveur Eternaltwin sont un ajout de ce portage (l'original se jouait en Flash sur
+  galaxy55.com, avec son serveur). Dans le monde Eternaltwin, le serveur garde la partie (la pause n'a pas Sauvegarder), il
+  n'y a que les blocs officiels, l'équipement tombe toujours au sol à la mort et on commerce avec le robot marchand.
+- Chaque mort a sa cause et sa phrase, le chat affiche l'heure, les noms en couleur et des bulles au-dessus des joueurs
+  proches, et les joueurs d'une planète voient qui arrive et qui part : ajouts de ce portage.
+- Les kubes de l'éditeur peuvent avoir un nom dans chaque langue et une recette du synthétiseur (page Bloc), et l'éditeur a
+  la forme Escalier : ajouts de ce portage.
+- La Cité morte disparaît : elle n'a jamais été finie (probabilité 0 dans l'original, accessible seulement depuis Nouvelle
+  partie, en créatif). Une partie dont le jeu ne connaît pas le biome s'ouvre en Automne.
+- En créatif, la roche mère posée par un joueur peut être cassée (en solo par le joueur, en multijoueur par un administrateur
+  ou un modérateur) ; celle du terrain, jamais (changement de ce portage).
 - Ce qui manque est dans `TODO.fr.md`, les bugs dans `BUGS.fr.md` et les idées pour plus tard dans `IDEAS.fr.md` (racine du dépôt).

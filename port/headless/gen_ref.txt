@@ -6,8 +6,8 @@
 # Lo que no cambia es la suma (el mundo); los nombres de las anomalias si pueden cambiar (las cascadas con lava: cavelava, lavafall).
 # Version 1 (azar por nombre, estructuras por regiones: Generator, Structures): las lineas de la version 0 se han quitado, ese
 # generador ya no existe (un planeta de version 0 se genera con la 1: "Ancienne partie"). Todos los biomas en los tres tamanos,
-# la Cite muerta, el hangar (BIShed de tamano 3, que antes no acababa; sin estructuras ni cristales de hexalita: no es un
-# planeta) y la cometa.
+# el hangar (BIShed de tamano 3, que antes no acababa; sin estructuras ni cristales de hexalita: no es un planeta) y la
+# cometa.
 1234 BIAutumn 2 1 7C40384B cavegarden,cavelava
 5 BIAutumn 1 1 861CBEE4 -
 808 BIAutumn 3 1 7DA3DAAC cavegarden,cavecascade,cavecascade,cavegarden,cavecascade,largepit,crater,invisible,invisible
@@ -23,9 +23,6 @@
 31 BIAcidForest 2 1 220F13D1 -
 600 BIAcidForest 1 1 EC1F694C -
 123 BIAcidForest 3 1 6AA49A23 ruins,invisible
-1234 BIDeadCity 1 1 77D4A417 -
-77 BIDeadCity 2 1 97336BAF crater
-2048 BIDeadCity 3 1 DA780A6E meadow,meadow
 5 BIShed 3 1 E1BE6430 -
 1 BICometCinder 1 1 82E465F3 -
 777 BICometCinder 1 1 81C8742F -
@@ -46,9 +43,6 @@
 31 BIAcidForest 2 2 220F13D1 -
 600 BIAcidForest 1 2 EC1F694C -
 123 BIAcidForest 3 2 6AA49A23 ruins,invisible
-1234 BIDeadCity 1 2 77D4A417 -
-77 BIDeadCity 2 2 97336BAF crater
-2048 BIDeadCity 3 2 DA780A6E meadow,meadow
 5 BIShed 3 2 E1BE6430 -
 1 BICometCinder 1 2 82E465F3 -
 777 BICometCinder 1 2 81C8742F -
@@ -69,36 +63,9 @@
 31 BIAcidForest 2 3 220F13D1 -
 600 BIAcidForest 1 3 EC1F694C -
 123 BIAcidForest 3 3 6AA49A23 ruins,invisible
-1234 BIDeadCity 1 3 77D4A417 -
-77 BIDeadCity 2 3 97336BAF crater
-2048 BIDeadCity 3 3 DA780A6E meadow,meadow
 5 BIShed 3 3 E1BE6430 -
 1 BICometCinder 1 3 82E465F3 -
 777 BICometCinder 1 3 81C8742F -
-# Version 4 (cristales de hexalita segun el tamano y el bioma del planeta: DetailsGenerator.bonusScale, 55 / 22 / 12 por
-# 10 000 columnas en uno pequeno, normal y grande, un 10 % mas con grutas; el rouge'rosh y el mineral del bosque acido y de
-# las cumbres nevadas: BiomeGenerator): los mismos casos. El hangar y las cometas no cambian (no tienen cristales).
-1234 BIAutumn 2 4 8508FBC6 cavegarden,cavelava
-5 BIAutumn 1 4 83E3C743 -
-808 BIAutumn 3 4 B7BDF8B4 cavegarden,cavecascade,cavecascade,cavegarden,cavecascade,largepit,crater,invisible,invisible
-7 BIMoon 2 4 91965022 fence
-321 BIMoon 1 4 CF7572CD burned
-9001 BIMoon 3 4 EC80F048 artifact,invisible
-99 BIMars 2 4 BF8C8873 cavelava,cavecascade,ice
-4040 BIMars 1 4 912BCD61 capsule
-2077 BIMars 3 4 6D523313 caveveins,cavegarden,burned,largepit
-4242 BIWinterPeaks 2 4 4B5167F2 cavecascade,cavelava,crater
-15 BIWinterPeaks 1 4 09B1A58B meadow
-2026 BIWinterPeaks 3 4 026C86E2 cavelava,cavecascade,cavegarden,cavelava,cavelava,cavegarden,artifact,tree,meadow
-31 BIAcidForest 2 4 4CBEAA4E -
-600 BIAcidForest 1 4 9CD22994 -
-123 BIAcidForest 3 4 FCD9C3BF ruins,invisible
-1234 BIDeadCity 1 4 7863DFF9 -
-77 BIDeadCity 2 4 98C5E1A7 crater
-2048 BIDeadCity 3 4 E1F2FA01 meadow,meadow
-5 BIShed 3 4 E1BE6430 -
-1 BICometCinder 1 4 82E465F3 -
-777 BICometCinder 1 4 81C8742F -
 # Eventos del calendario (CalendarEvents; anadido del port): un campo mas al final, events=E1,E2, con los eventos de la primera
 # generacion del planeta (SaveInfo.events, planets.events del servidor: siempre los mismos para cada planeta). Las lineas sin el
 # son sin eventos. christmas: el Sapin de Noel (Structures "christmastree", ~1 planeta de cada 5). Sin sapin el planeta sale
@@ -109,6 +76,51 @@
 5 BIMars 1 3 CCCD0279 christmastree events=christmas
 5 BIWinterPeaks 1 3 37155AF5 christmastree events=christmas
 5 BIAcidForest 1 3 9344FCF0 christmastree events=christmas
-5 BIDeadCity 1 3 5A32E772 christmastree events=christmas
 1234 BIAutumn 2 3 7C40384B cavegarden,cavelava events=christmas
 4242 BIWinterPeaks 2 3 09E8071A cavecascade,cavelava,crater events=christmas
+# Version 4 (la terre fertile del bosquet solo sustituye un bloque lleno: DetailsGenerator.detForest; sin el relieve pilars, la
+# aguja de roca: Structures until 4): los mismos casos. Solo cambia 808 BIAutumn 3 (tenia agujas). Despues, dos casos con lo que
+# cambia, en las dos versiones: 19 BIAutumn 2 (bosquet con terre fertile en el aire en la 3) y 26 BIAcidForest 2 (aguja en la 3).
+1234 BIAutumn 2 4 7C40384B cavegarden,cavelava
+5 BIAutumn 1 4 861CBEE4 -
+808 BIAutumn 3 4 9A7BC72F cavegarden,cavecascade,cavecascade,cavegarden,cavecascade,largepit,crater,invisible,invisible
+7 BIMoon 2 4 8A7EBC0B fence
+321 BIMoon 1 4 C9709F42 burned
+9001 BIMoon 3 4 E77C4620 artifact,invisible
+99 BIMars 2 4 93C4AD4E cavelava,cavecascade,ice
+4040 BIMars 1 4 8D273E8C capsule
+2077 BIMars 3 4 546351D5 caveveins,cavegarden,burned,largepit
+4242 BIWinterPeaks 2 4 09E8071A cavecascade,cavelava,crater
+15 BIWinterPeaks 1 4 0531EDD3 meadow
+2026 BIWinterPeaks 3 4 723CEFC6 cavelava,cavecascade,cavegarden,cavelava,cavelava,cavegarden,artifact,tree,meadow
+31 BIAcidForest 2 4 220F13D1 -
+600 BIAcidForest 1 4 EC1F694C -
+123 BIAcidForest 3 4 6AA49A23 ruins,invisible
+5 BIShed 3 4 E1BE6430 -
+1 BICometCinder 1 4 82E465F3 -
+777 BICometCinder 1 4 81C8742F -
+19 BIAutumn 2 3 D845EA97 caveruins,cavegarden,ruins,heal,grove,ice
+19 BIAutumn 2 4 C6921EB2 caveruins,cavegarden,ruins,heal,grove,ice
+26 BIAcidForest 2 3 64E3193E volcano,robot
+26 BIAcidForest 2 4 F4F86369 volcano,robot
+# Version 5 (cristales de hexalita segun el tamano y el bioma del planeta: DetailsGenerator.bonusScale, 55 / 22 / 12 por
+# 10 000 columnas en uno pequeno, normal y grande, un 10 % mas con grutas; el rouge'rosh y el mineral del bosque acido y de
+# las cumbres nevadas: BiomeGenerator): los mismos casos. El hangar y las cometas no cambian (no tienen cristales).
+1234 BIAutumn 2 5 8508FBC6 cavegarden,cavelava
+5 BIAutumn 1 5 83E3C743 -
+808 BIAutumn 3 5 B90448B8 cavegarden,cavecascade,cavecascade,cavegarden,cavecascade,largepit,crater,invisible,invisible
+7 BIMoon 2 5 91965022 fence
+321 BIMoon 1 5 CF7572CD burned
+9001 BIMoon 3 5 EC80F048 artifact,invisible
+99 BIMars 2 5 BF8C8873 cavelava,cavecascade,ice
+4040 BIMars 1 5 912BCD61 capsule
+2077 BIMars 3 5 6D523313 caveveins,cavegarden,burned,largepit
+4242 BIWinterPeaks 2 5 4B5167F2 cavecascade,cavelava,crater
+15 BIWinterPeaks 1 5 09B1A58B meadow
+2026 BIWinterPeaks 3 5 026C86E2 cavelava,cavecascade,cavegarden,cavelava,cavelava,cavegarden,artifact,tree,meadow
+31 BIAcidForest 2 5 4CBEAA4E -
+600 BIAcidForest 1 5 9CD22994 -
+123 BIAcidForest 3 5 FCD9C3BF ruins,invisible
+5 BIShed 3 5 E1BE6430 -
+1 BICometCinder 1 5 82E465F3 -
+777 BICometCinder 1 5 81C8742F -

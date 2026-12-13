@@ -45,6 +45,7 @@ class ServerEcon {
 				info.tuto = null;
 				TutoSetup.grant(info);
 				if( info.uni != null ) Licenses.tutorialDone(info);
+				worlds.tutorialOver(s);
 				true;
 			}
 		case ESkipTutorial:
@@ -69,6 +70,8 @@ class ServerEcon {
 		if( r.n <= 0 ) return false;
 		info.credits = credits(info) - r.cost;
 		if( w.charge != null ) inv.addCharge(w.charge, r.n) else inv.addBlocks(w.block, r.n);
+		server.stats.add("buy", r.n);
+		server.stats.add("spent", r.cost);
 		return true;
 	}
 
@@ -82,6 +85,8 @@ class ServerEcon {
 		if( r.n <= 0 ) return false;
 		ShopRules.take(inv, w, r.n);
 		info.credits = credits(info) + r.gain;
+		server.stats.add("sell", r.n);
+		server.stats.add("earned", r.gain);
 		return true;
 	}
 

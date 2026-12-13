@@ -1,6 +1,7 @@
 import Common;
 import SaveData.SaveInfo;
 import DeathDrops;
+import DeathCause;
 
 /** Bloque apuntado: (x,y,z) el bloque que se golpea, (tx,ty,tz) la celda libre delante de el, (hx,hy,hz) el punto de impacto. */
 typedef Select = {
@@ -77,6 +78,8 @@ class GameView {
 	public var synthAimed(default, null) = false;
 	var actionWait = false;
 	var armed = false;
+	/** casilla con la que se excava con la mano vacia mientras el boton sigue pulsado (-1: ninguna); ver handBlock */
+	var digSlot = -1;
 	/** tmod acumulado para los trozos del laser (laserParts) */
 	var laserPartsTime = 0.;
 	public var drops : Drops;
@@ -94,7 +97,8 @@ class GameView {
 
 	// estado fisico (Hero)
 	public var gravity = 0.;
-	public var maxGravity = 0.9;
+	/** el cuerpo (HeroStats.of: velocidades, jetpack, vida, oxigeno, laser), el de la partida en cada imagen */
+	public var hero(default, null) : HeroStats = HeroStats.of(null);
 	/** combustible del jetpack, de 0 a 1 (Hero.jetpack) */
 	public var jetpack = 0.;
 	public var swimming = false;
@@ -127,7 +131,8 @@ class GameView {
 	/** los pies estaban en la arena movediza en el paso anterior de doMove */
 	var inSand = false;
 
-	// vida y oxigeno (Hero.life, Hero.oxygen): de 0 a 100. En creativo no se recibe dano ni se gasta oxigeno
+	// vida y oxigeno (Hero.life, Hero.oxygen): de 0 a hero.lifeMax y hero.oxygenMax (100). En creativo no se recibe dano ni se
+	// gasta oxigeno
 	public var life = 100.;
 	public var oxygen = 100.;
 	var damageRecover = 0.;
@@ -145,9 +150,10 @@ class GameView {
 		this.s3d = s3d;
 		this.world = world;
 		this.info = info;
+		hero = HeroStats.of(info);
 		playSeconds = info.playSeconds;
 		// Game.init: con la vida a 0 se vuelve a la nave (hero.hit(0)); aqui directamente con la vida llena
-		life = info.life != null && info.life > 0 ? info.life : 100;
+		life = info.life != null && info.life > 0 ? info.life : hero.lifeMax;
 		creative = (info.creative == true && info.survival != true) || Sys.args().indexOf("--creative") >= 0 || (editMother && info.mothership == true);
 		inv = new Inv(info.inv != null ? Inv.copy(info.inv) : Inv.defaults());
 		// solo pruebas: --inv=BIron,BGlass,... llena el inventario con esos bloques
@@ -269,6 +275,25 @@ class GameView {
 	function hangarCheck() {
 		hangarValid = hangar.check();
 		hangarMsg = hangarValid ? Lang.t("hangar.ship_valid").split("%speed%").join("" + hangar.speed) : Lang.t("hangar." + hangar.error);
+		// una cantina con algo dentro en una zona del sintetizador de a bordo: una nave nueva la quitaria con su contenido (ShipChests)
+		if( hangarValid && hangarSynth != null )
+			for( k in hangarSynth.keys() )
+				if( !ShipChests.isEmpty(ShipChests.find(info.chests, k)) ) {
+					hangarValid = false;
+					hangarMsg = Lang.t("hangar.chest_synth");
+					break;
+				}
+	}
+
+	/**
+	 * cantinas puestas a bordo en las zonas del sintetizador (ShipChests.inCraftZones, al entrar en el hangar): el hangar no las
+	 * tiene y una nave nueva las quitaria. Con algo dentro, la nave no se guarda
+	 */
+	var hangarSynth : Map<String, Bool>;
+
+	public function setHangarSynth( m : Map<String, Bool> ) {
+		hangarSynth = m;
+		if( hangar != null ) hangarCheck();
 	}
 	var hangarMsg = "";
 	/**
@@ -376,6 +401,7 @@ class GameView {
 	// ---------------------------------------------------------------- bucle de entrada (Game.moveHero)
 
 	public function update( realDt : Float, controls : Bool, pad : hxd.Pad ) {
+		hero = HeroStats.of(info);
 		if( realDt > 0.1 ) realDt = 0.1;
 		playSeconds += realDt;
 		var tmod = realDt * FPS;
@@ -400,13 +426,13 @@ class GameView {
 			if( Keys.down("right", arrows) ) {
 				if( turnSpeed < 0 ) turnSpeed = 0;
 				if( turnMode ) turnSpeed += 0.008 * tmod;
-				else strafe += 0.15;
+				else strafe += hero.walk;
 				move = true;
 			}
 			if( Keys.down("left", arrows) ) {
 				if( turnSpeed > 0 ) turnSpeed = 0;
 				if( turnMode ) turnSpeed -= 0.008 * tmod;
-				else strafe -= 0.15;
+				else strafe -= hero.walk;
 				move = true;
 			}
 			if( !move ) turnSpeed *= Math.pow(0.6, tmod);
@@ -418,11 +444,11 @@ class GameView {
 			// caminar despacio (X) tambien hace avanzar
 			walkingSlow = Keys.down("slow", arrows);
 			if( Keys.down("forward", arrows) || walkingSlow ) {
-				speed += 0.15;
+				speed += hero.walk;
 				walking = true;
 			} else pushPower = 0.0;
 			if( Keys.down("back", arrows) ) {
-				speed -= 0.15;
+				speed -= hero.walk;
 				walking = true;
 			}
 
@@ -430,8 +456,8 @@ class GameView {
 			if( pad != null ) {
 				var dead = 0.2;
 				var lx = pad.xAxis, ly = pad.yAxis;
-				if( Math.abs(lx) > dead ) { strafe += 0.15 * lx; walking = true; }
-				if( Math.abs(ly) > dead ) { speed += -0.15 * ly; walking = true; }
+				if( Math.abs(lx) > dead ) { strafe += hero.walk * lx; walking = true; }
+				if( Math.abs(ly) > dead ) { speed += -hero.walk * ly; walking = true; }
 				walkingSlow = walkingSlow || pad.isDown(pad.config.B);
 				if( actionKeys && pad.isDown(pad.config.A) ) useJetpack = true;
 				var rx = pad.rxAxis, ry = pad.ryAxis;
@@ -443,6 +469,12 @@ class GameView {
 				var diag = 1 / Math.sqrt(2);
 				speed *= diag;
 				strafe *= diag;
+			}
+			// cambio del port: el teclado y el mando a la vez no suman (como al pilotar): nunca mas deprisa que andar
+			var len = Math.sqrt(speed * speed + strafe * strafe);
+			if( len > hero.walk ) {
+				speed *= hero.walk / len;
+				strafe *= hero.walk / len;
 			}
 			if( swimming || onWater() ) {
 				speed *= 0.6;
@@ -683,16 +715,23 @@ class GameView {
 	/** solo una partida creada en creativo pasa a supervivencia y vuelve; una de aventura nunca */
 	/** multijugador: puede bascular su modo (gestionnaire; el modo lo decide el servidor, SMode) */
 	public var netSwitch = false;
+	/**
+	 * multijugador sin NetGame (el hangar y la nave nodriza se juegan en el cliente): el modo y la bascula son los del servidor,
+	 * como en el planeta (GalaxyApp.startGame), y lo que da la paleta se le pide con onCreativeSlot
+	 */
+	public var serverMode = false;
+	/** serverMode: la paleta o el clic central han puesto un bloque en una casilla (el servidor lo hace solo en creativo, CCreative) */
+	public var onCreativeSlot : Int -> Block -> Int -> Void;
 
-	public function canSwitchMode() : Bool return net != null ? netSwitch : info.creative == true;
+	public function canSwitchMode() : Bool return net != null || serverMode ? netSwitch : info.creative == true;
 
 	/** multijugador: el modo que dice el servidor (SWelcome, SMode), como setSurvival pero sin tocar la partida */
 	public function netSetMode( c : Bool ) {
 		if( creative == c ) return;
 		creative = c;
 		if( !c ) {
-			life = 100;
-			oxygen = 100;
+			life = hero.lifeMax;
+			oxygen = hero.oxygenMax;
 			jetpack = 1;
 		}
 		laserCharge = null;
@@ -709,8 +748,8 @@ class GameView {
 		creative = !on;
 		info.survival = on ? true : null;
 		if( on ) {
-			life = 100;
-			oxygen = 100;
+			life = hero.lifeMax;
+			oxygen = hero.oxygenMax;
 			jetpack = 1;
 		}
 		laserCharge = null;
@@ -719,15 +758,16 @@ class GameView {
 
 	// ---------------------------------------------------------------- vida (Hero.hit, Hero.heal, Hero.update)
 
-	/** Hero.hit: quita vida y aturde; a 0, fundido rojo y vuelta a la nave con la vida y el oxigeno llenos (Game.returnToShip, modo local) */
-	public function hit( dmg : Float ) {
+	/** Hero.hit: quita vida y aturde; a 0, fundido rojo y vuelta a la nave con la vida y el oxigeno llenos (Game.returnToShip, modo local).
+	    cause (anadido del port): lo que hace el dano, para el aviso si mata (die) */
+	public function hit( dmg : Float, cause : DeathCause = DOther ) {
 		// en el hangar no se recibe dano (EditShip.init: hero.invincible = true)
 		if( creative || hangar != null || (fadeFX != null && fadeFX.lock) ) return;
 		life -= dmg;
 		stun = 10;
 		if( life <= 0 ) {
 			life = 0;
-			returnToShip(false);
+			die(cause);
 		} else if( fadeFX == null ) {
 			var pow = dmg / 100;
 			fadeFX = { t : 0., col : 0xFF0000, speed : 3 + 10 * (1 - pow), alpha : t -> (1 - t) * (0.5 + pow * 0.5), lock : false, dz : 0.1, done : function() {} };
@@ -752,13 +792,26 @@ class GameView {
 		if( left != null ) onEquipmentLeft();
 		else if( fate == GKeptComet || fate == GKeptMain || fate == GKeptBuoy ) onEquipmentKept(fate);
 		fadeFX = { t : 0., col : manual ? 0xFFFFFF : 0xFF0000, speed : 2., alpha : null, lock : true, dz : manual ? -0.5 : 0.8, done : function() {
-			life = 100;
-			oxygen = 100;
+			life = hero.lifeMax;
+			oxygen = hero.oxygenMax;
 			gravity = 0;
 			gotoShip(true);
 			if( left != null ) DeathDropsPlay.spawn(this, left);
 		} };
 	}
+
+	/**
+	 * Anadido del port: la vida ha llegado a 0 por cause. Vuelta a la nave (returnToShip, que avisa de lo del equipo) y el aviso
+	 * de la muerte (onDeath, solo en solo); en multijugador el servidor lo cuenta a todos en el chat (CDied)
+	 */
+	function die( cause : DeathCause ) {
+		returnToShip(false);
+		onDeath(cause);
+		if( net != null ) net.sentDied(cause);
+	}
+
+	/** la vida ha llegado a 0 (die), despues de onEquipmentLeft u onEquipmentKept si los ha habido */
+	public dynamic function onDeath( cause : DeathCause ) {}
 
 	/** el equipo se acaba de quedar en el sitio (DeathDrops.leave), al empezar el fundido */
 	public dynamic function onEquipmentLeft() {}
@@ -798,10 +851,11 @@ class GameView {
 		anomalyCheck = 0.5;
 		// en la caja de la anomalia (lo que cambio el generador al ponerla, respecto a su origen), con un margen alrededor
 		var m = ANOMALY_MARGIN;
-		for( a in world.anomalies() ) {
-			var b = a.box, dx = wrapDist(px - a.x), dy = wrapDist(py - a.y);
+		var l = world.anomalies();
+		for( i in 0...l.length ) {
+			var a = l[i], b = a.box, dx = wrapDist(px - a.x), dy = wrapDist(py - a.y);
 			if( dx >= b[0] - m && dx <= b[3] + 1 + m && dy >= b[1] - m && dy <= b[4] + 1 + m && pz >= b[2] - m && pz <= b[5] + 1 + m )
-				Kubindex.encounter(info, a.n);
+				Kubindex.approach(info, i, a.n);
 		}
 	}
 
@@ -841,9 +895,10 @@ class GameView {
 
 	/** Hero.heal */
 	public function heal( v : Float ) {
-		if( life <= 0 ) return;
+		// cambio del port: en creativo no se cura (ni se hiere: hit), y sobre una planta de curacion no parpadea en azul
+		if( life <= 0 || creative ) return;
 		life += v;
-		if( life > 100 ) life = 100;
+		if( life > hero.lifeMax ) life = hero.lifeMax;
 		if( fadeFX == null )
 			fadeFX = { t : 0., col : 0x00C5E8, speed : 10., alpha : t -> Math.sin(t * 3.14) * 0.35, lock : false, dz : 0., done : function() {} };
 	}
@@ -865,12 +920,14 @@ class GameView {
 			maxHit = damageOf(at(pz + viewZ + 0.15), maxHit);
 			for( b in side ) maxHit = damageOf(b, maxHit);
 			if( maxHit > 0 ) {
-				hit(maxHit);
+				hit(maxHit, damageCause(maxHit, side));
 				damageRecover = 10.;
 			}
 			if( swimming && oxygen <= 0 ) {
-				damageRecover = 4;
-				hit(1);
+				damageRecover = hero.drownEvery;
+				// sin aire en la arena movediza (tambien es BFLiquid): es la arena
+				var eyes = at(pz + viewZ);
+				hit(hero.drownHit, eyes != null && eyes.k == BMarsQuickSand ? DSand : DDrown);
 			}
 		}
 		if( healRecover > 0 )
@@ -892,6 +949,18 @@ class GameView {
 				}
 		return max;
 	}
+
+	/** anadido del port: la causa (para el aviso si mata) del bloque que hace el dano dmg en updateLife, el primero en su orden */
+	function damageCause( dmg : Float, side : Array<Block> ) : DeathCause {
+		var feet = world.block(Math.floor(px), Math.floor(py), Std.int(pz + 0.1));
+		var head = world.block(Math.floor(px), Math.floor(py), Std.int(pz + viewZ + 0.15));
+		for( b in [standingBlock, feet, head] ) if( damageOf(b, 0.) == dmg ) return blockCause(b);
+		for( b in side ) if( damageOf(b, 0.) == dmg ) return blockCause(b);
+		return DOther;
+	}
+
+	/** lo que mata un bloque que hace dano (BFDamage) */
+	static inline function blockCause( b : Block ) : DeathCause return DeathCause.ofBlock(b);
 
 	/** las curas de b (BFHeal), cada una con la suya, para updateLife */
 	function healFrom( b : Block ) {
@@ -975,22 +1044,21 @@ class GameView {
 	/** golpe de una caida a esa velocidad, al aterrizar o al tocar la arena movediza: caida fuerte, dano y temblor segun la
 	    velocidad; caida suave, solo temblor (Hero.doMove). Devuelve el dano (-1 si es una caida suave) */
 	function fallImpact( fall : Float ) : Float {
-		var threshold = 0.4;
-		var hitPow = fall / maxGravity;
-		if( hitPow > threshold && !creative ) {
+		// el dano, el de HeroStats (el servidor lo calcula igual: ServerAnticheat)
+		var hitPow = hero.fallPower(fall);
+		if( hitPow > 0 && !creative ) {
 			Snd.play("landHard", 1.5);
 			Snd.play("hit", 0.7);
-			hitPow = (hitPow - threshold) / (1 - threshold);
 			shake += 0.4 * hitPow;
-			var dmg = 1 + Math.pow(hitPow * 15, 2);
+			var dmg = hero.fallDamage(fall);
 			if( dmg > life ) dmg = life;
-			hit(dmg);
+			hit(dmg, DFall);
 			return dmg;
 		}
 		// cambio del port: en creativo una caida fuerte tiembla como la caida suave mas fuerte (g = 0.4: 0.112). Si no,
 		// 0.7 * g^2 llegaba a 0.7, mas que el temblor de una caida con dano (0.4 como mucho) y parecia un golpe. El
 		// original solo se saltaba el dano con cheating (vuelo de depuracion)
-		if( hitPow > threshold ) hitPow = threshold;
+		hitPow = Math.min(fall / hero.maxFall, hero.safeFall);
 		shake += 0.7 * hitPow * hitPow;
 		return -1;
 	}
@@ -1006,6 +1074,16 @@ class GameView {
 		for( dz in [0., 0.5, 1., 1.3, VIEW_Z + 0.13] )
 			if( collide(x, y, top + dz) ) return false;
 		return true;
+	}
+
+	/** cuanto bajan los pies (fx, fy) hasta el primer suelo, de 1/32 en 1/32 y como mucho STEP_UP; 0 si no hay suelo tan cerca */
+	function stepDown( fx : Array<Float>, fy : Array<Float> ) : Float {
+		for( k in 1...Std.int(STEP_UP * 32) + 1 ) {
+			var d = k / 32;
+			for( i in 0...3 )
+				if( collide(fx[i], fy[i], pz - d - 0.01) ) return d;
+		}
+		return 0;
 	}
 
 	function doMove( dt : Float, speed : Float, strafe : Float, useJetpack : Bool ) {
@@ -1024,7 +1102,7 @@ class GameView {
 			}
 			// hundido hasta los ojos: se ahoga poco a poco. Es del original y se queda a proposito
 			if( world.block(Math.floor(px), Math.floor(py), Std.int(pz + viewZ)) == waterBlock && Std.random(20) == 0 )
-				hit(dt * 5);
+				hit(dt * 5, DSand);
 			dt *= SAND_SLOW;
 			speed *= 0.6;
 			strafe *= 0.6;
@@ -1036,13 +1114,13 @@ class GameView {
 
 		swimming = inWater();
 		if( creative ) {
-			oxygen = 100;
+			oxygen = hero.oxygenMax;
 		} else if( swimming ) {
-			if( oxygen > 0 ) oxygen -= dt * 0.1;
+			if( oxygen > 0 ) oxygen -= dt * hero.oxygenUse;
 			if( oxygen < 0 ) oxygen = 0;
 		} else {
-			if( oxygen < 100 ) oxygen += dt * 0.5;
-			if( oxygen > 100 ) oxygen = 100;
+			if( oxygen < hero.oxygenMax ) oxygen += dt * hero.oxygenBack;
+			if( oxygen > hero.oxygenMax ) oxygen = hero.oxygenMax;
 		}
 
 		pz -= gravity * dt;
@@ -1069,6 +1147,17 @@ class GameView {
 				col = true;
 				break;
 			}
+		// cambio del port: andando, un escalon de bajada (como mucho STEP_UP) se baja sin caer: los pies pasan al suelo de abajo y los
+		// ojos bajan despacio (updateViewZ), como al subir. Si no, el medio bloque de caida dejaba al jugador en el aire y, sin los
+		// pies en el suelo, no se sube el escalon siguiente (canStepOn): entre dos escaleras seguidas se quedaba atascado
+		if( !col && standingBlock != null && gravity >= 0 && !useJetpack && !swimming ) {
+			var d = stepDown(fx, fy);
+			if( d > 0 ) {
+				pz -= d;
+				viewZ += d;
+				col = true;
+			}
+		}
 
 		// colision de cabeza
 		// cambio del port: tambien al caer o flotar con el jetpack (el original solo al subir) y con HEAD_POINTS puntos a HEAD_RADIUS
@@ -1094,29 +1183,10 @@ class GameView {
 			useJetpack = false;
 		}
 
-		var jconsume = 0.02;
 		if( !col ) {
 			standingBlock = null;
-			if( useJetpack ) {
-				if( jetpack > 0 ) {
-					thrusting = true;
-					jetpack -= jconsume * dt;
-					if( gravity > -0.05 )
-						gravity += -(0.025 / Math.pow(1 + Math.abs(gravity), 2)) * dt; // cayendo
-					else
-						gravity += -0.005 * dt; // subiendo
-				}
-			} else {
-				if( swimming ) jetpack += jconsume * 0.7 * dt;
-				else jetpack += jconsume * 0.2 * dt;
-			}
-			if( swimming ) {
-				gravity += 0.005 * dt;
-				if( gravity > 0.07 ) gravity *= Math.pow(0.95, dt);
-			} else {
-				gravity += 0.014 * dt;
-				if( gravity > maxGravity ) gravity = maxGravity;
-			}
+			// el jetpack y la gravedad: HeroStats.airStep (el anti-triche del servidor simula lo mismo)
+			if( hero.airStep(this, dt, useJetpack, swimming) ) thrusting = true;
 		} else {
 			// recolocar los pies sobre el suelo (resolucion de 1/32)
 			if( gravity >= 0 ) {
@@ -1136,7 +1206,7 @@ class GameView {
 				if( standingBlock != null && h > pz ) viewZ -= h - pz;
 				pz = h;
 			}
-			if( jetpack < 1 ) jetpack += jconsume * 7 * dt;
+			if( jetpack < 1 ) jetpack += hero.jetUse * hero.jetGround * dt;
 			var feet : Block;
 			if( collide(px, py, pz - 0.02) )
 				feet = world.block(Math.floor(px), Math.floor(py), Std.int(pz - 0.02));
@@ -1160,7 +1230,7 @@ class GameView {
 			if( gravity > 0 ) {
 				Snd.play("land");
 				pushPower = 0;
-				if( jetpack < 1 ) jetpack += 0.3;
+				if( jetpack < 1 ) jetpack += hero.jetLand;
 				else if( gravity >= 0.25 ) bobY = 15; // aterrizaje fuerte
 				else bobY = 5;
 				if( fallBob > 0 ) bobY = fallBob; // game.bobbingY = dmg + 20
@@ -1168,7 +1238,7 @@ class GameView {
 				gravity = 0;
 			}
 			if( useJetpack && stun <= 0 ) {
-				gravity = -0.23; // salto
+				gravity = -hero.jump; // salto
 				Snd.play("jump", 0.5);
 			}
 		}
@@ -1219,8 +1289,9 @@ class GameView {
 					var px2 = px + Math.cos(a2) * 0.45, py2 = py + Math.sin(a2) * 0.45;
 					if( collide(px2, py2, qz) == (dz < 0) ) continue;
 					// cambio del port: con los pies en el suelo, un escalon no frena; el cuerpo pasa por encima hasta que los pies lo
-					// pisan y suben (recolocar los pies sobre el suelo)
-					if( dz == 0 && col && canStepOn(px2, py2) ) continue;
+					// pisan y suben (recolocar los pies sobre el suelo). Cayendo (no subiendo de un salto) tampoco: si no, al bajar de
+					// una escalera a un hueco, la siguiente empujaba hacia atras hasta tocar el suelo y el jugador se paraba
+					if( dz == 0 && (col || gravity >= 0) && canStepOn(px2, py2) ) continue;
 					px -= Math.cos(a2) * dist / 20;
 					py -= Math.sin(a2) * dist / 20;
 					pushPower += dist / 20;
@@ -1261,8 +1332,6 @@ class GameView {
 	/** velocidad actual de la nave pilotada (bloques por segundo) */
 	var pilotVX = 0.;
 	var pilotVY = 0.;
-	/** velocidad maxima de la nave pilotada, en bloques por segundo (sin gasto) */
-	static inline var PILOT_SPEED = 18.;
 	/** rapidez con que acelera y frena (1/s: cuanto mayor, mas brusco) */
 	static inline var PILOT_ACCEL = 1.8;
 	/** frenado al dejar la nave (1/s): mas firme, para que aterrice en un par de segundos */
@@ -1333,6 +1402,44 @@ class GameView {
 	public var netVisitor = false;
 
 	/** multijugador: el propietario ha llevado su nave a (x, y) (SShipMove): la nuestra va alli, y con ella quien vaya dentro */
+	/**
+	 * el anti-triche del servidor corrige (SCorrect, Msg.CorrectKind): vuelve a (x, y, z), donde estaba bien (0), o muere de la
+	 * caida (1) o ahogado (2) que ha sobrevivido. En creativo el servidor no mira nada
+	 */
+	public function netCorrect( kind : Int, x : Float, y : Float, z : Float ) {
+		if( creative ) return;
+		if( kind == 0 ) {
+			if( piloting ) return;
+			px = x;
+			py = y;
+			pz = z;
+			gravity = 0;
+			oldSpeedX = oldSpeedY = 0;
+			standingBlock = null;
+		} else if( life > 0 && (fadeFX == null || !fadeFX.lock) ) {
+			var c = Std.int(x);
+			hit(life, kind == 1 ? DFall : kind == 2 ? DDrown : c >= 0 && c <= DeathCause.MAX ? (c : DeathCause) : DOther);
+		}
+	}
+
+	/**
+	 * Rejoindre: el servidor lo pone a pie en (x, y, z), mirando a yaw (SJoinSpot: el jugador al que ha ido a ver se ha ido mientras
+	 * cargaba el planeta). Tambien en creativo; no pilotando (acaba de llegar: no deberia)
+	 */
+	public function netJoinSpot( x : Float, y : Float, z : Float, yaw : Float ) {
+		if( piloting ) return;
+		var s = world.size;
+		px = ((x % s) + s) % s;
+		py = ((y % s) + s) % s;
+		pz = Math.max(1, Math.min(World.HEIGHT - 2, z));
+		this.yaw = angleDiff(yaw);
+		pitch = 0;
+		gravity = 0;
+		oldSpeedX = oldSpeedY = 0;
+		standingBlock = null;
+		enteringShip = -1;
+	}
+
 	public function netShipMoved( x : Int, y : Int ) {
 		if( ship == null || piloting ) return;
 		var s = world.size;
@@ -1382,7 +1489,7 @@ class GameView {
 		if( s > 1 ) s = 1;
 		// mismo angulo que doMove: yaw + atan2(strafe, speed)
 		var a = yaw + Math.atan2(strafe, speed);
-		return { x : Math.cos(a) * s * PILOT_SPEED, y : Math.sin(a) * s * PILOT_SPEED };
+		return { x : Math.cos(a) * s * hero.pilot, y : Math.sin(a) * s * hero.pilot };
 	}
 
 	/** banco de pruebas: mantiene pulsado avanzar (speed) y de lado (strafe) mientras se pilota, de -1 a 1 */
@@ -1531,9 +1638,7 @@ class GameView {
 			// cambio del port: en el hangar (EditShip) y en la nave nodriza no explota, para no romper la nave
 			case BArtiBomb: if( net != null && z < World.SHIP_Z ) net.sentActivate(x, y, z) else if( hangar == null && info.mothership != true ) explodeBomb(x, y, z);
 			default:
-				// multijugador: las cantinas son del servidor (las del planeta, una persona a la vez; las de la nave, ServerShip)
-				if( b.hasProp(PContainer) && net != null ) net.sentChestOpen(x, y, z);
-				else if( b.hasProp(PContainer) && onChest != null ) onChest(chestBox(x, y, z, b));
+				if( b.hasProp(PContainer) ) openContainer(x, y, z, b);
 			}
 		} else if( b.toggle != null && net != null && z < World.SHIP_Z ) {
 			// multijugador: la puerta del planeta la cambia el servidor (todos la ven)
@@ -1611,7 +1716,7 @@ class GameView {
 		if( dmg <= 0 ) return;
 		var prev = fadeFX != null && fadeFX == bombFade ? fadeFX : null;
 		var dying = fadeFX != null && fadeFX.lock;
-		hit(dmg);
+		hit(dmg, DBomb);
 		var pow = Math.max(0, Math.min(1, (dmg - 20) / 130));
 		if( !dying ) bombFlash(pow, prev);
 	}
@@ -1626,7 +1731,7 @@ class GameView {
 			var prev = fadeFX != null && fadeFX == bombFade ? fadeFX : null;
 			// cambio del port: si ya se esta volviendo a la nave (muerto), el fundido de la muerte sigue sin relanzarse
 			var dying = fadeFX != null && fadeFX.lock;
-			hit(dmg);
+			hit(dmg, DBomb);
 			if( !dying ) bombFlash(pow, prev);
 		}
 		shake = 1;
@@ -1839,6 +1944,16 @@ class GameView {
 		return s != null && ship != null && s.z >= World.SHIP_Z && s.b.k == BCrafterComputer && !ship.inCraft(s.x, s.y, s.z);
 	}
 
+	/**
+	 * El bloque de la mano (Game.handBlock): el de la casilla elegida. Cambio del port: si se excava con una casilla vacia, lo
+	 * que se recoge entra en ella (Inventory.addBlock: la primera libre) y el original lo volvia a poner al momento, con el boton
+	 * aun pulsado. La mano sigue vacia hasta soltar el boton o cambiar de casilla; al volver a pulsar, se pone (como el original
+	 * con el ultimo bloque puesto, que espera a que se suelte el boton)
+	 */
+	public function handBlock() : Block {
+		return inv.blockIndex == digSlot ? null : inv.getCurrentBlock();
+	}
+
 	function updateAction( tmod : Float, controls : Bool, pad : hxd.Pad ) {
 		var held = false, forceEmpty = false;
 		if( controls && actionKeys ) {
@@ -1877,7 +1992,8 @@ class GameView {
 			debugClick++;
 			held = debugClick > 8 && debugClick < 20;
 		}
-		var hand = forceEmpty ? null : inv.getCurrentBlock();
+		if( !held ) digSlot = -1;
+		var hand = forceEmpty ? null : handBlock();
 		if( !held ) {
 			armed = true;
 			actionWait = false;
@@ -1892,6 +2008,7 @@ class GameView {
 			onTalk();
 		}
 		laserActive = controls && held && armed && !actionWait;
+		if( laserActive && hand == null && !forceEmpty ) digSlot = inv.blockIndex;
 		if( actionPause > 0 ) actionPause -= tmod;
 
 		// seleccion (Game.update: no se puede apuntar a la propia celda ni a la de encima). Con los pies en la arena movediza el
@@ -1957,9 +2074,11 @@ class GameView {
 		// cambio del port: en el hangar tambien, a proposito, para editar la nave con comodidad (alli la velocidad y las cargas
 		// no importan). En el original (EditShip) se excava x1 y con las cargas, como en el planeta
 		var inCraft = inCraftZone(s.x, s.y, s.z);
-		var matter = b.matter;
+		var matter = b; // la dureza y la carga salen de la familia del propio bloque (Block.resolveMining), no de su matter
 		var req = b.requiredPower != null ? b.requiredPower : matter.requiredPower;
 		if( req == null ) req = 1;
+		// cambio del port: un operador en creativo rompe la roca madre puesta por un jugador, como cualquier bloque en creativo
+		if( req <= 0 && PortRules.operatorBreaks(world, s.x, s.y, s.z, b, creative && (net == null || net.manager)) ) req = 1;
 		// en creativo los bloques que se activan (ordenador, puertas, cofres) no se rompen de golpe: hay que mantener el laser
 		var instant = creative && req > 0 && b.activable == null && b.toggle == null;
 		var power = inCraft ? 4.0 : 1.0;
@@ -1979,7 +2098,10 @@ class GameView {
 				if( s.power == 0 ) s.power = 1e-8;
 				return;
 			}
-			s.power += instant ? 1 : miningPower * power / (req * 40);
+			// cambio del port: minePower es lo que avanza un tick (1/32 s); se suma en cada fotograma en proporcion a tmod. El original
+			// sumaba un tick entero cada vez que acababa actionPause = 1, y esa pausa se redondeaba al fotograma: la duracion dependia
+			// de los FPS (+7 % a 60, +11 % a 144, +33 % a 24, hasta x1,5 en torno a 32)
+			s.power += instant ? 1 : hero.minePower(miningPower, power, req) * tmod;
 		} else
 			canBreak = false;
 		if( debugDeny || (info.mothership == true && !editMother) ) canBreak = false;
@@ -1998,8 +2120,18 @@ class GameView {
 				}
 			}
 		}
-		actionPause = 1;
-		if( s.power < 1 || !canBreak ) return;
+		// hangar: una cantina de la nave con algo dentro no se quita (su contenido es el de a bordo, ShipChests). Se avisa cuando el
+		// laser ya hace efecto, no con un toque (que la activa: openContainer)
+		if( canBreak && hangar != null && b.hasProp(PContainer) && !ShipChests.isEmpty(ShipChests.find(info.chests, chestKey(s.x, s.y, s.z))) ) {
+			canBreak = false;
+			if( s.power >= 0.15 ) {
+				hangarRefused = Lang.t("hangar.chest_full");
+				hangarRefusedTime = 90;
+			}
+		}
+		// 1e-9 de tolerancia: n sumas de 1 / (req * 40) dan 0.99999... (dureza 0.7: 29 ticks en vez de 28, dureza 2: 81 en vez de 80), y
+		// segun los FPS el redondeo cae a un lado u otro
+		if( s.power < 1 - 1e-9 || !canBreak ) return;
 		if( laserCharge != null ) {
 			inv.useCharge(laserCharge);
 			if( net != null ) net.sentCharge(laserCharge);
@@ -2159,8 +2291,43 @@ class GameView {
 	function chestKey( x : Int, y : Int, z : Int ) : String {
 		if( z >= World.SHIP_Z )
 			return "s:" + Std.int(@:privateAccess world.shipLocal(x, world.shipDX)) + "," + Std.int(@:privateAccess world.shipLocal(y, world.shipDY)) + "," + (z - World.SHIP_Z);
+		// cambio del port: la nave del hangar y la aparcada en la nave nodriza son la de vuelo, con sus cantinas. Antes llevaban la
+		// clave del planeta con las coordenadas de alli: la cantina salia vacia y lo dejado en ella no llegaba a la nave
+		var l = hangar != null ? (Hangar.inZone(x, y, z) ? Hangar.flightCell(x, y, z, Hangar.currentShip(info)) : null)
+			: info.mothership == true ? Mothership.shipLocal(wrapI(x), wrapI(y), z) : null;
+		if( l != null ) return "s:" + l.x + "," + l.y + "," + l.z;
 		return "p" + (info.uni != null ? info.uni.planetId : 0) + ":" + wrapI(x) + "," + wrapI(y) + "," + z;
 	}
+
+	/**
+	 * Abrir una cantina. Multijugador: las del planeta y las de tu nave son del servidor (NetGame; las del planeta, una persona a la
+	 * vez), y en la nave nodriza las de tu nave aparcada tambien (onShipChest: alli no hay NetGame). En el hangar no se abre
+	 * ninguna: las de la nave tienen un solo contenido, el de a bordo (ShipChests), y alli el inventario se juega aparte
+	 */
+	function openContainer( x : Int, y : Int, z : Int, b : Block ) {
+		if( net != null ) {
+			net.sentChestOpen(x, y, z);
+			return;
+		}
+		if( hangar != null ) {
+			// sin tapar el aviso de una cantina llena que no se quita (mine): al soltar el laser tambien se activa
+			if( hangarRefusedTime <= 0 ) {
+				hangarRefused = Lang.t("hangar.chest_closed");
+				hangarRefusedTime = 120;
+			}
+			return;
+		}
+		if( onShipChest != null ) {
+			// nodriza en multijugador: las de tu nave aparcada, del servidor; una que no es de ella no la guardaria nadie
+			var l = info.mothership == true ? Mothership.shipLocal(wrapI(x), wrapI(y), z) : null;
+			if( l != null ) onShipChest(l.x, l.y, l.z);
+			return;
+		}
+		if( onChest != null ) onChest(chestBox(x, y, z, b));
+	}
+
+	/** nave nodriza en multijugador (GalaxyApp): abrir la cantina de tu nave aparcada de esa celda de la nave en vuelo */
+	public var onShipChest : Int -> Int -> Int -> Void;
 
 	/** contenido de la cantina (se crea vacia con las casillas de BFContainer) */
 	public function chestBox( x : Int, y : Int, z : Int, b : Block ) : Protocol.BlockInventory {
@@ -2279,8 +2446,9 @@ class GameView {
 			inv.blockIndex = idx + 1;
 		}
 		inv.inv.t[idx] = { k : b.index, n : inv.maxBlock(b) };
-		// multijugador: la paleta la aplica el servidor (que mira que este en creativo)
+		// multijugador: la paleta la aplica el servidor (que mira que este en creativo); en el hangar y la nodriza tambien
 		if( net != null ) net.sentCreative(idx + 1, b, inv.maxBlock(b));
+		else if( serverMode && onCreativeSlot != null ) onCreativeSlot(idx + 1, b, inv.maxBlock(b));
 		inv.display();
 	}
 
@@ -2371,7 +2539,7 @@ class GameView {
 		for( r in robots ) r.update(1 / 60, px, py, pz);
 		world.updateWrap(px, py);
 		// la mano va pegada a la camara de este fotograma (antes usaba la del anterior y temblaba al andar)
-		hand.update(inv.getCurrentBlock(), c, bobX, bobY);
+		hand.update(handBlock(), c, bobX, bobY);
 	}
 
 	/** camara de pilotar (anadido del port): fuera de la nave, detras y arriba, mirando a su centro; el raton la gira.

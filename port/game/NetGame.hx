@@ -30,14 +30,18 @@ class NetGame {
 	var predicted = new Array<{ seq : Int, slot : Int, n : Int }>();
 	/** sueltos del servidor en este mundo */
 	var loots = new Map<Int, Drops.Drop>();
-	/** cantina abierta del servidor: donde esta y su version */
-	var chest : { x : Int, y : Int, z : Int, ver : Int, box : Protocol.BlockInventory };
+	/** cantina abierta del servidor (NetChest: tambien la usa la nave nodriza) */
+	public var chests(default, null) : NetChest;
 	var stateAcc = 0.;
 	static inline var STATE_RATE = 0.05;
 	/** abrir y cerrar la ventana de una cantina (GalaxyApp) */
 	public var onOpenChest : Protocol.BlockInventory -> Void;
 	public var onCloseChest : Void -> Void;
 	public var onToast : String -> Void;
+	/** el jugador es el propietario o un gestionnaire del servidor (operador: PortRules.operatorBreaks) */
+	public var manager(get, never) : Bool;
+
+	inline function get_manager() return mp.isManager();
 
 	public function new( mp : MultiSession, g : GameView, root3d : h3d.scene.Object, s2d : h2d.Object ) {
 		this.mp = mp;
@@ -47,6 +51,10 @@ class NetGame {
 			var p = mp.players.get(id);
 			return p == null ? null : p.name;
 		};
+		chests = new NetChest(mp);
+		chests.onOpen = function( box ) if( onOpenChest != null ) onOpenChest(box);
+		chests.onClose = function() if( onCloseChest != null ) onCloseChest();
+		chests.onToast = function( t ) if( onToast != null ) onToast(t);
 	}
 
 	public function dispose() {
@@ -206,6 +214,9 @@ class NetGame {
 		g.inv.display();
 	}
 
+	/** ha muerto de cause (GameView.die): el servidor lo cuenta a todos */
+	public function sentDied( cause : DeathCause ) mp.client.send(CDied(cause));
+
 	public function sentCreative( slot : Int, b : Block, n : Int ) mp.client.send(CCreative(++seq, slot, b.index, n));
 
 	public function sentActivate( x : Int, y : Int, z : Int ) mp.client.send(CActivate(x, y, z));
@@ -220,20 +231,13 @@ class NetGame {
 			x = c.x;
 			y = c.y;
 		}
-		mp.client.send(CChestOpen(x, y, z));
+		chests.request(x, y, z);
 	}
 
 	/** la cantina abierta ha cambiado (SlotGrid.onChange): cantina e inventario tal como quedan */
-	public function sentChestMove() {
-		if( chest == null ) return;
-		mp.client.send(CChestMove(chest.x, chest.y, chest.z, chest.ver, ServerItems.netInv({ maxWeight : 0, t : chest.box, charges : [] }).t, ServerItems.netInv(g.inv.inv)));
-	}
+	public function sentChestMove() chests.moved(g.inv.inv);
 
-	public function sentChestClose() {
-		if( chest == null ) return;
-		chest = null;
-		mp.client.send(CChestClose);
-	}
+	public function sentChestClose() chests.close();
 
 	// ---------------------------------------------------------------- lo que manda el servidor
 
@@ -295,30 +299,13 @@ class NetGame {
 				d.vx = d.vy = d.vz = 0;
 			}
 		case SChest(x, y, z, ver, t, busy):
-			if( busy != "" ) {
-				if( onToast != null ) onToast(Lang.t("mp.chest.busy").split("%n%").join(busy));
-				return;
-			}
-			if( ver < 0 ) {
-				// rota por otro: la ventana se cierra
-				if( chest != null && chest.x == x && chest.y == y && chest.z == z ) {
-					chest = null;
-					if( onCloseChest != null ) onCloseChest();
-				}
-				return;
-			}
-			if( chest != null && chest.x == x && chest.y == y && chest.z == z ) {
-				chest.ver = ver;
-				for( i in 0...chest.box.length ) chest.box[i] = i < t.length ? NetSanitize.netSlot(t[i]) : null;
-			} else {
-				var box : Protocol.BlockInventory = [for( s in t ) NetSanitize.netSlot(s)];
-				chest = { x : x, y : y, z : z, ver : ver, box : box };
-				if( onOpenChest != null ) onOpenChest(box);
-			}
+			chests.received(x, y, z, ver, t, busy);
 		case SShipMove(x, y):
 			g.netShipMoved(x, y);
 		case SHit(dmg):
 			g.netHit(dmg);
+		case SCorrect(kind, x, y, z):
+			g.netCorrect(kind, x, y, z);
 		case SBomb(x, y, z):
 			g.netBomb(x, y, z);
 		default:
@@ -393,8 +380,12 @@ class NetGame {
 		applying = false;
 		// un turbo minero puesto o quitado por otro (o rechazado por el servidor) cuenta para la potencia de excavacion
 		g.process.trackSet(x, y, z, old, b);
-		// lo que rompen los demas se ve romperse
-		if( effects && b == null && old != null && old.type != BTWater ) @:privateAccess g.parts.doBreak(x, y, z, old);
+		// lo que rompen los demas se ve romperse, junto al que lo rompe: los trozos van en su copia del planeta (a casi medio planeta,
+		// el bloque puede caer al otro lado de la vuelta y salian lejos de el y de su laser)
+		if( effects && b == null && old != null && old.type != BTWater ) {
+			var who = remotes.breaker(x + 0.5, y + 0.5);
+			@:privateAccess g.parts.doBreak(x, y, z, old, 75, who == null ? null : who.x, who == null ? null : who.y);
+		}
 	}
 
 	inline function cellKey( x : Int, y : Int, z : Int ) return ((x + y * g.world.size) << WorldData.ZBITS) | z;
