@@ -135,6 +135,8 @@
 # Version 6 (cristales de hexalita segun el tamano y el bioma del planeta: DetailsGenerator.bonusScale, 55 / 22 / 12 por
 # 10 000 columnas en uno pequeno, normal y grande, un 10 % mas con grutas; el rouge'rosh y el mineral del bosque acido y de
 # las cumbres nevadas: BiomeGenerator): los mismos casos. El hangar y las cometas no cambian (no tienen cristales).
+# Y lo que cava como un cratere sin agua bajo aire ni copas en el aire (capsula, pozo grande y pequeno, ruina en un lago, arboles
+# con el pie en el agua: DetailsGenerator); de estos casos solo cambia 602240 (cratere grande sobre un lago).
 1234 BIAutumn 2 6 8508FBC6 cavegarden,cavelava
 5 BIAutumn 1 6 83E3C743 -
 808 BIAutumn 3 6 B90448B8 cavegarden,cavecascade,cavecascade,cavegarden,cavecascade,largepit,crater,invisible,invisible
@@ -155,8 +157,29 @@
 777 BICometCinder 1 6 81C8742F -
 19 BIAutumn 2 6 CB5BF21B caveruins,cavegarden,ruins,heal,grove,ice
 26 BIAcidForest 2 6 EABDA775 volcano,robot
-602240 BIAutumn 2 6 6C7D67BC caveveins,cavecharges,cavecascade,cavelava,cascade,bigcrater,grove events=christmas
+602240 BIAutumn 2 6 6FB7EA9A caveveins,cavecharges,cavecascade,cavelava,cascade,bigcrater,grove events=christmas
 18 BIAcidForest 2 6 C20AD042 crater,fence
+# Version 6 (lo que cava como un cratere): un caso por anomalia, en las dos versiones. 67 BIWinterPeaks 2: una capsula en un lago;
+# 237 BIAcidForest 2: un pozo grande junto a un lago; 227 BIWinterPeaks 2: un pozo pequeno bajo un arbol, que se quedaba en el
+# aire; 8 BIWinterPeaks 2: una ruina en el fondo de un lago, inundada; 165 BIAcidForest 2: un cratere grande entre arboles con el
+# pie en el agua (dropFloatingTrees los quitaba enteros y dejaba huecos de aire en el lago).
+67 BIWinterPeaks 2 5 B81AC25C cavegarden,cavegarden,cavegarden,capsule
+67 BIWinterPeaks 2 6 E7213F18 cavegarden,cavegarden,cavegarden,capsule
+237 BIAcidForest 2 5 1CF3594D grove,largepit
+237 BIAcidForest 2 6 D781A6E1 grove,largepit
+227 BIWinterPeaks 2 5 96DB0450 caveruins,cavegarden,cascade,pit
+227 BIWinterPeaks 2 6 D0491B87 caveruins,cavegarden,cascade,pit
+8 BIWinterPeaks 2 5 F83EE47C caveveins,cavegarden,cavecascade,caveveins,ruins,heal
+8 BIWinterPeaks 2 6 2CE5359D caveveins,cavegarden,cavecascade,caveveins,ruins,heal
+165 BIAcidForest 2 5 51C8E83D crater,bigcrater,grove
+165 BIAcidForest 2 6 00DC24C1 crater,bigcrater,grove
+# Gray Haven (anadido del port), que sale con la version 6: desde ahi sus planetas tampoco cambian. 59 pequeno y grande con el
+# crater rosa; 1040 normal: el planeta 2 del sistema 0 de la semilla 1040 (Gray Haven en el mapa); 64 normal: el crater rosa
+# junto a un lago (dryCraterFloor).
+59 BIGrayHaven 1 6 810EA71A pinkcrater
+1040 BIGrayHaven 2 6 8D424671 cavegarden,volcano
+64 BIGrayHaven 2 6 D36203B4 caveveins,cavelava,cavecascade,cavegarden,heal,pinkcrater,crater
+59 BIGrayHaven 3 6 21EA7447 cavelava,cavecharges,cavecharges,cavelava,caveruins,pinkcrater,heal,tree
 
 # Los Treefonds (BIHollows; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube Generator.VERSION):
 # planeta caverna; en la superficie solo anomalias raras (Structures: SURFACE_IN_CAVES_ONLY). Sus anomalias propias (salle des

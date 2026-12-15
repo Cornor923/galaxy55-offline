@@ -72,6 +72,11 @@ class Generator {
 	 *   columnas en uno pequeno, normal y grande, un 10 % mas con grutas), en vez del mismo numero en todos. El rouge'rosh y el
 	 *   mineral (BiomeGenerator): en el bosque acido unos 870 y 130 por 10 000 columnas (antes unos 3400 y 170), en las cumbres
 	 *   nevadas unos 620 y 80 (antes 235 y 30: filones de gruta 11).
+	 *   Y lo que cava como un cratere tampoco deja agua bajo aire ni copas en el aire: la capsula (detCapsule) y el pozo grande
+	 *   (detLargePit) rellenan de tierra el agua que dejan bajo lo cavado (dryCraterFloor) y quitan los arboles cortados
+	 *   (dropFloatingTrees), el pozo pequeno (detSmallPit) quita el arbol que se quedaba encima de su hueco, una ruina en el fondo
+	 *   de un lago (detRuin) se queda inundada en vez de llena de aire, y dropFloatingTrees cuenta el agua como apoyo (ya no quita
+	 *   entero, con su tronco sumergido, un arbol del bosque acido al que el cratere ha cortado la copa).
 	 * Reglas: lo que cambie lo que genera el generador sube VERSION y solo se aplica con version >= la nueva (Structures: since /
 	 * until); port/headless/gen_ref.txt: las lineas de las versiones que ya han salido no cambian nunca.
 	 */

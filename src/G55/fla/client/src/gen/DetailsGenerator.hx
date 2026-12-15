@@ -604,6 +604,16 @@ class DetailsGenerator extends BiomeGenerator {
 			set(x, y, z--, SOIL);
 	}
 
+	/**
+	 * Hay que rellenar el suelo de la columna (dryCraterFloor desde z - 1): z es la celda mas baja que se cava. Version 5: si esa
+	 * celda es agua. Version 6: si la de debajo es agua; un tronco o una hoja con el pie en el lago (los arboles del bosque acido)
+	 * cavado el primero dejaba debajo el agua bajo el aire, el tablero de checkWater
+	 */
+	inline function waterUnderCarve( x : Int, y : Int, z : Int ) : Bool {
+		return get(x, y, version >= 6 ? z - 1 : z) == WATER;
+	}
+
+
 	/** madera u hojas de un arbol (materia BWood o BGreenLeaves: troncos, hojas y lianas de todos los biomas) */
 	function isTreeBlock( b : Int ) : Bool {
 		if( b == EMPTY || b >= blocks.length ) return false;
@@ -617,7 +627,9 @@ class DetailsGenerator extends BiomeGenerator {
 	 * vacia una elipse: lo que queda encima, igual). Mira las columnas de la huella del cratere (centro x, y; radios xx, yy) y 2
 	 * bloques mas alla, desde z0: cada grupo de madera y hojas pegadas que encuentra y toca lo cavado (carved: dx, dy desde el
 	 * centro y z de una celda, si el cratere la ha vaciado) y ya no toca nada macizo (ni el suelo ni otro bloque que no sea de
-	 * arbol) se quita. Lo que ya flotaba sin tocar lo cavado se queda como estaba
+	 * arbol) se quita. Lo que ya flotaba sin tocar lo cavado se queda como estaba. Version 6: el agua tambien lo sostiene (los
+	 * arboles del bosque acido tienen el pie en el agua sin llegar al fondo): antes se quitaba el arbol entero, tronco sumergido
+	 * incluido, a veces lejos del cratere, y quedaban huecos de aire en el lago (agua bajo aire: el tablero de checkWater)
 	 */
 	function dropFloatingTrees( x : Int, y : Int, xx : Float, yy : Float, z0 : Int, carved : Int -> Int -> Int -> Bool ) {
 		var ix = Math.ceil(xx) + 2, iy = Math.ceil(yy) + 2;
@@ -650,6 +662,8 @@ class DetailsGenerator extends BiomeGenerator {
 								if( !cut && carved(realDist(nx - x), realDist(ny - y), nz) ) cut = true;
 							} else if( b < btrans.length && isSolid(b) )
 								grounded = true;
+							else if( b == WATER && version >= 6 )
+								grounded = true;
 						}
 					}
 					if( cut && !grounded ) {
@@ -678,7 +692,7 @@ class DetailsGenerator extends BiomeGenerator {
 			if( version >= 5 && (dx != lastDx || dy != lastDy) ) {
 				lastDx = dx;
 				lastDy = dy;
-				if( get(x + dx, y + dy, z + dz) == WATER )
+				if( waterUnderCarve(x + dx, y + dy, z + dz) )
 					dryCraterFloor(x + dx, y + dy, z + dz - 1);
 			}
 			set(x + dx, y + dy, z + dz, EMPTY);
@@ -716,9 +730,26 @@ class DetailsGenerator extends BiomeGenerator {
 		var d = density(x, y, z, 3, 3, 3);
 		if( d < 0.3 || d > 0.8 ) return false;
 		
-		elipse(4, 4, 3, function(dx, dy, dz) set(x + dx, y + dy, z + dz, EMPTY));
+		var lastDx = 0x7fffffff, lastDy = 0;
+		elipse(4, 4, 3, function(dx, dy, dz) {
+			// version 6: como los crateres, el agua que queda bajo lo cavado hasta un lago se rellena de tierra (dryCraterFloor)
+			if( version >= 6 && (dx != lastDx || dy != lastDy) ) {
+				lastDx = dx;
+				lastDy = dy;
+				if( waterUnderCarve(x + dx, y + dy, z + dz) )
+					dryCraterFloor(x + dx, y + dy, z + dz - 1);
+			}
+			set(x + dx, y + dy, z + dz, EMPTY);
+		});
 		
 		addModel(x, y, z - 2, "s86:eNrt1KENACAMBMAOgGETQLH:ZJCARECCvHv3sp805xQAAAAAwEGZeen5qx7v3PcGt31Em8Eu:pg:BssASXoE2Q");
+		
+		// version 6: como los crateres, sin copas de arbol en el aire (el hueco corta los troncos que pillaba)
+		if( version >= 6 )
+			dropFloatingTrees(x, y, 4, 4, z - 4, function(dx, dy, nz) {
+				var dz = (nz - z) / 3;
+				return (dx / 4) * (dx / 4) + (dy / 4) * (dy / 4) + dz * dz <= 1;
+			});
 		
 		return true;
 	}
@@ -962,7 +993,7 @@ class DetailsGenerator extends BiomeGenerator {
 			if( version >= 5 && (dx != lastDx || dy != lastDy) ) {
 				lastDx = dx;
 				lastDy = dy;
-				if( get(x+dx, y+dy, z+dz) == WATER )
+				if( waterUnderCarve(x+dx, y+dy, z+dz) )
 					dryCraterFloor(x+dx, y+dy, z+dz-1);
 			}
 			var x=x+dx, y=y+dy, z=z+dz;
@@ -991,7 +1022,7 @@ class DetailsGenerator extends BiomeGenerator {
 	 * tan hondo, con el cristal en el centro del fondo, tapizado como el, en una capa de 2 bloques, de ceniza (BCoal) y de ceniza
 	 * incandescente (BCoalHot, algo mas que en el de meteorito para que se vea). Como el de meteorito desde la version 5, el
 	 * agua que queda bajo el suelo cavado hasta un lago se rellena de tierra (dryCraterFloor) y no deja copas de arbol en el aire
-	 * (dropFloatingTrees); sin version: Gray Haven todavia no ha salido
+	 * (dropFloatingTrees); sin version: Gray Haven sale con la 6, que ya los trae
 	 */
 	function detPinkCrater( x : Int, y : Int, z : Int ) {
 		if( z <= waterLevel ) return false;
@@ -1005,7 +1036,7 @@ class DetailsGenerator extends BiomeGenerator {
 			if( dx != lastDx || dy != lastDy ) {
 				lastDx = dx;
 				lastDy = dy;
-				if( get(x + dx, y + dy, z + dz) == WATER )
+				if( waterUnderCarve(x + dx, y + dy, z + dz) )
 					dryCraterFloor(x + dx, y + dy, z + dz - 1);
 			}
 			set(x + dx, y + dy, z + dz, EMPTY);
@@ -1165,6 +1196,11 @@ class DetailsGenerator extends BiomeGenerator {
 					set(x,y,zz, EMPTY);
 			});
 		}
+		// version 6: un arbol encima del pozo (que solo vacia el suelo, hasta z) se quedaba en el aire: como los crateres
+		if( version >= 6 ) {
+			var b0 = -(w >> 1);
+			dropFloatingTrees(x, y, w, w, 2, function(dx, dy, nz) return dx >= b0 && dx < b0 + w && dy >= b0 && dy < b0 + w && nz <= z);
+		}
 		return true;
 	}
 	
@@ -1196,6 +1232,26 @@ class DetailsGenerator extends BiomeGenerator {
 					set(x+dx, y+dy, zz, lava);
 				if( rnd.random(100)<85 && get(x+dx,y+dy,zz)!=EMPTY && get(x+dx,y+dy,zz)!=WATER )
 					set(x+dx, y+dy, zz, rnd.random(20)==0 ? hot : coal);
+			});
+		}
+		if( version >= 6 ) {
+			// version 6: el pozo vacia un cono hasta lo alto (mas ancho arriba) y, junto a un lago, dejaba agua bajo aire en sus
+			// paredes (el tablero de checkWater): se rellena de tierra, como bajo el suelo de los crateres. Y sin copas en el aire
+			var R = maxRadius + 5;
+			function carvedRadius( nz : Int ) {
+				var r = minRadius + (maxRadius - minRadius) * (nz / z);
+				return (r > maxRadius + 4 ? maxRadius + 4 : r) + 1;
+			}
+			for( dx in -R...R + 1 )
+				for( dy in -R...R + 1 ) {
+					if( dx * dx + dy * dy > R * R ) continue;
+					for( zz in 2...waterLevel )
+						if( get(x + dx, y + dy, zz) == WATER && get(x + dx, y + dy, zz + 1) == EMPTY )
+							dryCraterFloor(x + dx, y + dy, zz);
+				}
+			dropFloatingTrees(x, y, R, R, 2, function(dx, dy, nz) {
+				var r = carvedRadius(nz);
+				return nz >= 2 && dx * dx + dy * dy <= r * r;
 			});
 		}
 		return true;
@@ -1462,6 +1518,13 @@ class DetailsGenerator extends BiomeGenerator {
 			
 		var wall = randomBlock([BHardRockWall, BRockWall, BRockWallSquare, BWinterWall, BMarsWall, BAcidWall]);
 		var ceil = randomBlock([BShipPlate, BWoodPlate, BWoodPlank]);
+		// version 6: una ruina en el fondo de un lago se queda inundada: lo que vacia por debajo del nivel del mar, en las columnas
+		// que estaban bajo el agua antes de ponerla, es agua. Antes, aire bajo el agua, que checkWater rellenaba a trozos (columnas
+		// de agua y de tierra en la ruina)
+		var wet = version >= 6 ? [for( dy in 0...wy ) for( dx in 0...wx ) get(x + dx, y + dy, waterLevel) == WATER] : null;
+		inline function hollow( dx : Int, dy : Int, zz : Int ) {
+			return wet != null && zz <= waterLevel && dx >= 0 && dy >= 0 && dx < wx && dy < wy && wet[dx + dy * wx] ? WATER : EMPTY;
+		}
 		var coal = alloc(BCoal);
 		
 		function ruinBlock(dx:Int,dy:Int,dz:Int) {
@@ -1483,13 +1546,13 @@ class DetailsGenerator extends BiomeGenerator {
 				if( dx%2==0 && rnd.random(100)<85 && (around(xx,yy,z+dz,wall) || around(xx,yy,z+dz,ceil)) )
 					set( xx, yy, z+dz, ceil );
 				else
-					set( xx, yy, z+dz, EMPTY );
+					set( xx, yy, z+dz, hollow(dx, dy, z+dz) );
 		});
 		
 		// vide intérieur
 		box(wx-2,wy-2,h-2, function(dx,dy,dz) {
 			if( dz>0 || rnd.random(100)<85 )
-				set(x+1+dx, y+1+dy, z+1+dz, EMPTY);
+				set(x+1+dx, y+1+dy, z+1+dz, hollow(dx + 1, dy + 1, z+1+dz));
 		});
 		
 		// terrain brûlé
@@ -1522,7 +1585,7 @@ class DetailsGenerator extends BiomeGenerator {
 				var tx = x+1+rnd.random(wx-2);
 				var ty = y+1+rnd.random(wy-2);
 				var tz = z+rnd.random(3);
-				if( get(tx,ty,tz)==EMPTY && isSolidAt(tx,ty,tz-1) ) {
+				if( get(tx,ty,tz)==hollow(tx - x, ty - y, tz) && isSolidAt(tx,ty,tz-1) ) {
 					set(tx,ty,tz, randomTreasure());
 					break;
 				}
