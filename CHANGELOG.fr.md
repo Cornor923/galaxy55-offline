@@ -115,7 +115,7 @@
   monde.
 - **Améliorations ESCorp** (ajout du port, PR 164) : l'écran Améliorations ESCorp (ordinateur de bord > Contacter l'ESCorp) a ses
   six premières améliorations, payées en hexalite : « Agrandissement du stockage » (+2 cases de blocs par niveau, 200 x niveau,
-  de 4 à 20 cases sur deux lignes), « Réservoirs du stockage » (+24 charges de Citronox, +12 d'etherium et +2 roses par niveau, 300
+  de 4 à 20 cases sur deux lignes), « Réservoirs du stockage » (+24 charges de Citronox, +12 d'étherium et +2 roses par niveau, 300
   chacun, sans plafond), « Licence d'exploration supplémentaire » (+1 par niveau, 500 x niveau, de 3 à 10 ; absente avec des
   licences illimitées), « Sauvegarde d'équipement : comètes » (250) et « Sauvegarde d'équipement : planète principale » (500 ;
   liée à ta planète principale actuelle, perdue si elle change), activables et désactivables gratuitement, et « Bouées de
@@ -165,7 +165,7 @@
   planètes sous licence, sauf la principale et celle où tu te trouves, avec leur biome ; en libérer une demande confirmation et
   fait comme Abandonner sur la carte stellaire. En multijoueur, chaque ligne dit qui est sur la planète et a « Accès » ; une
   planète avec d'autres joueurs dessus ne peut être ni libérée ni abandonnée.
-- La charge d'etherium casse maintenant la Roche antique et les fossiles (les deux Fossiles), et donc aussi la Bombe antique ; la
+- La charge d'étherium casse maintenant la Roche antique et les fossiles (les deux Fossiles), et donc aussi la Bombe antique ; la
   charge rose ne casse plus que le Coeur noir, qui se mine toujours aussi vite (changement du port, PR 173 : dans l'original,
   c'était la charge rose). Le robot marchand n'achète ni ne vend plus la Roche antique, les fossiles, la Bombe antique, le Coeur
   noir ni la Lumière noire (ils sont grisés dans la boutique).
@@ -340,7 +340,7 @@
   les murs et carrelages, les colonnes, les pièces du vaisseau (l'aluminium reste en vente pour les fabriquer), les minerais
   et cristaux trouvés sur les planètes, ce que seules les anomalies donnent et d'autres trouvailles rares. Il ne vend ni
   n'achète les kubes, les blocs spéciaux (sauf le moteur spatial et le conteneur), le vieux citronox et les fragments
-  d'etherium bleu.
+  d'étherium bleu.
 - **Contrats ESCorp en plusieurs fois** : avec une partie des blocs seulement, « Donner » remet ceux que tu portes et le
   contrat reste en cours en haut du panneau. Il n'expire plus avec le tableau, se termine quand tu veux et la récompense
   entière est payée avec le dernier bloc. Il prend une ligne du tableau (avec 3 en cours, il est plein). « Abandonner »
@@ -381,7 +381,7 @@
   2 heures, un système a 1 chance sur 6). Scanner une comète, c'est y atterrir, sans utiliser de licence. Le temps d'amarrage
   est compté (de 1:30 à 15:00 selon la vitesse du vaisseau ; il ne s'écoule qu'au sol) et, une fois écoulé, on revient au
   vaisseau. Au décollage, elle est perdue. La comète calcinée a un sol de roche de cratère, des débris calcinés, des filons
-  d'etherium avec des météorites d'etherium et de la lave, sans eau.
+  d'étherium avec des météorites d'étherium et de la lave, sans eau.
 - Plus de blocages à l'apparition du menu de démarrage, sur les écrans de chargement, en arrivant sur une planète ni au
   chargement du vaisseau-mère (avant, jusqu'à près d'une seconde, et environ 6 s à la première visite du vaisseau-mère).
 - Tomber dans le sable mouvant : en le touchant, on prend le choc de la chute, comme sur le sol, et le sable arrête la chute

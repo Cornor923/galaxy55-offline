@@ -325,7 +325,7 @@ Deux nouveaux outils : Ligne (L) et Sélection (R), pour copier, couper, coller 
 - **Libérer une licence** depuis l'ordinateur de bord (Licences d'exploration), sans retourner sur la planète.
 - **Sources et cascades de lave** ont leur fiche dans la base de données ESCorp : une source de lave n'est plus prise pour une source d'eau.
 - **Charge manquante :** le laser te prévient quand tu mines sans la charge qu'il faut.
-- **Roche antique, fossiles et Bombe antique** demandent maintenant une charge d'etherium. Le robot marchand ne les achète ni ne les vend plus.
+- **Roche antique, fossiles et Bombe antique** demandent maintenant une charge d'étherium. Le robot marchand ne les achète ni ne les vend plus.
 - **Calendulas :** celle en boîte se récupère toujours quand on la casse, et la sauvage tombe deux fois plus souvent.
 - **Mourir à bord du vaisseau** ne laisse plus ton équipement dans un conteneur.
 - **Charges roses :** 10 au maximum dans l'inventaire et 2 dans le stockage (avant 20 et 5). Si tu en as plus, tu les gardes.

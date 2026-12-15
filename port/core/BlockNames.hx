@@ -240,8 +240,8 @@ class BlockNames {
 
 	/** frances: los bloques anadidos despues y algun cambio (BChest: en DataGen "Cantine de l'EScorp") */
 	static var FR_EXTRA : Map<String, String> = [
-		"BYellowPlant" => "Plante à citronox", "BBluePlant" => "Plante à etherium", "BYellowCeil" => "Stalactite de citronox",
-		"BMarsBlueRock" => "Météorite d'etherium", "BMarsCactusFlower" => "Tortillant fleuri", "BPinkCharge" => "Charge rose",
+		"BYellowPlant" => "Plante à citronox", "BBluePlant" => "Plante à étherium", "BYellowCeil" => "Stalactite de citronox",
+		"BMarsBlueRock" => "Météorite d'étherium", "BMarsCactusFlower" => "Tortillant fleuri", "BPinkCharge" => "Charge rose",
 		"BWinterHidden" => "Terre glaciale",
 		"BWinterFlowerDeleted" => "-",
 		"BAutumnHerbs1" => "Herbe rouge", "BAutumnHerbs2" => "Grande herbe rouge", "BTreeHerbs" => "Mousse pendante",

@@ -12,7 +12,7 @@ L'exploration spatiale reste : elle fait partie de l'identité du jeu (Cornor923
 du vaisseau (moteurs et poids, comme dans l'original) comptent davantage :
 
 - **Carburant** (la préférée de Pvie ; Cornor923 est contre : le joueur pourrait rester bloqué) : voyager sur la carte consomme de l'énergie selon la distance ; un vaisseau
-  lourd consomme plus. On le recharge avec des cristaux (Citronox, Etherium). Cela ajoute de la stratégie sans faire du
+  lourd consomme plus. On le recharge avec des cristaux (Citronox, Étherium). Cela ajoute de la stratégie sans faire du
   voyage une corvée.
 - **Débloquer des systèmes** (de l'original) : un tiers des systèmes sont verrouillés et s'ouvraient en payant une licence
   (1500). Le port affiche le cadenas, mais le bouton ne fait encore rien.

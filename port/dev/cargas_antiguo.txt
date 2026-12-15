@@ -3,7 +3,7 @@
 # compra ni vende ninguno de ellos ni la luz negra (Market.NOT_TRADED).
 # Cada bloque se mina primero solo con la carga que no vale: no avanza (poder=0) y avisa de la que falta. Luego, sin soltar
 # (la bomba explotaria al soltar), se da la buena: se rompe y gasta una.
-# Esperado: roca antigua, fosiles y bomba con solo rosas -> poder=0, avisos=Charge d'etherium; con azules -> rotos, CBlue 9.
+# Esperado: roca antigua, fosiles y bomba con solo rosas -> poder=0, avisos=Charge d'étherium; con azules -> rotos, CBlue 9.
 # Corazon negro con solo azules -> poder=0, avisos=Charge rose; con rosas -> roto, CPink 9.
 # print wares: ninguno de los 6. En la tienda (captura port/out/cargas_antiguo_tienda.png) salen apagados.
 wait 3
