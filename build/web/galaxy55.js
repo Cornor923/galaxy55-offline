@@ -1826,7 +1826,7 @@ var Block = function(k) {
 	this.wall = -1;
 	this.stair = -1;
 	this.blockFamily = _$FK.FStandard;
-	this.familyFrom = BlockFamilyFrom.FFDefault;
+	this.blockFamilyFrom = BlockFamilyFrom.FFDefault;
 	this.drop = this;
 	this.dropCount = 1;
 };
@@ -2060,11 +2060,11 @@ Block.initBlocks = function() {
 	while(_g < blocks.length) {
 		var b = blocks[_g];
 		++_g;
-		Block.resolveFamily(b,bdata[b.index]);
+		Block.resolveBlockFamily(b,bdata[b.index]);
 	}
 	return blocks;
 };
-Block.resolveFamily = function(b,d) {
+Block.resolveBlockFamily = function(b,d) {
 	var f = d.blockFamily;
 	var from = BlockFamilyFrom.FFOwn;
 	if(f == null) {
@@ -2078,12 +2078,12 @@ Block.resolveFamily = function(b,d) {
 			from = BlockFamilyFrom.FFDefault;
 		}
 	}
-	Block.applyFamily(b,f,from,d.power);
+	Block.applyBlockFamily(b,f,from,d.power);
 };
-Block.applyFamily = function(b,f,from,power) {
+Block.applyBlockFamily = function(b,f,from,power) {
 	var fd = Data.getBlockFamily(f);
 	b.blockFamily = f;
-	b.familyFrom = from;
+	b.blockFamilyFrom = from;
 	b.powerOwn = power != null;
 	b.requiredPower = power != null ? power : fd.power;
 	if(fd.charge != null) {
@@ -2096,8 +2096,8 @@ Block.applyFamily = function(b,f,from,power) {
 		b.quickBreaks = null;
 	}
 };
-Block.setFamily = function(b,f) {
-	Block.applyFamily(b,f,BlockFamilyFrom.FFOwn,null);
+Block.setBlockFamily = function(b,f) {
+	Block.applyBlockFamily(b,f,BlockFamilyFrom.FFOwn,null);
 };
 Block.prototype = {
 	get_collide: function() {
@@ -50725,7 +50725,7 @@ Dev.prototype = {
 				}
 			}
 			var c = g.info.comet;
-			Sys.println("cometa: mundo " + w.biomeName + " " + w.size + "x" + w.size + ", terreno hasta z=" + top + ", roca madre " + bed + " capas, lava " + lava + ", etherium " + ether + (c == null ? ", sin cuenta atras" : ", sistema " + c.sys + " franja " + c.slot + " quedan " + Comets.clock(c.left) + ", teletransportador " + (g.cometOver() ? "bloqueado" : "libre")) + ", planeta " + (g.info.uni == null ? "-" : "" + g.info.uni.planetId) + ", licencias " + (g.info.uni == null ? "-" : "" + Std.string(g.info.uni.licenses)) + ", principal " + (g.info.uni == null ? "-" : "" + g.info.uni.main));
+			Sys.println("cometa: mundo " + w.biomeName + " " + w.size + "x" + w.size + ", terreno hasta z=" + top + ", roca madre " + bed + " capas, lava " + lava + ", eterium " + ether + (c == null ? ", sin cuenta atras" : ", sistema " + c.sys + " franja " + c.slot + " quedan " + Comets.clock(c.left) + ", teletransportador " + (g.cometOver() ? "bloqueado" : "libre")) + ", planeta " + (g.info.uni == null ? "-" : "" + g.info.uni.planetId) + ", licencias " + (g.info.uni == null ? "-" : "" + Std.string(g.info.uni.licenses)) + ", principal " + (g.info.uni == null ? "-" : "" + g.info.uni.main));
 			break;
 		case "contracts":
 			var board = Contracts.board(Contracts.slot());
@@ -84541,7 +84541,7 @@ KubeCore.newBlock = function() {
 	b.type = BlockType.BTFull;
 	b.tlr = b.tu = b.td = 4095;
 	b.matter = b;
-	Block.setFamily(b,_$FK.FKube);
+	Block.setBlockFamily(b,_$FK.FKube);
 	Block.all.push(b);
 	return b;
 };
@@ -84566,7 +84566,7 @@ KubeCore.reset = function(b,name) {
 	b.basePrice = null;
 	b.weight = 1;
 	b.matter = b;
-	Block.setFamily(b,_$FK.FKube);
+	Block.setBlockFamily(b,_$FK.FKube);
 	b.name = name;
 };
 KubeCore.setup = function(blocks,name,shape,render,box,light,noCollide,tile) {
@@ -106124,7 +106124,7 @@ SaveNames.placeholder = function(name) {
 	b.size = src.size;
 	b.weight = src.weight;
 	b.matter = b;
-	Block.setFamily(b,_$FK.FStandard);
+	Block.setBlockFamily(b,_$FK.FStandard);
 	b.name = name;
 	Block.all.push(b);
 	SaveNames.placeholders.h[name] = b;
@@ -266801,7 +266801,7 @@ TutoText.T = (function($this) {
 	_g.h["exit"] = ["Ya has aterrizado. Para bajar al planeta, sal del teletransportador (en verde) y vuelve a subirte.","You have landed. To go down to the planet, step off the teleporter (in green), then step back on.","Vous voilà posé. Pour descendre sur la planète, quittez le téléporteur (en vert) puis remontez dessus."];
 	_g.h["hull"] = ["El techo de la nave tiene dos agujeros. Para taparlos necesitas %bauxite%. Se encuentra en la mayoría de los planetas, pero tu láser necesita cargas para extraerlo.","The ship's roof has two holes. To fill them you need %bauxite%. It is found on most planets, but your laser needs charges to mine it.","Le toit du vaisseau a deux trous. Pour les boucher, il vous faut de la %bauxite%. On en trouve sur la plupart des planètes, mais votre laser a besoin de charges pour la miner."];
 	_g.h["citronox"] = ["Recoge %cit% (en verde): dan cargas amarillas, necesarias para picar %rock%.","Pick up %cit% (in green): they give yellow charges, needed to mine %rock%.","Ramassez des %cit% (en vert) : ils donnent des charges jaunes, nécessaires pour miner la %rock%."];
-	_g.h["etherium"] = ["Pica %eth% con tus cargas amarillas: el etherium da cargas azules, necesarias para extraer %bauxite%.","Mine %eth% with your yellow charges: etherium gives blue charges, needed to mine %bauxite%.","Minez des %eth% avec vos charges jaunes : l'étherium donne les charges bleues, nécessaires pour miner la %bauxite%."];
+	_g.h["etherium"] = ["Pica %eth% con tus cargas amarillas: el eterium da cargas azules, necesarias para extraer %bauxite%.","Mine %eth% with your yellow charges: etherium gives blue charges, needed to mine %bauxite%.","Minez des %eth% avec vos charges jaunes : l'étherium donne les charges bleues, nécessaires pour miner la %bauxite%."];
 	_g.h["bauxite"] = ["Extrae el %bauxite% (en verde) y recógelo.","Mine the %bauxite% (in green) and pick it up.","Minez la %bauxite% (en vert) et ramassez-la."];
 	_g.h["return"] = ["Vuelve a la nave: ponte en el rayo de luz.","Go back to the ship: step into the light beam.","Retournez au vaisseau : placez-vous dans le rayon de lumière."];
 	_g.h["alu"] = ["Pon 1 %bauxite% en la zona del sintetizador (en verde), apunta al sintetizador con la mano vacía y %click% para fabricar %alu%. Recoge lo que salga.","Put 1 %bauxite% on the synthesis area (in green), then aim at the synthesizer with an empty hand and %click% to make %alu%. Pick up what comes out.","Posez 1 %bauxite% sur la zone de synthèse (en vert), puis visez le synthétiseur main vide et %click% pour fabriquer de l'%alu%. Ramassez ce qui en sort."];

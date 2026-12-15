@@ -1131,7 +1131,7 @@ var Block = function(k) {
 	this.wall = -1;
 	this.stair = -1;
 	this.blockFamily = _$FK.FStandard;
-	this.familyFrom = BlockFamilyFrom.FFDefault;
+	this.blockFamilyFrom = BlockFamilyFrom.FFDefault;
 	this.drop = this;
 	this.dropCount = 1;
 };
@@ -1365,11 +1365,11 @@ Block.initBlocks = function() {
 	while(_g < blocks.length) {
 		var b = blocks[_g];
 		++_g;
-		Block.resolveFamily(b,bdata[b.index]);
+		Block.resolveBlockFamily(b,bdata[b.index]);
 	}
 	return blocks;
 };
-Block.resolveFamily = function(b,d) {
+Block.resolveBlockFamily = function(b,d) {
 	var f = d.blockFamily;
 	var from = BlockFamilyFrom.FFOwn;
 	if(f == null) {
@@ -1383,12 +1383,12 @@ Block.resolveFamily = function(b,d) {
 			from = BlockFamilyFrom.FFDefault;
 		}
 	}
-	Block.applyFamily(b,f,from,d.power);
+	Block.applyBlockFamily(b,f,from,d.power);
 };
-Block.applyFamily = function(b,f,from,power) {
+Block.applyBlockFamily = function(b,f,from,power) {
 	var fd = Data.getBlockFamily(f);
 	b.blockFamily = f;
-	b.familyFrom = from;
+	b.blockFamilyFrom = from;
 	b.powerOwn = power != null;
 	b.requiredPower = power != null ? power : fd.power;
 	if(fd.charge != null) {
@@ -1401,8 +1401,8 @@ Block.applyFamily = function(b,f,from,power) {
 		b.quickBreaks = null;
 	}
 };
-Block.setFamily = function(b,f) {
-	Block.applyFamily(b,f,BlockFamilyFrom.FFOwn,null);
+Block.setBlockFamily = function(b,f) {
+	Block.applyBlockFamily(b,f,BlockFamilyFrom.FFOwn,null);
 };
 Block.prototype = {
 	get_collide: function() {
@@ -47984,7 +47984,7 @@ KubeCore.newBlock = function() {
 	b.type = BlockType.BTFull;
 	b.tlr = b.tu = b.td = 4095;
 	b.matter = b;
-	Block.setFamily(b,_$FK.FKube);
+	Block.setBlockFamily(b,_$FK.FKube);
 	Block.all.push(b);
 	return b;
 };
@@ -48009,7 +48009,7 @@ KubeCore.reset = function(b,name) {
 	b.basePrice = null;
 	b.weight = 1;
 	b.matter = b;
-	Block.setFamily(b,_$FK.FKube);
+	Block.setBlockFamily(b,_$FK.FKube);
 	b.name = name;
 };
 KubeCore.setup = function(blocks,name,shape,render,box,light,noCollide,tile) {
@@ -62987,7 +62987,7 @@ SaveNames.placeholder = function(name) {
 	b.size = src.size;
 	b.weight = src.weight;
 	b.matter = b;
-	Block.setFamily(b,_$FK.FStandard);
+	Block.setBlockFamily(b,_$FK.FStandard);
 	b.name = name;
 	Block.all.push(b);
 	SaveNames.placeholders.h[name] = b;
