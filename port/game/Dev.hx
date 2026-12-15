@@ -75,6 +75,12 @@ import EscorpUpgrades;
  *   waitfor jump            esperar a que la nave salte en el mapa (entrada o salida de un sistema); exprsys pulsa el sistema
  *                           abierto mas cercano al robot comerciante; exprinfo dice donde esta el robot y como se dibuja
  *   print land              aterrizaje: suelo, gravedad, aturdimiento (stun), cabeceo del casco (bobY), temblor y fundido
+ *   perf start | perf stop ETIQUETA   mediciones por imagen desde start: media, mediana, p95 y maximo del intervalo entre imagenes (ms),
+ *                           update y render, llamadas de dibujo y triangulos (GalaxyApp.perfStop); con --novsync dan el coste real
+ *   print meshstats         triangulos de las mallas del planeta por tipo de material (opaco, hojas, alpha...): todos y los que
+ *                           se dibujan en esta imagen (los de los trozos a la vista)
+ *   print meshhide TIPO|none  oculta las mallas de ese tipo (opaco, hojas-7, hojas-1, alpha) para ver cuanto cuestan; none las muestra
+ *   chunksort on|off        la pasada opaca de cerca a lejos (GameRenderer) o en el orden de la escena, como --nochunksort
  *   print mallas            casillas de World.meshes del planeta y de la nave: las que tienen malla y las libres, que se
  *                           reutilizan al rehacer un trozo (no crecen al fabricar una y otra vez con el sintetizador)
  *   key NOMBRE / unkey      pulsar y soltar una accion: dig, place, jump
@@ -177,6 +183,7 @@ import EscorpUpgrades;
  *                           (pixeles sin wheelDeltaY: Firefox con trackpad); shift-MODO: con Mayus, en horizontal (deltaX) como macOS
  *   print wheels            ruedas que ha recibido la ventana (de SDL o de las ordenes) desde el ultimo print wheels
  *   waitfor wheelsN         esperar a que la ventana reciba N ruedas (port/dev/rueda_sdl.ps1 las manda a la ventana de verdad)
+ *   waitfor toasttextTEXTO  esperar a que el aviso de abajo se vea con TEXTO (sin espacios: toasttextToujours, el de la inactividad)
  *   chatopt OPCION 0|1      Opciones > Chat (se guarda): mydeath, deaths, joins, planet; print chat solo dice las lineas que
  *                           dejan ver (y cuantas esconden), print chatopt las cuatro
  *   wheelwrap 0|1|old       opcion Rueda del raton en bucle (se guarda); old quita el campo de settings.json, como el de una version
@@ -981,6 +988,8 @@ class Dev {
 			case w if( StringTools.startsWith(w, "mpchat") ): app.mp != null && app.mp.chat.length >= Std.parseInt(w.substr(6));
 			// mpsaidTEXTO: ha llegado un mensaje del chat con TEXTO (sin espacios); para que dos guiones vayan a la par
 			case w if( StringTools.startsWith(w, "mpsaid") ): app.mp != null && Lambda.exists(app.mp.chat, c -> c.msg.indexOf(w.substr(6)) >= 0);
+			// toasttextTEXTO: el aviso de abajo se ve con TEXTO (sin espacios), p. ej. el de la inactividad (toasttextToujours)
+			case w if( StringTools.startsWith(w, "toasttext") ): @:privateAccess app.toast.visible && @:privateAccess app.toast.text.indexOf(w.substr(9)) >= 0;
 			// mphiddenN: soy invisible para los demas (1) o no (0), segun el servidor (SHidden)
 			case w if( StringTools.startsWith(w, "mphidden") ): app.mp != null && (app.mp.hidden ? 1 : 0) == Std.parseInt(w.substr(8));
 			// mproleN: mi papel en el servidor es N (Msg.Role: 0 jugador, 1 moderador, 2 administrador)
@@ -1708,6 +1717,13 @@ class Dev {
 					}
 				case "maxfps": Settings.maxFps = Std.parseInt(a[1]);
 				case "fps": Sys.println("fps " + Std.int(hxd.Timer.fps()));
+				case "chunksort":
+					// chunksort on|off: la pasada opaca de cerca a lejos (GameRenderer) o en el orden de la escena, como --nochunksort
+					GameRenderer.sortChunks = a[1] != "off";
+				case "perf":
+					// perf start | perf stop ETIQUETA: media, mediana, p95 y maximo del intervalo entre imagenes (GalaxyApp.perfStop)
+					if( a[1] == "start" ) app.perfStart();
+					else Sys.println(app.perfStop(a.length > 2 ? a.slice(2).join(" ") : ""));
 				case "helptext":
 					// helptext 0|1: opcion de ayuda en pantalla (no se guarda); helptext old: settings.json como el de una version
 					// anterior (showHelp true, sin helpText), que se lee la proxima vez que se abra el juego
@@ -2138,7 +2154,8 @@ class Dev {
 	 * (invisible para los demas; con la paleta abierta, hidebutton pulsa su boton), mp giftsend (Envoyer en la pantalla de un
 	 * regalo, abierta con rowact N gift y llenada con slots drag 1:I 0:J; luego button 0), mp creative CASILLA Bloque N (CCreative
 	 * a mano, como un cliente trucado), mp serverinv ID (anfitrion: inventario y modo del jugador ID en su servidor), mp
-	 * servership ID (anfitrion: celdas del plano de la nave del jugador ID en su servidor; print shipsig, lo de este juego)
+	 * servership ID (anfitrion: celdas del plano de la nave del jugador ID en su servidor; print shipsig, lo de este juego), mp lag
+	 * MS (anfitrion: cada mensaje con su servidor tarda MS en cada sentido, como un servidor de verdad)
 	 */
 	function mpCommand( a : Array<String>, app : GalaxyApp ) {
 		var rest = a.slice(2).join(" ");
@@ -2150,6 +2167,8 @@ class Dev {
 		case "join":
 			var m = MultiSession.join("127.0.0.1", Std.parseInt(a[2]), a.length > 3 ? a[3] : "", null, 0);
 			m.autoNewGame = false;
+			// el servidor al que se ha entrado, como desde la lista (joinServer): Se reconnecter tras salir por inactividad vuelve a el
+			@:privateAccess app.joining = { name : "127.0.0.1", host : "127.0.0.1", port : Std.parseInt(a[2]) };
 			app.startMulti(m);
 		case "jointuto":
 			// mp jointuto PUERTO: como join, pero un jugador nuevo empieza con el tutorial
@@ -2197,7 +2216,7 @@ class Dev {
 			l.push({ k : "players.avg30", v : 123.4 });
 			l.push({ k : "since", v : 1.7e9 });
 			for( d in 1...8 ) l.push({ k : "day:2026-12-" + StringTools.lpad("" + d, "0", 2), v : 12345 });
-			for( b in ["BIAutumn", "BIWinterPeaks", "BIMars", "BIMoon", "BIAcidForest", "BICometCinder"] ) l.push({ k : "biome:" + b, v : 12345 });
+			for( b in ["BIAutumn", "BIWinterPeaks", "BIMars", "BIMoon", "BIAcidForest", "BIGrayHaven", "BICometCinder"] ) l.push({ k : "biome:" + b, v : 12345 });
 			for( i in 0...5 ) l.push({ k : "top.play:MaximilienWWGalactique4" + i, v : 9876543 });
 			for( i in 0...5 ) l.push({ k : "top.finds:MaximilienWWGalactique4" + i, v : 12345 });
 			app.mp.adminStats = l;
@@ -2243,6 +2262,10 @@ class Dev {
 			var gs = Std.downcast(@:privateAccess app.current, GiftScreen);
 			if( gs == null ) Sys.println("mp giftsend: la pantalla del regalo no esta abierta");
 			else gs.onSend();
+		case "lag":
+			// mp lag MS: retraso de cada mensaje entre el juego del anfitrion y su servidor (LocalTransport), en los dos sentidos: una
+			// ida y vuelta como la de un servidor de verdad (2 x MS)
+			Transport.LocalTransport.lag = f(a[2]);
 		case "leave":
 			app.mp.close();
 		default:
@@ -2258,6 +2281,13 @@ class Dev {
 			out = out.concat(kubScrolls(c));
 		}
 		return out;
+	}
+
+	/** el tipo de una malla del planeta por su material, para print meshstats y meshhide: opaco, hojas-7(back), hojas-1(2 caras) o alpha(...) */
+	static function meshKind( m : h3d.scene.Mesh ) : String {
+		var mt = m.material, ps = mt.mainPass;
+		if( mt.textureShader != null && mt.textureShader.killAlpha ) return ps.culling == Back ? "hojas-7(back)" : "hojas-1(2 caras)";
+		return ps.name == "alpha" ? "alpha(" + mt.blendMode + ",layer" + ps.layer + ")" : "opaco";
 	}
 
 	function print( a : Array<String>, g : GameView, app : GalaxyApp ) {
@@ -2760,6 +2790,41 @@ class Dev {
 			var ic = @:privateAccess app.statusIcon;
 			Sys.println("potencia " + g.miningPower + " icono " + (ic.visible ? "visible alfa " + Math.round(ic.alpha * 100) / 100 : "no"));
 		case "parts": Sys.println(@:privateAccess g.parts.devInfo(g.px, g.py));
+		case "meshstats":
+			// triangulos de las mallas del planeta por tipo de material (todas / las que se dibujan en esta imagen, sin cullChunks)
+			var st : Map<String, { n : Int, tris : Int, vis : Int }> = new Map();
+			function add( m : h3d.scene.Mesh ) {
+				if( m == null ) return;
+				var kind = meshKind(m);
+				var e = st.get(kind);
+				if( e == null ) st.set(kind, e = { n : 0, tris : 0, vis : 0 });
+				var t = Std.int(m.primitive.triCount());
+				e.n++;
+				e.tris += t;
+				if( !m.culled ) e.vis += t;
+			}
+			@:privateAccess {
+				for( m in w.meshes ) add(m);
+				for( l in w.meshExtra ) if( l != null ) for( m in l ) add(m);
+			}
+			var tot = 0, vis = 0;
+			for( k in st.keys() ) {
+				var e = st.get(k);
+				tot += e.tris;
+				vis += e.vis;
+				Sys.println("meshstats " + k + ": " + e.n + " mallas, " + e.tris + " triangulos, " + e.vis + " visibles");
+			}
+			Sys.println("meshstats total: " + tot + " triangulos, " + vis + " visibles");
+		case "meshhide":
+			// meshhide TIPO|none: oculta las mallas cuyo tipo (meshKind) empieza por TIPO, para ver cuanto cuestan; none las muestra
+			var which = a.slice(2).join(" ");
+			function hide( m : h3d.scene.Mesh ) {
+				if( m != null ) m.visible = which == "none" || !StringTools.startsWith(meshKind(m), which);
+			}
+			@:privateAccess {
+				for( m in w.meshes ) hide(m);
+				for( l in w.meshExtra ) if( l != null ) for( m in l ) hide(m);
+			}
 		case "mallas":
 			var out = [];
 			var worlds = g.ship != null ? [g.world, g.ship.world] : [g.world];
@@ -2791,7 +2856,11 @@ class Dev {
 			// ventana de la cantina (abierta o no) y las cantinas de la partida con lo que tienen
 			inline function items( t : Protocol.BlockInventory ) return [for( s in t ) s == null ? "-" : EditorKubes.label(Block.all[s.k]) + "x" + s.n].join(" ");
 			var c = app.chest;
-			Sys.println("cantina: " + (c == null ? "cerrada" : "abierta [" + items(c.box) + "]") + "  guardadas: " + (g.info.chests == null ? "" : [for( e in g.info.chests ) e.key + " [" + items(e.t) + "]"].join(", ")));
+			// multijugador: en espera del servidor (NetChest.onWait) y lo que tardo la ultima: desde pedirla (al pulsar el boton) hasta su
+			// contenido, y desde soltarlo hasta la ventana con lo del servidor (0: ya habia llegado)
+			var link = g.net != null ? g.net.chests : @:privateAccess app.motherChests;
+			var wait = link == null ? "" : "  espera: servidor " + (link.serverMs < 0 ? "-" : Std.int(link.serverMs) + " ms") + ", al soltar " + (link.showMs < 0 ? "-" : Std.int(link.showMs) + " ms");
+			Sys.println("cantina: " + (c == null ? "cerrada" : "abierta [" + items(c.box) + "]" + (c.waiting ? " (en espera)" : "")) + "  guardadas: " + (g.info.chests == null ? "" : [for( e in g.info.chests ) e.key + " [" + items(e.t) + "]"].join(", ")) + wait);
 		case "deathdrops": Sys.println("dejado: " + DeathDropsPlay.devInfo(g));
 		case "shake":
 			// temblor, subida de la camara y del HUD (en pixeles de la ventana) de este fotograma, y segundos de juego

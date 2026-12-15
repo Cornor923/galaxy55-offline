@@ -94,7 +94,7 @@ class BlockNames {
 		// anadidos del port, como sus parejas (Rock Tiles, HardRoq Column)
 		"BRockColumn" => "Rock Column", "BHardRockWallSquare" => "HardRoq Tiles",
 		"BAcidWallSquare" => "Soft Rock Tiles", "BWinterWallSquare" => "Frost Tiles",
-		"BGrayHavenTreeTrunk" => "Light Wood", "BGrayHavenSand" => "Gray Haven Sand",
+		"BGrayHavenTreeTrunk" => "Light Wood", "BGrayHavenSand" => "Gray Sand",
 		"BKubeMystery" => "Mystery Kube",
 		"BShipGlassRed" => "Red Tinted Toughened Glass", "BShipGlassBlue" => "Blue Tinted Toughened Glass",
 		"BShipGlassGreen" => "Green Tinted Toughened Glass", "BShipGlassPink" => "Pink Tinted Toughened Glass", "BShopBarrier" => "-",
@@ -173,7 +173,7 @@ class BlockNames {
 		// anadidos del port, como sus parejas (Zocalo de piedra, Pilar de volcanita)
 		"BRockColumn" => "Pilar de piedra", "BHardRockWallSquare" => "Zócalo de volcanita",
 		"BAcidWallSquare" => "Zócalo de roca ácida", "BWinterWallSquare" => "Zócalo de escarcha",
-		"BGrayHavenTreeTrunk" => "Madera clara", "BGrayHavenSand" => "Arena de Gray Haven",
+		"BGrayHavenTreeTrunk" => "Madera clara", "BGrayHavenSand" => "Arena gris",
 		"BKubeMystery" => "Kube misterioso",
 		"BShipGlassRed" => "Vidrio blindado rojo", "BShipGlassBlue" => "Vidrio blindado azul",
 		"BShipGlassGreen" => "Vidrio blindado verde", "BShipGlassPink" => "Vidrio blindado rosa", "BShopBarrier" => "-",

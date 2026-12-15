@@ -103,24 +103,57 @@
 19 BIAutumn 2 4 C6921EB2 caveruins,cavegarden,ruins,heal,grove,ice
 26 BIAcidForest 2 3 64E3193E volcano,robot
 26 BIAcidForest 2 4 F4F86369 volcano,robot
-# Version 5 (cristales de hexalita segun el tamano y el bioma del planeta: DetailsGenerator.bonusScale, 55 / 22 / 12 por
-# 10 000 columnas en uno pequeno, normal y grande, un 10 % mas con grutas; el rouge'rosh y el mineral del bosque acido y de
-# las cumbres nevadas: BiomeGenerator): los mismos casos. El hangar y las cometas no cambian (no tienen cristales).
-1234 BIAutumn 2 5 8508FBC6 cavegarden,cavelava
-5 BIAutumn 1 5 83E3C743 -
-808 BIAutumn 3 5 B90448B8 cavegarden,cavecascade,cavecascade,cavegarden,cavecascade,largepit,crater,invisible,invisible
-7 BIMoon 2 5 91965022 fence
-321 BIMoon 1 5 CF7572CD burned
-9001 BIMoon 3 5 EC80F048 artifact,invisible
-99 BIMars 2 5 BF8C8873 cavelava,cavecascade,ice
-4040 BIMars 1 5 912BCD61 capsule
-2077 BIMars 3 5 6D523313 caveveins,cavegarden,burned,largepit
-4242 BIWinterPeaks 2 5 4B5167F2 cavecascade,cavelava,crater
-15 BIWinterPeaks 1 5 09B1A58B meadow
-2026 BIWinterPeaks 3 5 026C86E2 cavelava,cavecascade,cavegarden,cavelava,cavelava,cavegarden,artifact,tree,meadow
-31 BIAcidForest 2 5 4CBEAA4E -
-600 BIAcidForest 1 5 9CD22994 -
-123 BIAcidForest 3 5 FCD9C3BF ruins,invisible
+# Version 5 (un cratere que cava hasta un lago rellena de tierra el agua que le queda bajo el suelo, sin el tablero de columnas de
+# agua y de tierra de checkWater: DetailsGenerator.dryCraterFloor; y quita la copa de un arbol que corta y deja en el aire:
+# DetailsGenerator.dropFloatingTrees): los mismos casos, ninguno cambia (ninguno tiene un cratere sobre un lago ni que corte un arbol).
+# Despues, dos casos con lo que cambia, en las dos versiones: 602240 BIAutumn 2 con el evento de Navidad (cratere grande sobre un
+# lago: tablero de agua en la 4, y una copa en el aire) y 18 BIAcidForest 2 (cratere pequeno en el agua).
+1234 BIAutumn 2 5 7C40384B cavegarden,cavelava
+5 BIAutumn 1 5 861CBEE4 -
+808 BIAutumn 3 5 9A7BC72F cavegarden,cavecascade,cavecascade,cavegarden,cavecascade,largepit,crater,invisible,invisible
+7 BIMoon 2 5 8A7EBC0B fence
+321 BIMoon 1 5 C9709F42 burned
+9001 BIMoon 3 5 E77C4620 artifact,invisible
+99 BIMars 2 5 93C4AD4E cavelava,cavecascade,ice
+4040 BIMars 1 5 8D273E8C capsule
+2077 BIMars 3 5 546351D5 caveveins,cavegarden,burned,largepit
+4242 BIWinterPeaks 2 5 09E8071A cavecascade,cavelava,crater
+15 BIWinterPeaks 1 5 0531EDD3 meadow
+2026 BIWinterPeaks 3 5 723CEFC6 cavelava,cavecascade,cavegarden,cavelava,cavelava,cavegarden,artifact,tree,meadow
+31 BIAcidForest 2 5 220F13D1 -
+600 BIAcidForest 1 5 EC1F694C -
+123 BIAcidForest 3 5 6AA49A23 ruins,invisible
 5 BIShed 3 5 E1BE6430 -
 1 BICometCinder 1 5 82E465F3 -
 777 BICometCinder 1 5 81C8742F -
+19 BIAutumn 2 5 C6921EB2 caveruins,cavegarden,ruins,heal,grove,ice
+26 BIAcidForest 2 5 F4F86369 volcano,robot
+602240 BIAutumn 2 4 418E6B86 caveveins,cavecharges,cavecascade,cavelava,cascade,bigcrater,grove events=christmas
+602240 BIAutumn 2 5 64C325AC caveveins,cavecharges,cavecascade,cavelava,cascade,bigcrater,grove events=christmas
+18 BIAcidForest 2 4 B1369090 crater,fence
+18 BIAcidForest 2 5 B0D9FF74 crater,fence
+# Version 6 (cristales de hexalita segun el tamano y el bioma del planeta: DetailsGenerator.bonusScale, 55 / 22 / 12 por
+# 10 000 columnas en uno pequeno, normal y grande, un 10 % mas con grutas; el rouge'rosh y el mineral del bosque acido y de
+# las cumbres nevadas: BiomeGenerator): los mismos casos. El hangar y las cometas no cambian (no tienen cristales).
+1234 BIAutumn 2 6 8508FBC6 cavegarden,cavelava
+5 BIAutumn 1 6 83E3C743 -
+808 BIAutumn 3 6 B90448B8 cavegarden,cavecascade,cavecascade,cavegarden,cavecascade,largepit,crater,invisible,invisible
+7 BIMoon 2 6 91965022 fence
+321 BIMoon 1 6 CF7572CD burned
+9001 BIMoon 3 6 EC80F048 artifact,invisible
+99 BIMars 2 6 BF8C8873 cavelava,cavecascade,ice
+4040 BIMars 1 6 912BCD61 capsule
+2077 BIMars 3 6 6D523313 caveveins,cavegarden,burned,largepit
+4242 BIWinterPeaks 2 6 4B5167F2 cavecascade,cavelava,crater
+15 BIWinterPeaks 1 6 09B1A58B meadow
+2026 BIWinterPeaks 3 6 026C86E2 cavelava,cavecascade,cavegarden,cavelava,cavelava,cavegarden,artifact,tree,meadow
+31 BIAcidForest 2 6 4CBEAA4E -
+600 BIAcidForest 1 6 9CD22994 -
+123 BIAcidForest 3 6 FCD9C3BF ruins,invisible
+5 BIShed 3 6 E1BE6430 -
+1 BICometCinder 1 6 82E465F3 -
+777 BICometCinder 1 6 81C8742F -
+19 BIAutumn 2 6 CB5BF21B caveruins,cavegarden,ruins,heal,grove,ice
+26 BIAcidForest 2 6 EABDA775 volcano,robot
+602240 BIAutumn 2 6 6C7D67BC caveveins,cavecharges,cavecascade,cavelava,cascade,bigcrater,grove events=christmas
+18 BIAcidForest 2 6 C20AD042 crater,fence
