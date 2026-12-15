@@ -1,0 +1,93 @@
+# Tableau del creador (BKubePaintingCreator, anadido del port): un caballero en pixel art sobre fondo azul noche, colgado como los
+# tableaux de CroqueMotel (BFOnWall, Painting). Se pone en la pared con la mano, al lado del clair de lune para comparar; su ficha
+# del Kubindex lleva su descripcion; sale en la paleta creativa (sin sus giros); el editor de kubes lo copia con su caja: la del
+# marco dorado, una columna mas ancho (30x32).
+# Uso: powershell -File port/dev/devrun.ps1 -Script port/dev/tableau_createur.txt -Timeout 600 -Extra "--lang=fr"
+# Capturas port/out/createur_*.png; el .kube guardado por el editor en port/out/testdata (port/kubes/tableau-du-createur.kube)
+wait 3
+edkube clear
+planet
+wait 30
+creativegame
+reload
+waitfor planet 6000
+wait 30
+# suelo de roca en z 56, aire encima y una pared de roca en y = 70 (x 52..76, z 57..61)
+filla 52 52 78 78 57 110 none
+filla 52 52 78 78 56 56 BRock
+filla 52 70 76 70 57 61 BRock
+wait 20
+# 1) el tableau del creador y el clair de lune, puestos con la mano contra la pared (celdas y = 69, z = 58)
+slot 1
+hand BKubePaintingCreator
+tp 61.5 66.5 57.01 0 0
+waitfor ground
+lookat 61.5 70.05 58.5
+wait 5
+print select
+key place
+wait 8
+unkey
+wait 5
+hand BKubePaintingMoonlight
+tp 59.5 66.5 57.01 0 0
+lookat 59.5 70.05 58.5
+wait 5
+key place
+wait 8
+unkey
+wait 5
+print block 61 69 58
+print block 59 69 58
+# 2) de frente, de lejos (fuera de alcance: sin recuadro de seleccion) con la mano vacia y poco campo de vision, los dos juntos,
+# y de lado (el grosor de la placa)
+slot 10
+tp 61.5 62.5 57.01 0 0
+fov 25
+lookat 61.5 70 58.5
+wait 20
+shot createur_mur
+fov 40
+tp 60.5 62.5 57.01 0 0
+lookat 60.5 70 58.5
+wait 20
+shot createur_comparaison
+fov 70
+tp 63.4 67.6 57.01 0 0
+lookat 61.5 69.9 58.5
+wait 20
+shot createur_lado
+# 3) la paleta creativa: el tableau, sin sus giros
+palette
+tap tab
+type createur
+wait 10
+print palnames
+shot createur_palette
+close
+# 4) su ficha del Kubindex, con su descripcion
+kub all
+print kubdesc BKubePaintingCreator
+kub
+wait 3
+kub pick BKubePaintingCreator
+wait 2
+shot createur_kubindex
+kub close
+wait 3
+# 5) el editor de kubes lo copia con su caja y lo guarda (el .kube de port/kubes)
+menu
+waitfor menu
+tap down
+tap down
+tap down
+tap enter
+wait 30
+kube load BKubePaintingCreator
+kube view
+wait 5
+print kube
+shot createur_editeur
+kube save
+wait 5
+quit

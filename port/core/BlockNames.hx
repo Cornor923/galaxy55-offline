@@ -111,6 +111,7 @@ class BlockNames {
 		"BKubePaintingShipwreck" => "Shipwreck Painting", "BKubePaintingMeadow" => "Meadow Painting",
 		"BKubePaintingMoonlight" => "Moonlight Painting", "BKubePortraitMan" => "Portrait of a Man",
 		"BKubePaintingTree" => "Tree Painting", "BKubePortraitWoman" => "Portrait of a Woman",
+		"BKubePaintingCreator" => "Creator's Painting",
 		"BChristmasLeaves" => "Christmas Leaves",
 		"BHeater" => "Solid Ember",
 		// cajas de plantas (anadido del port): la dryade urticante en caja de hierro y las plantas en cubo de cristal (BFInBox)
@@ -203,7 +204,7 @@ class BlockNames {
 		"BKubePaintingAlley" => "Cuadro del callejón", "BKubePaintingShipwreck" => "Cuadro del naufragio",
 		"BKubePaintingMeadow" => "Cuadro de la pradera", "BKubePaintingMoonlight" => "Cuadro del claro de luna",
 		"BKubePortraitMan" => "Retrato de hombre", "BKubePaintingTree" => "Cuadro del árbol",
-		"BKubePortraitWoman" => "Retrato de mujer",
+		"BKubePortraitWoman" => "Retrato de mujer", "BKubePaintingCreator" => "Cuadro del creador",
 		"BChristmasLeaves" => "Hojas de Navidad",
 		"BHeater" => "Brasa solidificada",
 		// cajas de plantas (anadido del port): la dryade urticante en caja de hierro y las plantas en cubo de cristal (BFInBox)

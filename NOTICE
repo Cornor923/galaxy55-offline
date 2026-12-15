@@ -15,7 +15,9 @@ CroqueMotel paintings (BKubePainting* and BKubePortrait* in src/G55/com/DataGen.
 src/G55/fla/client/gfx/texture.png, port/kubes/tableau-*.kube and portrait-*.kube): the 16 paintings of CroqueMotel,
 (c) Motion Twin, CC BY-NC-SA 4.0, https://github.com/motion-twin/WebGamesArchives (Muxxu/Hotel/flash/gfx/sceneries:
 paintXl_01.png to paintXl_06.png and paint_01.png to paint_10.png), each centred on a transparent 32x32 tile; the six
-paintXl frames (29x35) lose three frame rows to fit (29x32), the pictures are untouched.
+paintXl frames (29x35) lose three frame rows to fit (29x32), the pictures are untouched. The creator's painting
+(BKubePaintingCreator, tile [16,43], port/kubes/tableau-du-createur.kube) is not from CroqueMotel: only its frame is,
+the paintXl_01 frame made one column wider (30x32).
 
 Multiplayer map icons (src/G55/fla/explore/gfx/mp_icons.png): open padlock, closed padlock and camera of Kube,
 (c) Motion Twin, CC BY-NC-SA 4.0, https://github.com/motion-twin/WebGamesArchives (Muxxu/Kube/www/img/icons: unlocked.gif,
