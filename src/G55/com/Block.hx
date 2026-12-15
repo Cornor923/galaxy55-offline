@@ -4,7 +4,7 @@ private typedef Table = #if flash flash.Vector<Block> #else Array<Block> #end;
 
 /** de donde sale la familia de bloques de un bloque (Block.resolveFamily) */
 enum BlockFamilyFrom {
-	/** la que lleva en DataGen.BLOCKS (family), o la que le da Block.setFamily */
+	/** la que lleva en DataGen.BLOCKS (blockFamily), o la que le da Block.setFamily */
 	FFOwn;
 	/** la de su bloque principal (getMain): giros, puertas abiertas, tierra con hierba... */
 	FFMain;
@@ -69,7 +69,7 @@ class Block {
 	 */
 	public var requiredPower : Null<Float>;
 	/** anadido del port: familia de bloques resuelta (DataGen.BLOCK_FAMILIES) y de donde sale; la carga que pide (PRequireCharge, quickBreaks) es la suya */
-	public var family : BlockFamilyKind;
+	public var blockFamily : BlockFamilyKind;
 	public var familyFrom : BlockFamilyFrom;
 	/** el bloque lleva un power propio en DataGen.BLOCKS: una excepcion a la dureza de su familia */
 	public var powerOwn : Bool;
@@ -110,7 +110,7 @@ class Block {
 		magnets = 7;
 		wall = -1;
 		stair = -1;
-		family = FStandard;
+		blockFamily = FStandard;
 		familyFrom = FFDefault;
 		drop = this;
 		dropCount = 1;
@@ -385,16 +385,16 @@ class Block {
 
 	/**
 	 * Dureza (requiredPower) y carga (PRequireCharge, quickBreaks) de un bloque de DataGen.BLOCKS. Orden: su power propio (una
-	 * excepcion: solo la dureza) > su family > la family de su bloque principal (getMain; su power no se hereda) > FStandard. matter
+	 * excepcion: solo la dureza) > su blockFamily > la blockFamily de su bloque principal (getMain; su power no se hereda) > FStandard. matter
 	 * no cuenta: es de otras cosas. Ver DataGen.BLOCK_FAMILIES para la tabla y como cambiarla
 	 */
 	static function resolveFamily( b : Block, d : BlockData ) {
-		var f = d.family, from = FFOwn;
+		var f = d.blockFamily, from = FFOwn;
 		if( f == null ) {
 			var m = b.getMain();
 			var md = m == b ? null : Data.getBlocksData()[m.index];
-			if( md != null && md.family != null ) {
-				f = md.family;
+			if( md != null && md.blockFamily != null ) {
+				f = md.blockFamily;
 				from = FFMain;
 			} else {
 				f = FStandard;
@@ -406,7 +406,7 @@ class Block {
 
 	static function applyFamily( b : Block, f : BlockFamilyKind, from : BlockFamilyFrom, power : Null<Float> ) {
 		var fd = Data.getBlockFamily(f);
-		b.family = f;
+		b.blockFamily = f;
 		b.familyFrom = from;
 		b.powerOwn = power != null;
 		b.requiredPower = power != null ? power : fd.power;
