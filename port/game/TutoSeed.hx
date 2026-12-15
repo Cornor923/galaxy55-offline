@@ -16,7 +16,7 @@ class TutoSeed {
 	// ---------------------------------------------------------------- bloques del tutorial en el planeta
 
 	/**
-	 * Al primer aterrizaje: 4 citronox viejos a 9-15 bloques de la nave, fragmentos de etherium en un hueco de un risco (o de un
+	 * Al primer aterrizaje: 4 citronox viejos a 9-15 bloques de la nave, fragmentos de eterium en un hueco de un risco (o de un
 	 * penasco) a 14-31 y un filon de bauxita del generador a unos 28 (TutoTerrain). Se ponen con setBlock (son cambios del
 	 * planeta: pasar el tutorial los quita) y los que hay que recoger se guardan en tuto.spots para seguirlos.
 	 */

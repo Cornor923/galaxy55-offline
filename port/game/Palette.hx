@@ -68,9 +68,9 @@ class Palette extends h2d.Object {
 			all.insert(all.indexOf(after) + 1, b);
 		}
 		// lo que da cargas al romperlo y no tiene precio en los datos: los tres cristales de hexalita (las gemas verdes: 1, 5 y 25
-		// cargas de hexalita), lo que da citronox (planta, estalactita, cactus florido) o etherium (planta, meteorito) y la carga
+		// cargas de hexalita), lo que da citronox (planta, estalactita, cactus florido) o eterium (planta, meteorito) y la carga
 		// rosa (la carga misma, que en el mundo es un bloque: como al copiarla con L3). En creativo se pueden poner, justo despues
-		// de los otros cristales (citronox y etherium)
+		// de los otros cristales (citronox y eterium)
 		var at = all.indexOf(Block.get(BBlueCrystalDense)) + 1;
 		for( k in [BBonusSmall, BBonusMedium, BBonusLarge, BYellowPlant, BYellowCeil, BMarsCactusFlower, BBluePlant, BMarsBlueRock, BPinkCharge] )
 			if( all.indexOf(Block.get(k)) < 0 ) all.insert(at++, Block.get(k));

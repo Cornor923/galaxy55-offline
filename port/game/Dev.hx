@@ -3007,7 +3007,7 @@ class Dev {
 				+ (g.ship != null ? " rumbo " + Math.round(g.ship.heading * 100) / 100 + " velocidad " + Math.round(Math.sqrt(@:privateAccess (g.pilotVX * g.pilotVX + g.pilotVY * g.pilotVY)) * 10) / 10 + " jugador " + Math.round(g.px * 100) / 100 + "," + Math.round(g.py * 100) / 100 : ""));
 		case "comet":
 			// cometa (Comets, aÃ±adido del port): tamano del mundo, altura del terreno, capas de roca madre, fuentes de lava,
-			// etherium y la cuenta atras
+			// eterium y la cuenta atras
 			var top = 0, lava = 0, ether = 0, bed = World.HEIGHT;
 			for( y in 0...w.size )
 				for( x in 0...w.size ) {
@@ -3024,7 +3024,7 @@ class Dev {
 				}
 			var c = g.info.comet;
 			Sys.println("cometa: mundo " + w.biomeName + " " + w.size + "x" + w.size + ", terreno hasta z=" + top + ", roca madre " + bed + " capas, lava " + lava
-				+ ", etherium " + ether + (c == null ? ", sin cuenta atras" : ", sistema " + c.sys + " franja " + c.slot + " quedan " + Comets.clock(c.left)
+				+ ", eterium " + ether + (c == null ? ", sin cuenta atras" : ", sistema " + c.sys + " franja " + c.slot + " quedan " + Comets.clock(c.left)
 				+ ", teletransportador " + (g.cometOver() ? "bloqueado" : "libre")) + ", planeta " + (g.info.uni == null ? "-" : "" + g.info.uni.planetId)
 				+ ", licencias " + (g.info.uni == null ? "-" : "" + g.info.uni.licenses) + ", principal " + (g.info.uni == null ? "-" : "" + g.info.uni.main));
 		case "ship":

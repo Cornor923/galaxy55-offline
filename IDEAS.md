@@ -12,7 +12,7 @@ La exploración espacial se queda: es parte de la identidad del juego (Cornor923
 nave (motores y peso, como en el original) importen más:
 
 - **Combustible** (la favorita de Pvie; Cornor923 está en contra: el jugador podría quedarse tirado): viajar por el mapa gasta energía según la distancia; una nave pesada gasta más.
-  Se recarga con cristales (Citronox, Etherium). Añade estrategia, sin convertir el viaje en un trámite.
+  Se recarga con cristales (Citronox, Eterium). Añade estrategia, sin convertir el viaje en un trámite.
 - **Desbloquear sistemas** (del original): un tercio de los sistemas salen con candado y se abrían pagando una licencia
   (1500). En el port se ve el candado, pero el botón todavía no hace nada.
 - **Planetas lejanos más ricos** (Cornor923): cuanto más lejos del sistema inicial, más minerales raros. Sin tocar los

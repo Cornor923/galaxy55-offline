@@ -4,7 +4,7 @@ typedef TutoFace = { x : Int, y : Int, z : Int, ox : Int, oy : Int };
 
 /**
  * Terreno del tutorial (TutoSetup.seedPlanet) cerca de la nave:
- * - etheriumCave: un hueco abierto en un risco cercano con los fragmentos de etherium en sus paredes; si no hay risco, en un
+ * - etheriumCave: un hueco abierto en un risco cercano con los fragmentos de eterium en sus paredes; si no hay risco, en un
  *   penasco de roca que se levanta alli (como las paredes de las grutas, donde los pone el generador: addCaveCrystals);
  * - bauxiteVein: un filon de bauxita como los del generador (addMineralsRocks + fillMinerals: elipsoides de volcanita, o
  *   Rouge'rosh, casi enterrados y con el mineral dentro).
@@ -101,7 +101,7 @@ class TutoTerrain {
 		return { x : s.x, y : s.y, z : s.z, ox : 1, oy : 0 };
 	}
 
-	/** 3 fragmentos de etherium en las paredes de un hueco de 2 de hondo y 2 de alto abierto en la roca */
+	/** 3 fragmentos de eterium en las paredes de un hueco de 2 de hondo y 2 de alto abierto en la roca */
 	public static function etheriumCave( w : WorldData, sx : Int, sy : Int, gz : Int, put : Int -> Int -> Int -> BlockKind -> Void ) {
 		var c = cliff(w, sx, sy, gz);
 		if( c == null ) c = outcrop(w, sx, sy, gz);

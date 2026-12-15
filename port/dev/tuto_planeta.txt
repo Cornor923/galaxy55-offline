@@ -1,4 +1,4 @@
-# tutorial en el planeta: bajar por el teletransportador, citronox viejos (cargas amarillas), etherium (cargas azules),
+# tutorial en el planeta: bajar por el teletransportador, citronox viejos (cargas amarillas), eterium (cargas azules),
 # bauxita y vuelta a la nave por el rayo. Los pasos avanzan solos (print tuto)
 wait 3
 tuto new 4242

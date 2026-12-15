@@ -730,7 +730,7 @@ class ServerWorlds {
 	// ---------------------------------------------------------------- tutorial
 
 	/**
-	 * El planeta del tutorial de un jugador ya generado y aun sin lo suyo: el servidor pone los citronox, el etherium y la bauxita
+	 * El planeta del tutorial de un jugador ya generado y aun sin lo suyo: el servidor pone los citronox, el eterium y la bauxita
 	 * (TutoSetup.seedPlanet, junto a donde aterriza su nave, como Ship) y le manda tuto.spots. En multijugador el cliente no los
 	 * pone (TutoSeed): si no, el servidor no los tendria y no se podrian romper.
 	 */

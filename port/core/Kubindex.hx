@@ -72,7 +72,7 @@ enum abstract KubState(Int) to Int {
  * - un tipo de planeta o de cometa se descubre al aterrizar en uno, una anomalia al pasar cerca de una (hasta entonces sale
  *   como "???" en los sitios de sus kubes); con el detector de anomalias (mejora ESCorp), pasar por primera vez cerca de otra de un
  *   tipo ya identificado tambien avisa (approach);
- * - las cargas (citronox, etherium, rosa) tienen su propia categoria: se recuperan al tenerlas.
+ * - las cargas (citronox, eterium, rosa) tienen su propia categoria: se recuperan al tenerlas.
  * - los kubes de tu nave se conocen desde el principio (shipKnown). Las cargas no son fichas: salen en las recetas que las dan.
  * En creativo se sabe todo (Kubindex.full) y no se apunta nada.
  */

@@ -19,7 +19,7 @@ import Common;
 	Lo que se mide de cada planeta (medir): la hexalita (cristales y cargas, en la superficie y en las grutas, los gisementos
 	puestos), las cargas de cada tipo que se recuperan rompiendo (Block.getDrop hacia un bloque carga, por su BFDropChance) y las
 	que se sacan en el sintetizador de un bloque que se recoge (Data.CRAFT de un solo tipo de bloque que da una carga: citronox x25,
-	etherium x15), cada bloque del mundo, el agua del mar (unida a la superficie del mar), la de las grutas y lagos, las cascadas,
+	eterium x15), cada bloque del mundo, el agua del mar (unida a la superficie del mar), la de las grutas y lagos, las cascadas,
 	la lava, el relieve (altura, columnas bajo el mar, volumen de las grutas), las anomalias (DetailsGenerator.placed) y lo que pide
 	una carga para romperse. No cambia nada de la generacion: solo lee el mundo acabado.
 **/
@@ -44,8 +44,8 @@ class Chiffrage {
 	static var MINERAIS_NOMBRES : Array<String> = [];
 
 	/**
-	 * fuentes de cargas que son lo mismo para el jugador, en una sola medida (src.CLAVE): la roca con etherium de los Treefonds y el
-	 * meteorito de etherium (los dos sueltan 3 azules); la carga rosa suelta y el cristal rosa de Gray Haven (los dos, una rosa)
+	 * fuentes de cargas que son lo mismo para el jugador, en una sola medida (src.CLAVE): la roca con eterium de los Treefonds y el
+	 * meteorito de eterium (los dos sueltan 3 azules); la carga rosa suelta y el cristal rosa de Gray Haven (los dos, una rosa)
 	 */
 	static var SRC_UNIR = ["BHollowsRockEtherium" => "roche-etherium", "BMarsBlueRock" => "roche-etherium", "BPinkCharge" => "rose",
 		"BPinkCrystal" => "rose"];

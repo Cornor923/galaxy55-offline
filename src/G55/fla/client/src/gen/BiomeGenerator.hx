@@ -2079,7 +2079,7 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * vetas de etherium de Gray Haven por 10 000 columnas (ghEtherium): unas 900 cargas azules por planeta de media (200, 810 y
+	 * vetas de eterium de Gray Haven por 10 000 columnas (ghEtherium): unas 900 cargas azules por planeta de media (200, 810 y
 	 * 1820 en uno pequeno, normal y grande), como las Terres Rouges (970) y las Sables arides (1010)
 	 */
 	static inline var GH_ETHERIUM = 8.8;
@@ -2094,8 +2094,8 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * El etherium de Gray Haven (anadido del port): vetas de 2 a 5 bloques en la roca al aire (paredes, techos y suelos de las
-	 * grutas, acantilados y cimas de las mesetas), por todo el planeta, con un bloque de etherium puro de vez en cuando (1 de cada 8,
+	 * El eterium de Gray Haven (anadido del port): vetas de 2 a 5 bloques en la roca al aire (paredes, techos y suelos de las
+	 * grutas, acantilados y cimas de las mesetas), por todo el planeta, con un bloque de eterium puro de vez en cuando (1 de cada 8,
 	 * como addCaveCrystals). Cada veta empieza en la primera roca al aire de una columna al azar, desde una altura al azar
 	 */
 	function ghEtherium() {
@@ -2428,7 +2428,7 @@ class BiomeGenerator extends Generator {
 		return z > 0 && isSolidAt(x, y, z) && get(x, y, z) != WATER;
 	}
 
-	/** roca a etherium en las paredes de las grutas: unas 15 cada 10 000 columnas, sueltas o de dos en dos */
+	/** roca a eterium en las paredes de las grutas: unas 15 cada 10 000 columnas, sueltas o de dos en dos */
 	function hoEtheriumRock() {
 		var eth = alloc(BHollowsRockEtherium);
 		for( i in 0...Math.ceil(size * size * 15 / 10000) ) {

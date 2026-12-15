@@ -1665,7 +1665,7 @@ class DetailsGenerator extends BiomeGenerator {
 	
 	
 	function detCaveWallDetails(x,y,z) {
-		// anadido del port: en los Treefonds, la veta de etherium es la del planeta (roc y roca a etherium), no el meteorito de Marte
+		// anadido del port: en los Treefonds, la veta de eterium es la del planeta (roc y roca a eterium), no el meteorito de Marte
 		var hollows = biomeName == "BIHollows";
 		var detail = randomBlockSet([
 			[BMarsRock, BMarsRockFossil],

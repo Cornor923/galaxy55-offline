@@ -121,7 +121,7 @@ class Market {
 	 * Lo que el robot compra pero no vende (cambio del port): se le puede vender al precio de PRICES, pero no comprarselo.
 	 * Son las variantes (tierra cubierta, roca lunar rota), lo que en el Kubindex solo sale en anomalias, las columnas, las
 	 * piezas de la nave (queda el aluminio para fabricarlas), los minerales y cristales que se encuentran (bauxita, citronox,
-	 * eterio azul), lo que se fabrica con lo que se encuentra (vidrio, lumina) y otras cosas raras que hay que ir a buscar.
+	 * eterium azul), lo que se fabrica con lo que se encuentra (vidrio, lumina) y otras cosas raras que hay que ir a buscar.
 	 */
 	static var NOT_SOLD = [
 		// suelo y roca

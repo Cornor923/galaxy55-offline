@@ -20,7 +20,7 @@ class CometGenerator extends gen.DetailsGenerator {
 		switch( biome ) {
 		case BICometCinder:
 			// cometa calcinada: un valle entre dos crestas (que se juntan al dar la vuelta), roca de lecho de meteorito con roca
-			// madre debajo, montoncitos de escombros calcinados, alguna veta de etherium azul y una o dos fuentes de lava
+			// madre debajo, montoncitos de escombros calcinados, alguna veta de eterium azul y una o dos fuentes de lava
 			waterLevel = 0;
 			globalScale = 4;
 			Macro.generate({
@@ -97,7 +97,7 @@ class CometGenerator extends gen.DetailsGenerator {
 		}
 	}
 
-	/** vetas de etherium azul (alguna con meteoritos de etherium) que salen a la superficie */
+	/** vetas de eterium azul (alguna con meteoritos de eterium) que salen a la superficie */
 	function addVeins( n : Int ) {
 		var dense = alloc(BBlueCrystalDense), meteor = alloc(BMarsBlueRock);
 		for( i in 0...n ) {

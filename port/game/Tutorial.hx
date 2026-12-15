@@ -8,7 +8,7 @@ typedef TutoTarget = { x : Int, y : Int, z : Int };
  * SPACE    aterrizar de urgencia en el planeta 0 (los demas planetas y la salida del sistema estan cerrados: Space)
  * EXIT     bajar al planeta por el teletransportador
  * HULL     explicacion: hace falta bauxita y, para minarla, cargas
- * CITRONOX 3 citronox viejos (cargas amarillas)   ETHERIUM 2 fragmentos de etherium (cargas azules)
+ * CITRONOX 3 citronox viejos (cargas amarillas)   ETHERIUM 2 fragmentos de eterium (cargas azules)
  * BAUXITE  minar 2 bauxitas                        RETURN   volver a la nave por el rayo
  * ALU      bauxita -> aluminio en el sintetizador  PLATES   aluminio -> blindaje
  * DATABASE ordenador de a bordo, Base de datos ESCorp (Kubindex: lo que ya has localizado y recuperado)

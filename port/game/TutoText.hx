@@ -39,7 +39,7 @@ class TutoText {
 			"Pick up %cit% (in green): they give yellow charges, needed to mine %rock%.",
 			"Ramassez des %cit% (en vert) : ils donnent des charges jaunes, nécessaires pour miner la %rock%."],
 		"etherium" => [
-			"Pica %eth% con tus cargas amarillas: el etherium da cargas azules, necesarias para extraer %bauxite%.",
+			"Pica %eth% con tus cargas amarillas: el eterium da cargas azules, necesarias para extraer %bauxite%.",
 			"Mine %eth% with your yellow charges: etherium gives blue charges, needed to mine %bauxite%.",
 			"Minez des %eth% avec vos charges jaunes : l'étherium donne les charges bleues, nécessaires pour miner la %bauxite%."],
 		"bauxite" => [

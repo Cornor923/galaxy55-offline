@@ -31,7 +31,7 @@ enum abstract KubCat(Int) to Int {
 	var CComet = 2;
 	var CCraft = 3;
 	var CSpecial = 4;
-	/** las cargas (citronox, etherium, rosa): fichas aparte, fuera de "Todos" */
+	/** las cargas (citronox, eterium, rosa): fichas aparte, fuera de "Todos" */
 	var CCharge = 5;
 }
 

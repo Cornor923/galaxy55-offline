@@ -24,7 +24,7 @@ Fuentes: copias de Wayback Machine de twinpedia.com/galaxy55 (2012-2014) que el 
 ## Introducción
 - Se empieza dentro de la nave en el espacio: eliges sistema -> planeta -> "Escanear este planeta". Recomendados: Tierra Roja, Arenas Áridas, Picos Nevados.
 - Para bajar: moverse adelante/atrás sobre la casilla de salida. El rayo amarillo vuelve a la nave.
-- Láser mejorado con cargas amarillas (citronox viejo, para Rosh), azules (eterio azul). Rouge'rosh -> pirita/bauxita.
+- Láser mejorado con cargas amarillas (citronox viejo, para Rosh), azules (eterium azul). Rouge'rosh -> pirita/bauxita.
 - En la nave: ordenador a la izquierda; 4 baldosas amarillas = losas de ensamblaje; jaula a la derecha = resultado, se coge con Shift.
 - Multijugador: en el espacio, "Opciones" de tu licencia -> escribir nombres para invitar.
 

@@ -1,4 +1,4 @@
-# terreno del tutorial visto de lejos: el hueco del risco con el etherium y el filon de bauxita (semillas 4242 y 777)
+# terreno del tutorial visto de lejos: el hueco del risco con el eterium y el filon de bauxita (semillas 4242 y 777)
 wait 3
 tuto new 4242
 waitfor map

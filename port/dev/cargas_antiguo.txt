@@ -1,5 +1,5 @@
 # Cargas de lo antiguo (cambio del port). -Timeout 400 -Extra "--lang=fr"
-# La roca antigua, los dos fosiles y la bomba antigua piden la carga azul (etherium); el corazon negro, la rosa. El robot no
+# La roca antigua, los dos fosiles y la bomba antigua piden la carga azul (eterium); el corazon negro, la rosa. El robot no
 # compra ni vende ninguno de ellos ni la luz negra (Market.NOT_TRADED).
 # Cada bloque se mina primero solo con la carga que no vale: no avanza (poder=0) y avisa de la que falta. Luego, sin soltar
 # (la bomba explotaria al soltar), se da la buena: se rompe y gasta una.

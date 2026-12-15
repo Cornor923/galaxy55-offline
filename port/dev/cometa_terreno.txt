@@ -1,9 +1,9 @@
 # Terreno de una cometa (Comets, CometGenerator; añadido del port): mundo de 96x96, valle entre dos crestas, roca madre
-# abajo, escombros calcinados, alguna veta de etherium, lava (1 o 2 fuentes) y sin agua. La partida de prueba toma el bioma
+# abajo, escombros calcinados, alguna veta de eterium, lava (1 o 2 fuentes) y sin agua. La partida de prueba toma el bioma
 # de --bgbiome, asi que aqui no hay cuenta atras (no hay info.comet): solo se mira el terreno.
 #   powershell -File port/dev/devrun.ps1 -Script port/dev/cometa_terreno.txt -Extra "--seed=11 --bgbiome=BICometCinder" -Timeout 400 -Data C:\Temp\g55cometa
 # en la salida: "mundo BICometCinder" con los bloques que tiene, print biome (suelo mas visto) y print comet (tamano, altura
-# maxima del terreno, lava, etherium y roca madre de abajo)
+# maxima del terreno, lava, eterium y roca madre de abajo)
 wait 3
 print biome
 print comet

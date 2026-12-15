@@ -180,7 +180,7 @@ macOS (`port/tools/build-hlc-sources.sh`) se hacen en Linux.
 
 - La nieve del bioma de invierno es un añadido de este port: el original no la tiene.
 - El modo creativo y su paleta son un añadido de este port. Una partida creativa puede pasar a supervivencia y volver, y la
-  paleta trae también los bloques sin precio que dan cargas (cristales de hexalita, plantas de citronox y de etherium...). En
+  paleta trae también los bloques sin precio que dan cargas (cristales de hexalita, plantas de citronox y de eterium...). En
   creativo, la tecla F dice también en qué anomalía estás.
 - El menú del ordenador de a bordo tiene un aspecto propio, como en la versión Flash (el original era una página web).
   Comerciar, Contratos ESCorp y Mejoras ESCorp están en su submenú "Contactar con la ESCorp" (añadido del port).

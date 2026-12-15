@@ -8,7 +8,7 @@ import SaveData.SaveInfo;
  *   creditos (con el, llegan al acabar: hasta entonces no hay creditos).
  * - la nave del tutorial tiene dos agujeros en el techo, encima de las losas del sintetizador (HOLES). Se quitan con shipEdits
  *   y no en el plano: la zona del sintetizador se mide en el plano y llegaria hasta el agujero (se taparia desde dentro).
- * - seedPlanet: al primer aterrizaje se ponen cerca de la nave los citronox viejos, el etherium y la bauxita del tutorial.
+ * - seedPlanet: al primer aterrizaje se ponen cerca de la nave los citronox viejos, el eterium y la bauxita del tutorial.
  * - skip: la partida queda como sin tutorial (planeta y nave de serie, inventario vacio mas el envio de la ESCorp).
  */
 class TutoSetup {
@@ -99,7 +99,7 @@ class TutoSetup {
 
 	/**
 	 * Al primer aterrizaje en el planeta del tutorial: 4 citronox viejos a 9-15 bloques de la nave (sx, sy; gz = su suelo),
-	 * fragmentos de etherium en un hueco de un risco y un filon de bauxita (TutoTerrain). Son cambios del planeta (setBlock) y
+	 * fragmentos de eterium en un hueco de un risco y un filon de bauxita (TutoTerrain). Son cambios del planeta (setBlock) y
 	 * los que hay que recoger quedan en tuto.spots. Lo hace el juego en solo (TutoSeed.seedPlanet) y el servidor en multijugador.
 	 */
 	public static function seedPlanet( w : WorldData, info : SaveInfo, sx : Int, sy : Int, gz : Int ) {
