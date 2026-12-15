@@ -226,7 +226,7 @@ class BlockNames {
 		"BPinkCrystal" => "Corazón de meteorito", "BGrayHavenEtherium" => "Fragmentos de cristal azul",
 		"BGrayHavenCitronox" => "Coral terrestre cargado",
 		// los Treefonds (BIHollows)
-		"BHollowsRock" => "Roca de las Simas", "BHollowsRoc" => "Peñasco de las Simas", "BHollowsRockEtherium" => "Roca con eterio",
+		"BHollowsRock" => "Roca de las Simas", "BHollowsRoc" => "Peñasco de las Simas", "BHollowsRockEtherium" => "Roca con eterium",
 		"BHollowsWall" => "Muro de las Simas", "BHollowsWallSquare" => "Zócalo de las Simas", "BHollowsStairs" => "Escalera de las Simas",
 		"BHollowsPillar" => "Pilar", "BHollowsPillarGlow" => "Pilar luminoso", "BHollowsDirt" => "Tierra de las Simas",
 		"BHollowsMoss" => "Tierra musgosa de las Simas", "BHollowsTrunk" => "Madera raíz", "BHollowsLeaves" => "Follaje de raíz",
