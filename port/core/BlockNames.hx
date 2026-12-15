@@ -130,7 +130,7 @@ class BlockNames {
 		"BGrayHavenPhosphomoss" => "Deep Cave Mushlite", "BGrayHavenTallPlant" => "Feather Plant",
 		"BGrayHavenTallPlantFlowering" => "Flowering Feather Plant", "BGrayHavenSoil" => "Fluffy Soil",
 		"BGrayHavenFloweringSoil" => "Flowering Fluffy Soil",
-		"BGrayHavenWallSquare" => "Haven Tile", "BGrayHavenWall" => "Haven Wall", "BGrayHavenStairs" => "Gray Haven Stairs",
+		"BGrayHavenWallSquare" => "Haven Tile", "BGrayHavenWall" => "Haven Wall", "BGrayHavenStairs" => "Haven Stairs",
 		"BPinkCrystal" => "Pink Crystal", "BGrayHavenEtherium" => "Gray Haven Etherium",
 		"BGrayHavenCitronox" => "Gray Haven Citronox",
 	];
@@ -205,12 +205,12 @@ class BlockNames {
 		"BGrayHavenLeaves" => "Hojas lloronas", "BGrayHavenRocks" => "Roca de Haven",
 		"BGrayHavenDirt" => "Tierra gris", "BKubeDesertPhosphomoss" => "Fosforium del desierto",
 		"BGrayHavenBasicPlant" => "Mata redonda", "BGrayHavenBasicPlantFlowering" => "Mata redonda en flor",
-		"BGrayHavenLandCoral" => "Coral lima", "BGrayHavenLeavesEasy" => "Hojas plateadas",
+		"BGrayHavenLandCoral" => "Coral terrestre", "BGrayHavenLeavesEasy" => "Hojas plateadas",
 		"BGrayHavenCactiStem" => "Cactus gris poroso", "BGrayHavenCactiFruit" => "Fruto del cactus gris poroso",
 		"BGrayHavenPhosphomoss" => "Fosforium de las profundidades", "BGrayHavenTallPlant" => "Planta pluma",
 		"BGrayHavenTallPlantFlowering" => "Planta pluma en flor", "BGrayHavenSoil" => "Suelo esponjoso",
 		"BGrayHavenFloweringSoil" => "Suelo esponjoso florido",
-		"BGrayHavenWallSquare" => "Baldosa de Haven", "BGrayHavenWall" => "Muro de Haven", "BGrayHavenStairs" => "Escalera de Gray Haven",
+		"BGrayHavenWallSquare" => "Baldosa de Haven", "BGrayHavenWall" => "Muro de Haven", "BGrayHavenStairs" => "Escalera de Haven",
 		"BPinkCrystal" => "Cristal rosa", "BGrayHavenEtherium" => "Eterium de Gray Haven",
 		"BGrayHavenCitronox" => "Citronox de Gray Haven",
 	];
