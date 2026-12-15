@@ -56,7 +56,7 @@ class Chiffrage {
 	static var FLUYE = [BCascadeFall, BCascadeFall2, BCascadeFall3, BCascadeFall4, BLava2, BLava3, BLava4, BLava5];
 
 	/** champiteintes: las del bioma, sin las que siembran las anomalias (aparte, en su medida: CHAMPI_ANOMALIAS) */
-	static var CHAMPI = [BStainPurple, BStainRed, BStainWhite, BStainOrange, BStainGreen, BStainBrown, BStainEmpty];
+	static var CHAMPI = [BStainPurple, BStainRed, BStainWhite, BStainOrange, BStainGreen, BStainBrown, BStainPink, BStainEmpty];
 	/** anomalias que siembran champiteintes (las de su caja se cuentan aparte): Prairie (detField) */
 	static var CHAMPI_ANOMALIAS = ["meadow" => "champi.prairie"];
 
