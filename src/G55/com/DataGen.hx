@@ -461,7 +461,9 @@ class DataGen {
 		{ id : BGlassBoxHollowsBells, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : null, weight : null, flags : [BFInBox(BHollowsBells),BFLight(6.5,2.0)], matter : BGlass, name : "Clochettes pâles sous verre", basePrice : 100, blockFamily : FGlass },
 		{ id : BGlassBoxHollowsFern, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : null, weight : null, flags : [BFInBox(BHollowsFern)], matter : BGlass, name : "Fougère cendrée sous verre", basePrice : 100, blockFamily : FGlass },
 		{ id : BStainBrown, type : BTModel2Side, texture : [26,47], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MCross),BFAnchor(Down),BFMagnet(None),BFNoCollide], matter : BStainEmpty, name : "Champiteinte marron", basePrice : 100, blockFamily : FLeaves },
-		{ id : BRawBrown, type : BTFull, texture : [27,47], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BRaw, name : "Agrégat marron", basePrice : 100, blockFamily : FRaw }
+		{ id : BRawBrown, type : BTFull, texture : [27,47], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BRaw, name : "Agrégat marron", basePrice : 100, blockFamily : FRaw },
+		{ id : BStainPink, type : BTModel2Side, texture : [45,42], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MCross),BFAnchor(Down),BFMagnet(None),BFNoCollide], matter : BStainEmpty, name : "Champiteinte rose", basePrice : 100, blockFamily : FLeaves },
+		{ id : BRawPink, type : BTFull, texture : [46,42], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BRaw, name : "Agrégat rose", basePrice : 100, blockFamily : FRaw }
 	];
 
 	public static var BIOMES : Array<BiomeData> = [
@@ -652,7 +654,9 @@ class DataGen {
 		{ id : 110, schema : [CSSingle(BGlass),CSSingle(BHollowsFern)], out : BGlassBoxHollowsFern, count : null },
 		{ id : 111, schema : [CSSingle(BHollowsPillarGlow)], out : BLight, count : 2 },
 		{ id : 112, schema : [CSSingle(BRaw),CSSingle(BStainBrown)], out : BRawBrown, count : null },
-		{ id : 113, schema : [CSBase(BHollowsDirt,2),CSBase(BHollowsDirt,2)], out : BRaw, count : 2 }
+		{ id : 113, schema : [CSBase(BHollowsDirt,2),CSBase(BHollowsDirt,2)], out : BRaw, count : 2 },
+		{ id : 114, schema : [CSSingle(BRaw),CSSingle(BStainPink)], out : BRawPink, count : null },
+		{ id : 115, schema : [CSBase(BGrayHavenDirt,2),CSBase(BGrayHavenDirt,2)], out : BRaw, count : 2 }
 	];
 
 }

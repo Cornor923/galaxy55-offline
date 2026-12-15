@@ -144,6 +144,7 @@ class BlockNames {
 		"BGlassBoxHollowsStalactite" => "Stalactite in Glass", "BGlassBoxHollowsStalagmite" => "Stalagmite in Glass",
 		"BGlassBoxHollowsBells" => "Pale Bells in Glass", "BGlassBoxHollowsFern" => "Ash Fern in Glass",
 		"BStainBrown" => "Brown Stainshroom", "BRawBrown" => "Brown Aggregate",
+		"BStainPink" => "Pink Stainshroom", "BRawPink" => "Pink Aggregate",
 	];
 
 	/** espanol: lo que falta en NamesGen.ES (bloques anadidos despues) y alguna correccion */
@@ -236,6 +237,7 @@ class BlockNames {
 		"BGlassBoxHollowsStalactite" => "Estalactita en urna", "BGlassBoxHollowsStalagmite" => "Estalagmita en urna",
 		"BGlassBoxHollowsBells" => "Campanillas pálidas en urna", "BGlassBoxHollowsFern" => "Helecho ceniciento en urna",
 		"BStainBrown" => "Tinte marrón", "BRawBrown" => "Conglomerado marrón",
+		"BStainPink" => "Tinte rosa", "BRawPink" => "Conglomerado rosa",
 	];
 
 	/** frances: los bloques anadidos despues y algun cambio (BChest: en DataGen "Cantine de l'EScorp") */

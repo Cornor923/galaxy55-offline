@@ -1,0 +1,73 @@
+# Champiteinte rose de Gray Haven: matas en lo alto de las mesetas (semilla 4, planeta pequeno: 21 rosas a menos de 5 de
+# 17,75 en el llano a z=61), una cogida (print inv), las fichas de la Base de datos ESCorp (agregado rosa y champiteinte rosa)
+# y las dos recetas a bordo: 114 agregado no tenido + champiteinte rosa -> agregado rosa, 115 2 x 2 x 2 de tierra gris ->
+# 2 agregados no tenidos (print msg: lo que dara; print drops: lo que suelta el ordenador)
+# uso: devrun.ps1 -Script port/dev/champiteinte_rose.txt -Extra "--lang=fr" -Timeout 600
+wait 3
+setlang fr
+newgame 4 izq izq
+waitfor planet 6000
+wait 40
+print biome
+tp 8.5 75.5 top
+wait 40
+print pos
+lookat 17 75 61
+wait 10
+shot rose_mata_lejos
+find BStainPink 12
+print found
+tp fx-3 fy+0.5 top
+wait 40
+lookat fx fy fz
+wait 10
+shot rose_mata_cerca
+mine fx fy fz
+wait 120
+print inv
+kub all
+kub
+wait 10
+kub pick BRawPink
+wait 10
+shot rose_kub_agregat
+kub pick BStainPink
+wait 10
+shot rose_kub_champiteinte
+kub close
+wait 5
+ship
+wait 10
+contracts empty
+tpl 62.5 63.5 3.0 3.14 -0.45
+wait 5
+setl 59 62 3 BRaw
+setl 59 62 4 BStainPink
+wait 5
+print msg
+shot rose_synthe_agregat
+activatel 61 62 4
+wait 40
+print drops
+wait 120
+print inv
+setl 59 62 3 none
+setl 59 62 4 none
+wait 5
+setl 59 62 3 BGrayHavenDirt
+setl 60 62 3 BGrayHavenDirt
+setl 59 63 3 BGrayHavenDirt
+setl 60 63 3 BGrayHavenDirt
+setl 59 62 4 BGrayHavenDirt
+setl 60 62 4 BGrayHavenDirt
+setl 59 63 4 BGrayHavenDirt
+setl 60 63 4 BGrayHavenDirt
+wait 5
+print msg
+shot rose_synthe_terre
+activatel 61 62 4
+wait 40
+print drops
+wait 120
+print inv
+quit

@@ -1698,8 +1698,8 @@ class BiomeGenerator extends Generator {
 	var ghBlocked : haxe.io.Bytes;
 
 	/**
-	 * La vegetacion, despues de las anomalias (DetailsGenerator.stageDecor) y fuera de sus cajas: arboles, cactus, corales y
-	 * plantas, cada uno con su azar
+	 * La vegetacion, despues de las anomalias (DetailsGenerator.stageDecor) y fuera de sus cajas: arboles, cactus, corales,
+	 * plantas y champiteintes, cada uno con su azar
 	 */
 	function ghDecor( blocked : haxe.io.Bytes ) {
 		ghBlocked = blocked;
@@ -1713,6 +1713,8 @@ class BiomeGenerator extends Generator {
 		ghCorals();
 		rnd = stream(biomeName + "/decor/plants");
 		ghPlants();
+		rnd = stream(biomeName + "/decor/stains");
+		ghStains();
 		ghBlocked = null;
 	}
 
@@ -1901,6 +1903,34 @@ class BiomeGenerator extends Generator {
 				else if( r < pTall + pShort )
 					set(x, y, h, rnd.random(100) < 30 ? plantF : plant);
 			}
+	}
+
+	/** matas de champiteintes rosas en un planeta normal (ghStains) */
+	static inline var GH_STAINS = 14;
+
+	/**
+	 * Champiteintes rosas en lo alto de las mesetas, en matas como las naranjas de los Sables arides (addMarsDetails): el centro
+	 * de una mata, en el llano de arriba (sus 4 vecinas a la misma altura, a 4 del pie como poco); en un disco de radio 4, una
+	 * columna de suelo libre de cada tres, a 2 de altura del centro como mucho, lleva una, rosa 6 veces de cada 10 y muerta si no.
+	 * GH_STAINS matas en un planeta normal (por superficie: 4 en uno pequeno, 32 en uno grande): tantas rosas como naranjas en
+	 * los Sables arides o marrones en los Treefonds. Despues de las plantas y con su azar: lo demas sale igual que sin ellas
+	 */
+	function ghStains() {
+		var stain = alloc(BStainPink), empty = alloc(BStainEmpty);
+		var n = Math.round(GH_STAINS * size * size / (256 * 256)), tries = n * 200;
+		while( n > 0 && tries-- > 0 ) {
+			var x = rnd.random(size), y = rnd.random(size);
+			var p = x + y * size, h = hval(p);
+			if( h < ghFoot + 4 || !ghGround(p, h) ) continue;
+			if( height(x + 1, y) != h || height(x - 1, y) != h || height(x, y + 1) != h || height(x, y - 1) != h ) continue;
+			elipse(4, 4, 0, function(dx, dy, dz) {
+				var px = real(x + dx), py = real(y + dy);
+				var pp = px + py * size, ph = hval(pp);
+				if( rnd.random(100) < 30 && ph - h <= 2 && h - ph <= 2 && ghGround(pp, ph) )
+					set(px, py, ph, rnd.random(100) < 60 ? stain : empty);
+			});
+			n--;
+		}
 	}
 
 	/**
