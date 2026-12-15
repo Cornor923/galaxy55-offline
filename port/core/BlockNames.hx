@@ -70,8 +70,8 @@ class BlockNames {
 		"BMotherHull" => "Mothership Hull", "BMotherPanel" => "Mothership Panel", "BMotherDark" => "Dark Mothership Hull",
 		"BMotherField" => "Hangar Force Field", "BMotherYellow" => "Yellow Plating", "BMotherBlack" => "Black Plating",
 		// kubes de Kube (Motion Twin, 2010): los que se llamarian igual que un bloque de Galaxy 55 (Water, Lava, Cactus, Rock, Pink
-		// Leaves, Dark Leaves) cambian de nombre para no confundirse con el
-		"BKubeFixed" => "Concrete", "BKubeWater" => "Kube Water", "BKubeSoilTree" => "Brown Earth", "BKubeSoilTree1" => "Birch Wood",
+		// Leaves, Dark Leaves; el Pilar, como el de los Treefonds) cambian de nombre para no confundirse con el
+		"BKubeFixed" => "Concrete", "BKubeWater" => "Water (Kube)", "BKubeSoilTree" => "Brown Earth", "BKubeSoilTree1" => "Birch Wood",
 		"BKubeSoilTree2" => "Birch Leaves", "BKubeAutumnTree" => "Autumn Earth", "BKubeAutumnTree1" => "Autumn Wood",
 		"BKubeAutumnTree2" => "Autumn Leaves", "BKubeHighTree" => "Dark Earth", "BKubeHighTree1" => "Dark Wood",
 		"BKubeHighTree2" => "Gloomy Leaves", "BKubeHighTree3" => "Dark Grass", "BKubeClouds" => "Blue Earth", "BKubeClouds1" => "Cloud Heart",
@@ -79,13 +79,13 @@ class BlockNames {
 		"BKubeLargeTree1" => "Giant Wood", "BKubeLargeTree2" => "Giant Leaves", "BKubeSnowSapin" => "Snowy Earth",
 		"BKubeSnowSapin1" => "Fir Wood", "BKubeSnowSapin2" => "Snowy Leaves", "BKubeJungle" => "Jungle", "BKubeJungle1" => "Dark Vines",
 		"BKubeJungle2" => "Light Vines", "BKubeJungle3" => "Rotten Vines", "BKubeCaverns" => "Wall", "BKubeCaverns1" => "Boulder",
-		"BKubeCaverns2" => "Pillar", "BKubeField" => "Meadow", "BKubeField1" => "Light Grass", "BKubeField2" => "Grass", "BKubeSwamp" => "Swamp",
+		"BKubeCaverns2" => "Pillar (Kube)", "BKubeField" => "Meadow", "BKubeField1" => "Light Grass", "BKubeField2" => "Grass", "BKubeSwamp" => "Swamp",
 		"BKubeSwamp1" => "Swamp Wood", "BKubeSwamp2" => "Swamp Leaves", "BKubeSwamp3" => "Mud", "BKubeSoilPeaks" => "Cold Rock",
 		"BKubeSoilPeaks1" => "Volcanic Rock", "BKubePilarPlain" => "Ashes", "BKubePilarPlain1" => "Sandstone",
 		"BKubePilarPlain2" => "Ancient Totem", "BKubeFlowerPlain" => "Pasture", "BKubeFlowerPlain1" => "White Flower",
 		"BKubeFlowerPlain2" => "Pink Flower", "BKubeFlowerPlain3" => "Stonehenge", "BKubeSavana" => "Savanna", "BKubeSavana1" => "Dry Shrub",
 		"BKubeSavana2" => "Zebra", "BKubeSavana3" => "Elephant", "BKubeDesert" => "Sand", "BKubeDesert1" => "Kube Cactus",
-		"BKubeFruit" => "Acorn", "BKubeLava" => "Kube Lava", "BKubeDolpart" => "Gloom", "BKubeDolmen" => "Dolmen", "BKubeFlying" => "Meka",
+		"BKubeFruit" => "Acorn", "BKubeLava" => "Lava (Kube)", "BKubeDolpart" => "Gloom", "BKubeDolmen" => "Dolmen", "BKubeFlying" => "Meka",
 		"BKubeFlying1" => "Metal", "BKubeFlying2" => "Steel", "BKubeKoala" => "Koala", "BKubeInvisible" => "Invisible",
 		"BKubeAmethyste" => "Amethyst", "BKubeEmeraude" => "Emerald", "BKubeRubis" => "Ruby", "BKubeSaphir" => "Sapphire", "BKubeFog" => "Fog",
 		"BKubeShade" => "Shade", "BKubeLight" => "Light", "BKubeGold" => "Gold", "BKubeMessage" => "Forum", "BKubeTeleport" => "Teleport",
@@ -133,6 +133,17 @@ class BlockNames {
 		"BGrayHavenWallSquare" => "Haven Tile", "BGrayHavenWall" => "Haven Wall", "BGrayHavenStairs" => "Haven Stairs",
 		"BPinkCrystal" => "Meteorite Heart", "BGrayHavenEtherium" => "Blue Etherium Fragments",
 		"BGrayHavenCitronox" => "Charged Lime Coral",
+		// los Treefonds (BIHollows)
+		"BHollowsRock" => "Hollows Rock", "BHollowsRoc" => "Hollows Boulder", "BHollowsRockEtherium" => "Etherium-bearing Rock",
+		"BHollowsWall" => "Hollows Wall", "BHollowsWallSquare" => "Hollows Tiles", "BHollowsStairs" => "Hollows Stairs",
+		"BHollowsPillar" => "Pillar", "BHollowsPillarGlow" => "Glowing Pillar", "BHollowsDirt" => "Hollows Dirt",
+		"BHollowsMoss" => "Mossy Hollows Dirt", "BHollowsTrunk" => "Rootwood", "BHollowsLeaves" => "Rootwood Leaves",
+		"BHollowsRoots" => "Hanging Roots", "BHollowsRootsGlow" => "Glowing Roots", "BHollowsStalactite" => "Stalactite",
+		"BHollowsStalactite2" => "Curtain Stalactite", "BHollowsStalagmite" => "Stalagmite", "BHollowsStalagmite2" => "Bumpy Stalagmite",
+		"BHollowsBells" => "Pale Bells", "BHollowsFern" => "Ash Fern",
+		"BGlassBoxHollowsStalactite" => "Stalactite in Glass", "BGlassBoxHollowsStalagmite" => "Stalagmite in Glass",
+		"BGlassBoxHollowsBells" => "Pale Bells in Glass", "BGlassBoxHollowsFern" => "Ash Fern in Glass",
+		"BStainBrown" => "Brown Stainshroom", "BRawBrown" => "Brown Aggregate",
 	];
 
 	/** espanol: lo que falta en NamesGen.ES (bloques anadidos despues) y alguna correccion */
@@ -148,9 +159,10 @@ class BlockNames {
 		"BBonusSmall" => "Cristal de hexalita pequeño", "BBonusMedium" => "Cristal de hexalita", "BBonusLarge" => "Cristal de hexalita grande", "BBonusCharge" => "Hexalita",
 		"BMotherHull" => "Blindaje de la nodriza", "BMotherPanel" => "Panel de la nodriza", "BMotherDark" => "Blindaje oscuro de la nodriza",
 		"BMotherField" => "Campo de fuerza del hangar", "BMotherYellow" => "Blindaje amarillo", "BMotherBlack" => "Blindaje negro",
-		// kubes de Kube (Motion Twin, 2010): Agua, Lava, Cactus y Hojas oscuras cambian de nombre, si no compartirian ficha en el
+		// kubes de Kube (Motion Twin, 2010): Agua, Lava, Pilar (el de los Treefonds), Cactus y Hojas oscuras cambian de nombre, si no
+		// compartirian ficha en el
 		// Kubindex con los de Galaxy 55 (entry junta los que se llaman igual en espanol)
-		"BKubeFixed" => "Hormigón", "BKubeWater" => "Agua de Kube", "BKubeSoilTree" => "Tierra parda", "BKubeSoilTree1" => "Madera de abedul",
+		"BKubeFixed" => "Hormigón", "BKubeWater" => "Agua (Kube)", "BKubeSoilTree" => "Tierra parda", "BKubeSoilTree1" => "Madera de abedul",
 		"BKubeSoilTree2" => "Hojas de abedul", "BKubeAutumnTree" => "Tierra otoñal", "BKubeAutumnTree1" => "Madera otoñal",
 		"BKubeAutumnTree2" => "Hojas otoñales", "BKubeHighTree" => "Tierra oscura", "BKubeHighTree1" => "Madera oscura",
 		"BKubeHighTree2" => "Hojas sombrías", "BKubeHighTree3" => "Hierba oscura", "BKubeClouds" => "Tierra azul",
@@ -158,13 +170,13 @@ class BlockNames {
 		"BKubeLargeTree" => "Raíces", "BKubeLargeTree1" => "Madera gigante", "BKubeLargeTree2" => "Hojas gigantes",
 		"BKubeSnowSapin" => "Tierra nevada", "BKubeSnowSapin1" => "Madera de abeto", "BKubeSnowSapin2" => "Hojas nevadas",
 		"BKubeJungle" => "Jungla", "BKubeJungle1" => "Lianas oscuras", "BKubeJungle2" => "Lianas claras", "BKubeJungle3" => "Lianas podridas",
-		"BKubeCaverns" => "Muro", "BKubeCaverns1" => "Peñasco", "BKubeCaverns2" => "Pilar", "BKubeField" => "Pradera",
+		"BKubeCaverns" => "Muro", "BKubeCaverns1" => "Peñasco", "BKubeCaverns2" => "Pilar (Kube)", "BKubeField" => "Pradera",
 		"BKubeField1" => "Hierba clara", "BKubeField2" => "Hierba", "BKubeSwamp" => "Pantano", "BKubeSwamp1" => "Madera de pantano",
 		"BKubeSwamp2" => "Hojas de pantano", "BKubeSwamp3" => "Barro", "BKubeSoilPeaks" => "Roca fría", "BKubeSoilPeaks1" => "Roca volcánica",
 		"BKubePilarPlain" => "Cenizas", "BKubePilarPlain1" => "Arenisca", "BKubePilarPlain2" => "Tótem antiguo", "BKubeFlowerPlain" => "Pastos",
 		"BKubeFlowerPlain1" => "Flor blanca", "BKubeFlowerPlain2" => "Flor rosa", "BKubeFlowerPlain3" => "Stonehenge", "BKubeSavana" => "Sabana",
 		"BKubeSavana1" => "Arbusto seco", "BKubeSavana2" => "Cebra", "BKubeSavana3" => "Elefante", "BKubeDesert" => "Arena",
-		"BKubeDesert1" => "Cactus de Kube", "BKubeFruit" => "Bellota", "BKubeLava" => "Lava de Kube", "BKubeDolpart" => "Penumbra",
+		"BKubeDesert1" => "Cactus de Kube", "BKubeFruit" => "Bellota", "BKubeLava" => "Lava (Kube)", "BKubeDolpart" => "Penumbra",
 		"BKubeDolmen" => "Dolmen", "BKubeFlying" => "Meka", "BKubeFlying1" => "Metal", "BKubeFlying2" => "Acero", "BKubeKoala" => "Koala",
 		"BKubeInvisible" => "Invisible", "BKubeAmethyste" => "Amatista", "BKubeEmeraude" => "Esmeralda", "BKubeRubis" => "Rubí",
 		"BKubeSaphir" => "Zafiro", "BKubeFog" => "Niebla", "BKubeShade" => "Sombra", "BKubeLight" => "Luz", "BKubeGold" => "Oro",
@@ -213,6 +225,17 @@ class BlockNames {
 		"BGrayHavenWallSquare" => "Baldosa de Haven", "BGrayHavenWall" => "Muro de Haven", "BGrayHavenStairs" => "Escalera de Haven",
 		"BPinkCrystal" => "Corazón de meteorito", "BGrayHavenEtherium" => "Fragmentos de cristal azul",
 		"BGrayHavenCitronox" => "Coral terrestre cargado",
+		// los Treefonds (BIHollows)
+		"BHollowsRock" => "Roca de las Simas", "BHollowsRoc" => "Peñasco de las Simas", "BHollowsRockEtherium" => "Roca con eterio",
+		"BHollowsWall" => "Muro de las Simas", "BHollowsWallSquare" => "Zócalo de las Simas", "BHollowsStairs" => "Escalera de las Simas",
+		"BHollowsPillar" => "Pilar", "BHollowsPillarGlow" => "Pilar luminoso", "BHollowsDirt" => "Tierra de las Simas",
+		"BHollowsMoss" => "Tierra musgosa de las Simas", "BHollowsTrunk" => "Madera raíz", "BHollowsLeaves" => "Follaje de raíz",
+		"BHollowsRoots" => "Raíces colgantes", "BHollowsRootsGlow" => "Raíces luminosas", "BHollowsStalactite" => "Estalactita",
+		"BHollowsStalactite2" => "Estalactita en cortina", "BHollowsStalagmite" => "Estalagmita", "BHollowsStalagmite2" => "Estalagmita en bultos",
+		"BHollowsBells" => "Campanillas pálidas", "BHollowsFern" => "Helecho ceniciento",
+		"BGlassBoxHollowsStalactite" => "Estalactita en urna", "BGlassBoxHollowsStalagmite" => "Estalagmita en urna",
+		"BGlassBoxHollowsBells" => "Campanillas pálidas en urna", "BGlassBoxHollowsFern" => "Helecho ceniciento en urna",
+		"BStainBrown" => "Tinte marrón", "BRawBrown" => "Conglomerado marrón",
 	];
 
 	/** frances: los bloques anadidos despues y algun cambio (BChest: en DataGen "Cantine de l'EScorp") */
@@ -227,6 +250,8 @@ class BlockNames {
 		"BMarsHerb2" => "Herbe des sables courte", "BMarsHerb3" => "Herbe des sables",
 		"BBonusSmall" => "Petit cristal d'hexalite", "BBonusMedium" => "Cristal d'hexalite", "BBonusLarge" => "Gros cristal d'hexalite", "BBonusCharge" => "Hexalite",
 		"BChest" => "Conteneur ESCorp",
+		// kubes de Kube que se llamarian como un bloque de Galaxy 55 (el Pilar, como el de los Treefonds)
+		"BKubeWater" => "Eau (Kube)", "BKubeCaverns2" => "Pilier (Kube)", "BKubeLava" => "Lave (Kube)",
 	];
 
 	static var cache : Array<Array<Names.NameData>> = [];

@@ -471,6 +471,36 @@ enum BlockKind {
 	BPinkCrystal;
 	BGrayHavenEtherium;
 	BGrayHavenCitronox;
+	// anadidos del port: la planeta caverna de los Treefonds (BIHollows)
+	BHollowsRock;
+	BHollowsRoc;
+	BHollowsRockEtherium;
+	BHollowsWall;
+	BHollowsWallSquare;
+	BHollowsStairs;
+	BHollowsStairsTurn1;
+	BHollowsStairsTurn2;
+	BHollowsStairsTurn3;
+	BHollowsPillar;
+	BHollowsPillarGlow;
+	BHollowsDirt;
+	BHollowsMoss;
+	BHollowsTrunk;
+	BHollowsLeaves;
+	BHollowsRoots;
+	BHollowsRootsGlow;
+	BHollowsStalactite;
+	BHollowsStalactite2;
+	BHollowsStalagmite;
+	BHollowsStalagmite2;
+	BHollowsBells;
+	BHollowsFern;
+	BGlassBoxHollowsStalactite;
+	BGlassBoxHollowsStalagmite;
+	BGlassBoxHollowsBells;
+	BGlassBoxHollowsFern;
+	BStainBrown;
+	BRawBrown;
 }
 
 enum BlockModel {
@@ -600,6 +630,8 @@ enum BiomeKind {
 	BICometCinder;
 	// anadido del port: el planeta de los kubes de Gray Haven (se elige en creativo, no sale al azar)
 	BIGrayHaven;
+	// anadido del port: los Treefonds, planeta caverna (grandes cavernas con pilares, Racinieres, nada en la superficie)
+	BIHollows;
 }
 
 typedef BiomeData = {

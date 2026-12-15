@@ -114,21 +114,24 @@ class DetailsGenerator extends BiomeGenerator {
 	 * plantas
 	 */
 	override function stageDecor() {
-		if( biomeName != "BIGrayHaven" ) return;
+		if( biomeName != "BIGrayHaven" && biomeName != "BIHollows" ) return;
+		// Gray Haven : fuera de las cajas de las anomalias de la superficie ; los Treefonds : de las grutas y de la superficie (los
+		// racinieres salen arriba: ni en un crater ni en una piramide)
+		var stage = biomeName == "BIHollows" ? "Cave" : "Surface";
 		var mask = haxe.io.Bytes.alloc(size * size);
 		for( p in poses ) {
-			if( p.stage != "Surface" || p.box == null ) continue;
+			if( (p.stage != stage && !(biomeName == "BIHollows" && p.stage == "Surface")) || p.box == null ) continue;
 			var b = p.box;
 			for( dy in b[1] - 3...b[4] + 4 )
 				for( dx in b[0] - 3...b[3] + 4 )
 					mask.set(real(p.x + dx) + real(p.y + dy) * size, 1);
 		}
-		ghDecor(mask);
+		if( biomeName == "BIHollows" ) hoDecor(mask) else ghDecor(mask);
 	}
 
 	/**
 	 * Las estructuras de una etapa: en cada region, la primera (de la mas rara a la mas comun: Structures.active) que sale con su
-	 * azar de la region (stream(id + "/pick", rx, ry): 1 de p * 4), y se pone con el suyo (pose)
+	 * azar de la region (stream(id + "/pick", rx, ry): 1 de p * 4, con la p del bioma: Structures.pOf), y se pone con el suyo (pose)
 	 */
 	function placeStage( stage : StructureStage ) {
 		if( !hasStructures() ) return;
@@ -139,7 +142,7 @@ class DetailsGenerator extends BiomeGenerator {
 			for( rx in 0...n ) {
 				var found = null;
 				for( e in list )
-					if( forceStructure != null || stream(e.id + "/pick", rx, ry).random(e.p * 4) == 0 ) {
+					if( forceStructure != null || stream(e.id + "/pick", rx, ry).random(Std.int(Structures.pOf(e, biomeName) * 4)) == 0 ) {
 						found = e;
 						break;
 					}
@@ -165,7 +168,7 @@ class DetailsGenerator extends BiomeGenerator {
 		}
 		var rs = regionSize(), n = Std.int(size / rs);
 		for( e in list ) {
-			if( !forced && stream(e.id + "/planet").random(e.p) != 0 ) continue;
+			if( !forced && stream(e.id + "/planet").random(Std.int(e.p)) != 0 ) continue;
 			var before = poses.length, r = stream(e.id + "/one").random(n * n);
 			for( loose in [false, true] ) {
 				poseLoose = loose;
@@ -287,6 +290,8 @@ class DetailsGenerator extends BiomeGenerator {
 		"BIAutumn" => [110., 110., 110.],
 		"BIWinterPeaks" => [110., 110., 110.],
 		"BIGrayHaven" => [112., 112., 112.],
+		// los Treefonds: unos 200 cristales en un planeta normal (85 al principio: 150), mas que los otros planetas con grutas
+		"BIHollows" => [64., 64., 64.],
 		"BIMars" => [46., 62., 81.],
 		"BIMoon" => [43., 43., 43.],
 		"BIAcidForest" => [43., 43., 43.],
@@ -328,7 +333,8 @@ class DetailsGenerator extends BiomeGenerator {
 	 * bonusScale (bonusCount), cada uno en una region con su propio azar (placeBonus)
 	 */
 	override function addBonus() {
-		if( !hasStructures() ) return;
+		// los Treefonds : la hexalita solo en las grutas (caveBonus)
+		if( !hasStructures() || biomeName == "BIHollows" ) return;
 		var small = alloc(BBonusSmall);
 		var medium = alloc(BBonusMedium);
 		inline function free( x : Int, y : Int, z : Int ) return z > waterLevel && get(x, y, z) == EMPTY && isSolidAt(x, y, z - 1);
@@ -1596,13 +1602,15 @@ class DetailsGenerator extends BiomeGenerator {
 	
 	
 	function detCaveWallDetails(x,y,z) {
+		// anadido del port: en los Treefonds, la veta de etherium es la del planeta (roc y roca a etherium), no el meteorito de Marte
+		var hollows = biomeName == "BIHollows";
 		var detail = randomBlockSet([
 			[BMarsRock, BMarsRockFossil],
 			[BCoal, BCoalHot],
 			[BPlantRock, BChampiLight],
 			[BMoonLightDead, BMoonLight],
 			[BGreenLeaves, BPlantRock],
-			[BMarsCraterRock, BMarsBlueRock],
+			hollows ? [BHollowsRoc, BHollowsRockEtherium] : [BMarsCraterRock, BMarsBlueRock],
 		]);
 		
 		var n = rnd.random(8)+1;
@@ -1853,4 +1861,175 @@ class DetailsGenerator extends BiomeGenerator {
 		return randomBlock( [BAlienTreasure, BPinkCharge, BHealPlant, BBonusMedium, BBonusLarge, BBlackLight] );
 	}
 	
+
+	// ---------------------------------------------------------------- anomalias de los Treefonds (anadido del port)
+
+	/** el volumen de x0..x1, y0..y1, z0..z1 (relativo a x, y) sin agua y con 6 bloques de roca como poco por encima */
+	function hoRoomFits( x : Int, y : Int, r : Int, z0 : Int, z1 : Int ) {
+		if( z0 < 3 ) return false;
+		for( dy in -r...r + 1 )
+			for( dx in -r...r + 1 ) {
+				if( z1 + 7 >= height(x + dx, y + dy) ) return false;
+				for( zz in z0...z1 + 1 )
+					if( get(x + dx, y + dy, zz) == WATER ) return false;
+			}
+		return true;
+	}
+
+	/**
+	 * Salle des piliers : une salle ronde de 32 de large et 12 de haut au sol plat (ses creux sont combles de roche ; pas de salle
+	 * au-dessus d'un vide de plus de 10), une grille de piliers de 2 x 2 tous les 6 blocs, chacun avec son socle tout entier dans
+	 * la salle (13 piliers), un sur deux lumineux en entier, les autres avec une bande lumineuse ; ils vont du sol au plafond
+	 */
+	function hoPillarHall( x : Int, y : Int, z : Int ) {
+		var R = 16, H = 12;
+		if( !hoRoomFits(x, y, R, z, z + H) ) return false;
+		for( dy in -R...R + 1 )
+			for( dx in -R...R + 1 ) {
+				if( dx * dx + dy * dy > R * R ) continue;
+				var d = 0;
+				while( d < 11 && get(x + dx, y + dy, z - 1 - d) == CAVE ) d++;
+				if( d >= 11 ) return false;
+			}
+		var pil = alloc(BHollowsPillar), glow = alloc(BHollowsPillarGlow), roc = alloc(BHollowsRoc);
+		for( dy in -R...R + 1 )
+			for( dx in -R...R + 1 ) {
+				if( dx * dx + dy * dy > R * R ) continue;
+				var top = H - Std.int((dx * dx + dy * dy) / (R * R) * 4);
+				for( dz in 0...top )
+					if( get(x + dx, y + dy, z + dz) != BEDROCK ) set(x + dx, y + dy, z + dz, CAVE);
+				var zz = z - 1;
+				while( get(x + dx, y + dy, zz) == CAVE ) {
+					set(x + dx, y + dy, zz, ROCK);
+					zz--;
+				}
+			}
+		for( gy in -2...3 )
+			for( gx in -2...3 ) {
+				var ox = gx * 6, oy = gy * 6;
+				var inside = true;
+				for( dy in -1...3 )
+					for( dx in -1...3 )
+						if( (ox + dx) * (ox + dx) + (oy + dy) * (oy + dy) > (R - 1) * (R - 1) ) inside = false;
+				if( !inside ) continue;
+				var px = x + ox, py = y + oy;
+				var lit = (gx + gy) & 1 == 0;
+				for( dy in 0...2 )
+					for( dx in 0...2 ) {
+						var zz = z;
+						while( get(px + dx, py + dy, zz) == CAVE ) {
+							set(px + dx, py + dy, zz, lit || zz == z + 5 || zz == z + 6 ? glow : pil);
+							zz++;
+						}
+					}
+				for( dy in -1...3 )
+					for( dx in -1...3 )
+						if( (dx < 0 || dx > 1 || dy < 0 || dy > 1) && get(px + dx, py + dy, z) == CAVE ) set(px + dx, py + dy, z, roc);
+			}
+		return true;
+	}
+
+	/**
+	 * Racinier geant : un tronc de 3 x 3 du plafond d'une salle jusqu'a la surface (a travers l'eau s'il y en a), une couronne en
+	 * pic, et un rideau de racines sur 7 blocs de rayon, une sur trois lumineuse (des charges jaunes)
+	 */
+	function hoGiantRoot( x : Int, y : Int, z : Int ) {
+		var zc = z;
+		while( zc < HEIGHT - 2 && get(x, y, zc + 1) == CAVE ) zc++;
+		if( zc - z + 1 < 8 ) return false;
+		var h = height(x, y);
+		var thick = h - 1 - zc;
+		if( thick < 4 || thick > 30 ) return false;
+		var trunk = alloc(BHollowsTrunk), leaves = alloc(BHollowsLeaves), roots = alloc(BHollowsRoots), glow = alloc(BHollowsRootsGlow);
+		var top = h <= waterLevel ? waterLevel + 1 : h;
+		for( dy in -1...2 )
+			for( dx in -1...2 )
+				for( zz in zc...top + 3 ) set(x + dx, y + dy, zz, trunk);
+		var tt = top + 2;
+		for( dy in -2...3 )
+			for( dx in -2...3 ) {
+				var d = dx * dx + dy * dy;
+				if( d <= 8 && get(x + dx, y + dy, tt) == EMPTY ) set(x + dx, y + dy, tt, leaves);
+				if( d <= 4 && get(x + dx, y + dy, tt + 1) == EMPTY ) set(x + dx, y + dy, tt + 1, leaves);
+				if( d <= 1 && get(x + dx, y + dy, tt + 2) == EMPTY ) set(x + dx, y + dy, tt + 2, leaves);
+			}
+		for( k in 3...6 ) set(x, y, tt + k, leaves);
+		for( dy in -7...8 )
+			for( dx in -7...8 ) {
+				var d = Math.sqrt(dx * dx + dy * dy);
+				if( d > 7.5 || (dx >= -1 && dx <= 1 && dy >= -1 && dy <= 1) ) continue;
+				if( rnd.rand() > 0.9 - d / 8 * 0.5 ) continue;
+				var rx = x + dx, ry = y + dy, zt = -1;
+				for( zz in zc - 4...zc + 4 )
+					if( get(rx, ry, zz) == CAVE && isSolidAt(rx, ry, zz + 1) ) zt = zz;
+				if( zt < 0 ) continue;
+				var floor = 0;
+				while( floor < 30 && get(rx, ry, zt - floor) == CAVE ) floor++;
+				var len = 3 + rnd.random(8);
+				if( len > floor - 3 ) len = floor - 3;
+				// 2 de cada 5 con la punta luminosa (1 de cada 3 antes: un 20 % mas)
+				var lit = rnd.random(5) < 2;
+				for( k in 0...len ) set(rx, ry, zt - k, lit && k == len - 1 ? glow : roots);
+			}
+		return true;
+	}
+
+	/**
+	 * Faille d'etherium : une crevasse etroite (3 de large, 13 de long, 9 de profondeur) ouverte dans le sol d'une grotte et
+	 * creusee dans la roche pleine, ses parois en roche a etherium des Treefonds (jamais les fragments des autres planetes), un
+	 * etherium pur au fond
+	 */
+	function hoEtheriumRift( x : Int, y : Int, z : Int ) {
+		if( !hoRoomFits(x, y, 7, z - 9, z) ) return false;
+		var alongX = rnd.random(2) == 0;
+		inline function at( a : Int, b : Int ) return alongX ? [x + a, y + b] : [x + b, y + a];
+		// les trois quarts de la fente au moins dans la roche : sinon elle se perd dans une autre grotte
+		var rock = 0, all = 0;
+		elipse(6.5, 1.5, 4.5, function(da, db, dz) {
+			var p = at(da, db);
+			all++;
+			if( get(p[0], p[1], z - 4 + dz) == ROCK ) rock++;
+		});
+		if( rock * 4 < all * 3 ) return false;
+		var eth = alloc(BHollowsRockEtherium), pure = alloc(BBlueCrystalDense);
+		elipse(6.5, 1.5, 4.5, function(da, db, dz) {
+			var p = at(da, db);
+			var c = get(p[0], p[1], z - 4 + dz);
+			if( c != BEDROCK && c != WATER ) set(p[0], p[1], z - 4 + dz, CAVE);
+		});
+		elipse(7.5, 2.5, 5.5, function(da, db, dz) {
+			var p = at(da, db), zz = z - 4 + dz;
+			if( get(p[0], p[1], zz) != ROCK || !around(p[0], p[1], zz, CAVE) ) return;
+			var r = rnd.random(100);
+			if( r < 60 ) set(p[0], p[1], zz, eth);
+		});
+		var z0 = z - 1;
+		while( z0 > 2 && get(x, y, z0 - 1) == CAVE ) z0--;
+		set(x, y, z0 - 1, pure);
+		return true;
+	}
+
+	/**
+	 * Foret de stalactites : sur 7 blocs de rayon, plus d'une case sur deux du plafond et du sol herissee de concretions (elles
+	 * blessent), un gros cristal d'hexalite au centre
+	 */
+	function hoSpikeForest( x : Int, y : Int, z : Int ) {
+		var zc = z;
+		while( zc < HEIGHT - 2 && get(x, y, zc + 1) == CAVE ) zc++;
+		if( zc - z + 1 < 6 ) return false;
+		var tite = [alloc(BHollowsStalactite), alloc(BHollowsStalactite2)], mite = [alloc(BHollowsStalagmite), alloc(BHollowsStalagmite2)];
+		for( dy in -7...8 )
+			for( dx in -7...8 ) {
+				if( dx * dx + dy * dy > 56 || (dx * dx + dy * dy <= 2) ) continue;
+				var px = x + dx, py = y + dy;
+				for( zz in z - 3...zc + 4 ) {
+					if( get(px, py, zz) != CAVE ) continue;
+					if( isSolidAt(px, py, zz - 1) && get(px, py, zz + 1) == CAVE && rnd.random(100) < 55 ) set(px, py, zz, mite[rnd.random(2)]);
+					else if( isSolidAt(px, py, zz + 1) && get(px, py, zz - 1) == CAVE && rnd.random(100) < 55 ) set(px, py, zz, tite[rnd.random(2)]);
+				}
+			}
+		set(x, y, z, alloc(BBonusLarge));
+		return true;
+	}
+
 }

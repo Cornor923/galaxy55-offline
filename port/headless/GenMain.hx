@@ -31,6 +31,11 @@ import Common;
 	  hl port/out/gen.hl --fuzz N [--limit S]           todos los biomas (hangar y cometas incluidos) y tamanos con N semillas al
 	                                                    azar: cada planeta acaba en S segundos (60)
 	  hl port/out/gen.hl --registry                     tipos de las estructuras (Structures) frente a las anomalias de kubindex.json
+	  hl port/out/gen.hl --mer [CASOS]                  el agua del mar que toca el aire por debajo o de lado (correria): 0 en
+	                                                    cada planeta (los Treefonds: las grutas nunca abiertas bajo el mar)
+	  hl port/out/gen.hl --chutes [CASOS]               en las grutas (bajo la superficie), los bordes de los que se cae: suelo
+	                                                    junto a un hueco abierto cuyo fondo esta 6 o mas (y 12 o mas) mas
+	                                                    abajo, por 10 000 columnas (los Treefonds: galerias en pendiente suave)
 	  hl port/out/gen.hl --liquidos [CASOS]             lava y cascadas paradas junto a algo que romperian al pasar (hierbas...):
 	                                                    cuantas por planeta y bloque (sale con codigo 1 si hay alguna)
 	  hl port/out/gen.hl --bosquet [CASOS]              terre fertile que los bosquets ponen en el aire y agujas de roca (relieve
@@ -157,6 +162,7 @@ class GenMain {
 				if( !quiet ) {
 					out('seed=$seed biome=$biomeName size=${gen.size} bytes=$len adler=$adler');
 					out('water=' + haxe.Json.stringify(gen.getWaterInfos()));
+					if( biomeName == "BIHollows" ) out('entradas=' + gen.hoEntranceList.length + " " + [for( e in gen.hoEntranceList ) e.join(",")].join(" "));
 					out('blocks=' + [for( k in 0...256 ) if( counts[k] > 0 ) blockName(gen, k) + ":" + counts[k]].join(" "));
 					out('time_ms=' + Std.int(dt * 1000));
 					out('ref=' + ref);
@@ -851,6 +857,92 @@ class GenMain {
 			: 'BOSQUET MAL ($inAir terre fertile en el aire, $needles agujas, en $bad de ${cases.length} casos; $groves bosquets)');
 		Sys.exit(bad == 0 ? 0 : 1);
 	}
+
+	/**
+	 * --chutes [CASOS] (anadido del port, por los Treefonds): en las grutas (bajo la superficie), los bordes de los que se
+	 * cae: suelo junto a un hueco abierto cuyo fondo esta 6 o mas (y 12 o mas) mas abajo, por 10 000 columnas. Por defecto 1-20
+	 * de tamano 2 de todos los biomas
+	 */
+	static function falls( args : Array<String> ) @:privateAccess {
+		var cases = parseCases(args, "1-20", "2");
+		var t6 = 0., t12 = 0., cols = 0.;
+		for( c in cases ) {
+			var g = generate(c);
+			var w = worldBytes(g), size = g.size;
+			inline function at( x : Int, y : Int, z : Int ) : Int {
+				x = x < 0 ? x + size : (x >= size ? x - size : x);
+				y = y < 0 ? y + size : (y >= size ? y - size : y);
+				return w.get(((x + y * size) << Const.ZBITS) | z) & 127;
+			}
+			inline function solid( x : Int, y : Int, z : Int ) {
+				var b = at(x, y, z);
+				return b != 0 && !g.btrans[b];
+			}
+			var n6 = 0, n12 = 0;
+			for( y in 0...size )
+				for( x in 0...size ) {
+					var h = g.height(x, y);
+					for( z in 2...h - 1 ) {
+						if( at(x, y, z) != 0 || !solid(x, y, z - 1) ) continue;
+						for( d in [[1, 0], [-1, 0], [0, 1], [0, -1]] ) {
+							var nx = x + d[0], ny = y + d[1];
+							if( z >= g.height(nx, ny) - 1 || at(nx, ny, z) != 0 || at(nx, ny, z + 1) != 0 ) continue;
+							var k = 0;
+							while( k < 40 && z - 1 - k > 0 && at(nx, ny, z - 1 - k) == 0 ) k++;
+							if( k >= 6 ) n6++;
+							if( k >= 12 ) n12++;
+						}
+					}
+				}
+			var per = 10000. / (size * size);
+			t6 += n6;
+			t12 += n12;
+			cols += size * size;
+			out(caseName(c) + ": bordes de 6+ " + Math.round(n6 * per) + ", de 12+ " + Math.round(n12 * per) + " por 10 000 columnas");
+		}
+		out('CHUTES media: bordes de 6+ ${Math.round(t6 * 10000 / cols)}, de 12+ ${Math.round(t12 * 10000 / cols)} por 10 000 columnas (${cases.length} casos)');
+	}
+
+	/**
+	 * --mer [CASOS] (anadido del port, por los Treefonds): el agua del mar (el liquido del bioma) que toca el aire por debajo o
+	 * de lado, es decir que correria en cuanto el juego la despierte (una gruta abierta bajo el mar o al lado). Cuantas celdas
+	 * por planeta y la mas alta. Por defecto 1-20 de tamano 2 de todos los biomas. Sale con codigo 1 si hay alguna
+	 */
+	static function sea( args : Array<String> ) {
+		var cases = parseCases(args, "1-20", "2");
+		var bad = 0;
+		for( c in cases ) {
+			var g = try generate(c) catch( e : Dynamic ) {
+				out("ERROR " + caseName(c) + ": " + Std.string(e));
+				bad++;
+				continue;
+			}
+			var w = worldBytes(g), size = g.size;
+			var water = 2;
+			inline function at( x : Int, y : Int, z : Int ) : Int {
+				x = x < 0 ? x + size : (x >= size ? x - size : x);
+				y = y < 0 ? y + size : (y >= size ? y - size : y);
+				return w.get(((x + y * size) << Const.ZBITS) | z) & 127;
+			}
+			var n = 0, first = null, top = -1;
+			for( y in 0...size )
+				for( x in 0...size )
+					for( z in 2...Const.ZSIZE - 1 ) {
+						if( at(x, y, z) != water ) continue;
+						if( at(x, y, z - 1) == 0 || at(x - 1, y, z) == 0 || at(x + 1, y, z) == 0 || at(x, y - 1, z) == 0 || at(x, y + 1, z) == 0 ) {
+							n++;
+							if( z > top ) {
+								top = z;
+								first = x + " " + y + " " + z;
+							}
+						}
+					}
+			if( n > 0 ) bad++;
+			out((n == 0 ? "OK    " : "FUITE ") + caseName(c) + (n == 0 ? "" : ": " + n + " (la plus haute : " + first + ")"));
+		}
+		out(bad == 0 ? 'MER OK (${cases.length} casos)' : 'MER QUI COULE dans $bad de ${cases.length} casos');
+		Sys.exit(bad == 0 ? 0 : 1);
+	}
 	#end
 
 	#if (sys || nodejs)
@@ -926,6 +1018,8 @@ class GenMain {
 			case "--registry": registry();
 			case "--liquidos": liquids(args);
 			case "--bosquet": grove(args);
+			case "--mer": sea(args);
+			case "--chutes": falls(args);
 			default:
 				// un solo caso: --events E1,E2 en cualquier sitio despues de los tres primeros
 				var at = args.indexOf("--events");

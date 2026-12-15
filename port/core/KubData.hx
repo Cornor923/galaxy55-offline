@@ -6,6 +6,8 @@ typedef KubAnomaly = {
 	var id : String;
 	var names : Array<String>;
 	var biomes : Array<String>;
+	/** biomas en los que no sale (anadido del port: los Treefonds, sin nada en la superficie), null = ninguno */
+	var notIn : Array<String>;
 	/** el generador no la apunta (cristales de hexalita): se identifica al identificar uno de sus kubes propios */
 	var byBlocks : Bool;
 	/**
@@ -97,7 +99,7 @@ class KubData {
 	public static var DESCRIPTION_FALLBACK = ["en", "fr", "es"];
 
 	/** planetas en el orden de la pestana Espacio, que tambien ordena las fichas */
-	public static var PLANETS = ["BIAutumn", "BIMoon", "BIMars", "BIWinterPeaks", "BIAcidForest", "BIGrayHaven"];
+	public static var PLANETS = ["BIAutumn", "BIMoon", "BIMars", "BIWinterPeaks", "BIAcidForest", "BIGrayHaven", "BIHollows"];
 	/** grupos del orden de las fichas (planetas, cometas, anomalias, fabricado, especial, kubes) y sitio dentro de cada uno */
 	static inline var GROUP = 1000000.;
 	static inline var SUB = 10000.;
@@ -118,6 +120,7 @@ class KubData {
 					id : Std.string(a.id),
 					names : [for( n in (a.names : Array<Dynamic>) ) Std.string(n)],
 					biomes : a.biomes == null ? null : [for( b in (a.biomes : Array<Dynamic>) ) Std.string(b)],
+					notIn : a.notIn == null ? null : [for( b in (a.notIn : Array<Dynamic>) ) Std.string(b)],
 					byBlocks : a.byBlocks == true,
 					event : a.event == null ? null : Std.string(a.event),
 				});
@@ -462,7 +465,8 @@ class KubData {
 	/** anomalias que pueden salir en un planeta de ese bioma (ninguna en una cometa), sin las de los eventos que no se listan */
 	public function anomaliesIn( info : SaveInfo, biome : String ) : Array<KubAnomaly> {
 		if( Comets.isComet(biome) ) return [];
-		return [for( a in anomalies ) if( (a.biomes == null || a.biomes.indexOf(biome) >= 0) && listed(info, a) ) a];
+		return [for( a in anomalies ) if( (a.biomes == null || a.biomes.indexOf(biome) >= 0) && (a.notIn == null || a.notIn.indexOf(biome) < 0)
+			&& listed(info, a) ) a];
 	}
 
 	/**

@@ -2602,6 +2602,9 @@ class Dev {
 			var d = KubData.get(), e = d.entryOrCharge(bk(a[2]));
 			Sys.println("kubdesc " + a[2] + " (" + Lang.code() + "): " + (d.description(e) == null ? "ninguna" : "'" + d.description(e) + "'")
 				+ " | " + [for( l in Lang.CODES ) l + "=" + (d.descriptionIn(e, l) == null ? "-" : "" + d.descriptionIn(e, l).length)].join(" "));
+		case "kubanom":
+			// kubanom BIOMA: las anomalias que el Kubindex lista para ese tipo de planeta (KubData.anomaliesIn)
+			Sys.println("anomalias " + a[2] + ": " + [for( an in KubData.get().anomaliesIn(app.curInfo(), a[2]) ) an.id].join(" "));
 		case "kuborder":
 			// orden de la base de datos: las fichas, las de la categoria Fabricados y los resultados de las recetas
 			var d = KubData.get();
