@@ -176,10 +176,10 @@
 # Gray Haven (anadido del port), que sale con la version 6: desde ahi sus planetas tampoco cambian. 59 pequeno y grande con el
 # crater rosa; 1040 normal: el planeta 2 del sistema 0 de la semilla 1040 (Gray Haven en el mapa); 64 normal: el crater rosa
 # junto a un lago (dryCraterFloor).
-59 BIGrayHaven 1 6 86056C90 pinkcrater
-1040 BIGrayHaven 2 6 A007A3AF cavegarden,volcano
-64 BIGrayHaven 2 6 F1801214 caveveins,cavelava,cavecascade,cavegarden,heal,pinkcrater,crater
-59 BIGrayHaven 3 6 6193C6CD cavelava,cavecharges,cavecharges,cavelava,caveruins,pinkcrater,heal,tree
+59 BIGrayHaven 1 6 82391CE1 pinkcrater
+1040 BIGrayHaven 2 6 949F66E9 cavegarden,volcano
+64 BIGrayHaven 2 6 DB37D5EF caveveins,cavelava,cavecascade,cavegarden,heal,pinkcrater,crater
+59 BIGrayHaven 3 6 33D84542 cavelava,cavecharges,cavecharges,cavelava,caveruins,pinkcrater,heal,tree
 
 # Los Treefonds (BIHollows; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube Generator.VERSION):
 # planeta caverna; en la superficie solo anomalias raras (Structures: SURFACE_IN_CAVES_ONLY). Sus anomalias propias (salle des

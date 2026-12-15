@@ -1906,14 +1906,15 @@ class BiomeGenerator extends Generator {
 	}
 
 	/** matas de champiteintes rosas en un planeta normal (ghStains) */
-	static inline var GH_STAINS = 14;
+	static inline var GH_STAINS = 4;
 
 	/**
 	 * Champiteintes rosas en lo alto de las mesetas, en matas como las naranjas de los Sables arides (addMarsDetails): el centro
 	 * de una mata, en el llano de arriba (sus 4 vecinas a la misma altura, a 4 del pie como poco); en un disco de radio 4, una
 	 * columna de suelo libre de cada tres, a 2 de altura del centro como mucho, lleva una, rosa 6 veces de cada 10 y muerta si no.
-	 * GH_STAINS matas en un planeta normal (por superficie: 4 en uno pequeno, 32 en uno grande): tantas rosas como naranjas en
-	 * los Sables arides o marrones en los Treefonds. Despues de las plantas y con su azar: lo demas sale igual que sin ellas
+	 * GH_STAINS matas en un planeta normal (por superficie: 1 en uno pequeno, 9 en uno grande): unas 25 rosas en uno normal (5 y
+	 * 60 en uno pequeno y uno grande), menos que las naranjas de los Sables arides (85). Despues de las plantas y con su azar: lo
+	 * demas sale igual que sin ellas
 	 */
 	function ghStains() {
 		var stain = alloc(BStainPink), empty = alloc(BStainEmpty);

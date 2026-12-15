@@ -1,5 +1,5 @@
-# Champiteinte rose de Gray Haven: matas en lo alto de las mesetas (semilla 4, planeta pequeno: 21 rosas a menos de 5 de
-# 17,75 en el llano a z=61), una cogida (print inv), las fichas de la Base de datos ESCorp (agregado rosa y champiteinte rosa)
+# Champiteinte rose de Gray Haven: matas en lo alto de las mesetas (semilla 4, planeta pequeno: 11 rosas a menos de 5 de
+# 21,77 en el llano a z=61), una cogida (print inv), las fichas de la Base de datos ESCorp (agregado rosa y champiteinte rosa)
 # y las dos recetas a bordo: 114 agregado no tenido + champiteinte rosa -> agregado rosa, 115 2 x 2 x 2 de tierra gris ->
 # 2 agregados no tenidos (print msg: lo que dara; print drops: lo que suelta el ordenador)
 # uso: devrun.ps1 -Script port/dev/champiteinte_rose.txt -Extra "--lang=fr" -Timeout 600
@@ -9,10 +9,10 @@ newgame 4 izq izq
 waitfor planet 6000
 wait 40
 print biome
-tp 8.5 75.5 top
+tp 12.5 77.5 top
 wait 40
 print pos
-lookat 17 75 61
+lookat 21 77 61
 wait 10
 shot rose_mata_lejos
 find BStainPink 12
