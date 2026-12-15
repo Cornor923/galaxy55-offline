@@ -157,3 +157,13 @@
 26 BIAcidForest 2 6 EABDA775 volcano,robot
 602240 BIAutumn 2 6 6C7D67BC caveveins,cavecharges,cavecascade,cavelava,cascade,bigcrater,grove events=christmas
 18 BIAcidForest 2 6 C20AD042 crater,fence
+
+# Los Treefonds (BIHollows; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube Generator.VERSION):
+# planeta caverna; en la superficie solo anomalias raras (Structures: SURFACE_IN_CAVES_ONLY). Sus anomalias propias (salle des
+# piliers, racinier geant, faille d'etherium, foret de stalactites: Structures) en 2, 13 y 808.
+1234 BIHollows 2 6 CE9D799F caveveins,cavegarden,cavelava,cavecharges
+5 BIHollows 1 6 91E8A57D -
+808 BIHollows 3 6 B4795C6C spikeforest,cavelava,cavegarden,pillarhall,spikeforest,pillarhall,caveruins,spikeforest,cavegarden,pyramid
+2 BIHollows 2 6 9DA9BAFF caveveins,giantroot,pillarhall
+4 BIHollows 2 6 3182A451 caveveins,cavecascade
+13 BIHollows 2 6 AFAABB0C etheriumrift,cavegarden,cavecharges,spikeforest
