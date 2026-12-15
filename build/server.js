@@ -17040,7 +17040,7 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 	,ghStains: function() {
 		var stain = this.alloc(BlockKind.BStainPink);
 		var empty = this.alloc(BlockKind.BStainEmpty);
-		var n = Math.floor(14 * this.size * this.size / 65536 + 0.5) | 0;
+		var n = Math.floor(4 * this.size * this.size / 65536 + 0.5) | 0;
 		var tries = n * 200;
 		while(n > 0 && tries-- > 0) {
 			var _this = this.rnd;
@@ -83030,7 +83030,7 @@ gen_BiomeGenerator.ROCK = 5;
 gen_BiomeGenerator.SOIL = 6;
 gen_BiomeGenerator.HBITS = 7;
 gen_BiomeGenerator.HEIGHT = 128;
-gen_BiomeGenerator.GH_STAINS = 14;
+gen_BiomeGenerator.GH_STAINS = 4;
 gen_BiomeGenerator.GH_ETHERIUM = 8.8;
 gen_DetailsGenerator.HEIGHT = 128;
 gen_DetailsGenerator.EMPTY = 0;
