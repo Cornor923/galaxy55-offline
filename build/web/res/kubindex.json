@@ -547,7 +547,8 @@
     "BRawWhite",
     "BRawOrange",
     "BRawGreen",
-    "BRawBrown"
+    "BRawBrown",
+    "BRawPink"
    ]
   },
   {
@@ -729,7 +730,8 @@
    "BIWinterPeaks",
    "BIMars",
    "a:meadow",
-   "BIHollows"
+   "BIHollows",
+   "BIGrayHaven"
   ],
   "BPurpleLeaves": [
    "BIMoon",
@@ -1359,6 +1361,9 @@
   ],
   "BStainBrown": [
    "BIHollows"
+  ],
+  "BStainPink": [
+   "BIGrayHaven"
   ]
  }
 }
