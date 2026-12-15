@@ -1,7 +1,7 @@
 import Common;
 
 /**
- * Control de las familias de bloques (DataGen.BLOCK_FAMILIES, Block.resolveFamily). Desde la raiz del repo:
+ * Control de las familias de bloques (DataGen.BLOCK_FAMILIES, Block.resolveBlockFamily). Desde la raiz del repo:
  *   haxe port/block_families.hxml
  *   hl port/out/block_families.hl            las familias (dureza, segundos, carga, numero de bloques) y el control
  *   hl port/out/block_families.hl --list     lo mismo y, bajo cada familia, sus bloques (* = sigue a su bloque principal, entre
@@ -42,14 +42,14 @@ class BlockFamiliesTool {
 			var d = bdata[b.index];
 			var fd = Data.getBlockFamily(b.blockFamily);
 			var name = Std.string(b.k);
-			if( b.requiredPower == null ) errors.push(name + " : dureté non résolue (Block.resolveFamily n'est pas passé)");
+			if( b.requiredPower == null ) errors.push(name + " : dureté non résolue (Block.resolveBlockFamily n'est pas passé)");
 			if( b.powerOwn != (d.power != null) ) errors.push(name + " : powerOwn ne correspond pas au power de BLOCKS");
 			if( (b.quickBreaks == null) != (fd.charge == null) || b.hasProp(PRequireCharge) != (fd.charge != null)
 				|| (fd.charge != null && (b.quickBreaks.length != 1 || b.quickBreaks[0].c != fd.charge)) )
 				errors.push(name + " : sa charge n'est pas celle de sa famille " + b.blockFamily);
 			var isMinable = b.hasProp(PCanPick);
 			if( isMinable ) minable++;
-			if( isMinable && b.familyFrom == FFDefault && !b.powerOwn ) {
+			if( isMinable && b.blockFamilyFrom == FFDefault && !b.powerOwn ) {
 				unclassified++;
 				errors.push(name + " (" + b.getName() + ") : se mine sans famille ni power : ajouter blockFamily : FX à sa ligne de DataGen.BLOCKS");
 			}
@@ -58,8 +58,8 @@ class BlockFamiliesTool {
 			var i = Type.enumIndex(b.blockFamily);
 			counts[i]++;
 			if( b.powerOwn ) exceptions[i]++;
-			if( b.familyFrom == FFMain ) viaMain[i]++;
-			members[i].push(name + (b.familyFrom == FFMain ? "*" : "") + (b.powerOwn ? "(" + fixed(b.requiredPower) + ")" : ""));
+			if( b.blockFamilyFrom == FFMain ) viaMain[i]++;
+			members[i].push(name + (b.blockFamilyFrom == FFMain ? "*" : "") + (b.powerOwn ? "(" + fixed(b.requiredPower) + ")" : ""));
 		}
 		// los bloques que no salen de BLOCKS: kubes del editor y bloques de remplazo
 		var kube = KubeCore.blocksFor(0)[0];

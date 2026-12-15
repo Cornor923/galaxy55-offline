@@ -2,9 +2,9 @@ import Common;
 
 private typedef Table = #if flash flash.Vector<Block> #else Array<Block> #end;
 
-/** de donde sale la familia de bloques de un bloque (Block.resolveFamily) */
+/** de donde sale la familia de bloques de un bloque (Block.resolveBlockFamily) */
 enum BlockFamilyFrom {
-	/** la que lleva en DataGen.BLOCKS (blockFamily), o la que le da Block.setFamily */
+	/** la que lleva en DataGen.BLOCKS (blockFamily), o la que le da Block.setBlockFamily */
 	FFOwn;
 	/** la de su bloque principal (getMain): giros, puertas abiertas, tierra con hierba... */
 	FFMain;
@@ -64,13 +64,13 @@ class Block {
 	public var stair : Int;
 
 	/**
-	 * dureza resuelta (la de DataGen.BLOCK_FAMILIES o el power propio del bloque, Block.resolveFamily): un bloque se rompe en
-	 * requiredPower x 1.25 s (HeroStats.mineSeconds); <= 0 no se rompe nunca. Los que no pasan por initBlocks la reciben de setFamily
+	 * dureza resuelta (la de DataGen.BLOCK_FAMILIES o el power propio del bloque, Block.resolveBlockFamily): un bloque se rompe en
+	 * requiredPower x 1.25 s (HeroStats.mineSeconds); <= 0 no se rompe nunca. Los que no pasan por initBlocks la reciben de setBlockFamily
 	 */
 	public var requiredPower : Null<Float>;
 	/** anadido del port: familia de bloques resuelta (DataGen.BLOCK_FAMILIES) y de donde sale; la carga que pide (PRequireCharge, quickBreaks) es la suya */
 	public var blockFamily : BlockFamilyKind;
-	public var familyFrom : BlockFamilyFrom;
+	public var blockFamilyFrom : BlockFamilyFrom;
 	/** el bloque lleva un power propio en DataGen.BLOCKS: una excepcion a la dureza de su familia */
 	public var powerOwn : Bool;
 	/** precio base en créditos (los datos originales lo traen; el juego original lo usaba en la tienda ESCorp, web) */
@@ -111,7 +111,7 @@ class Block {
 		wall = -1;
 		stair = -1;
 		blockFamily = FStandard;
-		familyFrom = FFDefault;
+		blockFamilyFrom = FFDefault;
 		drop = this;
 		dropCount = 1;
 	}
@@ -379,7 +379,7 @@ class Block {
 				}
 		}
 		// la dureza y la carga, al final: la familia de un bloque puede ser la de su bloque principal (getMain), que necesita todas las banderas
-		for( b in blocks ) resolveFamily(b, bdata[b.index]);
+		for( b in blocks ) resolveBlockFamily(b, bdata[b.index]);
 		return blocks;
 	}
 
@@ -388,7 +388,7 @@ class Block {
 	 * excepcion: solo la dureza) > su blockFamily > la blockFamily de su bloque principal (getMain; su power no se hereda) > FStandard. matter
 	 * no cuenta: es de otras cosas. Ver DataGen.BLOCK_FAMILIES para la tabla y como cambiarla
 	 */
-	static function resolveFamily( b : Block, d : BlockData ) {
+	static function resolveBlockFamily( b : Block, d : BlockData ) {
 		var f = d.blockFamily, from = FFOwn;
 		if( f == null ) {
 			var m = b.getMain();
@@ -401,13 +401,13 @@ class Block {
 				from = FFDefault;
 			}
 		}
-		applyFamily(b, f, from, d.power);
+		applyBlockFamily(b, f, from, d.power);
 	}
 
-	static function applyFamily( b : Block, f : BlockFamilyKind, from : BlockFamilyFrom, power : Null<Float> ) {
+	static function applyBlockFamily( b : Block, f : BlockFamilyKind, from : BlockFamilyFrom, power : Null<Float> ) {
 		var fd = Data.getBlockFamily(f);
 		b.blockFamily = f;
-		b.familyFrom = from;
+		b.blockFamilyFrom = from;
 		b.powerOwn = power != null;
 		b.requiredPower = power != null ? power : fd.power;
 		if( fd.charge != null ) {
@@ -420,8 +420,8 @@ class Block {
 	}
 
 	/** la familia de un bloque que no sale de DataGen.BLOCKS (kubes del editor, bloques de remplazo de SaveNames), sin power propio */
-	public static function setFamily( b : Block, f : BlockFamilyKind ) {
-		applyFamily(b, f, FFOwn, null);
+	public static function setBlockFamily( b : Block, f : BlockFamilyKind ) {
+		applyBlockFamily(b, f, FFOwn, null);
 	}
 
 }

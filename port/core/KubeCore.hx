@@ -166,7 +166,7 @@ class KubeCore {
 		b.type = BTFull;
 		b.tlr = b.tu = b.td = 0xFFF;
 		b.matter = b;
-		Block.setFamily(b, FKube);
+		Block.setBlockFamily(b, FKube);
 		Block.all.push(b);
 		return b;
 	}
@@ -194,7 +194,7 @@ class KubeCore {
 		b.basePrice = null;
 		b.weight = 1;
 		b.matter = b;
-		Block.setFamily(b, FKube);
+		Block.setBlockFamily(b, FKube);
 		@:privateAccess b.name = name;
 	}
 

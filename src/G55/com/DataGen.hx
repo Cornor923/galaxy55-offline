@@ -492,7 +492,7 @@ class DataGen {
 	 * bloque a bloque. Block.initBlocks la resuelve y deja en cada bloque requiredPower (la dureza), PRequireCharge y quickBreaks (la
 	 * carga), que es lo que leen GameView.mine, ServerAnticheat.mine, ServerItems.mineCharge, Inventory y el Kubindex.
 	 *
-	 * Orden con que un bloque encuentra su dureza (Block.resolveFamily):
+	 * Orden con que un bloque encuentra su dureza (Block.resolveBlockFamily):
 	 *   1. su power en BLOCKS, si lo lleva: la EXCEPCION del bloque (solo la dureza; la carga siempre sale de la familia);
 	 *   2. la dureza de su familia (blockFamily en BLOCKS);
 	 *   3. si no lleva blockFamily, la de su bloque principal (Block.getMain: los giros de escaleras y cuadros, la tierra con hierba, las
@@ -500,7 +500,7 @@ class DataGen {
 	 *   4. si no, FStandard. No sale de matter (que sirve al Kubindex, al casco de la nave...).
 	 * Un bloque que se mina (PCanPick) tiene que llevar blockFamily o power en BLOCKS, o heredarla de su principal: lo comprueba el
 	 * control port/headless/BlockFamiliesTool.hx (block_families.hxml). Los bloques que no vienen de aqui (kubes del editor: FKube;
-	 * bloques de remplazo de SaveNames: FStandard) la reciben en Block.setFamily.
+	 * bloques de remplazo de SaveNames: FStandard) la reciben en Block.setBlockFamily.
 	 *
 	 * Unidades: power es la dureza de siempre. Un bloque de dureza p se rompe en p x 1.25 segundos (p x 40 / 32 FPS, la unica
 	 * conversion: HeroStats.mineSeconds), sin bonus: el turbo minero lo divide por 3, el sintetizador y el hangar por 4. La carga

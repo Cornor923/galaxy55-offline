@@ -614,7 +614,7 @@ typedef BlockData = {
 	/**
 	 * anadido del port: familia de bloques del bloque (DataGen.BLOCK_FAMILIES): su dureza y la carga que pide. Opcional: sin ella el bloque
 	 * sigue a su bloque principal (Block.getMain: giros de escaleras y cuadros, tierra con hierba, puertas abiertas) o, si no, es
-	 * FStandard. power sigue siendo la excepcion del bloque (gana a la familia). Ver Block.resolveFamily
+	 * FStandard. power sigue siendo la excepcion del bloque (gana a la familia). Ver Block.resolveBlockFamily
 	 */
 	@:optional var blockFamily : Null<BlockFamilyKind>;
 }
