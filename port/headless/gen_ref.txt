@@ -173,3 +173,10 @@
 8 BIWinterPeaks 2 6 2CE5359D caveveins,cavegarden,cavecascade,caveveins,ruins,heal
 165 BIAcidForest 2 5 51C8E83D crater,bigcrater,grove
 165 BIAcidForest 2 6 00DC24C1 crater,bigcrater,grove
+# Gray Haven (anadido del port), que sale con la version 6: desde ahi sus planetas tampoco cambian. 59 pequeno y grande con el
+# crater rosa; 1040 normal: el planeta 2 del sistema 0 de la semilla 1040 (Gray Haven en el mapa); 64 normal: el crater rosa
+# junto a un lago (dryCraterFloor).
+59 BIGrayHaven 1 6 810EA71A pinkcrater
+1040 BIGrayHaven 2 6 8D424671 cavegarden,volcano
+64 BIGrayHaven 2 6 D36203B4 caveveins,cavelava,cavecascade,cavegarden,heal,pinkcrater,crater
+59 BIGrayHaven 3 6 21EA7447 cavelava,cavecharges,cavecharges,cavelava,caveruins,pinkcrater,heal,tree

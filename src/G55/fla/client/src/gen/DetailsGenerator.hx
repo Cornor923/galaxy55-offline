@@ -1016,7 +1016,7 @@ class DetailsGenerator extends BiomeGenerator {
 	 * tan hondo, con el cristal en el centro del fondo, tapizado como el, en una capa de 2 bloques, de ceniza (BCoal) y de ceniza
 	 * incandescente (BCoalHot, algo mas que en el de meteorito para que se vea). Como el de meteorito desde la version 5, el
 	 * agua que queda bajo el suelo cavado hasta un lago se rellena de tierra (dryCraterFloor) y no deja copas de arbol en el aire
-	 * (dropFloatingTrees); sin version: Gray Haven todavia no ha salido
+	 * (dropFloatingTrees); sin version: Gray Haven sale con la 6, que ya los trae
 	 */
 	function detPinkCrater( x : Int, y : Int, z : Int ) {
 		if( z <= waterLevel ) return false;
