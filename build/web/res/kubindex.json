@@ -6,7 +6,13 @@
   "BKubeMystery",
   "BShopBarrier"
  ],
- "descriptions": {},
+ "descriptions": {
+  "BKubePaintingCreator": {
+   "fr": "Peint de la main du créateur. Le chevalier monte la garde, épée au clair.",
+   "en": "Painted by the creator's own hand. The knight stands guard, sword drawn.",
+   "es": "Pintado por la mano del creador. El caballero monta guardia, espada en mano."
+  }
+ },
  "anomalies": [
   {
    "id": "capsule",
