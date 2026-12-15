@@ -1,10 +1,10 @@
-# Les Treefonds (BIHollows), planeta caverna: una partida creativa nueva en ese bioma (el ultimo de la fila, 8 flechas a la
+# Les Treefonds (BIHollows), planeta caverna: una partida creativa nueva en ese bioma (el ultimo de la fila, 7 flechas a la
 # derecha desde Aleatorio), y capturas de lo que se encuentra cerca de la nave: un pilar luminoso, raices luminosas, una
 # estalactita, la copa de un Racinier en la superficie. Capturas port/out/trefonds_*.png (F2: sin casco, en screenshots).
 # uso: devrun.ps1 -Script port/dev/trefonds.txt -Extra "--lang=fr" -Timeout 400
 wait 3
 setlang fr
-newgame 7 der der der der der der der der
+newgame 7 der der der der der der der
 waitfor planet 6000
 wait 40
 print biome

@@ -5,7 +5,7 @@
 # uso: devrun.ps1 -Script port/dev/trefonds_retours.txt -Extra "--lang=fr" -Timeout 500
 wait 3
 setlang fr
-newgame 10 der der der der der der der der
+newgame 10 der der der der der der der
 waitfor planet 6000
 wait 40
 print anomalies
@@ -23,7 +23,7 @@ lookat fx+4 fy fz+2
 wait 10
 f2
 wait 5
-newgame 4 der der der der der der der der
+newgame 4 der der der der der der der
 waitfor planet 6000
 wait 40
 tp 103 127 top

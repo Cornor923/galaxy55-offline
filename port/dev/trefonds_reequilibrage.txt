@@ -4,7 +4,7 @@
 # uso: devrun.ps1 -Script port/dev/trefonds_reequilibrage.txt -Extra "--lang=fr" -Timeout 600
 wait 3
 setlang fr
-newgame 2 der der der der der der der der
+newgame 2 der der der der der der der
 waitfor planet 6000
 wait 40
 print anomalies
@@ -42,7 +42,7 @@ wait 10
 shot trefonds_kub_champiteinte
 kub close
 wait 5
-newgame 60 der der der der der der der der
+newgame 60 der der der der der der der
 waitfor planet 6000
 wait 40
 find anomaly crater
