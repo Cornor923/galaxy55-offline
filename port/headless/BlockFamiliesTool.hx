@@ -1,7 +1,7 @@
 import Common;
 
 /**
- * Control de las familias de bloques (DataGen.FAMILIES, Block.resolveFamily). Desde la raiz del repo:
+ * Control de las familias de bloques (DataGen.BLOCK_FAMILIES, Block.resolveFamily). Desde la raiz del repo:
  *   haxe port/block_families.hxml
  *   hl port/out/block_families.hl            las familias (dureza, segundos, carga, numero de bloques) y el control
  *   hl port/out/block_families.hl --list     lo mismo y, bajo cada familia, sus bloques (* = sigue a su bloque principal, entre
@@ -29,7 +29,7 @@ class BlockFamiliesTool {
 		var list = Sys.args().indexOf("--list") >= 0;
 		PortRules.apply();
 		Lang.setCode("fr");
-		var fams = Data.getAllFamilies();
+		var fams = Data.getAllBlockFamilies();
 		var bdata = Data.getBlocksData();
 		var errors = [], warnings = [];
 		var members = [for( _ in fams ) []];
@@ -40,7 +40,7 @@ class BlockFamiliesTool {
 		for( b in Block.all ) {
 			if( b.index >= bdata.length ) continue; // los de despues (kubes del editor, remplazo) se miran mas abajo
 			var d = bdata[b.index];
-			var fd = Data.getFamily(b.family);
+			var fd = Data.getBlockFamily(b.family);
 			var name = Std.string(b.k);
 			if( b.requiredPower == null ) errors.push(name + " : dureté non résolue (Block.resolveFamily n'est pas passé)");
 			if( b.powerOwn != (d.power != null) ) errors.push(name + " : powerOwn ne correspond pas au power de BLOCKS");
@@ -63,10 +63,10 @@ class BlockFamiliesTool {
 		}
 		// los bloques que no salen de BLOCKS: kubes del editor y bloques de remplazo
 		var kube = KubeCore.blocksFor(0)[0];
-		if( kube.family != FKube || kube.requiredPower != Data.getFamily(FKube).power )
+		if( kube.family != FKube || kube.requiredPower != Data.getBlockFamily(FKube).power )
 			errors.push("kube de l'éditeur : famille " + kube.family + " au lieu de FKube");
 		var holder = SaveNames.placeholderFor("__block_families__");
-		if( holder.family != FStandard || holder.requiredPower != Data.getFamily(FStandard).power )
+		if( holder.family != FStandard || holder.requiredPower != Data.getBlockFamily(FStandard).power )
 			errors.push("bloc de remplacement : famille " + holder.family + " au lieu de FStandard");
 
 		Sys.println("FAMILLES DE BLOCS (" + fams.length + ") : power = dureté ; durée sans bonus = power x " + fixed(HeroStats.MINE_TICKS / HeroStats.FPS) + " s ; "

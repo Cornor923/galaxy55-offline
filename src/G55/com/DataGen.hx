@@ -477,7 +477,7 @@ class DataGen {
 		{ id : BIHollows, sunPower : 6.0, sunFalloff : 1.0, fog : [0x120C09,0x3E2A1E,0x5C4030], fogPower : 1.0, water : BWater, soils : [BHollowsRock,BHollowsDirt], exploreColors : [0x8A5E3C,0x5A4636], proba : 0, startThrough : [BHollowsLeaves] }
 	];
 
-	/** cargas del laser: su capacidad. Que bloques piden cada una (y a que velocidad) lo dice la familia del bloque (FAMILIES: charge) */
+	/** cargas del laser: su capacidad. Que bloques piden cada una (y a que velocidad) lo dice la familia del bloque (BLOCK_FAMILIES: charge) */
 	public static var CHARGES : Array<ChargeData> = [
 		{ id : CYellow, max : 99 },
 		{ id : CBlue, max : 50 },
@@ -508,12 +508,12 @@ class DataGen {
 	 * - cambiar lo que tarda una familia: su power aqui (segundos / 1.25). Todos sus bloques lo siguen, salvo los que llevan un power
 	 *   propio en BLOCKS (excepciones: BlockFamiliesTool las lista);
 	 * - cambiar la carga: charge (y chargeSpeed) aqui. Un bloque no puede pedir otra carga que su familia: si hace falta, otra familia;
-	 * - anadir una familia: un valor mas en Common.FamilyKind y una linea aqui EN EL MISMO ORDEN (initBlocks lo comprueba);
+	 * - anadir una familia: un valor mas en Common.BlockFamilyKind y una linea aqui EN EL MISMO ORDEN (initBlocks lo comprueba);
 	 * - poner un bloque en una familia: family : FX al final de su linea de BLOCKS, y power : null salvo que sea una excepcion;
 	 * - un bloque nuevo: family : FX (o su power, si es unico). Sin nada, BlockFamiliesTool falla.
 	 * Los valores de abajo son los que el juego traia: cada familia agrupa los bloques que ya tenian esa dureza y esa carga.
 	 */
-	public static var FAMILIES : Array<FamilyData> = [
+	public static var BLOCK_FAMILIES : Array<BlockFamilyData> = [
 		{ id : FBedrock, name : "Roche mère", power : -1.0, charge : null },
 		{ id : FStandard, name : "Standard", power : 1.0, charge : null },
 		{ id : FKube, name : "Kube (importé ou de l'éditeur)", power : 1.0, charge : null },

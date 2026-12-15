@@ -3,7 +3,7 @@ import Common;
 private typedef Table = #if flash flash.Vector<Block> #else Array<Block> #end;
 
 /** de donde sale la familia de bloques de un bloque (Block.resolveFamily) */
-enum FamilyFrom {
+enum BlockFamilyFrom {
 	/** la que lleva en DataGen.BLOCKS (family), o la que le da Block.setFamily */
 	FFOwn;
 	/** la de su bloque principal (getMain): giros, puertas abiertas, tierra con hierba... */
@@ -64,13 +64,13 @@ class Block {
 	public var stair : Int;
 
 	/**
-	 * dureza resuelta (la de DataGen.FAMILIES o el power propio del bloque, Block.resolveFamily): un bloque se rompe en
+	 * dureza resuelta (la de DataGen.BLOCK_FAMILIES o el power propio del bloque, Block.resolveFamily): un bloque se rompe en
 	 * requiredPower x 1.25 s (HeroStats.mineSeconds); <= 0 no se rompe nunca. Los que no pasan por initBlocks la reciben de setFamily
 	 */
 	public var requiredPower : Null<Float>;
-	/** anadido del port: familia de bloques resuelta (DataGen.FAMILIES) y de donde sale; la carga que pide (PRequireCharge, quickBreaks) es la suya */
-	public var family : FamilyKind;
-	public var familyFrom : FamilyFrom;
+	/** anadido del port: familia de bloques resuelta (DataGen.BLOCK_FAMILIES) y de donde sale; la carga que pide (PRequireCharge, quickBreaks) es la suya */
+	public var family : BlockFamilyKind;
+	public var familyFrom : BlockFamilyFrom;
 	/** el bloque lleva un power propio en DataGen.BLOCKS: una excepcion a la dureza de su familia */
 	public var powerOwn : Bool;
 	/** precio base en créditos (los datos originales lo traen; el juego original lo usaba en la tienda ESCorp, web) */
@@ -260,10 +260,10 @@ class Block {
 			blocks.push(b);
 		}
 		all = blocks;
-		var fams = Data.getAllFamilies();
-		if( fams.length != Type.getEnumConstructs(FamilyKind).length ) throw "DataGen.FAMILIES: una linea por FamilyKind";
+		var fams = Data.getAllBlockFamilies();
+		if( fams.length != Type.getEnumConstructs(BlockFamilyKind).length ) throw "DataGen.BLOCK_FAMILIES: una linea por BlockFamilyKind";
 		for( i in 0...fams.length )
-			if( Type.enumIndex(fams[i].id) != i ) throw "DataGen.FAMILIES: " + fams[i].id + " no esta en el orden de FamilyKind";
+			if( Type.enumIndex(fams[i].id) != i ) throw "DataGen.BLOCK_FAMILIES: " + fams[i].id + " no esta en el orden de BlockFamilyKind";
 		var bdata = Data.getBlocksData();
 		for( b in blocks ) {
 			var d = bdata[b.index];
@@ -386,7 +386,7 @@ class Block {
 	/**
 	 * Dureza (requiredPower) y carga (PRequireCharge, quickBreaks) de un bloque de DataGen.BLOCKS. Orden: su power propio (una
 	 * excepcion: solo la dureza) > su family > la family de su bloque principal (getMain; su power no se hereda) > FStandard. matter
-	 * no cuenta: es de otras cosas. Ver DataGen.FAMILIES para la tabla y como cambiarla
+	 * no cuenta: es de otras cosas. Ver DataGen.BLOCK_FAMILIES para la tabla y como cambiarla
 	 */
 	static function resolveFamily( b : Block, d : BlockData ) {
 		var f = d.family, from = FFOwn;
@@ -404,8 +404,8 @@ class Block {
 		applyFamily(b, f, from, d.power);
 	}
 
-	static function applyFamily( b : Block, f : FamilyKind, from : FamilyFrom, power : Null<Float> ) {
-		var fd = Data.getFamily(f);
+	static function applyFamily( b : Block, f : BlockFamilyKind, from : BlockFamilyFrom, power : Null<Float> ) {
+		var fd = Data.getBlockFamily(f);
 		b.family = f;
 		b.familyFrom = from;
 		b.powerOwn = power != null;
@@ -420,7 +420,7 @@ class Block {
 	}
 
 	/** la familia de un bloque que no sale de DataGen.BLOCKS (kubes del editor, bloques de remplazo de SaveNames), sin power propio */
-	public static function setFamily( b : Block, f : FamilyKind ) {
+	public static function setFamily( b : Block, f : BlockFamilyKind ) {
 		applyFamily(b, f, FFOwn, null);
 	}
 

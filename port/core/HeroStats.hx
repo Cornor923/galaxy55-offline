@@ -116,7 +116,7 @@ class HeroStats {
 	}
 
 	/**
-	 * La unica conversion dureza <-> segundos: un bloque de dureza req (el power de DataGen.FAMILIES) se rompe en
+	 * La unica conversion dureza <-> segundos: un bloque de dureza req (el power de DataGen.BLOCK_FAMILIES) se rompe en
 	 * req x MINE_TICKS / FPS = 1.25 x req segundos sin bonus (turbo minero: / 3, sintetizador y hangar: / 4)
 	 */
 	public static inline var MINE_TICKS = 40;
