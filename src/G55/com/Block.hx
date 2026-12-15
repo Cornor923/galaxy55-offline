@@ -2,13 +2,13 @@ import Common;
 
 private typedef Table = #if flash flash.Vector<Block> #else Array<Block> #end;
 
-/** de donde sale la familia de minado de un bloque (Block.resolveMining) */
+/** de donde sale la familia de bloques de un bloque (Block.resolveFamily) */
 enum FamilyFrom {
 	/** la que lleva en DataGen.BLOCKS (family), o la que le da Block.setFamily */
 	FFOwn;
 	/** la de su bloque principal (getMain): giros, puertas abiertas, tierra con hierba... */
 	FFMain;
-	/** FStandard: no lleva ninguna. Un bloque que se mina no debe quedarse aqui (MineFamiliesTool) */
+	/** FStandard: no lleva ninguna. Un bloque que se mina no debe quedarse aqui (BlockFamiliesTool) */
 	FFDefault;
 }
 
@@ -64,11 +64,11 @@ class Block {
 	public var stair : Int;
 
 	/**
-	 * dureza resuelta (la de DataGen.FAMILIES o el power propio del bloque, Block.resolveMining): un bloque se rompe en
+	 * dureza resuelta (la de DataGen.FAMILIES o el power propio del bloque, Block.resolveFamily): un bloque se rompe en
 	 * requiredPower x 1.25 s (HeroStats.mineSeconds); <= 0 no se rompe nunca. Los que no pasan por initBlocks la reciben de setFamily
 	 */
 	public var requiredPower : Null<Float>;
-	/** anadido del port: familia de minado resuelta (DataGen.FAMILIES) y de donde sale; la carga que pide (PRequireCharge, quickBreaks) es la suya */
+	/** anadido del port: familia de bloques resuelta (DataGen.FAMILIES) y de donde sale; la carga que pide (PRequireCharge, quickBreaks) es la suya */
 	public var family : FamilyKind;
 	public var familyFrom : FamilyFrom;
 	/** el bloque lleva un power propio en DataGen.BLOCKS: una excepcion a la dureza de su familia */
@@ -379,7 +379,7 @@ class Block {
 				}
 		}
 		// la dureza y la carga, al final: la familia de un bloque puede ser la de su bloque principal (getMain), que necesita todas las banderas
-		for( b in blocks ) resolveMining(b, bdata[b.index]);
+		for( b in blocks ) resolveFamily(b, bdata[b.index]);
 		return blocks;
 	}
 
@@ -388,7 +388,7 @@ class Block {
 	 * excepcion: solo la dureza) > su family > la family de su bloque principal (getMain; su power no se hereda) > FStandard. matter
 	 * no cuenta: es de otras cosas. Ver DataGen.FAMILIES para la tabla y como cambiarla
 	 */
-	static function resolveMining( b : Block, d : BlockData ) {
+	static function resolveFamily( b : Block, d : BlockData ) {
 		var f = d.family, from = FFOwn;
 		if( f == null ) {
 			var m = b.getMain();

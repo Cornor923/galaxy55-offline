@@ -11,5 +11,5 @@
 -lib heaps
 -lib format
 -D haxe3
--main MineFamiliesTool
--hl port/out/mine_families.hl
+-main BlockFamiliesTool
+-hl port/out/block_families.hl

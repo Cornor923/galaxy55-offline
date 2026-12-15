@@ -1,10 +1,10 @@
 import Common;
 
 /**
- * Control de las familias de minado (DataGen.FAMILIES, Block.resolveMining). Desde la raiz del repo:
- *   haxe port/mine_families.hxml
- *   hl port/out/mine_families.hl            las familias (dureza, segundos, carga, numero de bloques) y el control
- *   hl port/out/mine_families.hl --list     lo mismo y, bajo cada familia, sus bloques (* = sigue a su bloque principal, entre
+ * Control de las familias de bloques (DataGen.FAMILIES, Block.resolveFamily). Desde la raiz del repo:
+ *   haxe port/block_families.hxml
+ *   hl port/out/block_families.hl            las familias (dureza, segundos, carga, numero de bloques) y el control
+ *   hl port/out/block_families.hl --list     lo mismo y, bajo cada familia, sus bloques (* = sigue a su bloque principal, entre
  *                                           parentesis el power propio de una excepcion)
  * El control FALLA (sale con 1) si:
  * - un bloque que se mina (PCanPick, despues de PortRules.apply) no lleva ni family ni power en DataGen.BLOCKS y no la hereda de
@@ -13,7 +13,7 @@ import Common;
  * - los bloques que no salen de BLOCKS (kubes del editor, bloques de remplazo de SaveNames) no reciben su familia por defecto.
  * Solo avisa (sin fallar) de un power propio igual al de la familia (redundante) y de las familias sin bloques.
  */
-class MineFamiliesTool {
+class BlockFamiliesTool {
 
 	static function fixed( v : Float ) : String {
 		var s = "" + Math.round(v * 1000) / 1000;
@@ -42,7 +42,7 @@ class MineFamiliesTool {
 			var d = bdata[b.index];
 			var fd = Data.getFamily(b.family);
 			var name = Std.string(b.k);
-			if( b.requiredPower == null ) errors.push(name + " : dureté non résolue (Block.resolveMining n'est pas passé)");
+			if( b.requiredPower == null ) errors.push(name + " : dureté non résolue (Block.resolveFamily n'est pas passé)");
 			if( b.powerOwn != (d.power != null) ) errors.push(name + " : powerOwn ne correspond pas au power de BLOCKS");
 			if( (b.quickBreaks == null) != (fd.charge == null) || b.hasProp(PRequireCharge) != (fd.charge != null)
 				|| (fd.charge != null && (b.quickBreaks.length != 1 || b.quickBreaks[0].c != fd.charge)) )
@@ -65,11 +65,11 @@ class MineFamiliesTool {
 		var kube = KubeCore.blocksFor(0)[0];
 		if( kube.family != FKube || kube.requiredPower != Data.getFamily(FKube).power )
 			errors.push("kube de l'éditeur : famille " + kube.family + " au lieu de FKube");
-		var holder = SaveNames.placeholderFor("__mine_families__");
+		var holder = SaveNames.placeholderFor("__block_families__");
 		if( holder.family != FStandard || holder.requiredPower != Data.getFamily(FStandard).power )
 			errors.push("bloc de remplacement : famille " + holder.family + " au lieu de FStandard");
 
-		Sys.println("FAMILLES DE MINAGE (" + fams.length + ") : power = dureté ; durée sans bonus = power x " + fixed(HeroStats.MINE_TICKS / HeroStats.FPS) + " s ; "
+		Sys.println("FAMILLES DE BLOCS (" + fams.length + ") : power = dureté ; durée sans bonus = power x " + fixed(HeroStats.MINE_TICKS / HeroStats.FPS) + " s ; "
 			+ "turbo minier /3, synthétiseur et hangar /4");
 		Sys.println(pad("famille", 14) + pad("nom", 34) + pad("power", 7) + pad("durée", 8) + pad("charge", 9) + pad("blocs", 6) + pad("exc.", 5) + "via principal");
 		for( i in 0...fams.length ) {

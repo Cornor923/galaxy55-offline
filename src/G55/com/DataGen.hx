@@ -456,18 +456,18 @@ class DataGen {
 	];
 
 	/**
-	 * FAMILIAS DE MINADO (anadido del port): lo que un bloque tarda en romperse con el laser y la carga que pide, en esta tabla y no
+	 * FAMILIAS DE BLOQUES (anadido del port): lo que un bloque tarda en romperse con el laser y la carga que pide, en esta tabla y no
 	 * bloque a bloque. Block.initBlocks la resuelve y deja en cada bloque requiredPower (la dureza), PRequireCharge y quickBreaks (la
 	 * carga), que es lo que leen GameView.mine, ServerAnticheat.mine, ServerItems.mineCharge, Inventory y el Kubindex.
 	 *
-	 * Orden con que un bloque encuentra su dureza (Block.resolveMining):
+	 * Orden con que un bloque encuentra su dureza (Block.resolveFamily):
 	 *   1. su power en BLOCKS, si lo lleva: la EXCEPCION del bloque (solo la dureza; la carga siempre sale de la familia);
 	 *   2. la dureza de su familia (family en BLOCKS);
 	 *   3. si no lleva family, la de su bloque principal (Block.getMain: los giros de escaleras y cuadros, la tierra con hierba, las
 	 *      puertas abiertas siguen a su bloque sin escribir nada; el power del principal NO se hereda, solo su familia);
 	 *   4. si no, FStandard. No sale de matter (que sirve al Kubindex, al casco de la nave...).
 	 * Un bloque que se mina (PCanPick) tiene que llevar family o power en BLOCKS, o heredarla de su principal: lo comprueba el
-	 * control port/headless/MineFamiliesTool.hx (mine_families.hxml). Los bloques que no vienen de aqui (kubes del editor: FKube;
+	 * control port/headless/BlockFamiliesTool.hx (block_families.hxml). Los bloques que no vienen de aqui (kubes del editor: FKube;
 	 * bloques de remplazo de SaveNames: FStandard) la reciben en Block.setFamily.
 	 *
 	 * Unidades: power es la dureza de siempre. Un bloque de dureza p se rompe en p x 1.25 segundos (p x 40 / 32 FPS, la unica
@@ -476,11 +476,11 @@ class DataGen {
 	 *
 	 * Como...
 	 * - cambiar lo que tarda una familia: su power aqui (segundos / 1.25). Todos sus bloques lo siguen, salvo los que llevan un power
-	 *   propio en BLOCKS (excepciones: MineFamiliesTool las lista);
+	 *   propio en BLOCKS (excepciones: BlockFamiliesTool las lista);
 	 * - cambiar la carga: charge (y chargeSpeed) aqui. Un bloque no puede pedir otra carga que su familia: si hace falta, otra familia;
 	 * - anadir una familia: un valor mas en Common.FamilyKind y una linea aqui EN EL MISMO ORDEN (initBlocks lo comprueba);
 	 * - poner un bloque en una familia: family : FX al final de su linea de BLOCKS, y power : null salvo que sea una excepcion;
-	 * - un bloque nuevo: family : FX (o su power, si es unico). Sin nada, MineFamiliesTool falla.
+	 * - un bloque nuevo: family : FX (o su power, si es unico). Sin nada, BlockFamiliesTool falla.
 	 * Los valores de abajo son los que el juego traia: cada familia agrupa los bloques que ya tenian esa dureza y esa carga.
 	 */
 	public static var FAMILIES : Array<FamilyData> = [

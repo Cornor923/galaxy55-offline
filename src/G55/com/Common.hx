@@ -580,9 +580,9 @@ typedef BlockData = {
 	var name : Null<String>;
 	var basePrice : Null<Int>;
 	/**
-	 * anadido del port: familia de minado del bloque (DataGen.FAMILIES): su dureza y la carga que pide. Opcional: sin ella el bloque
+	 * anadido del port: familia de bloques del bloque (DataGen.FAMILIES): su dureza y la carga que pide. Opcional: sin ella el bloque
 	 * sigue a su bloque principal (Block.getMain: giros de escaleras y cuadros, tierra con hierba, puertas abiertas) o, si no, es
-	 * FStandard. power sigue siendo la excepcion del bloque (gana a la familia). Ver Block.resolveMining
+	 * FStandard. power sigue siendo la excepcion del bloque (gana a la familia). Ver Block.resolveFamily
 	 */
 	@:optional var family : Null<FamilyKind>;
 }
@@ -629,7 +629,7 @@ typedef ChargeData = {
 }
 
 /**
- * Familias de minado (anadido del port): lo que un bloque tarda en romperse y la carga que pide, en una sola tabla (DataGen.FAMILIES).
+ * Familias de bloques (anadido del port): lo que un bloque tarda en romperse y la carga que pide, en una sola tabla (DataGen.FAMILIES).
  * Antes cada bloque llevaba su power y la carga salia de ChargeData.effects por su matter, que sirve a otras cosas (Kubindex, casco de la nave).
  * Para anadir una familia: un valor aqui, una linea en DataGen.FAMILIES (en este mismo orden) y family : <valor> en los bloques.
  */
