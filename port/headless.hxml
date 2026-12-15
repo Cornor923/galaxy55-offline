@@ -9,5 +9,6 @@
 -cp stubs
 -cp port/shim
 -D haxe3
+-lib format
 -main GenMain
 -hl port/out/gen.hl

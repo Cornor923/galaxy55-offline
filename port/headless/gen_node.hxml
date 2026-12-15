@@ -11,6 +11,7 @@
 -cp stubs
 -cp port/shim
 -D haxe3
+-lib format
 -lib hxnodejs
 -main GenMain
 -js port/out/node/gen.js

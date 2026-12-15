@@ -1,5 +1,5 @@
 param([string]$Seeds = "1-100", [string]$Sizes = "1,2,3", [string]$Biomes = "", [switch]$Comets, [int]$Procs = 0,
-	[string]$Label = "", [string]$Version = "", [string]$Events = "", [string]$Compare = "", [string]$Html = "", [string]$Skip = "BIDeadCity",
+	[string]$Label = "", [string]$Version = "", [string]$Events = "", [string]$Compare = "", [string]$Html = "", [string]$Skip = "",
 	[string]$Base = "", [switch]$NoBuild, [switch]$Open)
 # Chiffrage de los planetas (anadido del port): lo que da cada tipo de planeta (hexalita, cargas, minerales, agua, lava, grutas,
 # anomalias...) en muchos planetas, para equilibrarlos. Compila port/headless.hxml si algun .hx ha cambiado, reparte los planetas
@@ -20,7 +20,7 @@ param([string]$Seeds = "1-100", [string]$Sizes = "1,2,3", [string]$Biomes = "", 
 #                                                                 y tamanos si no se dan; y comparado con el si no hay -Compare)
 #   powershell -File port/dev/chiffrage.ps1 -Html despues -Compare antes
 #                                                                 sin medir: rehace el .html de un informe (comparado o no)
-# -Skip B1,B2: biomas que no se miden (por defecto BIDeadCity, la Ciudad muerta, que se va a quitar; -Skip "" la mide).
+# -Skip B1,B2: biomas que no se miden (por defecto ninguno: la Ciudad muerta ya no existe).
 # -Compare, -Base y -Html: un fichero .json o un trozo de su nombre (el mas reciente que lo lleve). -Procs N: procesos a la vez (por
 # defecto, los nucleos menos uno); -Version N / -Events E1,E2: los de GenMain; -NoBuild: sin compilar; -Open: abre el .html.
 $ErrorActionPreference = "Stop"

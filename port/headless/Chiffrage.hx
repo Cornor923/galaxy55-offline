@@ -164,9 +164,9 @@ class Chiffrage {
 		return r;
 	}
 
-	/** carga que hace falta para romper el bloque (como KubData.chargeFor), o null */
+	/** carga que hace falta para romper el bloque (como KubData.chargeFor), o null: la de la familia del propio bloque, no la de su matter */
 	static function cargaParaRomper( b : Block ) : ChargeKind {
-		var m = b.matter;
+		var m = b;
 		if( m == null || !m.hasProp(PRequireCharge) || m.quickBreaks == null || m.quickBreaks.length == 0 ) return null;
 		return m.quickBreaks[0].c;
 	}
