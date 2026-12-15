@@ -131,8 +131,8 @@ class BlockNames {
 		"BGrayHavenTallPlantFlowering" => "Flowering Feather Plant", "BGrayHavenSoil" => "Fluffy Soil",
 		"BGrayHavenFloweringSoil" => "Flowering Fluffy Soil",
 		"BGrayHavenWallSquare" => "Haven Tile", "BGrayHavenWall" => "Haven Wall", "BGrayHavenStairs" => "Haven Stairs",
-		"BPinkCrystal" => "Pink Crystal", "BGrayHavenEtherium" => "Gray Haven Etherium",
-		"BGrayHavenCitronox" => "Gray Haven Citronox",
+		"BPinkCrystal" => "Meteorite Heart", "BGrayHavenEtherium" => "Blue Etherium Fragments",
+		"BGrayHavenCitronox" => "Charged Lime Coral",
 	];
 
 	/** espanol: lo que falta en NamesGen.ES (bloques anadidos despues) y alguna correccion */
@@ -211,8 +211,8 @@ class BlockNames {
 		"BGrayHavenTallPlantFlowering" => "Planta pluma en flor", "BGrayHavenSoil" => "Suelo esponjoso",
 		"BGrayHavenFloweringSoil" => "Suelo esponjoso florido",
 		"BGrayHavenWallSquare" => "Baldosa de Haven", "BGrayHavenWall" => "Muro de Haven", "BGrayHavenStairs" => "Escalera de Haven",
-		"BPinkCrystal" => "Cristal rosa", "BGrayHavenEtherium" => "Eterium de Gray Haven",
-		"BGrayHavenCitronox" => "Citronox de Gray Haven",
+		"BPinkCrystal" => "Corazón de meteorito", "BGrayHavenEtherium" => "Fragmentos de cristal azul",
+		"BGrayHavenCitronox" => "Coral terrestre cargado",
 	];
 
 	/** frances: los bloques anadidos despues y algun cambio (BChest: en DataGen "Cantine de l'EScorp") */
