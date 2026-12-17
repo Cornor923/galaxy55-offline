@@ -158,7 +158,6 @@ set 100 101 100 BCactus
 set 101 101 100 BLamp
 set 102 101 100 BYellowCrystalDense
 set 103 101 100 BYellowCharge
-set 104 101 100 BBackPack
 set 105 101 100 BWoodPlank
 set 106 101 100 BBrokenRock
 set 107 101 100 BHardRock
@@ -174,11 +173,9 @@ set 101 102 100 BWoodWindowY
 set 102 102 100 BWoodPlate
 set 103 102 100 BVineColumn
 set 104 102 100 BRockWallSquare
-set 105 102 100 BTest
 set 106 102 100 BHardRockColumn
 set 107 102 100 BWoodColumn
 set 108 102 100 BHardRockWall
-set 109 102 100 BWoodScrew
 set 110 102 100 BLeavesCurtain
 set 111 102 100 BLeavesCurtainY
 set 112 102 100 BRawRed
@@ -249,7 +246,6 @@ set 101 107 100 BWinterSoilCover
 set 102 107 100 BWinterRock
 set 103 107 100 BWinterBrokenRock
 set 104 107 100 BWinterHidden
-set 105 107 100 BWinterFlowerDeleted
 set 106 107 100 BWinterLeaves
 set 107 107 100 BWinterLeavesCover
 set 108 107 100 BWinterHerb1

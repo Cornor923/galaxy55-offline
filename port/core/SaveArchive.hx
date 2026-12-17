@@ -481,7 +481,7 @@ class SaveArchive {
 		if( info.market != null )
 			info.market.items = [for( it in info.market.items ) {
 				var key = it.key;
-				if( key != null && StringTools.startsWith(key, "b:") ) key = "b" + SaveNames.resolve(key.substr(2)).index;
+				if( key != null && StringTools.startsWith(key, "b:") ) key = SaveNames.RETIRED.exists(key.substr(2)) ? null : "b" + SaveNames.resolve(key.substr(2)).index;
 				else if( key != null && StringTools.startsWith(key, "c:") ) {
 					var c = SaveNames.resolveCharge(key.substr(2));
 					key = c < 0 ? null : "c" + c;

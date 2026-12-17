@@ -755,6 +755,8 @@ class SaveData {
 	public static function readLegacy( path : String, id : String, lineage : String ) : SaveInfo {
 		var o : Dynamic = try haxe.Json.parse(sys.io.File.getContent(path)) catch( e : Dynamic ) throw new SaveError("no es JSON: " + e);
 		var info = fromObject(o, id);
+		// sin inventario guardado, el inicial: ya con los numeros de este juego, no con los de la tabla de antes
+		var withoutInv = o.inv == null;
 		var table = SaveNames.legacyTable(lineage);
 		var cache = new Map<Int, Int>();
 		SaveNames.mapBlocks(info, function(k, _) {
@@ -775,6 +777,7 @@ class SaveData {
 		if( info.inv != null ) info.inv.charges = charges(info.inv.charges);
 		if( info.storage != null ) info.storage.charges = charges(info.storage.charges);
 		if( info.deathDrops != null ) for( d in info.deathDrops ) d.charges = charges(d.charges);
+		if( withoutInv ) info.inv = Inv.defaults();
 		var raw = field("editorKubes", function() return readEditorKubes(o.editorKubes));
 		if( raw != null ) mergeEditorKubes(info, raw);
 		return info;

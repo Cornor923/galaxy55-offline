@@ -148,8 +148,16 @@ class SaveTest {
 		}
 		check("la tabla de " + SaveNames.lineage() + " sin los " + removed.length + " quitados es el principio de BlockKind (" + mine.length + " de "
 			+ names.length + ")", prefix);
-		var lost = [for( n in removed ) if( !SaveNames.isUnknown(SaveNames.resolve(n)) || SaveNames.nameOf(SaveNames.resolve(n)) != n ) n];
-		check("los quitados se leen como bloques de remplazo con su nombre", lost.length == 0, lost.join(","));
+		function readsAsExpected( n : String ) {
+			var b = SaveNames.resolve(n);
+			return SaveNames.RETIRED.exists(n) ? b == Block.get(SaveNames.RETIRED.get(n)) : SaveNames.isUnknown(b) && SaveNames.nameOf(b) == n;
+		}
+		var lost = [for( n in removed ) if( !readsAsExpected(n) ) n];
+		check("los quitados se leen como su remplazo (RETIRED) o, si no, como bloques de remplazo con su nombre", lost.length == 0, lost.join(","));
+		var badRetired = [for( n in SaveNames.RETIRED.keys() ) if( table.indexOf(n) < 0 || names.indexOf(n) >= 0 ) n];
+		check("RETIRED: nombres de la tabla de antes y ya fuera de BlockKind", badRetired.length == 0, badRetired.join(","));
+		check("RETIRED: el tornillo de madera pasa a plancha y los otros tres a aire, sin bloque de remplazo", SaveNames.resolve("BWoodScrew") == Block.get(BWoodPlank)
+			&& SaveNames.resolve("BBackPack") == Block.get(BEmpty) && SaveNames.resolve("BTest") == Block.get(BEmpty) && SaveNames.resolve("BWinterFlowerDeleted") == Block.get(BEmpty));
 		check("upstream: 300 = BKubeMystery", SaveNames.UPSTREAM[300] == "BKubeMystery");
 		check("fork: 300..302 = Gray Haven y BKubeMystery", SaveNames.FORK.slice(300, 303).join(",") == "BGrayHavenTreeTrunk,BGrayHavenSand,BKubeMystery");
 		check("fork = upstream con los dos de Gray Haven", SaveNames.FORK.length == SaveNames.UPSTREAM.length + 2);

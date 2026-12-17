@@ -24,6 +24,16 @@ class SaveNames {
 	 */
 	public static var editorKubes : { idOfBlock : Block -> String, variantOf : Block -> Int, blockOrFirst : String -> Int -> Block };
 
+	/**
+	 * Bloques quitados del juego (ya no estan en BlockKind): lo que una partida de antes que los llevaba recibe en su lugar. Un nombre de
+	 * aqui no pasa a bloque de remplazo (resolve): el tornillo de madera pasa a plancha; los otros tres no se generaban ni se obtenian:
+	 * aire. Sus nombres siguen en UPSTREAM / FORK (las partidas .json de antes los leen por numero) y en las partidas de ahora.
+	 * Quitar un bloque de BlockKind corre los numeros de los que van detras: ademas de BlockKind, DataGen y estos nombres hay que quitar su fila
+	 * de NamesGen (tres tablas, indexadas por el numero) y rehacer los numeros de lo que va serializado con ellos (Const.DEFAULT_SHIP y los
+	 * modelos de DetailsGenerator). Lo comprueban SaveTest, ShipTest y GenMain --check gen_ref.txt.
+	 */
+	public static var RETIRED : Map<String, BlockKind> = [ "BWoodScrew" => BWoodPlank, "BBackPack" => BEmpty, "BTest" => BEmpty, "BWinterFlowerDeleted" => BEmpty ];
+
 	/** bloques de remplazo de esta sesion: nombre -> bloque (siempre el mismo para el mismo nombre) */
 	static var placeholders = new Map<String, Block>();
 	/** y al reves: indice en Block.all -> nombre */
@@ -56,6 +66,7 @@ class SaveNames {
 		} else if( p == null ) {
 			var k = try Type.createEnum(BlockKind, name) catch( e : Dynamic ) null;
 			if( k != null ) return Block.get(k);
+			if( RETIRED.exists(name) ) return Block.get(RETIRED.get(name));
 		}
 		return p != null ? p : placeholder(name);
 	}

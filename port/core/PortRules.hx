@@ -95,9 +95,9 @@ class PortRules {
 		hidden.shadeUp = snow.shadeUp;
 		hidden.shadeDown = snow.shadeDown;
 		hidden.special = null;
-		// en el original algunos bloques llevan BFNoDrop y desaparecen al romperlos (turbo minero, tornillos, lampara de
+		// en el original algunos bloques llevan BFNoDrop y desaparecen al romperlos (turbo minero, lampara de
 		// minero...). El hielo sigue sin soltar nada, como en el original. Aqui se pueden comprar y fabricar, asi que al romperlos se recuperan.
-		for( k in [BMiningGenerator, BWoodScrew, BIronLight, BFreezer, BFrozenRock, BStainEmpty] ) {
+		for( k in [BMiningGenerator, BIronLight, BFreezer, BFrozenRock, BStainEmpty] ) {
 			var b = Block.get(k);
 			b.drop = b;
 			b.dropCount = 1;

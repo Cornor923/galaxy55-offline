@@ -742,7 +742,7 @@ class DetailsGenerator extends BiomeGenerator {
 			set(x + dx, y + dy, z + dz, EMPTY);
 		});
 		
-		addModel(x, y, z - 2, "s86:eNrt1KENACAMBMAOgGETQLH:ZJCARECCvHv3sp805xQAAAAAwEGZeen5qx7v3PcGt31Em8Eu:pg:BssASXoE2Q");
+		addModel(x, y, z - 2, "s84:eNrt1KENACAAA7AdgOEQQPH:axgkAhJkKye3ZLWWAAAAAAAHLe0p569%7HnuDW7zZGQo0y5%zI:BtgDCtASR");
 		
 		// version 6: como los crateres, sin copas de arbol en el aire (el hueco corta los troncos que pillaba)
 		if( version >= 6 )
@@ -758,7 +758,7 @@ class DetailsGenerator extends BiomeGenerator {
 		z = min(rnd.random(z), rnd.random(z));
 		while( get(x, y, z) != EMPTY )
 			z++;
-		if( !putModel(x, y, z, "s79:eNrt1aENACAMRUEGwHR4mJcEXflJEHd1yL40VM0BAAAAALR26J3s:lNl9HrfZd3Rxb3gf:nHAUpNDjw") )
+		if( !putModel(x, y, z, "s79:eNrt1aENACAMRUEGwHR0mJgEXflJEHd1yL40VM0BAAAAALR26J3s:lNl9HrfZd3Rxb3gf:nHAZLfDdw") )
 			return false;
 		var mush = alloc(BMush);
 		elipse(9,9,3, function(dx,dy,dz) {
@@ -771,7 +771,7 @@ class DetailsGenerator extends BiomeGenerator {
 	}
 	
 	function detAlienRobot(x, y, z) {
-		return putModel(x, y, z, "s120:eNrt1bEJgDAQBdAbwCabpBRnEMlIju6JghC0VCzeuyYcqf4npJQhAAAA4OdazOep5vClPfkpp89%zlaufX24r603HTmPsXY5L7lvN:nrxXvB:wJAxAYVdA4P");
+		return putModel(x, y, z, "s119:eNrt1bsJgDAUhtF:ABsHSSmZQSQbObyIFuKjVCzOqUK41XcJ6fsuAAAA8HMt434qKXJ8ai1fUy:tx7TDfXmYt603bZ2HzKfOU2raTX978V7wvwCQLJw5DVo");
 	}
 	
 	function detVolcano(x, y, z) {
@@ -933,7 +933,7 @@ class DetailsGenerator extends BiomeGenerator {
 			if( !isSolid(get(x + i, y - size, z - 1)) || !isSolid(get(x + i, y + size, z - 1)) || !isSolid(get(x - size, y + i, z - 1)) || !isSolid(get(x + size, y + i, z - 1)) )
 				return false;
 		}
-		if( !putModel(x, y, z + (size >> 2), "s80:eNrt07ENACAIBEAHsGF2B3AWN9PWRAsSO%:oyFdPiKgFAAA2bc047nN5Xt:l1n5P5PEvAAAAP5tIEwvc") )
+		if( !putModel(x, y, z + (size >> 2), "s80:eNrt07EJACAMBMAMYOPkGcBZ3M1a0CJg5135fJXwvbcAAIBNRsY85rU%r:9yu:4o9LEXAACAny2:YAuQ") )
 			return false;
 		while( size >= 0 ) {
 			var b = size & 1 == 0 ? SOIL : ROCK;

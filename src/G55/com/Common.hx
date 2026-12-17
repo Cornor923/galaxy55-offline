@@ -44,7 +44,6 @@ enum BlockKind {
 	BLamp;
 	BYellowCrystalDense;
 	BYellowCharge;
-	BBackPack;
 	BWoodPlank;
 	BBrokenRock;
 	BHardRock;
@@ -60,11 +59,9 @@ enum BlockKind {
 	BWoodPlate;
 	BVineColumn;
 	BRockWallSquare;
-	BTest;
 	BHardRockColumn;
 	BWoodColumn;
 	BHardRockWall;
-	BWoodScrew;
 	BLeavesCurtain;
 	BLeavesCurtainY;
 	BRawRed;
@@ -143,7 +140,6 @@ enum BlockKind {
 	BWinterRock;
 	BWinterBrokenRock;
 	BWinterHidden;
-	BWinterFlowerDeleted;
 	BWinterLeaves;
 	BWinterLeavesCover;
 	BWinterHerb1;
@@ -677,34 +673,40 @@ typedef ChargeData = {
 @:native('_FK')
 enum BlockFamilyKind {
 	FBedrock;
-	FStandard;
-	FKube;
-	FHerb;
-	FDecor;
 	FIce;
-	FLeaves;
-	FGlass;
+	FHerb;
 	FHexalite;
+	FLightPlant;
+	FDecor;
+	FSand;
+	FGlass;
 	FDebris;
-	FSoil;
-	FCactus;
-	FWood;
 	FWoodwork;
+	FLeaves;
+	FVegLight;
 	FRaw;
 	FShipHull;
-	FShed;
+	FRockBroken;
+	FSoil;
+	FVegMedium;
+	FStalactite;
+	FRockCut;
+	FWood;
+	FLiquid;
 	FMetal;
+	FAncient;
+	FGroundCharge;
+	FKube;
 	FDevice;
 	FRock;
-	FRockBroken;
-	FRockCut;
-	FRockCutBiome;
-	FCrystal;
-	FHardRock;
 	FHardRockCut;
-	FAlienRock;
-	FOre;
+	FStandard;
+	FEtherRock;
+	FCoral;
 	FBlackHeart;
+	FAlienRock;
+	FHardRock;
+	FOre;
 }
 
 typedef BlockFamilyData = {
@@ -866,7 +868,7 @@ class Const {
 	public static inline var SHIP_Z = 130;
 	//public static var DEFAULT_SHIP = haxe.Unserializer.run("s136:eNrt1zsOgCAMAFAO4MLCOdC4mOj9ryUDIw4kKia%160kDG3KJ8YpAMDPpc48Y:vCN:uSSzBOu:5HXdOvu8xd9d%b9U81kxu7bJf9WpyTj89LDmsJ8zLyflFn7zH8XwDgHSf5Ogao");
 	public static var DEFAULT_SHIP = haxe.Unserializer.run(
-		/* DUCK-01 */ "s207:eNrtl0EKgCAQAH1AFy89oBds0qGg8v%:SshTuaQRVDIj7GGThB22TWsbAwCfo6MEeIFsWnz9yIvHy2tIXKm8O%VbZffVCVBanyU%y82LGc0aYp:0e2ZW3mNuGK7Viiuo:6K4lBiPXz4X811iv0:6nVRfrmgG1tkvovaFVs895vaL0C8Pz5chLOYL:2PA:YX7PuAFAL7IBuaqEt4"
+		/* DUCK-01 */ "s207:eNrtl0EKgCAQAH1AFw89oAds0qGg8v:vSshTuaQRVDIj7GGThB22TWsbAwCfo6MEeIFsWnz9yIvHy2tIXKm8O%VbZffVCVBanyU%y82LGc0aYp:0e2ZW3mNuGK7Viiuo:6K4lBiPXz4X811iv0:6nVRfrmgG1tkvovaFVs895vaL0C8Pz5chLOYL:2PA:YX7PuAFAL7IBhYmEcs"
 		///* TEST */ "s208:eNrtlzsOgCAQRDmADQ0H8ARILDQRvf%ttKBSJgKNn7xHYrHZrMkMy4K1nQGA19EjAb5AMQ6:PuTLhi%P4dPKxcMl7kT23R9AMQh9YtKuNO7NZFbhY67%IuqYBof:2hehQv8o9rpP3:PJF1K8z%RvWR9n6VeomoH:7Bcv%0LpqfLr6tMvrfNlPBbzhfsY8H7hvQ:4AgBvZAcFWRLe"
 		///* TRAILER */ "s287:eNrtl0EOwiAQRecAbrrpATzBlBiDidr730qSqolhRhhKI8X:STePZkJ4mUKH4UANhsmFJ6anMGLu6RxG:vtafaTMy:U5F3uROSuc6AIvVfvlmxdv8IJ%gZeerCxD2ufZ6GUW68j19xOvrN:OnZFb6rNy7tPOdz:lhTO:D3X4%ObTyvrL%vv04jbb:zSv4aXPc6TECyn9VcKnDzcvfsxeD7xs48XC0S9lXuKb0U3ko8LhJX3:sXrxdM:2QlW98B950X21xrnbm7L9n7AtjiAIgvwqD:l:NSw"
 		/* BASIC */ //"s140:eNrt1jEKgDAQRNEcwCY3We2E6P2PJfauEIwW8n455Xwm2VqnAgD4hFABL%CFF7ziJRI3o3LcMScGtmQ1WR5pHmVR87BljPOyXnqJzvezN::rXs5s7%i:2Yv:xT0GXsALL%DlAQc:9A3e"

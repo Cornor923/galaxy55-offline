@@ -82,7 +82,7 @@ class Market {
 		set(12, "BHardRockStairs");
 		set(150, "BShipHullStairs");
 		set(22, "BIronLight");
-		set(25, "BStainEmpty BStainPurple BStainRed BStainWhite BStainOrange BStainGreen BStainBrown BStainPink BWoodScrew");
+		set(25, "BStainEmpty BStainPurple BStainRed BStainWhite BStainOrange BStainGreen BStainBrown BStainPink");
 		set(50, "BIron BAluminium BIronFence BJumper BCascadeSource BFreezer BHeater");
 		// plantas en cubo de cristal (BFInBox): el precio de la planta y 10 (vidrio y montaje)
 		set(16, "BGlassBoxHighHerb1 BGlassBoxHighHerb3 BGlassBoxHighHerb5 BGlassBoxAcidHerb1 BGlassBoxAcidHerbCeil BGlassBoxCavePlantCeil BGlassBoxHollowsStalactite BGlassBoxHollowsStalagmite BGlassBoxHollowsFern BGlassBoxHollowsBells");
@@ -105,8 +105,6 @@ class Market {
 	 * SPECIAL_TRADED: ver get_wares.
 	 */
 	static var NOT_TRADED = [
-		// bloque borrado del original ("A REMPLACER" en los datos, sin nombre)
-		"BWinterFlowerDeleted",
 		// cristales que sueltan cargas al romperlos: se encuentran, no se comercian (el rosa: el crater de Gray Haven)
 		"BYellowCrystalLight", "BBlueCrystalLight", "BPinkCrystal", "BGrayHavenEtherium", "BGrayHavenCitronox",
 		// la roca y la bomba antiguas y los fosiles (carga azul), el corazon negro (carga rosa) y la luz negra que se fabrica con
