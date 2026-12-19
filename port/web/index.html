@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Galaxy55</title>
 <!-- la vista previa de los enlaces (Discord, redes sociales): los robots no ejecutan el JS y leen estas etiquetas tal cual, las
-     mismas en /, /play y /kubes (es la misma pagina). Sin og:url: cada enlace se queda en su ruta. La imagen va con la direccion
-     publica completa (SELF_URL en Eternaltwin): cambiarla aqui si cambia el dominio -->
+     mismas en /, /play, /kubes, /profil y /user/<id> (es la misma pagina). Sin og:url: cada enlace se queda en su ruta. La imagen
+     va con la direccion publica completa (SELF_URL en Eternaltwin): cambiarla aqui si cambia el dominio -->
 <meta name="description" content="A portal left by the Ancients opens onto another galaxy. Explore its planets, mine, craft and build, alone or with friends, right in your browser.">
 <meta name="theme-color" content="#efba2d">
 <meta property="og:type" content="website">
@@ -36,7 +36,9 @@
 			try { history.replaceState(null, "", "/play" + location.search + location.hash); } catch( e ) {}
 			p = "/play";
 		}
-		document.documentElement.className = p == "/play" ? "on-play" : p == "/kubes" ? "on-kubes" : "on-about";
+		// el perfil: /profil (el de la cuenta conectada) y /user/<id Eternaltwin> (el de cualquiera, publico)
+		document.documentElement.className = p == "/play" ? "on-play" : p == "/kubes" ? "on-kubes"
+			: p == "/profil" || /^\/user\/[^\/]+$/.test(p) ? "on-profil" : "on-about";
 	})();
 </script>
 <link rel="icon" href="/favicon.ico">
@@ -79,7 +81,7 @@
 	<div class="etwHead"><button class="etwClose" id="etw-close" type="button" data-t-title="bar.close" data-t-label="bar.close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg></button><h2 id="etw-dname"></h2></div>
 	<div class="etwBody">
 		<div class="etwTiles">
-			<a class="etwTile" id="etw-account" href="https://eternaltwin.org/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg><span data-t="bar.account"></span></a>
+			<a class="etwTile" id="etw-account" href="/profil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg><span data-t="bar.account"></span></a>
 			<a class="etwTile" href="/play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-t="nav.play"></span></a>
 			<a class="etwTile" href="/kubes"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5zM3.5 7.25L12 12l8.5-4.75M12 12v9.5"/></svg><span data-t="nav.kubes"></span></a>
 			<button class="etwTile" id="etw-news-tile" type="button" aria-expanded="false" aria-controls="etw-news"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 12l-2.44-2.78.34-3.68-3.61-.82-1.89-3.18L12 3 8.6 1.54 6.71 4.72l-3.61.81.34 3.68L1 12l2.44 2.78-.34 3.69 3.61.82 1.89 3.18L12 21l3.4 1.46 1.89-3.18 3.61-.82-.34-3.68L23 12zm-10 5h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg><span data-t="bar.news"></span><span class="etwBadge" hidden></span></button>
@@ -93,7 +95,7 @@
 <div id="siteHeader"><div class="banner">
 	<a class="logo" href="/" aria-label="Galaxy55"></a>
 	<nav>
-		<span class="side left"><a href="/" class="about" data-t="nav.about"></a></span><a class="mid" href="/play" data-t="nav.play"></a><span class="side right"><a href="/kubes" class="kubes" data-t="nav.kubes"></a><a href="https://discord.gg/7GG3NT3bQz" target="_blank" rel="noopener" data-t="nav.discord"></a></span>
+		<span class="side left"><a href="/" class="about" data-t="nav.about"></a></span><a class="mid" href="/play" data-t="nav.play"></a><span class="side right"><a href="/profil" class="profil" data-t="nav.profile" hidden></a><a href="/kubes" class="kubes" data-t="nav.kubes"></a><a href="https://discord.gg/7GG3NT3bQz" target="_blank" rel="noopener" data-t="nav.discord"></a></span>
 	</nav>
 </div></div>
 
@@ -239,6 +241,11 @@
 
 </div>
 
+<!-- el perfil de un explorador (profil.js): lo construye la pagina con lo que manda GET /api/profile/<id> -->
+<div id="page-profil">
+	<div id="profil"></div>
+</div>
+
 </div></div>
 
 <div id="siteFooter"><span data-t="footer.credits"></span> · <a href="https://eternaltwin.org/">Eternaltwin</a> · <a href="https://github.com/eternaltwin/galaxy55">GitHub</a></div>
@@ -246,6 +253,7 @@
 <script src="/site/site.js"></script>
 <script src="/site/bar.js"></script>
 <script src="/site/kubes.js"></script>
+<script src="/site/profil.js"></script>
 <script>
 if( document.documentElement.className == "on-play" ) (function() {
 	// plein ecran: el marco del juego (no toda la pagina); Ctrl+W, Ctrl+N... van al juego (Chrome, Edge: Keyboard Lock, solo las teclas

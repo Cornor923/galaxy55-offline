@@ -1,4 +1,5 @@
-// Site de Galaxy55 (version web) : langue (fr, en, es), menu selon la session Eternaltwin, galerie. Pour index.html (/ et /play).
+// Site de Galaxy55 (version web) : langue (fr, en, es), menu selon la session Eternaltwin, galerie. Pour index.html (/, /play, /kubes,
+// /profil et /user/<id>).
 (function() {
 	"use strict";
 
@@ -147,7 +148,39 @@
 			"kubes.view": "Voir en 3D",
 			"kubes.tile": "Mosaïque",
 			"kubes.spin": "Rotation auto",
-			"kubes.close": "Fermer"
+			"kubes.close": "Fermer",
+			"nav.profile": "Profil",
+			"profile.since": "Arrivée dans la galaxie : {d}",
+			"profile.last": "Dernière connexion : {d}",
+			"profile.online": "En ligne",
+			"profile.etwin": "Profil Eternaltwin",
+			"profile.copy": "Copier le lien public",
+			"profile.copied": "Lien copié !",
+			"profile.goals": "Distinctions",
+			"profile.goals.none": "Pas encore de distinction.",
+			"profile.rarity": "Rareté {n}",
+			"profile.stats": "Statistiques",
+			"profile.stats.none": "Rien à signaler pour l'instant.",
+			"profile.planets": "Planètes découvertes",
+			"profile.planets.none": "Pas encore de planète découverte.",
+			"profile.longago": "À une époque lointaine",
+			"profile.owner": "chez {n}",
+			"profile.manual": "Contributions",
+			"profile.kind.block": "Bloc créé et intégré au jeu",
+			"profile.kind.planet": "Planète créée et intégrée au jeu",
+			"profile.kind.idea": "Bug ou idée retenue",
+			"profile.staff": "Opérateurs",
+			"profile.note": "Courte note",
+			"profile.remove": "Retirer",
+			"profile.remove.ask": "Retirer cette contribution ?",
+			"profile.denied": "Réservé aux opérateurs.",
+			"profile.failed": "Le serveur ne répond pas. Réessayez dans un instant.",
+			"profile.anomalies": "Anomalies par type",
+			"profile.first": "Première : {d}",
+			"profile.login": "Connectez-vous avec votre compte Eternaltwin pour voir votre profil.",
+			"profile.unknown": "Cet explorateur n'est jamais venu dans la galaxie.",
+			"profile.unknown.self": "Votre profil s'ouvrira avec votre première partie en ligne.",
+			"profile.error": "Le profil ne répond pas. Réessayez dans un instant."
 		},
 		en: {
 			"nav.about": "About",
@@ -293,7 +326,39 @@
 			"kubes.view": "View in 3D",
 			"kubes.tile": "Tiling",
 			"kubes.spin": "Auto-rotate",
-			"kubes.close": "Close"
+			"kubes.close": "Close",
+			"nav.profile": "Profile",
+			"profile.since": "Arrived in the galaxy: {d}",
+			"profile.last": "Last seen: {d}",
+			"profile.online": "Online",
+			"profile.etwin": "Eternaltwin profile",
+			"profile.copy": "Copy public link",
+			"profile.copied": "Link copied!",
+			"profile.goals": "Achievements",
+			"profile.goals.none": "No achievements yet.",
+			"profile.rarity": "Rarity {n}",
+			"profile.stats": "Statistics",
+			"profile.stats.none": "Nothing to report yet.",
+			"profile.planets": "Discovered planets",
+			"profile.planets.none": "No planets discovered yet.",
+			"profile.longago": "Long ago",
+			"profile.owner": "{n}'s planet",
+			"profile.manual": "Contributions",
+			"profile.kind.block": "Block made and added to the game",
+			"profile.kind.planet": "Planet made and added to the game",
+			"profile.kind.idea": "Bug or idea adopted",
+			"profile.staff": "Operators",
+			"profile.note": "Short note",
+			"profile.remove": "Remove",
+			"profile.remove.ask": "Remove this contribution?",
+			"profile.denied": "Operators only.",
+			"profile.failed": "The server is not answering. Try again in a moment.",
+			"profile.anomalies": "Anomalies by type",
+			"profile.first": "First: {d}",
+			"profile.login": "Log in with your Eternaltwin account to see your profile.",
+			"profile.unknown": "This explorer has never been to the galaxy.",
+			"profile.unknown.self": "Your profile opens with your first online game.",
+			"profile.error": "The profile is not answering. Try again in a moment."
 		},
 		es: {
 			"nav.about": "Presentación",
@@ -439,7 +504,39 @@
 			"kubes.view": "Ver en 3D",
 			"kubes.tile": "Mosaico",
 			"kubes.spin": "Girar solo",
-			"kubes.close": "Cerrar"
+			"kubes.close": "Cerrar",
+			"nav.profile": "Perfil",
+			"profile.since": "Llegada a la galaxia: {d}",
+			"profile.last": "Última conexión: {d}",
+			"profile.online": "En línea",
+			"profile.etwin": "Perfil de Eternaltwin",
+			"profile.copy": "Copiar el enlace público",
+			"profile.copied": "¡Enlace copiado!",
+			"profile.goals": "Distinciones",
+			"profile.goals.none": "Todavía no hay distinciones.",
+			"profile.rarity": "Rareza {n}",
+			"profile.stats": "Estadísticas",
+			"profile.stats.none": "Nada que contar por ahora.",
+			"profile.planets": "Planetas descubiertos",
+			"profile.planets.none": "Todavía no hay planetas descubiertos.",
+			"profile.longago": "En una época lejana",
+			"profile.owner": "planeta de {n}",
+			"profile.manual": "Contribuciones",
+			"profile.kind.block": "Bloque creado e integrado en el juego",
+			"profile.kind.planet": "Planeta creado e integrado en el juego",
+			"profile.kind.idea": "Fallo o idea aceptada",
+			"profile.staff": "Operadores",
+			"profile.note": "Nota corta",
+			"profile.remove": "Quitar",
+			"profile.remove.ask": "¿Quitar esta contribución?",
+			"profile.denied": "Solo para operadores.",
+			"profile.failed": "El servidor no responde. Vuelve a intentarlo en un momento.",
+			"profile.anomalies": "Anomalías por tipo",
+			"profile.first": "Primera: {d}",
+			"profile.login": "Conéctate con tu cuenta de Eternaltwin para ver tu perfil.",
+			"profile.unknown": "Este explorador nunca ha estado en la galaxia.",
+			"profile.unknown.self": "Tu perfil se abrirá con tu primera partida en línea.",
+			"profile.error": "El perfil no responde. Vuelve a intentarlo en un momento."
 		}
 	};
 
@@ -497,8 +594,8 @@
 	// galeria: la miniatura elegida pasa a la imagen grande, con su leyenda
 	function gallery() {
 		var main = document.getElementById("shot-main");
-		// en /play la galerie esta escondida: sin cargar sus imagenes
-		if( !main || document.documentElement.className == "on-play" ) return;
+		// fuera de la presentacion la galerie esta escondida: sin cargar sus imagenes
+		if( !main || document.documentElement.className != "on-about" ) return;
 		var cap = document.getElementById("shot-caption");
 		var thumbs = document.querySelectorAll(".media .thumbs button");
 		function show( b ) {
@@ -520,5 +617,10 @@
 		for( var i = 0; i < langs.length; i++ ) langs[i].onclick = function( e ) { e.preventDefault(); setLang(this.getAttribute("data-lang")); };
 		var out = document.getElementById("logout");
 		if( out ) out.onclick = logout;
+		// Profil en el menu: solo con la cuenta conectada (sin ella, /profil solo invita a conectarse)
+		sessionReady.then(function( s ) {
+			var prof = document.querySelector("#siteHeader nav a.profil");
+			if( prof && s && s.user ) prof.hidden = false;
+		});
 	});
 })();

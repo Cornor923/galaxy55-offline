@@ -1,6 +1,7 @@
 // Barre Eternaltwin (version web) : la barre du haut des jeux d'Eternaltwin (LaBrute, DinoRPG, CroqueMotel), écrite pour Galaxy55.
-// A gauche le portail et les autres jeux ; à droite les langues et la connexion, ou le pseudo qui ouvre le tiroir du compte (compte
-// Eternaltwin, Jouer, Kubes, Nouveautés, Modération pour le staff, Déconnexion, langues). Après site.js (window.G55), sur index.html.
+// A gauche le portail et les autres jeux ; à droite les langues et la connexion, ou le pseudo qui ouvre le tiroir du compte (Mon
+// compte = le profil /profil, qui mène au profil Eternaltwin ; Jouer, Kubes, Nouveautés, Modération pour le staff, Déconnexion,
+// langues). Après site.js (window.G55), sur index.html.
 (function() {
 	"use strict";
 	var G = window.G55;
@@ -27,7 +28,7 @@
 		if( e.key == "Escape" && isOpen() ) { e.preventDefault(); open(false); }
 	});
 
-	// Jouer y Kubes: en su propia pagina, el enlace no la vuelve a cargar (la partida sigue), solo cierra el cajon
+	// Mon compte (/profil), Jouer y Kubes: en su propia pagina, el enlace no la vuelve a cargar (la partida sigue), solo cierra el cajon
 	var links = drawer.querySelectorAll("a.etwTile[href^='/']");
 	for( var i = 0; i < links.length; i++ ) links[i].addEventListener("click", function( e ) {
 		var a = this;
@@ -123,7 +124,6 @@
 		if( u ) {
 			$("etw-name").textContent = u.name;
 			$("etw-dname").textContent = u.name;
-			$("etw-account").href = portal + "/users/" + encodeURIComponent(u.id);
 			$("etw-staff").hidden = s.staff !== true;
 			$("etw-langs").appendChild(flags);
 			user.hidden = false;

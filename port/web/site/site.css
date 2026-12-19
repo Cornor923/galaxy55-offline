@@ -43,10 +43,14 @@ a:hover { color: #ffd76a; }
 	text-shadow: 0 2px 2px #000; }
 #siteHeader nav a + a { border-left: 1px dashed var(--gold-dim); }
 #siteHeader nav a.mid { border-left: 1px dashed var(--gold-dim); border-right: 1px dashed var(--gold-dim); }
+/* Profil solo con la cuenta conectada (site.js): escondido, Kubes queda primero a la derecha, sin raya delante */
+#siteHeader nav a[hidden] { display: none; }
+#siteHeader nav a.profil[hidden] + a { border-left: 0; }
 #siteHeader nav a:hover, #siteHeader nav a.current, html.on-about #siteHeader nav a.about, html.on-play #siteHeader nav a.mid,
 	html.on-kubes #siteHeader nav a.kubes { color: #fff; }
-/* index.html es las tres paginas: Presentation (/), Jouer (/play) y Kubes (/kubes), segun la ruta */
-html:not(.on-about) #page-about, html:not(.on-play) #page-play, html:not(.on-kubes) #page-kubes { display: none; }
+/* index.html es todas las paginas: Presentation (/), Jouer (/play), Kubes (/kubes) y el perfil (/profil, /user/<id>), segun la ruta */
+html:not(.on-about) #page-about, html:not(.on-play) #page-play, html:not(.on-kubes) #page-kubes,
+	html:not(.on-profil) #page-profil { display: none; }
 
 /* ---- barre Eternaltwin : la de los juegos de Eternaltwin (LaBrute, DinoRPG, CroqueMotel), sus medidas y colores: banda de 32 px
    pegada arriba, el cajon de la cuenta de 310 px que sale por la derecha (bar.js). El plein ecran solo ensena el marco del juego:
@@ -319,6 +323,70 @@ html.kubeViewOpen { overflow: hidden; }
 	cursor: pointer; }
 .kubeSheet .close:hover { color: var(--gold); }
 
+/* ---- Profil : la page d'un explorateur (profil.js) ---- */
+.profHead h2 { margin-bottom: 4px; overflow-wrap: anywhere; }
+.profInfo { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0 4px 10px; color: var(--cream); }
+.profOnline { color: #9be58a; }
+.profOnline::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #5fd34a;
+	box-shadow: 0 0 6px #5fd34a; vertical-align: 1px; }
+.profLinks { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 4px 2px; }
+.sbox h2 .profCount { margin-left: 10px; color: var(--gold); font-size: 26px; }
+.sbox p.profNone { font-style: italic; }
+.profIco { flex: none; width: 32px; height: 32px; }
+/* sin imagen (aun no servida): una estrella dorada en su sitio */
+.profIco.none::before { content: "\2605"; display: block; color: var(--gold); font: 26px/32px Arial, sans-serif; text-align: center; }
+.profBox { background: var(--slate); border-radius: 2px; box-shadow: 0 0 1px #000; color: var(--cream); }
+.profGoals { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin: 0 4px 4px; }
+.profGoal { display: flex; gap: 10px; align-items: flex-start; padding: 8px; }
+.profGoal.rare { box-shadow: 0 0 0 1px var(--gold), 0 0 6px rgba(239,186,45,.35); }
+.profGoal .txt { flex: 1; min-width: 0; }
+.profGoal .name { font: 700 19px/1.15 var(--cond); color: #fff; overflow-wrap: anywhere; }
+.profGoal .desc { margin: 2px 0 0; font-size: 12px; }
+.profGoal .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin-top: 4px; font-size: 11px; color: var(--gold); }
+.profGoal .rarity { letter-spacing: 1px; }
+.sbox h3.profGroup { margin: 10px 4px 6px; font-size: 22px; }
+.sbox h3.profGroup:first-of-type { margin-top: 0; }
+.profStats { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px; margin: 0 4px 4px; }
+.profStat { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; }
+.profStat .name { flex: 1; min-width: 0; font-size: 12px; line-height: 1.25; }
+.profStat .val { font: 700 21px/1 var(--cond); color: #fff; }
+.profPlanets { margin: 0 4px; padding: 0; list-style: none; }
+.profPlanets li { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-top: 1px dashed rgba(143, 101, 69, .7); }
+.profPlanets li:first-child { border-top: 0; }
+.profPlanets .txt { flex: 1; min-width: 0; }
+.profPlanets .name { font: 700 19px/1.15 var(--cond); color: #fff; overflow-wrap: anywhere; }
+.profPlanets .sub { font-size: 12px; color: var(--cream); }
+.profPlanets .sub .date, .profManual .date { color: var(--gold); }
+.profPlanets .sub .far, .profManual .far { font-style: italic; }
+.profMore { margin: 10px 0 4px; text-align: center; }
+.profManual { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; margin: 0 4px; padding: 0; list-style: none; }
+.profManual li { display: flex; align-items: flex-start; gap: 10px; padding: 8px; }
+.profManual svg { flex: none; width: 30px; height: 30px; fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.profManual .txt { flex: 1; min-width: 0; }
+.profManual .name { font: 700 19px/1.15 var(--cond); color: #fff; }
+.profManual .note { margin: 2px 0; overflow-wrap: anywhere; }
+.profManual .date { font-size: 11px; }
+.profManual .remove { flex: none; padding: 0 4px; border: 0; background: none; color: var(--cream); font: 22px/1 Arial, sans-serif; cursor: pointer; }
+.profManual .remove:hover { color: #ff9a70; }
+/* lo que solo ve un operador: con la etiqueta Operateurs */
+.profTag { display: inline-block; margin-left: 10px; padding: 2px 8px; border-radius: 2px; background: var(--warn); color: #fff;
+	font: bold 11px/16px Arial, sans-serif; vertical-align: middle; }
+.profStaff { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 4px 4px; padding: 8px; border-radius: 2px;
+	background: var(--box-dark); box-shadow: 0 0 1px #000; }
+.profStaff select, .profStaff input { min-width: 0; padding: 4px 8px; border: 0; border-radius: 2px; background: var(--slate); color: #fff;
+	font: 13px Arial, sans-serif; box-shadow: 0 0 1px #000; }
+.profStaff input { flex: 1 1 220px; }
+.profStaff select:focus, .profStaff input:focus { outline: 1px solid var(--gold); }
+.profStaff .smallButton { padding: 4px 14px; }
+.profStaff .smallButton[disabled] { opacity: .6; cursor: default; }
+.profMsg { flex-basis: 100%; color: #ff9a70; }
+.profMsg:empty { display: none; }
+.profTable { width: calc(100% - 8px); margin: 0 4px; border-collapse: collapse; color: var(--cream); }
+.profTable td { padding: 5px 6px; border-top: 1px dashed rgba(143, 101, 69, .7); }
+.profTable tr:first-child td { border-top: 0; }
+.profTable td.val { font: 700 19px/1 var(--cond); color: #fff; text-align: right; white-space: nowrap; }
+.profTable td.first { font-size: 11px; color: var(--gold); text-align: right; }
+
 /* ---- pied ---- */
 #siteFooter { max-width: 1000px; margin: 0 auto; padding: 10px 10px 30px; color: #a08670; font-size: 11px; text-align: center; }
 #siteFooter a { color: #c9a27a; }
@@ -330,4 +398,9 @@ html.kubeViewOpen { overflow: hidden; }
 	#siteHeader nav a { font-size: 19px; padding: 0 6px; }
 	.kubeSheet { flex-direction: column; }
 	.kubeSheet .left { flex: none; width: 100%; max-width: 380px; margin: 0 auto; }
+	.profGoals { grid-template-columns: 1fr; }
+}
+/* telefono: Presentation, Jouer, Profil, Kubes y Discord caben en una linea */
+@media (max-width: 480px) {
+	#siteHeader nav a { font-size: 17px; padding: 0 5px; }
 }
