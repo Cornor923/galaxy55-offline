@@ -7,7 +7,7 @@ import Common;
  *   hl port/out/block_families.hl --list     lo mismo y, bajo cada familia, sus bloques (* = sigue a su bloque principal, entre
  *                                           parentesis el power propio de una excepcion)
  * El control FALLA (sale con 1) si:
- * - un bloque que se mina (PCanPick, despues de PortRules.apply) no lleva ni blockFamily ni power en DataGen.BLOCKS y no la hereda de
+ * - un bloque que se mina (PCanPick, con las reglas del port ya en DataGen) no lleva ni blockFamily ni power en DataGen.BLOCKS y no la hereda de
  *   su bloque principal: iria a FStandard sin que nadie lo haya decidido (un bloque nuevo, o un kube pegado desde datagen.txt);
  * - un bloque de BLOCKS se queda sin dureza resuelta, o con una carga que no es la de su familia;
  * - los bloques que no salen de BLOCKS (kubes del editor, bloques de remplazo de SaveNames) no reciben su familia por defecto.
@@ -27,7 +27,6 @@ class BlockFamiliesTool {
 
 	static function main() {
 		var list = Sys.args().indexOf("--list") >= 0;
-		PortRules.apply();
 		Lang.setCode("fr");
 		var fams = Data.getAllBlockFamilies();
 		var bdata = Data.getBlocksData();

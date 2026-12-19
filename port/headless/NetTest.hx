@@ -85,7 +85,6 @@ class NetTest {
 		}
 		// solo Rejoindre (y su sitio a pie): hl port/out/net_test.hl --rejoindre
 		if( Sys.args().indexOf("--rejoindre") >= 0 ) {
-			PortRules.apply();
 			ServerWorlds.fixedSeed = 4242;
 			messages();
 			staffJoinTest("port/out/net_test_rejoindre");
@@ -95,7 +94,6 @@ class NetTest {
 		}
 		// solo /join del chat de los administradores: hl port/out/net_test.hl --commandes
 		if( Sys.args().indexOf("--commandes") >= 0 ) {
-			PortRules.apply();
 			ServerWorlds.fixedSeed = 4242;
 			messages();
 			joinCommandTest("port/out/net_test_commandes");
