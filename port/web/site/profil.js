@@ -1,5 +1,5 @@
 // Page Profil : /profil (la cuenta conectada) y /user/<id Eternaltwin> (la de cualquiera, publica), como un perfil de Twinoid: a la
-// izquierda la ficha del jugador y sus planetas, a la derecha el modulo Statistiques de Twinoid (total de puntos, los tres
+// izquierda la ficha del jugador y las planetas que tiene hoy, a la derecha el modulo Statistiques de Twinoid (total de puntos, los tres
 // contadores mas altos, pestanas Statistiques y Gains, lista "x N"). Datos: GET /api/profile/<id>. Las contribuciones (bloques,
 // planetas, ideas) son estadisticas como las demas, sin nota. Un operador (staff en la respuesta) ve ademas las anomalias por tipo y
 // el panel de las contribuciones (POST y DELETE /api/profile/<id>/manual, que el servidor niega a los demas). Nunca un 0.
@@ -329,8 +329,7 @@
 	// ---- las planetas que tiene hoy
 
 	function planets( d ) {
-		// lo que el servidor mande: sus planetas de hoy (o, en el diario de antes, las suyas)
-		var list = d.planets.filter(function( p ) { return p && p.own !== false; });
+		var list = d.planets;
 		var b = panel(t("profile.planets"), list.length);
 		if( !list.length ) {
 			b.body.appendChild(el("div", "tid_empty", t("profile.planets.none")));
@@ -496,7 +495,9 @@
 			st.view = "loading";
 			render();
 		}
-		fetch("/api/profile/" + encodeURIComponent(st.id), { credentials: "same-origin", cache: "no-store" }).then(function( r ) {
+		// lang: el idioma de los nombres de los planetas
+		var url = "/api/profile/" + encodeURIComponent(st.id) + "?lang=" + encodeURIComponent(G.lang());
+		fetch(url, { credentials: "same-origin", cache: "no-store" }).then(function( r ) {
 			if( r.status == 404 ) return null;
 			if( !r.ok ) throw r.status;
 			return r.json();
@@ -525,6 +526,8 @@
 	G.onLang = function( l ) {
 		if( onLang ) onLang(l);
 		render();
+		// los nombres de los planetas vienen del servidor en cada idioma
+		if( st.view == "profile" && !st.busy ) load(true);
 	};
 
 	render();
