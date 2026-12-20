@@ -143,6 +143,7 @@ class ServerItems {
 			for( c in m.quickBreaks )
 				if( i.hasCharge(c.c) ) {
 					i.useCharge(c.c);
+					server.pstats.chargeUsed(s, c.c);
 					worlds.markRecord(s);
 					return true;
 				}
@@ -360,6 +361,8 @@ class ServerItems {
 		if( d == null ) return;
 		var ok = !worlds.cometOver(s) && s.rights & RPickup != 0 && s.pos != null && d.delay <= 0 && dist2(inst, s.pos, d.x, d.y, d.z) <= PICK_REACH * PICK_REACH;
 		var got = false;
+		// la hexalita que coge (no la de su equipo, en un contenedor de muerte): su perfil
+		var hex = d.loot == null ? PlayerStats.hexalite(s) : -1;
 		if( ok ) {
 			var i = inv(s);
 			if( d.loot != null ) {
@@ -377,6 +380,7 @@ class ServerItems {
 			}
 		}
 		if( got ) worlds.markRecord(s);
+		if( got && hex >= 0 ) server.pstats.hexaliteChanged(s, hex);
 		// no lo ha cogido (otro fue antes, no cabe, demasiado lejos), o era un contenedor y queda algo dentro (no todo cabia): el
 		// suelto vuelve a verse en su juego (lo escondio al pedirlo, NetGame.addLoot). Sin esto el contenedor a medias se quedaba
 		// escondido para el hasta cambiar de planeta; los demas lo siguen viendo y lo que lleva no lo saben
@@ -469,6 +473,7 @@ class ServerItems {
 	 * nada. En creativo no se muere
 	 */
 	function died( s : Session, cause : DeathCause ) {
+		server.pstats.died(s, cause);
 		if( s.creative || server.chatLog.rule(ChatRules.DEATHS) == 0 ) return;
 		var now = MonoClock.now(), last = deathNoticed.get(s.uid);
 		if( last != null && now - last < server.chatLog.rule(ChatRules.DEATH_GAP) * GAP_MINUTE ) return;
@@ -747,7 +752,10 @@ class ServerItems {
 			// al volver a su nave, con la vida llena, como el juego (GameView.returnToShip)
 			worlds.life.full(s);
 			// false: ya le ha matado el servidor (anti-triche), no otra vez
-			if( worlds.server.cheat.onDeath(s) ) death(s, manual);
+			if( worlds.server.cheat.onDeath(s) ) {
+				death(s, manual);
+				if( manual ) server.pstats.backToShip(s);
+			}
 			// su partida, ya en su nave (despues de death, que deja el equipo donde estaba)
 			worlds.backAboard(s);
 			sendInv(s);

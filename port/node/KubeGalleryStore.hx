@@ -182,6 +182,14 @@ class KubeGalleryStore {
 
 	// ---------------------------------------------------------------- pagina publica
 
+	/** cuantos kubes tiene cada cuenta en la pagina publica y sus likes (el perfil de los jugadores: ProfileHttp, PlayerStats) */
+	public function authorTotals() : Promise<Array<{ etwinId : String, kubes : Int, likes : Int }>> {
+		return pool.query("SELECT etwin_id, COUNT(*) AS kubes, COALESCE(SUM(likes), 0) AS likes FROM kube_gallery WHERE " + PUBLIC + " GROUP BY etwin_id", [])
+			.then(function( r : PgResult ) {
+				return [for( o in r.rows ) { etwinId : Std.string(o.etwin_id), kubes : Std.parseInt(Std.string(o.kubes)), likes : Std.parseInt(Std.string(o.likes)) }];
+			});
+	}
+
 	/** los kubes validados: latest (los ultimos publicados), popular (mas likes) o random; q: los que lo tienen en su nombre o en el del autor */
 	public function list( view : String, offset : Int, viewer : Null<String>, q : Null<String> ) : Promise<{ kubes : Array<GalleryCard>, more : Bool }> {
 		var order = switch( view ) {

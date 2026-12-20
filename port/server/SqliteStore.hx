@@ -68,6 +68,12 @@ class SqliteStore implements ServerStore {
 		cnx.request("INSERT OR REPLACE INTO identities VALUES (" + q(kind) + ", " + q(value) + ", " + q(uid) + ")");
 	}
 
+	public function identitiesOf( kind : String ) : Map<String, String> {
+		var out = new Map<String, String>();
+		for( o in cnx.request("SELECT value, uid FROM identities WHERE kind = " + q(kind)) ) out.set(Std.string(o.uid), Std.string(o.value));
+		return out;
+	}
+
 	public function insertPlayer( uid : String, pseudo : String, display : String, now : Float, pub : String ) {
 		cnx.request("INSERT INTO players VALUES (" + q(uid) + ", " + q(pseudo) + ", " + q(display) + ", " + now + ", " + now + ", '', " + q(pub) + ")");
 	}

@@ -118,6 +118,7 @@ class ServerMap {
 		t.budget -= take;
 		u.traveled = have + take;
 		worlds.server.stats.add("ship", take);
+		worlds.server.pstats.traveled(s, take);
 		return take > 0;
 	}
 

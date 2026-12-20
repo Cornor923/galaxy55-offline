@@ -441,6 +441,12 @@ class PgStore implements ServerStore {
 		op("INSERT INTO identities (kind, value, uid) VALUES ($1, $2, $3) ON CONFLICT (kind, value) DO UPDATE SET uid = EXCLUDED.uid", [kind, value, uid]);
 	}
 
+	public function identitiesOf( kind : String ) : Map<String, String> {
+		var out = new Map<String, String>(), prefix = idKey(kind, "");
+		for( k => uid in identities ) if( StringTools.startsWith(k, prefix) ) out.set(uid, k.substr(prefix.length));
+		return out;
+	}
+
 	// ---------------------------------------------------------------- jugadores
 
 	public function insertPlayer( uid : String, pseudo : String, display : String, now : Float, pub : String ) {

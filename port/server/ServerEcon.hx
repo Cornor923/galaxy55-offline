@@ -24,6 +24,7 @@ class ServerEcon {
 		if( info == null || info.inv == null ) return;
 		// fuera de su vaisseau (en el planeta de otro, con el anfitrion...) se usa igual: el ordenador de a bordo va con el
 		var inv = new Inv(info.inv);
+		var hex = PlayerStats.hexalite(s);
 		var ok = switch( op ) {
 		case EBuy: buy(s, inv, a, n);
 		case ESell: sell(s, inv, a, n);
@@ -53,6 +54,9 @@ class ServerEcon {
 		default: false;
 		}
 		if( ok ) {
+			// su perfil: la hexalita que gana (marche, contratos) o gasta (mejoras de la ESCorp)
+			server.pstats.hexaliteChanged(s, hex, op == EUpgrade);
+			if( op == EUpgrade && n == 0 ) server.pstats.upgraded(s);
 			worlds.markRecord(s);
 			server.files.log(s.display + " " + opName(op) + " " + a + " " + n);
 			// los que estan en su planeta principal pierden o recuperan su sauvegarde d'equipement (ServerWorlds.sharedKeep)
@@ -73,6 +77,7 @@ class ServerEcon {
 		info.credits = credits(info) - r.cost;
 		if( w.charge != null ) inv.addCharge(w.charge, r.n) else inv.addBlocks(w.block, r.n);
 		server.stats.add("buy", r.n);
+		server.pstats.market(s, true, r.n);
 		server.stats.add("spent", r.cost);
 		return true;
 	}
@@ -88,6 +93,7 @@ class ServerEcon {
 		ShopRules.take(inv, w, r.n);
 		info.credits = credits(info) + r.gain;
 		server.stats.add("sell", r.n);
+		server.pstats.market(s, false, r.n);
 		server.stats.add("earned", r.gain);
 		return true;
 	}

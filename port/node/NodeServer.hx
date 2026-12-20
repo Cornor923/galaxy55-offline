@@ -22,7 +22,9 @@ import Msg;
  *   Sin el, nadie pasa a ser propietario solo por entrar el primero (GALAXY55_FIRST_PLAYER_OWNER=1: como el dedicado de siempre).
  * - GALAXY55_OPERATORS: ids de cuentas de Eternaltwin (separados por comas o espacios) que llevan el servidor: como el
  *   propietario y con el creativo y las licencias sin limite (GameServer.operators). El id esta en la direccion del perfil en
- *   eternaltwin.org y en /api/session de este servidor.
+ *   eternaltwin.org y en /api/session de este servidor. Tambien dan las distinciones del perfil de los jugadores (ProfileHttp).
+ * - GALAXY55_ACTIVITY=0: sin Eternaltwin Activity (ActivitySync: las estadisticas de los jugadores y las noticias del nexus, con
+ *   ETERNALTWIN_URL y el client_id y el secreto de OAuth).
  * Ordenes por la entrada estandar si la hay (las de ServerMain: list, kick, ban, op, say, save, stop...). SIGTERM y SIGINT
  * paran el servidor: avisa a los jugadores, guarda y espera a que PostgreSQL lo tenga todo (20 s como mucho). Un error que nadie
  * captura lo para igual, pero sale con 1 (catchErrors).
@@ -33,6 +35,8 @@ class NodeServer {
 	static var store : PgStore;
 	/** el HTTP del juego web (sessionOf: la sesion de Eternaltwin de una peticion) */
 	public static var http(default, null) : NodeHttp;
+	/** Eternaltwin Activity (null: apagado) */
+	static var activity : ActivitySync;
 	static var loop : js.node.Timers.Timeout;
 	static var stopping = false;
 	/** codigo de salida de shutdown: el mas alto pedido (un error sin capturar durante una parada normal sale tambien con 1) */
@@ -243,6 +247,7 @@ class NodeServer {
 		} else
 			Sys.println("Galaxy 55 - server \"" + files.options.name + "\": browsers only, WebSocket /ws on port " + webPort + " (fingerprint " + server.fingerprint + ")");
 		openHttp(webPort);
+		activity = ActivitySync.start(server, env("ETERNALTWIN_URL"), env("ETERNALTWIN_CLIENT_ID"), env("ETERNALTWIN_CLIENT_SECRET"), env("SELF_URL"));
 		var last = haxe.Timer.stamp();
 		loop = js.Node.setInterval(function() {
 			var now = haxe.Timer.stamp();
@@ -293,6 +298,7 @@ class NodeServer {
 			sessionEnded : function( key : String ) closeSockets(function( k, _ ) return k == key, "logged out"),
 			gallery : new KubeGalleryStore(webDb),
 			serverKubes : () -> server.kubes.list,
+			game : server,
 			log : s -> server.files.log(s),
 		};
 		var web = new WebStore(webDb);
@@ -403,6 +409,7 @@ class NodeServer {
 		stopping = true;
 		if( loop != null ) js.Node.clearInterval(loop);
 		if( revalidateTimer != null ) js.Node.clearInterval(revalidateTimer);
+		if( activity != null ) try activity.close() catch( e : Dynamic ) {}
 		if( ws != null ) try ws.close() catch( e : Dynamic ) {}
 		if( http != null ) try http.close() catch( e : Dynamic ) {}
 		if( server != null ) try server.stop() catch( e : Dynamic ) Sys.println("server error [stop]: " + e);

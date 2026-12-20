@@ -27,6 +27,8 @@ typedef NodeHttpConfig = {
 	var gallery : Null<KubeGalleryStore>;
 	/** los kubes del servidor (la galeria no acepta sus nombres de un jugador); null: ninguno */
 	var serverKubes : Null<Void -> Array<KubeCore.NetKube>>;
+	/** el juego, para el perfil de los jugadores (ProfileHttp, /api/profile); null: sin perfiles */
+	var game : Null<GameServer>;
 	var log : String -> Void;
 }
 
@@ -43,6 +45,7 @@ typedef NodeHttpConfig = {
  * - /api/files: los archivos de la cuenta (WebStore): GET lista; GET, PUT y DELETE /api/files/<ruta>, con la version en ETag y
  *   If-Match (dos pestanas no se pisan), If-None-Match: * para crear; GET ...?previous: la version anterior.
  * - /api/kubes: la galeria de kubes (KubeGalleryHttp).
+ * - /api/profile: el perfil de los jugadores (ProfileHttp).
  * - Con GALAXY55_WEB_DIR, el resto se sirve de esa carpeta (desarrollo).
  * - Limites de /api (429 con Retry-After): por IP (IP_BURST, IP_PER_MINUTE), por cuenta con sesion (ACCOUNT_BURST,
  *   ACCOUNT_PER_MINUTE) y para lo que escribe en la cuenta (WRITE_BURST, WRITE_PER_MINUTE); la base, como mucho 2 de sus 4
@@ -99,6 +102,7 @@ class NodeHttp {
 	var purgeTimer : js.node.Timers.Timeout;
 	var closed = false;
 	var gallery : KubeGalleryHttp;
+	var profile : ProfileHttp;
 	/** los state dados por /oauth/login que esperan su /oauth/callback -> cuando caducan (ms); en orden de llegada */
 	var states = new js.lib.Map<String, Float>();
 	var authLimit = new RateLimit(AUTH_BURST, AUTH_PER_MINUTE);
@@ -131,6 +135,7 @@ class NodeHttp {
 		}
 		if( config.webDir != null ) webRoot = js.node.Path.resolve(config.webDir);
 		if( config.gallery != null ) gallery = new KubeGalleryHttp(this, config.gallery, isOperator, config.serverKubes != null ? config.serverKubes : () -> []);
+		if( config.game != null ) profile = new ProfileHttp(this, config.game, isOperator, config.gallery);
 	}
 
 	/** la cuenta es del staff (GALAXY55_OPERATORS) */
@@ -167,6 +172,7 @@ class NodeHttp {
 		if( closed ) return;
 		closed = true;
 		if( purgeTimer != null ) js.Node.clearInterval(purgeTimer);
+		if( profile != null ) profile.close();
 		server.close();
 		(server : Dynamic).closeIdleConnections();
 	}
@@ -347,6 +353,7 @@ class NodeHttp {
 		}
 		if( StringTools.startsWith(path, "/api/files/") ) return files(req, res, method, path.substr("/api/files/".length), query);
 		if( gallery != null && (path == "/api/kubes" || StringTools.startsWith(path, "/api/kubes/")) ) return gallery.route(req, res, method, path.substr("/api/kubes".length), query);
+		if( profile != null && StringTools.startsWith(path, "/api/profile/") ) return profile.route(req, res, method, path.substr("/api/profile".length), query);
 		if( StringTools.startsWith(path, "/api/") || path == "/api" || StringTools.startsWith(path, "/oauth/") ) {
 			sendError(res, 404, "not_found", "unknown endpoint");
 			return null;
