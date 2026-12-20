@@ -231,7 +231,7 @@ class PlayerStats {
 	public function publicValues( uid : String ) : Null<Map<String, Int>> {
 		var v = values(uid);
 		if( v == null ) return null;
-		return [for( k => n in v ) if( PlayerCatalog.isPublic(k) && PlayerCatalog.get(k) != null ) k => n];
+		return [for( k => n in v ) if( PlayerCatalog.get(k) != null ) k => n];
 	}
 
 	/** los paliers alcanzados con su fecha (ms, 0: sin fecha); los que ya no lo estan se quitan. imported: del pasado, sin fecha */

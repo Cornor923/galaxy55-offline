@@ -137,7 +137,7 @@ class ActivitySync {
 	public function catalog() : Dynamic {
 		var stats = [];
 		for( st in PlayerCatalog.stats() ) {
-			if( st.staff == true || !PlayerCatalog.isPublic(st.key) ) continue;
+			if( st.staff == true ) continue;
 			var goals = [];
 			for( g in st.goals ) {
 				var o : Dynamic = { score : g.score, description : langs(PlayerCatalog.goalDescription(st, g.score)) };

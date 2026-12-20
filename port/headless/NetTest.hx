@@ -7598,8 +7598,10 @@ class NetTest {
 			&& v(adaUid, "rare_first_finds") == 1 && v(adaUid, "first_finds") == 1 && v(adaUid, "anomaly_types") == 1, haxe.Json.stringify(server.pstats.values(adaUid)));
 		check("perfil: la noticia del nexus, con el nombre del planeta", news.length == 1 && news[0].uid == adaUid && news[0].a == "pyramid"
 			&& news[0].key == inst.key + ".0" && news[0].planet.fr != "?" && news[0].planet.fr != "", haxe.Json.stringify(news));
-		check("perfil: las de cada anomalia, nunca publicas", server.pstats.publicValues(adaUid).get("anomaly.pyramid") == null
-			&& server.pstats.publicValues(adaUid).get("anomalies") == 1);
+		var pyr = PlayerCatalog.get("anomaly.pyramid");
+		check("perfil: cada tipo de anomalia, publica y secreta, con su sufijo", server.pstats.publicValues(adaUid).get("anomaly.pyramid") == 1
+			&& server.pstats.publicValues(adaUid).get("anomalies") == 1 && pyr != null && pyr.hidden == true && pyr.group == "anomalies"
+			&& pyr.goals.length == 1 && pyr.goals[0].form == "suffix" && pyr.goals[0].points == 0 && pyr.goals[0].title.fr == "de la Pyramide");
 
 		// 5) Bob visita el planeta de Ada: de otro explorador, en su diario; una visita para Ada; se cruzan
 		ada.client.send(CInvite(TutoSetup.PLANET, bob.id));
@@ -7644,8 +7646,8 @@ class NetTest {
 		}
 		var zeros = 0;
 		for( g in (pub.groups : Array<Dynamic>) ) for( s in (g.stats : Array<Dynamic>) ) if( !(s.value > 0) ) zeros++;
-		check("perfil: el publico, sin anomalias ni ceros", pub.staff == false && pub.anomalies == null && zeros == 0 && hasStat(pub, "planets") == 1
-			&& hasStat(pub, "anomaly.pyramid") == null && pub.user.id == ADA && pub.user.name == "Ada" && pub.online == true, json);
+		check("perfil: el publico, sin fechas de anomalias ni ceros", pub.staff == false && pub.anomalies == null && zeros == 0 && hasStat(pub, "planets") == 1
+			&& hasStat(pub, "anomaly.pyramid") == 1 && pub.user.id == ADA && pub.user.name == "Ada" && pub.online == true, json);
 		check("perfil: el de un operador, con la piramide y su fecha", staff.staff == true && (staff.anomalies : Array<Dynamic>).length == 1
 			&& staff.anomalies[0].id == "pyramid" && staff.anomalies[0].value == 1 && staff.anomalies[0].first > 0 && staff.anomalies[0].name.fr != "");
 		var goals : Array<Dynamic> = pub.goals;

@@ -81,7 +81,7 @@ class ActivityTest {
 			if( k == null || !~/^[a-z0-9_.\-]{1,64}$/.match(k) ) err.push("key " + k);
 			if( seen.exists(k) ) err.push("twice " + k);
 			seen.set(k, true);
-			if( StringTools.startsWith(k, PlayerCatalog.ANOMALY) ) err.push("anomaly stat " + k);
+			if( StringTools.startsWith(k, PlayerCatalog.ANOMALY) && st.hidden != true ) err.push("anomaly stat not hidden " + k);
 			if( !l3ok(st.name, 100) ) err.push("name of " + k);
 			if( st.description != null && !l3ok(st.description, 500) ) err.push("description of " + k);
 			if( st.hidden != null && st.hidden != true ) err.push("hidden of " + k);
@@ -270,8 +270,8 @@ class ActivityTest {
 			for( r in st ) for( it in items(r) ) ids.set(it.user_id, true);
 			check("cada jugador una vez", Lambda.count(ids) == 230);
 			var one : Dynamic = Lambda.find(items(st[0]), it -> it.user_id == etwinOf(3));
-			check("cifras: totales, sin las de cada anomalia, sin las ocultas", one != null && one.stats.blocks_broken == 103 && one.stats.hours == 2
-				&& Reflect.fields(one.stats).length == 2, one == null ? null : haxe.Json.stringify(one.stats));
+			check("cifras: totales y las de cada anomalia, sin las ocultas", one != null && one.stats.blocks_broken == 103 && one.stats.hours == 2
+				&& Reflect.field(one.stats, "anomaly.pyramid") == 2 && Reflect.fields(one.stats).length == 3, one == null ? null : haxe.Json.stringify(one.stats));
 			check("el envio de todos se apunta (una vez al dia)", server.db.meta("activity:full") == today);
 			check("enviados: los siguientes sin silent", ps.wasSent(uidOf(3)) && !ps.wasSent(uidOf(7)));
 			check("UnknownUser: apartado", ps.activityIgnored.exists(uidOf(7)));

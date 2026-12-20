@@ -54,8 +54,8 @@ class ServerEcon {
 		default: false;
 		}
 		if( ok ) {
-			// su perfil: la hexalita que gana (marche, contratos) o gasta (mejoras de la ESCorp, compras en el marche)
-			server.pstats.hexaliteChanged(s, hex, op == EUpgrade || op == EBuy);
+			// su perfil: la hexalita que gana (marche, contratos) o gasta (mejoras de la ESCorp)
+			server.pstats.hexaliteChanged(s, hex, op == EUpgrade);
 			if( op == EUpgrade && n == 0 ) server.pstats.upgraded(s);
 			worlds.markRecord(s);
 			server.files.log(s.display + " " + opName(op) + " " + a + " " + n);
