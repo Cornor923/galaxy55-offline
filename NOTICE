@@ -42,3 +42,10 @@ favicon of each game's site, (c) their authors, shown as links to those games: t
 the larger ones scaled down to 32 x 32. Account menu glyphs (person, menu, play_arrow, new_releases, gavel, logout): Material Design
 icons by Google, Apache License 2.0, https://github.com/google/material-design-icons, their SVG paths inline; the kube glyph and
 the flags are drawn for this site.
+
+Profile page of the web site (port/web/site/profil.js, its rules in port/web/site/site.css): laid out after the player profiles of
+Twinoid (the user sheet and the Statistics module that each Motion Twin game coloured its own way, seen on the Web Archive), with
+the colours of Galaxy55. Its images in port/web/site/img/twinoid (frames, crown, gold digits, background of the default avatar)
+come from data.twinoid.com/img/design (Web Archive), (c) Motion Twin, unmodified, except usheet_footerRight.png: the left end of
+usheet_footerLeft.png mirrored, in place of the Twinoid logo. Planet icons (port/web/site/img/planets): rendered from this game's
+star map (ExpRoom.planetBmp), 32 x 32.
