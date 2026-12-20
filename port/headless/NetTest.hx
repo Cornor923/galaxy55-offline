@@ -7492,6 +7492,19 @@ class NetTest {
 		// los iconos del catalogo (32x32, de las imagenes del juego); los de los tipos de planeta son los del sitio
 		var missing = [for( st in PlayerCatalog.stats() ) if( StringTools.startsWith(st.icon, "/site/img/activity/") && !sys.FileSystem.exists("port/web" + st.icon) ) st.key];
 		check("perfil: cada estadistica tiene su icono", missing.length == 0, missing.join(", "));
+		// los puntos: 1000 entre todos, de medio en medio; los que no dan (mensajes) o solo el primero (galeria)
+		var total = 0., halves = true;
+		for( st in PlayerCatalog.stats() ) for( g in st.goals ) {
+			total += g.points;
+			if( g.points * 2 != Math.round(g.points * 2) ) halves = false;
+		}
+		var gk = PlayerCatalog.get("gallery_kubes").goals, light = PlayerCatalog.get("light_years").goals;
+		check("perfil: 1000 puntos en medios puntos", total == PlayerCatalog.TOTAL_POINTS && halves, "" + total);
+		check("perfil: sin puntos o solo el primero", Lambda.foreach(PlayerCatalog.get("messages").goals, g -> g.points == 0) && gk[0].points > 0 && gk[1].points == 0
+			&& PlayerCatalog.get("bedrock").hidden == true && PlayerCatalog.get("takeoffs") == null && PlayerCatalog.get("logins") == null);
+		check("perfil: prefijos y sufijos", light[4].form == "prefix" && light[4].title.fr == "Capitaine" && PlayerCatalog.get("bedrock").goals[0].form == "suffix"
+			&& PlayerCatalog.get("bedrock").goals[0].titleF.fr == "la Têtue");
+		check("perfil: las recetas, hasta todas las del juego", PlayerCatalog.get("recipes").goals[PlayerCatalog.get("recipes").goals.length - 1].score >= 75);
 		var ADA = "aaaaaaaa-0000-4000-8000-000000000001", BOB = "bbbbbbbb-0000-4000-8000-000000000002";
 		var pipes = new Array<Transport>();
 		function start( port : Int ) {
@@ -7541,7 +7554,7 @@ class NetTest {
 		var biomeStat = PlayerCatalog.PLANET_TYPE + PlayerCatalog.biomeKey(inst.row.biome);
 		check("perfil: el planeta en el diario, suyo y con fecha", d.j.length == 1 && d.j[0].g == inst.key && d.j[0].o == adaUid && d.j[0].f != true
 			&& d.j[0].t != null && d.j[0].t > 0, haxe.Json.stringify(d.j));
-		check("perfil: un aterrizaje, un planeta, uno de su tipo", v(adaUid, "landings") == 1 && v(adaUid, "planets") == 1 && v(adaUid, biomeStat) == 1
+		check("perfil: un planeta, uno de su tipo", v(adaUid, "planets") == 1 && v(adaUid, biomeStat) == 1
 			&& v(adaUid, "planet_types") == 1 && v(adaUid, "foreign_planets") == 0, haxe.Json.stringify(server.pstats.values(adaUid)));
 
 		// 2) rompe y pone
@@ -7563,7 +7576,16 @@ class NetTest {
 		ada.client.send(CTalk(CWorld, 0, "salut"));
 		ada.client.send(CTalk(CPlanet, 0, "ici"));
 		ada.client.send(CTalk(CPrivate, bob.id, "psst"));
-		check("perfil: los mensajes, por canal", until(() -> v(adaUid, "chat_world") == 1 && v(adaUid, "chat_planet") == 1 && v(adaUid, "chat_private") == 1));
+		check("perfil: los mensajes, todos los canales juntos", until(() -> v(adaUid, "messages") == 3));
+
+		// 3b) el laser contra la roca madre (el fondo del planeta): la estadistica secreta, una vez
+		var ap = sess(ada).pos, bedrock = w.block(Std.int(ap.x), Std.int(ap.y), 0);
+		ada.client.send(CState({ id : 0, x : ap.x, y : ap.y, z : ap.z, yaw : 0., pitch : 0., flags : (FLaser : Int), charge : -1, hx : Std.int(ap.x) + 0.5, hy : Std.int(ap.y) + 0.5, hz : 1. }));
+		check("perfil: la roca madre, tocada con el laser", bedrock != null && bedrock.k == BBedrock && until(() -> v(adaUid, "bedrock") == 1));
+		ada.client.send(CState(st(ap.x, ap.y, ap.z)));
+		// fuera del tutorial: el picto G55 (cada PLAY_EVERY, con el tiempo de juego)
+		server.pstats.tick(10.);
+		check("perfil: el picto G55, tutorial pasado", v(adaUid, "tutorial") == 1 && server.pstats.goalsOf(adaUid).exists("tutorial|1"));
 
 		// 4) una anomalia muy rara en la que nadie habia entrado: la cifra, la de su tipo (solo operadores) y la noticia
 		var news = [];
@@ -7573,7 +7595,7 @@ class NetTest {
 		l.push({ x : 60, y : 10, z : 40, n : "pyramid", id : "pyramid", box : [0, 0, 40, 3, 3, 43] });
 		ada.client.send(CState(st(61.5, 11.5, 41)));
 		check("perfil: la piramide, primera y rara", until(() -> v(adaUid, "anomalies") == 1) && v(adaUid, "anomaly.pyramid") == 1
-			&& v(adaUid, "rare_anomalies") == 1 && v(adaUid, "first_finds") == 1 && v(adaUid, "anomaly_types") == 1, haxe.Json.stringify(server.pstats.values(adaUid)));
+			&& v(adaUid, "rare_first_finds") == 1 && v(adaUid, "first_finds") == 1 && v(adaUid, "anomaly_types") == 1, haxe.Json.stringify(server.pstats.values(adaUid)));
 		check("perfil: la noticia del nexus, con el nombre del planeta", news.length == 1 && news[0].uid == adaUid && news[0].a == "pyramid"
 			&& news[0].key == inst.key + ".0" && news[0].planet.fr != "?" && news[0].planet.fr != "", haxe.Json.stringify(news));
 		check("perfil: las de cada anomalia, nunca publicas", server.pstats.publicValues(adaUid).get("anomaly.pyramid") == null
@@ -7591,7 +7613,7 @@ class NetTest {
 
 		// 6) Bob despega y va al suyo; en creativo no cuenta nada
 		bob.client.send(CTakeoff);
-		check("perfil: un despegue", until(() -> v(bobUid, "takeoffs") == 1));
+		check("perfil: Bob despega", until(() -> sess(bob).instance == null));
 		check("perfil: Bob en su planeta", lands(bob) == true && until(() -> sess(bob).instance != null && sess(bob).instance.ready(), 30));
 		var bi = sess(bob).instance, bw = bi.world, bp = dryPoint(bw);
 		bob.client.send(CSetMode(true));
@@ -7601,7 +7623,7 @@ class NetTest {
 		bob.client.send(CBreak(5, Std.int(bp.x), Std.int(bp.y), Std.int(bp.z) - 1, bg.index));
 		bob.client.send(CTalk(CWorld, 0, "en creativo"));
 		check("perfil: en creativo, roto y dicho pero no contado", until(() -> bw.block(Std.int(bp.x), Std.int(bp.y), Std.int(bp.z) - 1) == null)
-			&& until(() -> bob.heard("en creativo")) && v(bobUid, "blocks_broken") == 0 && v(bobUid, "chat_world") == 0);
+			&& until(() -> bob.heard("en creativo")) && v(bobUid, "blocks_broken") == 0 && v(bobUid, "messages") == 0);
 
 		// 7) Tom (sin cuenta de Eternaltwin) aterriza y rompe: nada
 		check("perfil: Tom aterriza", lands(tom) == true && until(() -> sess(tom).instance != null && sess(tom).instance.ready(), 30));
@@ -7630,9 +7652,13 @@ class NetTest {
 		var g1 : Dynamic = Lambda.find(goals, g -> g.stat == "planets" && g.score == 1);
 		check("perfil: los paliers alcanzados, con fecha", g1 != null && (g1.at : Float) > 0 && (g1.title.fr : String) == "Premiers pas"
 			&& !Lambda.exists(goals, g -> g.stat == "planets" && g.score == 5), haxe.Json.stringify(g1));
-		var sum = 0;
-		for( g in goals ) sum += g.points;
+		var sum = 0.;
+		for( g in goals ) sum += (g.points : Float);
 		check("perfil: los puntos, los de cada palier y el total", sum > 0 && pub.points == sum && g1.points == PlayerCatalog.get("planets").goals[0].points);
+		var gt : Dynamic = Lambda.find(goals, g -> g.stat == "tutorial");
+		check("perfil: el picto G55, sin titulo ni puntos", gt != null && gt.title == null && gt.points == 0 && gt.icon == PlayerCatalog.ICONS + "tutorial.png");
+		check("perfil: titulos en femenino", g1.titleF.fr == "Premiers pas" && PlayerCatalog.get("planets").goals[1].titleF.fr == "Éclaireuse"
+			&& PlayerCatalog.get("planets").goals[1].title.fr == "Éclaireur" && PlayerCatalog.get("planets").goals[1].titleF.es == "Exploradora");
 		check("perfil: las distinciones con sus notas, solo para los operadores", pub.manual == null && Std.isOfType(staff.manual, Array));
 		var planets : Array<Dynamic> = pub.planets;
 		check("perfil: su planeta de hoy, con su nombre, su tipo y desde cuando", planets.length == 1 && Reflect.fields(planets[0]).length == 4
@@ -7695,7 +7721,7 @@ class NetTest {
 			&& v(adaUid, "blocks_placed") == 6 && v(adaUid, "blocks_broken") == 7 && v(adaUid, "crafts") == 4 && v(adaUid, "recipes") == 2
 			&& v(adaUid, "light_years") == 123 && v(adaUid, "planets") == 1, haxe.Json.stringify(server.pstats.values(adaUid)));
 		check("perfil: los descubrimientos importados, con su fecha", v(adaUid, "anomalies") == 1 && v(adaUid, "anomaly.pyramid") == 1
-			&& v(adaUid, "first_finds") == 1 && v(adaUid, "rare_anomalies") == 1 && d2.af.get("pyramid") > 0);
+			&& v(adaUid, "first_finds") == 1 && v(adaUid, "rare_first_finds") == 1 && v(adaUid, "tutorial") == 1 && d2.af.get("pyramid") > 0);
 		var ig = server.pstats.goalsOf(adaUid);
 		check("perfil: los paliers del pasado, sin fecha", ig.get("planets|1") == 0 && ig.get("blocks_broken|100") == null);
 		var pl2 : Array<Dynamic> = PlayerProfile.build(server, adaUid, ADA, false, "fr").planets;

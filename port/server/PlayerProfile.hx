@@ -66,14 +66,17 @@ class PlayerProfile {
 			if( stats.length > 0 ) groups.push({ key : gr.key, name : gr.name, stats : stats });
 		}
 		var unlocked = [];
-		var order = 0, points = 0;
+		var order = 0, points = 0.;
 		for( st in PlayerCatalog.stats() ) for( g in st.goals ) {
 			var k = st.key + "|" + g.score;
 			order++;
 			if( !goals.exists(k) ) continue;
 			points += g.points;
-			unlocked.push({ o : order, at : goals.get(k), v : { stat : st.key, score : g.score, title : g.title,
-				description : PlayerCatalog.goalDescription(st, g.score), icon : st.icon, rarity : st.rarity, points : g.points, at : ms(goals.get(k)) } });
+			// title null: solo un icono; titleF: en femenino; form: prefix o suffix (delante o detras del nombre)
+			var v : Dynamic = { stat : st.key, score : g.score, title : g.title, titleF : g.titleF,
+				description : PlayerCatalog.goalDescription(st, g.score), icon : g.icon, rarity : st.rarity, points : g.points, at : ms(goals.get(k)) };
+			if( g.form != null ) v.form = g.form;
+			unlocked.push({ o : order, at : goals.get(k), v : v });
 		}
 		// los mas nuevos primero; los del pasado (sin fecha) al final, en el orden del catalogo
 		unlocked.sort(function( a, b ) {
