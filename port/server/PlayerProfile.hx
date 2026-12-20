@@ -45,10 +45,11 @@ class PlayerProfile {
 	static inline function ms( t : Float ) : Null<Float> return t > 0 ? Math.ffloor(t) : null;
 
 	/**
-	 * El perfil del jugador uid (cuenta de Eternaltwin etwinId); staff: lo pide un operador (las cifras de cada anomalia); lang: fr,
-	 * en o es, el idioma de los nombres de los planetas. null si no tiene estadisticas (sin cuenta de Eternaltwin)
+	 * El perfil del jugador uid (cuenta de Eternaltwin etwinId); staff: lo pide un operador (las cifras de cada anomalia); self: lo
+	 * pide el mismo jugador, el unico que ve su ultima conexion y si esta en linea (sin lista de amigos; a los demas, ni las claves);
+	 * lang: fr, en o es, el idioma de los nombres de los planetas. null si no tiene estadisticas (sin cuenta de Eternaltwin)
 	 */
-	public static function build( server : GameServer, uid : String, etwinId : String, staff : Bool, lang : String ) : Dynamic {
+	public static function build( server : GameServer, uid : String, etwinId : String, staff : Bool, self : Bool, lang : String ) : Dynamic {
 		var ps = server.pstats;
 		var d = ps.get(uid);
 		if( d == null ) return null;
@@ -99,18 +100,20 @@ class PlayerProfile {
 			planets.push({ name : pick(planetName(e, cache), li), biome : PlayerCatalog.biomeKey(r.biome), type : PlayerCatalog.biomeName(r.biome),
 				at : x.at == null ? null : ms(x.at) });
 		}
-		var online = Lambda.exists(server.playing(), s -> s.uid == uid);
 		var out : Dynamic = {
 			user : { id : etwinId, name : nameOf(server, uid) },
 			since : row == null ? null : ms(row.created * 1000),
-			last : online ? ms(ps.now()) : row == null ? null : ms(row.last * 1000),
-			online : online,
 			groups : groups,
 			points : points,
 			goals : [for( u in unlocked ) u.v],
 			planets : planets,
 			staff : staff,
 		};
+		if( self ) {
+			var online = Lambda.exists(server.playing(), s -> s.uid == uid);
+			out.last = online ? ms(ps.now()) : row == null ? null : ms(row.last * 1000);
+			out.online = online;
+		}
 		if( staff ) {
 			out.manual = manualList(server, uid);
 			var anomalies = [];
