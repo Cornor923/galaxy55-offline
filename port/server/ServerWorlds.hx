@@ -677,7 +677,6 @@ class ServerWorlds {
 			return;
 		}
 		var inst = enterRow(s, row);
-		server.pstats.landed(s);
 		if( s.ship != null ) s.ship.clearLoot();
 		placeAboard(s.record);
 		s.record.inMother = null;
@@ -714,7 +713,6 @@ class ServerWorlds {
 	}
 
 	function takeoff( s : Session ) {
-		if( s.instance != null ) server.pstats.tookOff(s);
 		endComet(s);
 		leaveInstance(s);
 		if( s.ship != null ) s.ship.clearLoot();
@@ -936,7 +934,6 @@ class ServerWorlds {
 		var row : ServerDb.PlanetRow = { gkey : s.uid + ":c" + sys + ":" + p.comet, owner : s.uid, galaxy : s.uid, pid : p.id, seed : p.seed,
 			biome : p.biome, size : 1, gen : gen.Generator.VERSION, shipAt : "", access : "" };
 		var inst = enterRow(s, row);
-		server.pstats.landed(s);
 		if( s.ship != null ) s.ship.clearLoot();
 		placeAboard(info);
 		info.inMother = null;
@@ -1844,6 +1841,8 @@ class ServerWorlds {
 			if( !comet ) server.stats.add("walk", step);
 			server.pstats.walked(s, step);
 		}
+		// su perfil: el laser contra la roca madre (el juego no manda nada mas que el punto al que apunta)
+		if( p.flags & (FLaser : Int) != 0 ) server.pstats.laserAt(s, inst.world, p.hx, p.hy, p.hz);
 		// en la caja de que anomalias esta: un solo calculo para su Base de datos ESCorp (cada 0,5 s, tambien en creativo y en una
 		// cometa, como el juego) y los descubrimientos
 		var stats = !comet && !s.creative, due = kub.nearDue(s);

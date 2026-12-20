@@ -8,9 +8,9 @@ import WebStore;
  * El perfil de los jugadores (anadido del port), en /api/profile, en el mismo proceso que el juego (lee PlayerStats en directo):
  * - GET /api/profile/<cuenta de Eternaltwin>[?lang=fr|en|es]: el perfil (PlayerProfile), para todos; con la sesion de un operador
  *   (GALAXY55_OPERATORS, decidido aqui por la sesion), "staff", las cifras de cada tipo de anomalia y las distinciones con sus
- *   notas ("manual"; para los demas solo son cifras: made_blocks, made_planets, ideas). 404 { error: "unknown" } si
+ *   notas ("manual"; para los demas solo son cifras: made_blocks, made_planets, ideas, bugs). 404 { error: "unknown" } si
  *   la cuenta nunca ha jugado en el servidor. lang: el idioma de los nombres de los planetas (fr si no).
- * - Operadores: POST /api/profile/<cuenta>/manual { kind: block|planet|idea, note } (NOTE_MAX letras) y DELETE
+ * - Operadores: POST /api/profile/<cuenta>/manual { kind: block|planet|idea|bug, note } (NOTE_MAX letras) y DELETE
  *   /api/profile/<cuenta>/manual/<n>: dan y quitan una distincion; contestan { manual: [...] }. 403 a quien no es operador.
  * Los limites de /api por IP (NodeHttp.handle) y, con sesion, los de la cuenta (withSession). Cada GALLERY_MS, los kubes de cada
  * cuenta en la galeria y sus likes pasan a sus estadisticas.
@@ -80,7 +80,7 @@ class ProfileHttp {
 				var kind : Dynamic = o == null ? null : o.kind, note : Dynamic = o == null ? null : o.note;
 				if( !Std.isOfType(kind, String) || !PlayerCatalog.MANUAL.exists(kind) || (note != null && !Std.isOfType(note, String))
 					|| (note != null && (note : String).length > PlayerStats.NOTE_MAX) ) {
-					NodeHttp.sendError(res, 400, "bad_request", "expected { kind: block|planet|idea, note }");
+					NodeHttp.sendError(res, 400, "bad_request", "expected { kind: block|planet|idea|bug, note }");
 					return Promise.resolve(null);
 				}
 				if( uid == null || server.pstats.addManual(uid, kind, note, byOf(s)) == null ) {

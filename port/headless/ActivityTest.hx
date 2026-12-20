@@ -83,6 +83,8 @@ class ActivityTest {
 			seen.set(k, true);
 			if( StringTools.startsWith(k, PlayerCatalog.ANOMALY) ) err.push("anomaly stat " + k);
 			if( !l3ok(st.name, 100) ) err.push("name of " + k);
+			if( st.description != null && !l3ok(st.description, 500) ) err.push("description of " + k);
+			if( st.hidden != null && st.hidden != true ) err.push("hidden of " + k);
 			if( !Std.isOfType(st.rarity, Int) || st.rarity < 0 || st.rarity > 8 ) err.push("rarity of " + k);
 			if( st.icon != null && !StringTools.startsWith(st.icon, SELF + "/site/img/") ) err.push("icon of " + k + ": " + st.icon);
 			var gs : Array<Dynamic> = st.goals;
@@ -91,8 +93,9 @@ class ActivityTest {
 				goals++;
 				if( !Std.isOfType(g.score, Int) || g.score <= last ) err.push("score of " + k);
 				last = g.score;
-				if( !Std.isOfType(g.points, Int) || g.points < 1 || g.points > 10000 ) err.push("points of " + k);
-				if( !l3ok(g.title, 100) || !l3ok(g.description, 200) ) err.push("texts of " + k + " " + g.score);
+				if( g.points != null && (!Std.isOfType(g.points, Int) || g.points < 1 || g.points > 10000) ) err.push("points of " + k);
+				if( (g.title != null && !l3ok(g.title, 100)) || (g.description != null && !l3ok(g.description, 500)) ) err.push("texts of " + k + " " + g.score);
+				if( g.icon != null && !StringTools.startsWith(g.icon, SELF + "/site/img/") ) err.push("goal icon of " + k);
 			}
 		}
 		if( goals > 2000 ) err.push("goals: " + goals);
@@ -246,6 +249,12 @@ class ActivityTest {
 			check("catalogo: todas las del PlayerCatalog salvo las de cada anomalia", keys.length == PlayerCatalog.stats().length && keys.indexOf("planets") >= 0 && keys.indexOf("planets.autumn") >= 0);
 			var st : Dynamic = Lambda.find((c.body.stats : Array<Dynamic>), s -> s.key == "planets");
 			check("catalogo: iconos https del servidor", st.icon == SELF + "/site/img/activity/planets.png", st.icon);
+			var all : Array<Dynamic> = c.body.stats, pts = 0;
+			for( s in all ) for( g in (s.goals : Array<Dynamic>) ) if( g.points != null ) pts += g.points;
+			check("catalogo: los puntos en medios puntos, 1000 en total", pts == Std.int(PlayerCatalog.TOTAL_POINTS * 2), "" + pts);
+			var tuto : Dynamic = Lambda.find(all, s -> s.key == "tutorial"), bed : Dynamic = Lambda.find(all, s -> s.key == "bedrock");
+			check("catalogo: el tutorial, solo un icono", tuto != null && tuto.goals.length == 1 && tuto.goals[0].title == null && tuto.goals[0].points == null);
+			check("catalogo: la roca madre, secreta y sin puntos", bed != null && bed.hidden == true && bed.goals[0].points == null && bed.goals[0].title != null);
 			// rechazado: ninguna cifra hasta que se acepte
 			@:privateAccess act.tick();
 			return wait(100);
@@ -321,7 +330,7 @@ class ActivityTest {
 				&& Reflect.field(b.text, "en-US") == "discovered the anomaly \"" + name[1] + "\" on the planet Arkos-3"
 				&& Reflect.field(b.text, "es-SP") == "descubrió la anomalía «" + name[0] + "» en el planeta Arkos-3",
 				b == null ? null : haxe.Json.stringify(b.text));
-			check("noticia: el perfil del jugador", b != null && b.url == SELF + "/user/" + etwinOf(3) && b.icon == SELF + "/site/img/activity/rare_anomalies.png");
+			check("noticia: el perfil del jugador", b != null && b.url == SELF + "/user/" + etwinOf(3) && b.icon == SELF + "/site/img/activity/rare_first_finds.png");
 			// textos largos y claves raras
 			reqs = [];
 			var long = StringTools.lpad("", "x", 300);

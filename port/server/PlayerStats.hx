@@ -63,7 +63,7 @@ typedef PlayerData = {
  * - Diario de los planetas: la primera entrada en cada uno, con la fecha; el nombre no se guarda (StarNames).
  * - El pasado (importPast, una vez por jugador): lo que el servidor ya sabe (Base de datos ESCorp de su partida, finds:<uid>,
  *   uni.traveled), sin fechas salvo los descubrimientos de anomalias.
- * - Distinciones de los operadores (made_blocks, made_planets, ideas): addManual, removeManual.
+ * - Distinciones de los operadores (made_blocks, made_planets, ideas, bugs): addManual, removeManual.
  * - Cada palier alcanzado se apunta con su fecha (para el perfil; Eternaltwin lleva los suyos).
  */
 @:access(ServerStats)
@@ -356,7 +356,6 @@ class PlayerStats {
 			}
 			for( a in k.anomalies ) if( d.at.indexOf(a) < 0 ) d.at.push(a);
 			d.s.set("kubes_found", k.got.length);
-			d.s.set("kubes_seen", k.seen.length);
 			var placed = 0, broken = 0;
 			for( st in k.stats ) {
 				placed += st.p;
@@ -370,6 +369,8 @@ class PlayerStats {
 			d.s.set("recipes", k.crafts.length);
 		}
 		if( uni != null && uni.traveled != null && uni.traveled > 0 ) d.s.set("_ship_px", uni.traveled);
+		// una partida sin tutorial (acabado o pasado)
+		if( info != null && info.uni != null && info.tuto == null ) d.s.set("tutorial", 1);
 		// los descubrimientos de anomalias (ServerStats): con fecha; primera = nadie habia entrado antes en ella
 		var l = server.stats.finds.get(uid);
 		if( l != null ) {
@@ -398,7 +399,7 @@ class PlayerStats {
 		if( d.at.indexOf(id) < 0 ) d.at.push(id);
 		if( !d.af.exists(id) || t < d.af.get(id) ) d.af.set(id, t);
 		if( first ) inc("first_finds");
-		if( RareFind.isRare(id) ) inc("rare_anomalies");
+		if( first && RareFind.isRare(id) ) inc("rare_first_finds");
 		for( a in KubData.get().anomalies ) if( a.id == id && a.event != null ) inc("event_finds");
 	}
 
@@ -409,7 +410,6 @@ class PlayerStats {
 		if( acc != null && etwin.get(s.uid) != acc.id ) etwin.set(s.uid, acc.id);
 		activityIgnored.remove(s.uid);
 		if( !counted(s) ) return;
-		add(s, "logins");
 		newDay(s.uid);
 	}
 
@@ -456,10 +456,6 @@ class PlayerStats {
 		touch(a);
 	}
 
-	public function landed( s : Session ) add(s, "landings");
-
-	public function tookOff( s : Session ) add(s, "takeoffs");
-
 	public function broke( s : Session ) add(s, "blocks_broken");
 
 	public function placed( s : Session ) add(s, "blocks_placed");
@@ -470,13 +466,29 @@ class PlayerStats {
 	/** lo recorrido en el mapa de estrellas (px, lo que ServerMap acepta) */
 	public function traveled( s : Session, px : Float ) add(s, "_ship_px", px);
 
-	/** un mensaje del chat ya mandado (CWorld, CPlanet, CPrivate) */
-	public function talked( s : Session, chan : ChatChan ) {
-		switch( chan ) {
-		case CWorld: add(s, "chat_world");
-		case CPlanet: add(s, "chat_planet");
-		case CPrivate: add(s, "chat_private");
-		default:
+	/** un mensaje del chat ya mandado (CWorld, CPlanet, CPrivate): todos los canales juntos */
+	public function talked( s : Session, chan : ChatChan ) add(s, "messages");
+
+	/**
+	 * el laser de s apunta al punto (hx, hy, hz) del mundo w (CState con FLaser): si toca la roca madre (indestructible: el juego
+	 * no manda nada mas), la estadistica secreta "bedrock"
+	 */
+	public function laserAt( s : Session, w : WorldData, hx : Float, hy : Float, hz : Float ) {
+		if( !counted(s) || !Math.isFinite(hx) || !Math.isFinite(hy) || !Math.isFinite(hz) ) return;
+		var d = get(s.uid);
+		if( d.s.exists("bedrock") ) return;
+		// el punto esta en una cara: el bloque puede ser el de cualquier lado
+		for( dx in [-0.01, 0.01] ) for( dy in [-0.01, 0.01] ) for( dz in [-0.01, 0.01] ) {
+			var z = Math.floor(hz + dz);
+			if( z < 0 || z >= WorldData.SHIP_Z ) continue;
+			var x = Math.floor(hx + dx) % w.size, y = Math.floor(hy + dy) % w.size;
+			if( x < 0 ) x += w.size;
+			if( y < 0 ) y += w.size;
+			var b = w.block(x, y, z);
+			if( b != null && b.k == BBedrock ) {
+				setGauge(s.uid, "bedrock", 1);
+				return;
+			}
 		}
 	}
 
@@ -555,7 +567,6 @@ class PlayerStats {
 		if( !counted(s) || s.record.kub == null ) return;
 		var k = s.record.kub;
 		setGauge(s.uid, "kubes_found", k.got.length);
-		setGauge(s.uid, "kubes_seen", k.seen.length);
 		setGauge(s.uid, "recipes", k.crafts.length);
 	}
 
@@ -608,6 +619,8 @@ class PlayerStats {
 			var clock = server.idle.clock();
 			for( s in server.playing() ) {
 				if( !counted(s) ) continue;
+				// fuera del tutorial (acabado o pasado): su picto G55
+				setGauge(s.uid, "tutorial", 1);
 				if( s.idle == null || clock - s.idle.at < ACTIVE ) {
 					add(s, "_play_s", secs);
 					newDay(s.uid);

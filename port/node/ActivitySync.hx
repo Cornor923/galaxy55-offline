@@ -129,13 +129,25 @@ class ActivitySync {
 
 	// ---------------------------------------------------------------- catalogo
 
-	/** el catalogo de Eternaltwin (PlayerCatalog) */
+	/**
+	 * el catalogo de Eternaltwin (PlayerCatalog). Los puntos van en medios puntos (enteros): Eternaltwin reparte sus 1000 puntos
+	 * del juego segun la parte de cada palier, asi que el doble da lo mismo. Un palier sin puntos o sin titulo (solo un icono) los
+	 * deja fuera; su icono solo si no es el de la estadistica. Los titulos, en masculino (Eternaltwin no tiene femenino)
+	 */
 	public function catalog() : Dynamic {
 		var stats = [];
 		for( st in PlayerCatalog.stats() ) {
 			if( st.staff == true || !PlayerCatalog.isPublic(st.key) ) continue;
-			var o : Dynamic = { key : st.key, name : langs(st.name), rarity : st.rarity,
-				goals : [for( g in st.goals ) ({ score : g.score, points : g.points, title : langs(g.title), description : langs(PlayerCatalog.goalDescription(st, g.score)) } : Dynamic)] };
+			var goals = [];
+			for( g in st.goals ) {
+				var o : Dynamic = { score : g.score, description : langs(PlayerCatalog.goalDescription(st, g.score)) };
+				if( g.points > 0 ) o.points = Math.round(g.points * 2);
+				if( g.title != null ) o.title = langs(g.title);
+				if( iconBase != null && g.icon != st.icon ) o.icon = iconBase + g.icon;
+				goals.push(o);
+			}
+			var o : Dynamic = { key : st.key, name : langs(st.name), description : langs(st.desc), rarity : st.rarity, goals : goals };
+			if( st.hidden == true ) o.hidden = true;
 			if( iconBase != null ) o.icon = iconBase + st.icon;
 			stats.push(o);
 		}
@@ -303,7 +315,7 @@ class ActivitySync {
 		if( name == null ) return;
 		var body : Dynamic = { key : newsKey("anomaly." + where), user_id : e, text : langs(newsText(name, planet)) };
 		if( selfUrl != null ) body.url = selfUrl + "/user/" + e;
-		if( iconBase != null ) body.icon = iconBase + "/site/img/activity/rare_anomalies.png";
+		if( iconBase != null ) body.icon = iconBase + PlayerCatalog.ICONS + "rare_first_finds.png";
 		call("POST", "/news", body).then(function( r ) {
 			if( r.status == 201 || r.status == 200 ) server.files.log("Eternaltwin Activity: news " + body.key + " published");
 			else if( r.status == 429 ) server.files.log("Eternaltwin Activity: news " + body.key + " dropped (quota of the day)");
