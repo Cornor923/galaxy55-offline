@@ -323,69 +323,153 @@ html.kubeViewOpen { overflow: hidden; }
 	cursor: pointer; }
 .kubeSheet .close:hover { color: var(--gold); }
 
-/* ---- Profil : la page d'un explorateur (profil.js) ---- */
-.profHead h2 { margin-bottom: 4px; overflow-wrap: anywhere; }
-.profInfo { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0 4px 10px; color: var(--cream); }
-.profOnline { color: #9be58a; }
-.profOnline::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #5fd34a;
-	box-shadow: 0 0 6px #5fd34a; vertical-align: 1px; }
-.profLinks { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 4px 2px; }
-.sbox h2 .profCount { margin-left: 10px; color: var(--gold); font-size: 26px; }
-.sbox p.profNone { font-style: italic; }
+/* ---- Profil (profil.js): un perfil de Twinoid. Sus imagenes (img/twinoid: marcos, corona, cifras doradas, fondo del avatar) y sus
+   reglas, de la barra de Twinoid; el modulo Statistiques con los tres colores de Galaxy55, como cada juego le daba los suyos ---- */
+.profPage { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto 1fr; grid-template-areas: "sheet side" "main side";
+	align-items: start;
+	gap: 0 18px; margin-top: 4px; font-family: Arial, sans-serif; }
+.profSheet { grid-area: sheet; min-width: 0; }
+.profSide { grid-area: side; min-width: 0; padding-top: 14px; }
+.profMain { grid-area: main; min-width: 0; }
 .profIco { flex: none; width: 32px; height: 32px; }
-/* sin imagen (aun no servida): una estrella dorada en su sitio */
-.profIco.none::before { content: "\2605"; display: block; color: var(--gold); font: 26px/32px Arial, sans-serif; text-align: center; }
-.profBox { background: var(--slate); border-radius: 2px; box-shadow: 0 0 1px #000; color: var(--cream); }
-.profGoals { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin: 0 4px 4px; }
-.profGoal { display: flex; gap: 10px; align-items: flex-start; padding: 8px; }
-.profGoal.rare { box-shadow: 0 0 0 1px var(--gold), 0 0 6px rgba(239,186,45,.35); }
-.profGoal .txt { flex: 1; min-width: 0; }
-.profGoal .name { font: 700 19px/1.15 var(--cond); color: #fff; overflow-wrap: anywhere; }
-.profGoal .desc { margin: 2px 0 0; font-size: 12px; }
-.profGoal .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin-top: 4px; font-size: 11px; color: var(--gold); }
-.profGoal .rarity { letter-spacing: 1px; }
-.sbox h3.profGroup { margin: 10px 4px 6px; font-size: 22px; }
-.sbox h3.profGroup:first-of-type { margin-top: 0; }
-.profStats { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px; margin: 0 4px 4px; }
-.profStat { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; }
-.profStat .name { flex: 1; min-width: 0; font-size: 12px; line-height: 1.25; }
-.profStat .val { font: 700 21px/1 var(--cond); color: #fff; }
-.profPlanets { margin: 0 4px; padding: 0; list-style: none; }
-.profPlanets li { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-top: 1px dashed rgba(143, 101, 69, .7); }
-.profPlanets li:first-child { border-top: 0; }
-.profPlanets .txt { flex: 1; min-width: 0; }
-.profPlanets .name { font: 700 19px/1.15 var(--cond); color: #fff; overflow-wrap: anywhere; }
-.profPlanets .sub { font-size: 12px; color: var(--cream); }
-.profPlanets .sub .date, .profManual .date { color: var(--gold); }
-.profPlanets .sub .far, .profManual .far { font-style: italic; }
-.profMore { margin: 10px 0 4px; text-align: center; }
-.profManual { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; margin: 0 4px; padding: 0; list-style: none; }
-.profManual li { display: flex; align-items: flex-start; gap: 10px; padding: 8px; }
-.profManual svg { flex: none; width: 30px; height: 30px; fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.profManual .txt { flex: 1; min-width: 0; }
-.profManual .name { font: 700 19px/1.15 var(--cond); color: #fff; }
-.profManual .note { margin: 2px 0; overflow-wrap: anywhere; }
-.profManual .date { font-size: 11px; }
-.profManual .remove { flex: none; padding: 0 4px; border: 0; background: none; color: var(--cream); font: 22px/1 Arial, sans-serif; cursor: pointer; }
-.profManual .remove:hover { color: #ff9a70; }
-/* lo que solo ve un operador: con la etiqueta Operateurs */
-.profTag { display: inline-block; margin-left: 10px; padding: 2px 8px; border-radius: 2px; background: var(--warn); color: #fff;
-	font: bold 11px/16px Arial, sans-serif; vertical-align: middle; }
-.profStaff { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 4px 4px; padding: 8px; border-radius: 2px;
-	background: var(--box-dark); box-shadow: 0 0 1px #000; }
-.profStaff select, .profStaff input { min-width: 0; padding: 4px 8px; border: 0; border-radius: 2px; background: var(--slate); color: #fff;
-	font: 13px Arial, sans-serif; box-shadow: 0 0 1px #000; }
-.profStaff input { flex: 1 1 220px; }
-.profStaff select:focus, .profStaff input:focus { outline: 1px solid var(--gold); }
-.profStaff .smallButton { padding: 4px 14px; }
-.profStaff .smallButton[disabled] { opacity: .6; cursor: default; }
-.profMsg { flex-basis: 100%; color: #ff9a70; }
-.profMsg:empty { display: none; }
-.profTable { width: calc(100% - 8px); margin: 0 4px; border-collapse: collapse; color: var(--cream); }
-.profTable td { padding: 5px 6px; border-top: 1px dashed rgba(143, 101, 69, .7); }
-.profTable tr:first-child td { border-top: 0; }
-.profTable td.val { font: 700 19px/1 var(--cond); color: #fff; text-align: right; white-space: nowrap; }
-.profTable td.first { font-size: 11px; color: var(--gold); text-align: right; }
+/* sin imagen: una estrella dorada en su sitio */
+.profIco.none { display: inline-block; vertical-align: middle; }
+.profIco.none::before { content: "\2605"; display: block; color: #feb500; font: 24px/32px Arial, sans-serif; text-align: center; }
+
+/* la ficha (tid_userSheet horizontal) y los paneles con su marco */
+.tid_userSheet { margin-bottom: 14px; color: #fff; font: 10pt/1.35 Arial, sans-serif; }
+.tid_userSheetBg { background: #4e5162 url("img/twinoid/usheet_bgLeft.png") repeat-y; box-shadow: 0 4px 4px rgba(0, 0, 0, .4); }
+.tid_userSheetBg .tid_bgRight { padding-bottom: 1px; background: url("img/twinoid/usheet_bgRight.png") repeat-y top right; }
+.tid_userSheet .tid_header { margin-bottom: 5px; background: #3b4151 url("img/twinoid/usheet_headerLeft.png") no-repeat; }
+.tid_userSheet .tid_headerRight { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px;
+	min-height: 26px; padding: 0 10px 0 0; background: url("img/twinoid/usheet_headerRight.png") no-repeat top right; }
+.tid_userSheet .tid_userName { min-width: 0; margin: 0 0 0 8px; overflow: hidden; color: #fff; font: bold 14pt/26px Arial, sans-serif;
+	white-space: nowrap; text-overflow: ellipsis; }
+.tid_userSheet .tid_title { color: #feb500; white-space: nowrap; }
+.tid_userSheet .tid_title .profIco { width: 16px; height: 16px; vertical-align: -3px; }
+.tid_userSheet .tid_title .profIco.none::before { font-size: 13px; line-height: 16px; }
+.tid_userSheet .tid_body { display: flex; gap: 10px; padding: 0 5px 5px; }
+.tid_userSheet .tid_footer { background: #4e5162 url("img/twinoid/usheet_footerLeft.png") no-repeat; }
+.tid_userSheet .tid_footerRight { height: 13px; background: url("img/twinoid/usheet_footerRight.png") no-repeat top right; }
+/* el avatar por defecto de Twinoid: la inicial sobre un color */
+.tid_twinoidAvatar.tid_default { flex: none; width: 100px; height: 100px; overflow: hidden; color: #000; font: 40pt/100px Arial, sans-serif;
+	text-align: center; text-transform: capitalize; background-image: url("img/twinoid/defaultAvatarBg.png"); background-position: top;
+	box-shadow: 0 0 2px #000; }
+.tid_twinoidAvatar.tid_default span { opacity: .3; }
+.tid_color0 { background-color: #fe7d00; } .tid_color1 { background-color: #bd3d00; } .tid_color2 { background-color: #7b9799; }
+.tid_color3 { background-color: #6c7188; } .tid_color4 { background-color: #868483; } .tid_color5 { background-color: #9d9b77; }
+.tid_color6 { background-color: #8074a0; } .tid_color7 { background-color: #7b9987; } .tid_color8 { background-color: #967e94; }
+.tid_color9 { background-color: #9d8777; }
+.tid_userSheet .tid_details { flex: 1; min-width: 0; padding: 2px 5px 0 0; }
+.tid_asv .tid_age { font-size: 10pt; font-weight: bold; }
+.tid_asv .tid_city { margin-top: 2px; font-size: 8pt; color: #dddbd8; }
+.tid_asv .tid_online { color: #9be58a; }
+.tid_asv .tid_online::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%;
+	background: #5fd34a; box-shadow: 0 0 6px #5fd34a; vertical-align: 1px; }
+/* los botones de Twinoid, pegados en una barra */
+.tid_buttonBar { display: inline-block; margin-top: 10px; padding: 2px; font-size: 0; border-radius: 3px; vertical-align: bottom; }
+.tid_buttonBar a, .tid_buttonBar button { display: inline-block; vertical-align: bottom; min-width: 20px; height: 24px; margin: 0 -1px 0 0;
+	padding: 4px 8px; border: 0; border-top: 1px solid #6c7188; outline: 1px solid #1d2028; background: #4e5162; color: #fff;
+	font: 8pt/14px Arial, sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
+.tid_buttonBar a:hover, .tid_buttonBar button:hover { background: #3b4151; border-color: #1d2028; color: #fff; }
+.tid_buttonBar button[disabled] { color: #dddbd8; background: #9f9d9b; outline-color: #868483; border-color: #9f9d9b; cursor: default; }
+.tid_panel .tid_body { display: block; padding: 0 8px 5px; }
+.tid_panel .tid_userName { font-size: 12pt; }
+.tid_panel .tid_userName .tid_count { margin-left: 8px; color: #feb500; }
+.tid_staff { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 2px; background: #bd3d00; color: #fff;
+	font: bold 7pt/15px Arial, sans-serif; text-transform: uppercase; vertical-align: 2px; }
+.tid_userSheet .tid_empty { margin: 6px 12px 8px; padding: 10px; border: 1px dashed #6c7188; border-radius: 3px; color: #b7b9c6;
+	font-size: 9pt; font-style: italic; text-align: center; }
+/* las planetas que tiene */
+.tid_planets { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 10px; max-height: 330px; margin: 0;
+	padding: 0; overflow-y: auto; list-style: none; }
+.tid_planets li { display: flex; align-items: center; gap: 8px; padding: 4px 2px; border-bottom: 1px dashed #6c7188; }
+.tid_planets .txt { flex: 1; min-width: 0; }
+.tid_planets .name { font-weight: bold; overflow-wrap: anywhere; }
+.tid_planets .sub { font-size: 8pt; color: #dddbd8; }
+.tid_planets .date { font-size: 7pt; color: #feb500; }
+.tid_planets .date.far { font-style: italic; opacity: .7; }
+/* lo de los operadores */
+.tid_manual { margin: 0; padding: 0; list-style: none; }
+.tid_manual li { display: flex; align-items: center; gap: 10px; padding: 3px 2px; border-bottom: 1px dashed #6c7188; }
+.tid_manual .name { flex: 1; min-width: 0; }
+.tid_manual .val { font-size: 12pt; font-weight: bold; }
+.tid_manual .tid_buttonBar { margin-top: 0; }
+.tid_msg { margin: 4px 2px 0; color: #ff9a70; font-size: 9pt; }
+.tid_msg:empty { display: none; }
+.tid_table { width: 100%; border-collapse: collapse; }
+.tid_table td { padding: 3px 4px; border-bottom: 1px dashed #6c7188; }
+.tid_table td.val { font-size: 12pt; font-weight: bold; text-align: right; white-space: nowrap; }
+.tid_table td.first { color: #feb500; font-size: 7pt; text-align: right; }
+
+/* el modulo Statistiques (tid_userGoals). Colores de Galaxy55: 1 la cabecera, 2 el modulo, 3 las cajas, la lista y la pestana */
+.tid_userGoals { min-width: 200px; max-width: 400px; margin: 0 auto 10px; color: #fff; font: 10pt/1.3 Arial, sans-serif;
+	box-shadow: 0 4px 4px rgba(0, 0, 0, .4); }
+.tid_userGoals .tid_bg1 { background-color: #2a1a10; color: #ffe08a; }
+.tid_userGoals .tid_bg2 { background-color: #513425; color: #ffe9b0; }
+.tid_userGoals .tid_bg3 { background-color: #332117; color: #f2e6c4; }
+.tid_userGoals_bg { background-image: url("img/twinoid/ugoals_bgLeft.png"); background-repeat: repeat-y; }
+.tid_userGoals_bgRight { min-height: 150px; padding-bottom: 1px; background: url("img/twinoid/ugoals_bgRight.png") repeat-y top right; }
+.tid_userGoals_headerLeft { background-image: url("img/twinoid/ugoals_headerLeft.png"); background-repeat: no-repeat; }
+.tid_userGoals_headerLeft .tid_bgRight { height: 25px; margin: 0; padding-top: 5px; background: url("img/twinoid/ugoals_headerRight.png")
+	no-repeat top right; color: inherit; font: 12pt/1.2 Arial, sans-serif; text-align: center; }
+.tid_userGoals_headerBorder { margin: 0 3px; border-top: 1px solid #efba2d; }
+.tid_userGoals_footerLeft { background-image: url("img/twinoid/ugoals_footerLeft.png"); background-repeat: no-repeat; }
+.tid_userGoals_footerLeft .tid_bgRight { height: 13px; background: url("img/twinoid/ugoals_footerRight.png") no-repeat top right; }
+.tid_crownWrapper { width: 125px; height: 0; margin: auto; }
+.tid_crown { position: absolute; width: 125px; height: 16px; margin-top: -14px; background: url("img/twinoid/ugoals_crown.png"); }
+.tid_goals .tid_overall { margin-top: 5px; font-size: 24pt; line-height: 1.1; text-align: center; }
+.tid_goals .tid_top { margin-bottom: 10px; text-align: center; }
+.tid_goals .tid_top .tid_goal { position: relative; display: inline-block; vertical-align: top; width: 82px; margin: 12px 3px 0; padding: 8px 4px 5px;
+	border: 1px solid #ffe08a; border-radius: 3px; box-shadow: 0 2px 4px #1d2028; text-align: center; cursor: help; }
+.tid_goals .tid_top .tid_goal.tid_rare { border-color: #ffe96c; border-bottom-color: #ffffb9;
+	box-shadow: inset 0 0 4px #fe7d00, 0 0 4px #fe7d00, 0 2px 4px #1d2028; }
+.tid_goals .tid_countWrapper { position: absolute; left: 0; right: 0; top: -9px; font-size: 0; line-height: 0; text-align: center; }
+.tid_goals .tid_count { display: inline-block; padding: 2px 4px; border: 1px solid #ffe08a; border-radius: 2px; }
+.tid_goals .tid_rare .tid_count { border-color: #ffe653; }
+.tid_goals .tid_top .tid_icon img, .tid_goals .tid_top .tid_icon .profIco { display: block; margin: 0 auto 3px; }
+.tid_goals .tid_top .tid_name { display: -webkit-box; overflow: hidden; font-size: 7pt; font-weight: bold; line-height: 1.2;
+	overflow-wrap: anywhere; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.tid_digits { display: inline-block; font-size: 0; line-height: 0; white-space: nowrap; }
+.tid_bitmapFont { display: inline-block; height: 10px; background: url("img/twinoid/fontBitmap.png") no-repeat; }
+.tid_userGoals .tid_gold { color: #feb500; }
+/* pestanas Statistiques y Gains */
+.tid_goals .tid_tabs { position: relative; margin-bottom: -1px; padding-right: 20px; font-size: 0; line-height: 0; text-align: right; }
+.tid_goals .tid_tabs button { display: inline-block; margin-left: 2px; padding: 2px 4px; border: 1px solid transparent; border-bottom: 0;
+	background: none; color: inherit; font: bold 8pt/1.2 Arial, sans-serif; text-decoration: underline; text-transform: uppercase; cursor: pointer; }
+.tid_goals .tid_tabs button.tid_active { border-color: #efba2d; text-decoration: none; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5); }
+.tid_goals .tid_goalListWrapper, .tid_goals .tid_reachList { max-height: 300px; margin: 0 3px 10px; padding: 5px 8px; overflow-y: auto;
+	border-top: 1px solid #efba2d; border-bottom: 1px solid #efba2d; box-shadow: inset 0 2px 4px rgba(0, 0, 0, .4);
+	scrollbar-width: thin; scrollbar-color: #efba2d #2a1a10; }
+.tid_goals table { width: 100%; border-collapse: collapse; }
+.tid_goals .tid_goalListWrapper td { padding: 1px 0; vertical-align: middle; }
+.tid_goals .tid_goalListWrapper td.tid_icon { width: 28px; text-align: center; }
+.tid_goals .tid_goalListWrapper td.tid_icon img, .tid_goals .tid_goalListWrapper td.tid_icon .profIco { display: block; width: 24px; height: 24px;
+	margin: auto; }
+.tid_goals .tid_goalListWrapper td.tid_icon .profIco.none::before { font-size: 18px; line-height: 24px; }
+.tid_goals .tid_goalListWrapper .tid_name { margin-left: 3px; font-weight: bold; }
+.tid_goals .tid_goalListWrapper td.tid_score { padding-left: 6px; font-size: 12pt; font-weight: bold; text-align: right; white-space: nowrap; }
+.tid_goals td.tid_score em { margin-right: 1px; font: normal 8pt "Trebuchet MS", Arial, sans-serif; opacity: .7; }
+.tid_goals tr.tid_withSubs { cursor: pointer; }
+.tid_goals tr.tid_withSubs:hover td, .tid_goals tr.tid_withSubs:focus td { background: rgba(255, 224, 138, .1); }
+.tid_goals tr.tid_withSubs:focus { outline: 1px dotted #ffe08a; }
+.tid_goals tr.tid_reached td { padding: 0 0 1px 3px; font-size: 9pt; font-style: italic; opacity: .85; }
+.tid_goals .tid_minor { font-size: 7pt; font-style: normal; opacity: .6; }
+.tid_goals tr.tid_reached td.tid_minor { text-align: right; white-space: nowrap; }
+.tid_goals .tid_reachList .tid_blockTitle { margin-bottom: 5px; font-size: 13pt; font-weight: bold; text-align: center; opacity: .5; }
+.tid_goals .tid_reachList tr { border-bottom: 1px dashed rgba(255, 224, 138, .5); }
+.tid_goals .tid_reachList tr.tid_reachStat td { padding: 5px 0 2px; font-size: 10pt; font-style: normal; font-weight: bold; }
+.tid_goals .tid_reachList tr.tid_reachStat .profIco { width: 20px; height: 20px; vertical-align: -5px; }
+.tid_goals .tid_reachList tr.tid_reachStat .profIco.none::before { font-size: 15px; line-height: 20px; }
+.tid_goals .tid_reachList td.tid_name { padding: 1px 0 1px 8px; font-size: 9pt; font-style: italic; }
+.tid_goals .tid_reachList td.tid_value { width: 40px; font-weight: bold; text-align: right; }
+.tid_userGoals .tid_empty { margin: 10px 20px; padding: 10px; border: 1px dashed rgba(255, 224, 138, .6); border-radius: 3px; font-size: 9pt;
+	font-style: italic; text-align: center; opacity: .8; }
+.tid_goalHelp { padding: 0 8px 3px; text-align: right; }
+.tid_goalHelp .tid_help { padding: 0; border: 0; background: none; color: inherit; font: 7.5pt Arial, sans-serif; text-decoration: underline;
+	opacity: .6; cursor: help; }
+.tid_goalHelp .tid_help:hover, .tid_goalHelp .tid_help[aria-expanded="true"] { opacity: 1; }
+.tid_goalHelp .tid_helpText { margin: 3px 0 4px; font-size: 8pt; text-align: left; opacity: .85; }
 
 /* ---- pied ---- */
 #siteFooter { max-width: 1000px; margin: 0 auto; padding: 10px 10px 30px; color: #a08670; font-size: 11px; text-align: center; }
@@ -398,7 +482,9 @@ html.kubeViewOpen { overflow: hidden; }
 	#siteHeader nav a { font-size: 19px; padding: 0 6px; }
 	.kubeSheet { flex-direction: column; }
 	.kubeSheet .left { flex: none; width: 100%; max-width: 380px; margin: 0 auto; }
-	.profGoals { grid-template-columns: 1fr; }
+	/* el perfil en una columna: la ficha, el modulo, lo demas */
+	.profPage { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "sheet" "side" "main"; }
+	.profSide { padding-top: 16px; }
 }
 /* telefono: Presentation, Jouer, Profil, Kubes y Discord caben en una linea */
 @media (max-width: 480px) {
