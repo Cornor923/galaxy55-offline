@@ -593,6 +593,8 @@ class ServerWorlds {
 		s.rights = rightsIn(s, inst.row);
 		server.whereChanged(s);
 		server.planetReplay(s, row.gkey);
+		// su perfil: el diario de los planetas, los exploradores que estan alli, una visita para su propietario
+		server.pstats.entered(s, row, inst, staff);
 		// Base de datos ESCorp: el planeta queda explorado (una cometa, en cometLand: con su sistema y su franja)
 		if( !CometRules.isComet(row.biome) ) kub.visit(s, row);
 		return inst;
@@ -675,6 +677,7 @@ class ServerWorlds {
 			return;
 		}
 		var inst = enterRow(s, row);
+		server.pstats.landed(s);
 		if( s.ship != null ) s.ship.clearLoot();
 		placeAboard(s.record);
 		s.record.inMother = null;
@@ -711,6 +714,7 @@ class ServerWorlds {
 	}
 
 	function takeoff( s : Session ) {
+		if( s.instance != null ) server.pstats.tookOff(s);
 		endComet(s);
 		leaveInstance(s);
 		if( s.ship != null ) s.ship.clearLoot();
@@ -932,6 +936,7 @@ class ServerWorlds {
 		var row : ServerDb.PlanetRow = { gkey : s.uid + ":c" + sys + ":" + p.comet, owner : s.uid, galaxy : s.uid, pid : p.id, seed : p.seed,
 			biome : p.biome, size : 1, gen : gen.Generator.VERSION, shipAt : "", access : "" };
 		var inst = enterRow(s, row);
+		server.pstats.landed(s);
 		if( s.ship != null ) s.ship.clearLoot();
 		placeAboard(info);
 		info.inMother = null;
@@ -1054,6 +1059,8 @@ class ServerWorlds {
 	/** s acaba el tutorial (ServerEcon, EEndTutorial) o lo pasa (skipTutorial): su bienvenida, si la espera */
 	public function tutorialOver( s : Session ) {
 		if( db.meta(ServerDb.WELCOME_KEY + s.uid) == "1" ) welcome(s);
+		// el planeta del tutorial pasa a contar en su perfil
+		if( s.instance != null ) server.pstats.entered(s, s.instance.row, s.instance, s.staffJoin != null);
 	}
 
 	function welcome( s : Session ) {
@@ -1333,6 +1340,12 @@ class ServerWorlds {
 		return g;
 	}
 
+	/** la semilla del sector de la galaxia del jugador uid (StarNames: los nombres de sus planetas); -1 si aun no tiene partida */
+	public function sectorSeed( uid : String ) : Int {
+		var g = galaxyOf(uid);
+		return g == null ? -1 : PlayerStats.sector(g.seed);
+	}
+
 	/** el mapa de la galaxia de s, el de su partida (galaxyOf: el mismo para todos con la misma galaxia, hecho una vez) */
 	public function galaxyMap( s : Session ) : ExpData.ExpInfos {
 		var g = galaxyOf(s.uid);
@@ -1584,6 +1597,7 @@ class ServerWorlds {
 			inst.process.onSet(x, y, z, cur, null);
 			s.send(SSetResult(seq, true, 0));
 			server.stats.add("break", 1);
+			server.pstats.broke(s);
 			kub.broke(s, cur);
 		case CPlace(seq, x, y, z, gi, _, slot):
 			if( z >= WorldData.SHIP_Z ) { s.send(SSetResult(seq, true, gi)); return; }
@@ -1615,6 +1629,7 @@ class ServerWorlds {
 			s.ack = seq;
 			if( !s.creative ) items.sendInv(s);
 			server.stats.add("place", 1);
+			server.pstats.placed(s);
 			kub.placed(s, b);
 		default:
 		}
@@ -1822,7 +1837,11 @@ class ServerWorlds {
 		var inst = s.instance;
 		if( inst == null || !inst.ready() || p.flags & (FInShip : Int) != 0 || p.z >= WorldData.SHIP_Z ) return;
 		var size = inst.world.size, comet = isComet(inst);
-		if( !comet && old != null && old.flags & (FInShip : Int) == 0 && old.z < WorldData.SHIP_Z ) server.stats.walked(old.x, old.y, old.z, p.x, p.y, p.z, size);
+		if( old != null && old.flags & (FInShip : Int) == 0 && old.z < WorldData.SHIP_Z ) {
+			var step = ServerStats.step(old.x, old.y, old.z, p.x, p.y, p.z, size);
+			if( !comet ) server.stats.add("walk", step);
+			server.pstats.walked(s, step);
+		}
 		// en la caja de que anomalias esta: un solo calculo para su Base de datos ESCorp (cada 0,5 s, tambien en creativo y en una
 		// cometa, como el juego) y los descubrimientos
 		var stats = !comet && !s.creative, due = kub.nearDue(s);
@@ -1835,6 +1854,7 @@ class ServerWorlds {
 		if( f == null ) return;
 		server.files.log(s.display + " discovers the anomaly " + f.a + " (planet " + inst.key + ")");
 		if( f.first && RareFind.isRare(f.a) ) server.rareFind(s, f.a);
+		server.pstats.found(s, f, inst.row);
 	}
 
 	function unload( inst : PlanetInstance ) {

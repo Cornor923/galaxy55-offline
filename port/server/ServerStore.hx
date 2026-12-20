@@ -19,6 +19,8 @@ interface ServerStore {
 
 	function findIdentity( kind : String, value : String ) : Null<String>;
 	function addIdentity( kind : String, value : String, uid : String ) : Void;
+	/** las identidades de un tipo: uid -> valor (la ultima si un jugador tiene varias) */
+	function identitiesOf( kind : String ) : Map<String, String>;
 
 	function insertPlayer( uid : String, pseudo : String, display : String, now : Float, pub : String ) : Void;
 	function getPlayer( uid : String ) : Null<PlayerRow>;

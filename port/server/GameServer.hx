@@ -173,6 +173,8 @@ class GameServer {
 	public var worlds(default, null) : ServerWorlds;
 	/** Administracion: estadisticas y descubrimientos de anomalias (ServerStats) */
 	public var stats(default, null) : ServerStats;
+	/** las estadisticas de cada jugador con cuenta de Eternaltwin (su perfil, Eternaltwin Activity) */
+	public var pstats(default, null) : PlayerStats;
 	/** Administracion: los ultimos mensajes del chat, publicos y privados (ServerChatLog) */
 	public var chatLog(default, null) : ServerChatLog;
 	/** anti-triche (ServerAnticheat): lo enciende el servidor de Eternaltwin (NodeServer), o GALAXY55_ANTICHEAT=1 */
@@ -310,6 +312,7 @@ class GameServer {
 		cheatLog = new ServerCheatLog(db);
 		gifts = new ServerGifts(this, db);
 		idle = new ServerIdle(this);
+		pstats = new PlayerStats(this, db);
 		kubes = new ServerKubes(files);
 		this.dir = dir;
 		files.log("server \"" + files.options.name + "\" ready (fingerprint " + fingerprint + ", randomness: " + SecureRandom.source + ")");
@@ -498,6 +501,10 @@ class GameServer {
 		try stats.tick(dt) catch( e : Dynamic ) {
 			db.rollback();
 			error("the statistics", e);
+		}
+		try pstats.tick(dt) catch( e : Dynamic ) {
+			db.rollback();
+			error("the player statistics", e);
 		}
 		try chatLog.tick(dt) catch( e : Dynamic ) {
 			db.rollback();
@@ -862,6 +869,7 @@ class GameServer {
 		closeLan();
 		try worlds.close() catch( e : Dynamic ) files.log("server error [saving at stop]: " + e);
 		try stats.flush() catch( e : Dynamic ) files.log("server error [saving the statistics]: " + e);
+		try pstats.flush() catch( e : Dynamic ) files.log("server error [saving the player statistics]: " + e);
 		try chatLog.flush() catch( e : Dynamic ) files.log("server error [saving the chat history]: " + e);
 		try cheatLog.flush() catch( e : Dynamic ) files.log("server error [saving the anti-cheat history]: " + e);
 		try db.close() catch( e : Dynamic ) files.log("server error [closing the database]: " + e);
@@ -1021,6 +1029,7 @@ class GameServer {
 		files.chat("--- " + s.display + " (" + uid + ") joins");
 		stats.login(uid, playersOnline(), isOperator(s));
 		if( !needGame ) worlds.onLogin(s);
+		pstats.login(s, acc);
 		if( s.isManager() ) s.send(serverInfo());
 		// lo ultimo del mundo y sus privados, tambien tras volver a arrancar el servidor (ServerChatLog)
 		var replay = chatLog.replay(s.uid);
@@ -1161,10 +1170,12 @@ class GameServer {
 			files.chat("[world] " + s.display + " (" + s.uid + "): " + msg);
 			chatLog.add(chan, s.display, s.uid, s.role, "", "", msg);
 			for( o in sessions ) if( o.state == SPlay ) o.send(STalk(s.id, s.display, chan, msg));
+			pstats.talked(s, chan);
 		case CPlanet:
 			files.chat("[planete " + (s.where == "" ? "espace" : s.where) + "] " + s.display + " (" + s.uid + "): " + msg);
 			chatLog.add(chan, s.display, s.uid, s.role, s.instance == null ? "" : s.instance.row.biome, s.where, msg);
 			for( o in sessions ) if( o.state == SPlay && o.where == s.where ) o.send(STalk(s.id, s.display, chan, msg));
+			pstats.talked(s, chan);
 		case CPrivate:
 			var t = byId(to);
 			if( t == null ) {
@@ -1175,6 +1186,7 @@ class GameServer {
 			chatLog.add(chan, s.display, s.uid, s.role, "", "", msg, t.display, t.uid, t.role);
 			t.send(STalk(s.id, s.display, chan, msg));
 			if( t != s ) s.send(STalk(s.id, s.display, chan, msg));
+			pstats.talked(s, chan);
 		default:
 		}
 	}

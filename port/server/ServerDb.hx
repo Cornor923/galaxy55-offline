@@ -101,6 +101,9 @@ class ServerDb {
 
 	public function addIdentity( kind : String, value : String, uid : String ) store.addIdentity(kind, value, uid);
 
+	/** las identidades de un tipo ("etwin": la cuenta de Eternaltwin de cada jugador): uid -> valor */
+	public function identitiesOf( kind : String ) : Map<String, String> return store.identitiesOf(kind);
+
 	/** jugador nuevo con un uid al azar (16 cifras hexadecimales) */
 	public function createPlayer( pseudo : String, display : String ) : String {
 		var uid = null;

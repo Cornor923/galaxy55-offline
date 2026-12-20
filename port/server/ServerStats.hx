@@ -159,11 +159,14 @@ class ServerStats {
 		return null;
 	}
 
-	/** se ha movido a pie de a a b en un planeta de tamano size: la distancia, sin los saltos (teletransporte, aterrizaje) */
-	public function walked( ax : Float, ay : Float, az : Float, bx : Float, by : Float, bz : Float, size : Int ) {
+	/**
+	 * se ha movido a pie de a a b en un planeta de tamano size: la distancia, sin los saltos (teletransporte, aterrizaje: 0). La
+	 * suman las estadisticas del servidor ("walk") y las del jugador (PlayerStats.walked)
+	 */
+	public static function step( ax : Float, ay : Float, az : Float, bx : Float, by : Float, bz : Float, size : Int ) : Float {
 		var dx = wrap(bx - ax, size), dy = wrap(by - ay, size), dz = bz - az;
 		var d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-		if( d > 0.01 && d < 4 ) add("walk", d);
+		return d > 0.01 && d < 4 ? d : 0;
 	}
 
 	/** cada vuelta del servidor: lo cambiado se guarda cada minuto */

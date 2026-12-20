@@ -239,6 +239,7 @@ class ServerGifts {
 				return;
 			}
 		var before = copySlots(info.inv.t);
+		var hex = PlayerStats.hexalite(s);
 		var inv = new Inv(info.inv);
 		for( x in g.items ) if( x != null ) inv.addBlocks(Block.all[x.k], x.n);
 		box.l.remove(g);
@@ -249,6 +250,8 @@ class ServerGifts {
 			return;
 		}
 		server.worlds.markRecord(s);
+		server.pstats.hexaliteChanged(s, hex);
+		server.pstats.giftClaimed(s);
 		server.worlds.items.sendInv(s);
 		sendList(s);
 		var from = db.displayOf(g.from);

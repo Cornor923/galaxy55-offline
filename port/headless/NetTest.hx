@@ -79,6 +79,13 @@ class NetTest {
 			Sys.println(fails == 0 ? "FIN OK" : "FALLOS: " + fails);
 			Sys.exit(fails == 0 ? 0 : 1);
 		}
+		// solo las estadisticas del perfil de los jugadores (PlayerStats, PlayerProfile): hl port/out/net_test.hl --perfil
+		if( Sys.args().indexOf("--perfil") >= 0 ) {
+			ServerWorlds.fixedSeed = 4242;
+			profileTest("port/out/net_test_perfil");
+			Sys.println(fails == 0 ? "FIN OK" : "FALLOS: " + fails);
+			Sys.exit(fails == 0 ? 0 : 1);
+		}
 		// solo las cantinas de la nave (ShipChests): hl port/out/net_test.hl --cantinas
 		if( Sys.args().indexOf("--cantinas") >= 0 ) {
 			ServerWorlds.fixedSeed = 4242;
@@ -7472,6 +7479,221 @@ class NetTest {
 		clients = [];
 	}
 
+	/**
+	 * Estadisticas del perfil (PlayerStats, PlayerProfile): solo los jugadores con cuenta de Eternaltwin (AccountTransport, como el
+	 * WebSocket del servidor de Eternaltwin), nunca en creativo. Contadores (aterrizar, romper, poner, chat, anomalias, despegar), el
+	 * diario de los planetas (suyos y de otros, con fecha), visitas y exploradores cruzados, la noticia de una anomalia muy rara, el
+	 * perfil publico y el de un operador, las distinciones de los operadores, y tras volver a arrancar lo guardado y el pasado
+	 * importado una sola vez
+	 */
+	static function profileTest( dir : String ) {
+		deleteDir(dir);
+		sys.FileSystem.createDirectory(dir);
+		// los iconos del catalogo (32x32, de las imagenes del juego); los de los tipos de planeta son los del sitio
+		var missing = [for( st in PlayerCatalog.stats() ) if( StringTools.startsWith(st.icon, "/site/img/activity/") && !sys.FileSystem.exists("port/web" + st.icon) ) st.key];
+		check("perfil: cada estadistica tiene su icono", missing.length == 0, missing.join(", "));
+		var ADA = "aaaaaaaa-0000-4000-8000-000000000001", BOB = "bbbbbbbb-0000-4000-8000-000000000002";
+		var pipes = new Array<Transport>();
+		function start( port : Int ) {
+			server = new GameServer(dir);
+			server.genBudgetMs = 50;
+			server.firstPlayerOwns = false;
+			server.operators.set(BOB, true);
+			server.listen("127.0.0.1", port);
+			server.addSource(() -> pipes.shift());
+			clients = [];
+		}
+		start(55311);
+		function sess( c : TestClient ) return @:privateAccess server.sessionById(c.id);
+		function st( x : Float, y : Float, z : Float ) : NetState
+			return { id : 0, x : x, y : y, z : z, yaw : 0., pitch : 0., flags : 0, charge : -1, hx : 0., hy : 0., hz : 0. };
+		function etwin( name : String, id : String ) : TestClient {
+			var c = add(new TestClient(name, secret(name.charCodeAt(0))));
+			var pair = LocalTransport.pair();
+			pipes.push(new AccountTransport(pair[1], id, name, "10.0.0." + name.length));
+			c.local(pair[0]);
+			until(() -> c.welcome != null);
+			return c;
+		}
+		function newGame( c : TestClient ) {
+			c.client.send(CNewGame(false));
+			until(() -> c.has(m -> m.match(SRecord(_))) && lastInv(c) != null, 30);
+		}
+		function v( uid : String, k : String ) : Int {
+			var m = server.pstats.values(uid);
+			return m == null || !m.exists(k) ? 0 : m.get(k);
+		}
+		function wait() until(() -> false, 0.3);
+		var ada = etwin("Ada", ADA), bob = etwin("Bob", BOB);
+		var tom = add(new TestClient("Tom", secret(77)));
+		tom.tcp(55311);
+		until(() -> tom.welcome != null);
+		for( c in [ada, bob, tom] ) newGame(c);
+		var adaUid = sess(ada).uid, bobUid = sess(bob).uid, tomUid = sess(tom).uid;
+		check("perfil: las cuentas de Eternaltwin cuentan, la de TCP no", server.pstats.etwinOf(adaUid) == ADA && server.pstats.etwinOf(bobUid) == BOB
+			&& server.pstats.get(tomUid) == null);
+
+		// 1) Ada aterriza en su planeta: al diario con la fecha, un aterrizaje, un planeta de su tipo
+		check("perfil: Ada aterriza", lands(ada) == true);
+		var inst = sess(ada).instance;
+		check("perfil: su planeta se genera", until(() -> inst.ready(), 30));
+		var d = server.pstats.get(adaUid);
+		var biomeStat = PlayerCatalog.PLANET_TYPE + PlayerCatalog.biomeKey(inst.row.biome);
+		check("perfil: el planeta en el diario, suyo y con fecha", d.j.length == 1 && d.j[0].g == inst.key && d.j[0].o == adaUid && d.j[0].f != true
+			&& d.j[0].t != null && d.j[0].t > 0, haxe.Json.stringify(d.j));
+		check("perfil: un aterrizaje, un planeta, uno de su tipo", v(adaUid, "landings") == 1 && v(adaUid, "planets") == 1 && v(adaUid, biomeStat) == 1
+			&& v(adaUid, "planet_types") == 1 && v(adaUid, "foreign_planets") == 0, haxe.Json.stringify(server.pstats.values(adaUid)));
+
+		// 2) rompe y pone
+		var w = inst.world, sp = dryPoint(w);
+		ada.client.send(CState(st(sp.x, sp.y, sp.z)));
+		var bx = Std.int(sp.x), by = Std.int(sp.y), bz = Std.int(sp.z) - 1;
+		var ground = w.block(bx, by, bz);
+		ada.client.send(CBreak(1, bx, by, bz, ground.index));
+		check("perfil: romper cuenta", until(() -> v(adaUid, "blocks_broken") == 1), ground.toString());
+		var rock = Block.get(BRock);
+		server.worlds.items.devGive(sess(ada), rock, 2);
+		until(() -> count(lastInv(ada), rock.index) >= 2);
+		var slot = -1, li = lastInv(ada);
+		for( i in 0...li.t.length ) if( li.t[i] != null && li.t[i].k == rock.index ) slot = i + 1;
+		ada.client.send(CPlace(2, bx, by, bz, rock.index, 0, slot));
+		check("perfil: poner cuenta", until(() -> v(adaUid, "blocks_placed") == 1));
+
+		// 3) el chat: mundo, planeta y privado
+		ada.client.send(CTalk(CWorld, 0, "salut"));
+		ada.client.send(CTalk(CPlanet, 0, "ici"));
+		ada.client.send(CTalk(CPrivate, bob.id, "psst"));
+		check("perfil: los mensajes, por canal", until(() -> v(adaUid, "chat_world") == 1 && v(adaUid, "chat_planet") == 1 && v(adaUid, "chat_private") == 1));
+
+		// 4) una anomalia muy rara en la que nadie habia entrado: la cifra, la de su tipo (solo operadores) y la noticia
+		var news = [];
+		server.pstats.onRareFind = (uid, a, key, planet) -> news.push({ uid : uid, a : a, key : key, planet : planet });
+		var l = inst.world.anomalies();
+		l.splice(0, l.length);
+		l.push({ x : 60, y : 10, z : 40, n : "pyramid", id : "pyramid", box : [0, 0, 40, 3, 3, 43] });
+		ada.client.send(CState(st(61.5, 11.5, 41)));
+		check("perfil: la piramide, primera y rara", until(() -> v(adaUid, "anomalies") == 1) && v(adaUid, "anomaly.pyramid") == 1
+			&& v(adaUid, "rare_anomalies") == 1 && v(adaUid, "first_finds") == 1 && v(adaUid, "anomaly_types") == 1, haxe.Json.stringify(server.pstats.values(adaUid)));
+		check("perfil: la noticia del nexus, con el nombre del planeta", news.length == 1 && news[0].uid == adaUid && news[0].a == "pyramid"
+			&& news[0].key == inst.key + ".0" && news[0].planet.fr != "?" && news[0].planet.fr != "", haxe.Json.stringify(news));
+		check("perfil: las de cada anomalia, nunca publicas", server.pstats.publicValues(adaUid).get("anomaly.pyramid") == null
+			&& server.pstats.publicValues(adaUid).get("anomalies") == 1);
+
+		// 5) Bob visita el planeta de Ada: de otro explorador, en su diario; una visita para Ada; se cruzan
+		ada.client.send(CInvite(TutoSetup.PLANET, bob.id));
+		wait();
+		bob.client.send(CLand(server.db.pubOf(adaUid), TutoSetup.PLANET));
+		check("perfil: Bob llega al planeta de Ada", until(() -> sess(bob).instance == inst));
+		var db_ = server.pstats.get(bobUid);
+		check("perfil: el de Ada en el diario de Bob, de otro explorador", db_.j.length == 1 && db_.j[0].f == true && db_.j[0].o == adaUid
+			&& v(bobUid, "foreign_planets") == 1 && v(bobUid, "planets") == 0, haxe.Json.stringify(db_.j));
+		check("perfil: una visita para Ada; Ada y Bob se cruzan", v(adaUid, "visitors") == 1 && v(adaUid, "explorers_met") == 1 && v(bobUid, "explorers_met") == 1);
+
+		// 6) Bob despega y va al suyo; en creativo no cuenta nada
+		bob.client.send(CTakeoff);
+		check("perfil: un despegue", until(() -> v(bobUid, "takeoffs") == 1));
+		check("perfil: Bob en su planeta", lands(bob) == true && until(() -> sess(bob).instance != null && sess(bob).instance.ready(), 30));
+		var bi = sess(bob).instance, bw = bi.world, bp = dryPoint(bw);
+		bob.client.send(CSetMode(true));
+		check("perfil: Bob en creativo", until(() -> sess(bob).creative));
+		bob.client.send(CState(st(bp.x, bp.y, bp.z)));
+		var bg = bw.block(Std.int(bp.x), Std.int(bp.y), Std.int(bp.z) - 1);
+		bob.client.send(CBreak(5, Std.int(bp.x), Std.int(bp.y), Std.int(bp.z) - 1, bg.index));
+		bob.client.send(CTalk(CWorld, 0, "en creativo"));
+		check("perfil: en creativo, roto y dicho pero no contado", until(() -> bw.block(Std.int(bp.x), Std.int(bp.y), Std.int(bp.z) - 1) == null)
+			&& until(() -> bob.heard("en creativo")) && v(bobUid, "blocks_broken") == 0 && v(bobUid, "chat_world") == 0);
+
+		// 7) Tom (sin cuenta de Eternaltwin) aterriza y rompe: nada
+		check("perfil: Tom aterriza", lands(tom) == true && until(() -> sess(tom).instance != null && sess(tom).instance.ready(), 30));
+		var tw = sess(tom).instance.world, tp = dryPoint(tw);
+		tom.client.send(CState(st(tp.x, tp.y, tp.z)));
+		var tg = tw.block(Std.int(tp.x), Std.int(tp.y), Std.int(tp.z) - 1);
+		tom.client.send(CBreak(1, Std.int(tp.x), Std.int(tp.y), Std.int(tp.z) - 1, tg.index));
+		check("perfil: sin cuenta de Eternaltwin, nada", until(() -> tw.block(Std.int(tp.x), Std.int(tp.y), Std.int(tp.z) - 1) == null)
+			&& server.pstats.get(tomUid) == null && PlayerProfile.build(server, tomUid, "x", true, "fr") == null);
+
+		// 8) el perfil: publico, y el de un operador con las anomalias
+		var pub : Dynamic = PlayerProfile.build(server, adaUid, ADA, false, "fr");
+		var staff : Dynamic = PlayerProfile.build(server, adaUid, ADA, true, "fr");
+		var json = haxe.Json.stringify(pub);
+		function hasStat( doc : Dynamic, k : String ) {
+			for( g in (doc.groups : Array<Dynamic>) ) for( s in (g.stats : Array<Dynamic>) ) if( s.key == k ) return s.value;
+			return null;
+		}
+		var zeros = 0;
+		for( g in (pub.groups : Array<Dynamic>) ) for( s in (g.stats : Array<Dynamic>) ) if( !(s.value > 0) ) zeros++;
+		check("perfil: el publico, sin anomalias ni ceros", pub.staff == false && pub.anomalies == null && zeros == 0 && hasStat(pub, "planets") == 1
+			&& hasStat(pub, "anomaly.pyramid") == null && pub.user.id == ADA && pub.user.name == "Ada" && pub.online == true, json);
+		check("perfil: el de un operador, con la piramide y su fecha", staff.staff == true && (staff.anomalies : Array<Dynamic>).length == 1
+			&& staff.anomalies[0].id == "pyramid" && staff.anomalies[0].value == 1 && staff.anomalies[0].first > 0 && staff.anomalies[0].name.fr != "");
+		var goals : Array<Dynamic> = pub.goals;
+		var g1 : Dynamic = Lambda.find(goals, g -> g.stat == "planets" && g.score == 1);
+		check("perfil: los paliers alcanzados, con fecha", g1 != null && (g1.at : Float) > 0 && (g1.title.fr : String) == "Premiers pas"
+			&& !Lambda.exists(goals, g -> g.stat == "planets" && g.score == 5), haxe.Json.stringify(g1));
+		var planets : Array<Dynamic> = pub.planets;
+		check("perfil: su planeta, con su nombre y su tipo", planets.length == 1 && planets[0].own == true && planets[0].owner == null
+			&& planets[0].name != "?" && planets[0].biome == PlayerCatalog.biomeKey(inst.row.biome) && planets[0].at > 0 && planets[0].type.fr != "", haxe.Json.stringify(planets));
+		var bpl : Array<Dynamic> = PlayerProfile.build(server, bobUid, BOB, false, "en").planets;
+		check("perfil: el diario de Bob, el de Ada con su propietario, el mas nuevo primero", bpl.length == 2 && bpl[1].own == false
+			&& bpl[1].owner.id == ADA && bpl[1].owner.name == "Ada" && bpl[1].name != "?" && bpl[0].own == true, haxe.Json.stringify(bpl));
+		check("perfil: una cuenta que nunca ha jugado no tiene perfil", server.db.findIdentity("etwin", "cccccccc-0000-4000-8000-000000000003") == null);
+
+		// 9) las distinciones de los operadores
+		var m0 = server.pstats.addManual(adaUid, "block", "Bloc de lave", bobUid);
+		var m1 = server.pstats.addManual(adaUid, "idea", "La carte des comètes", bobUid);
+		check("perfil: dos distinciones, sus cifras y su palier", m0.n == 0 && m1.n == 1 && v(adaUid, "made_blocks") == 1 && v(adaUid, "ideas") == 1
+			&& server.pstats.goalsOf(adaUid).exists("made_blocks|1") && server.pstats.addManual(adaUid, "nope", "", bobUid) == null);
+		var ml = PlayerProfile.manualList(server, adaUid);
+		check("perfil: la lista, la mas nueva primero", ml.length == 2 && ml[0].n == 1 && ml[0].kind == "idea" && ml[1].note == "Bloc de lave" && ml[0].at > 0);
+		check("perfil: quitar una", server.pstats.removeManual(adaUid, 0, bobUid) && !server.pstats.removeManual(adaUid, 7, bobUid)
+			&& v(adaUid, "made_blocks") == 0 && !server.pstats.goalsOf(adaUid).exists("made_blocks|1") && v(adaUid, "ideas") == 1);
+
+		// 10) tras volver a arrancar, todo sigue igual
+		function sorted( m : Map<String, Int> ) {
+			var l = [for( k => n in m ) k + "=" + n];
+			l.sort(Reflect.compare);
+			return l.join(",");
+		}
+		var before = sorted(server.pstats.values(adaUid));
+		var t0 = d.j[0].t;
+		server.stop();
+		for( c in clients ) c.client.close();
+		start(55312);
+		check("perfil: tras volver a arrancar, lo mismo", sorted(server.pstats.values(adaUid)) == before && server.pstats.get(adaUid).j[0].t == t0,
+			sorted(server.pstats.values(adaUid)) + " / " + before);
+		server.stop();
+
+		// 11) el pasado: sin sus estadisticas, se importan de su partida (Base de datos ESCorp, mapa) y de sus descubrimientos
+		var db = new ServerDb(dir + "/monde.sqlite");
+		var rec : Dynamic = haxe.Json.parse(db.getPlayer(adaUid).record);
+		rec.kub.stats = [{ k : "BRock", p : 5, b : 7 }, { k : "BWood", p : 1, b : 0 }];
+		rec.kub.crafts = [{ id : 1, n : 3 }, { id : 2, n : 1 }];
+		rec.uni.traveled = 12345.6;
+		db.begin();
+		db.setRecord(adaUid, haxe.Json.stringify(rec));
+		db.setMeta("pstats:" + adaUid, "");
+		db.commit();
+		db.close();
+		start(55313);
+		var d2 = server.pstats.get(adaUid);
+		check("perfil: el pasado importado, sin fecha", d2.imp && d2.j.length == 1 && d2.j[0].g == inst.key && d2.j[0].t == null
+			&& v(adaUid, "blocks_placed") == 6 && v(adaUid, "blocks_broken") == 7 && v(adaUid, "crafts") == 4 && v(adaUid, "recipes") == 2
+			&& v(adaUid, "light_years") == 123 && v(adaUid, "planets") == 1, haxe.Json.stringify(server.pstats.values(adaUid)));
+		check("perfil: los descubrimientos importados, con su fecha", v(adaUid, "anomalies") == 1 && v(adaUid, "anomaly.pyramid") == 1
+			&& v(adaUid, "first_finds") == 1 && v(adaUid, "rare_anomalies") == 1 && d2.af.get("pyramid") > 0);
+		var ig = server.pstats.goalsOf(adaUid);
+		check("perfil: los paliers del pasado, sin fecha", ig.get("planets|1") == 0 && ig.get("blocks_broken|100") == null);
+		var pl2 : Array<Dynamic> = PlayerProfile.build(server, adaUid, ADA, false, "fr").planets;
+		check("perfil: en el perfil, sin fecha", pl2.length == 1 && pl2[0].at == null);
+		server.pstats.addManual(adaUid, "planet", "Gray Haven", bobUid);
+		server.stop();
+		start(55314);
+		check("perfil: el pasado, una sola vez", v(adaUid, "blocks_placed") == 6 && v(adaUid, "made_planets") == 1 && v(adaUid, "anomalies") == 1,
+			haxe.Json.stringify(server.pstats.values(adaUid)));
+		server.stop();
+		clients = [];
+	}
+
 	/** SPlanetLost que le han llegado a c */
 	static function noticeLost( c : TestClient ) : Int return Lambda.count(c.msgs, m -> m.match(SPlanetLost(_)));
 
@@ -10440,6 +10662,36 @@ class PipeTransport implements Transport {
 	public function account() : Null<Transport.TransportAccount> return acc;
 
 	public function heardAt() : Float return 0;
+}
+
+/**
+ * el extremo del servidor de un LocalTransport con una cuenta de Eternaltwin (anadido del port, NetTest.profileTest): como el
+ * WebSocket del servidor de Eternaltwin, que llega con la cuenta de su sesion
+ */
+class AccountTransport implements Transport {
+	public var closed(get, never) : Bool;
+	public var closeReason(get, never) : String;
+	var t : Transport;
+	var acc : Transport.TransportAccount;
+	var peer : String;
+
+	public function new( t : Transport, id : String, name : String, ip : String ) {
+		this.t = t;
+		acc = { id : id, name : name };
+		peer = ip + ":ws";
+	}
+
+	function get_closed() return t.closed;
+	function get_closeReason() return t.closeReason;
+	public function peerName() return peer;
+	public function send( b : Bytes ) t.send(b);
+	public function flush() t.flush();
+	public function read() : Null<Bytes> return t.read();
+	public function pending() return t.pending();
+	public function close( r : String ) t.close(r);
+	public function setReadMax( n : Int ) t.setReadMax(n);
+	public function account() : Null<Transport.TransportAccount> return acc;
+	public function heardAt() : Float return t.heardAt();
 }
 
 /** cliente de prueba: guarda lo que le llega */

@@ -130,6 +130,7 @@ class ServerShip {
 		for( o in outs )
 			for( i in 0...o.n ) spawn(o.b, 1, c.out.x + 0.5, c.out.y + 0.5, c.out.z + 0.25, 30);
 		worlds.markRecord(s);
+		worlds.server.pstats.crafted(s);
 		if( changes.length > 0 ) s.send(SShipCells(changes));
 		worlds.items.sendInv(s);
 		worlds.server.files.log(s.display + " crafts " + SaveNames.nameOf(Data.craftOut(r)) + (fromInv ? " from their inventory" : ""));
@@ -148,8 +149,12 @@ class ServerShip {
 	public function pick( id : Int ) {
 		var l = loot.get(id);
 		if( l == null ) return;
+		var hex = PlayerStats.hexalite(s);
 		var got = give(new Inv(s.record.inv), l);
-		if( got > 0 ) worlds.markRecord(s);
+		if( got > 0 ) {
+			worlds.markRecord(s);
+			worlds.server.pstats.hexaliteChanged(s, hex);
+		}
 		l.n -= got;
 		if( l.n <= 0 ) {
 			loot.remove(id);
