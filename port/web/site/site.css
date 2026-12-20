@@ -455,6 +455,9 @@ html.kubeViewOpen { overflow: hidden; }
 .tid_goals tr.tid_withSubs:focus { outline: 1px dotted #ffe08a; }
 .tid_goals tr.tid_reached td { padding: 0 0 1px 3px; font-size: 9pt; font-style: italic; opacity: .85; }
 .tid_goals .tid_minor { font-size: 7pt; font-style: normal; opacity: .6; }
+/* lo que da un palier: su icono (el picto) y su titulo si lo tiene */
+.tid_reward .profIco { width: 16px; height: 16px; vertical-align: -3px; }
+.tid_reward .profIco.none::before { font-size: 13px; line-height: 16px; }
 .tid_goals tr.tid_reached td.tid_minor { text-align: right; white-space: nowrap; }
 .tid_goals .tid_reachList .tid_blockTitle { margin-bottom: 5px; font-size: 13pt; font-weight: bold; text-align: center; opacity: .5; }
 .tid_goals .tid_reachList tr { border-bottom: 1px dashed rgba(255, 224, 138, .5); }

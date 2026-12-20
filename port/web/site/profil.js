@@ -9,7 +9,7 @@
 	var G = window.G55;
 	var t = G.t;
 	var root = document.getElementById("profil");
-	var KINDS = ["block", "planet", "idea"];
+	var KINDS = ["block", "planet", "idea", "bug"];
 	// las cifras doradas de Twinoid (img/twinoid/fontBitmap.png, linea de 10 px): x y ancho de cada cifra
 	var DIGIT_X = [1, 8, 13, 20, 27, 34, 41, 48, 55, 62];
 	// view: loading, login, unknown, error o profile; tab: stats o wins; open: las estadisticas con sus titulos desplegados
@@ -120,13 +120,31 @@
 			for( var j = 0; j < ss.length; j++ ) {
 				var s = ss[j];
 				if( typeof s.value != "number" || !(s.value > 0) || byKey[s.key] ) continue;
-				byKey[s.key] = { key: s.key, name: tr(s.name), icon: s.icon, value: s.value, wins: [] };
+				byKey[s.key] = { key: s.key, name: tr(s.name), desc: tr(s.desc), icon: s.icon, value: s.value, wins: [] };
 				list.push(byKey[s.key]);
 			}
 		}
 		for( var k = 0; k < d.goals.length; k++ ) if( byKey[d.goals[k].stat] ) byKey[d.goals[k].stat].wins.push(d.goals[k]);
 		list.sort(function( a, b ) { return b.value - a.value; });
 		return { list: list, byKey: byKey };
+	}
+
+	/**
+	 * lo que da un palier: su titulo entre comillas con su icono, o solo su icono (un picto, title null). El titulo en masculino
+	 * (title; titleF, el femenino, no se usa: no se sabe a quien se lee)
+	 */
+	function reward( g ) {
+		var box = el("span", "tid_reward");
+		box.appendChild(icon(g.icon, null, "small"));
+		var name = tr(g.title);
+		if( name ) box.appendChild(document.createTextNode(" \u00ab\u00a0" + name + "\u00a0\u00bb"));
+		return box;
+	}
+
+	/** el titulo como se lleva: delante del nombre (prefix), detras (suffix) o solo */
+	function worn( g, name ) {
+		var title = tr(g.title);
+		return g.form == "prefix" ? title + " " + name : g.form == "suffix" ? name + " " + title : title;
 	}
 
 	/** el total de puntos: el del servidor, o la suma de los de cada titulo; null si no se sabe */
@@ -170,18 +188,19 @@
 		var bg = card.appendChild(el("div", "tid_userSheetBg")).appendChild(el("div", "tid_bgRight"));
 		var head = bg.appendChild(el("div", "tid_header")).appendChild(el("div", "tid_headerRight"));
 		head.appendChild(el("h2", "tid_userName", d.user.name));
-		// el titulo: el ultimo ganado
-		var last = d.goals.length ? d.goals[0] : null;
-		if( last && tr(last.title) ) {
+		// el titulo: el ultimo ganado (los paliers sin titulo solo dan un picto)
+		var last = null;
+		for( var i = 0; i < d.goals.length && !last; i++ ) if( tr(d.goals[i].title) ) last = d.goals[i];
+		if( last ) {
 			var ti = head.appendChild(el("div", "tid_title"));
 			ti.appendChild(icon(last.icon, null, "small"));
-			ti.appendChild(document.createTextNode(" " + tr(last.title)));
+			ti.appendChild(document.createTextNode(" " + worn(last, d.user.name)));
 		}
 		var body = bg.appendChild(el("div", "tid_body"));
 		// el avatar por defecto de Twinoid: la inicial sobre un color sacado del id
 		var av = body.appendChild(el("div", "tid_twinoidAvatar tid_default"));
 		var h = 0, id = String(d.user.id);
-		for( var i = 0; i < id.length; i++ ) h = (h * 31 + id.charCodeAt(i)) % 1000;
+		for( var k = 0; k < id.length; k++ ) h = (h * 31 + id.charCodeAt(k)) % 1000;
 		av.classList.add("tid_color" + h % 10);
 		av.appendChild(el("span", null, (d.user.name || "?").charAt(0)));
 		var det = body.appendChild(el("div", "tid_details"));
@@ -215,7 +234,12 @@
 		inner.appendChild(el("div", "tid_userGoals_headerBorder"));
 		var goals = inner.appendChild(el("div", "tid_goals"));
 		var pts = points(d);
-		if( pts != null ) goals.appendChild(el("div", "tid_overall", t("profile.points").replace("{n}", num(pts))));
+		if( pts != null ) {
+			// 1 point, 0,5 point en frances; 0.5 points en ingles: las reglas de plural de cada idioma
+			var one = false;
+			try { one = new Intl.PluralRules(G.lang()).select(pts) == "one"; } catch( e ) {}
+			goals.appendChild(el("div", "tid_overall", t(one ? "profile.points.one" : "profile.points").replace("{n}", num(pts))));
+		}
 		if( !stats.length ) {
 			goals.appendChild(el("div", "tid_empty", t("profile.stats.none")));
 		} else {
@@ -224,7 +248,7 @@
 			for( var i = 0; i < Math.min(3, stats.length); i++ ) {
 				var s = stats[i], won = s.wins.length > 0;
 				var g = top.appendChild(el("div", "tid_goal tid_bg3" + (won ? " tid_rare" : "")));
-				g.title = s.name;
+				g.title = s.desc || s.name;
 				g.appendChild(el("div", "tid_countWrapper")).appendChild(el("div", "tid_count tid_bg3")).appendChild(bitmapNumber(s.value));
 				var cell = g.appendChild(el("div", "tid_cell"));
 				cell.appendChild(el("div", "tid_icon")).appendChild(icon(s.icon));
@@ -264,6 +288,7 @@
 		for( var i = 0; i < stats.length; i++ ) {
 			var s = stats[i], won = s.wins.length > 0;
 			var row = table.appendChild(el("tr", won ? "tid_withSubs" : null));
+			if( s.desc ) row.title = s.desc;
 			row.appendChild(el("td", "tid_icon")).appendChild(icon(s.icon));
 			row.appendChild(el("td")).appendChild(el("div", "tid_name" + (won ? " tid_gold" : ""), s.name));
 			var score = row.appendChild(el("td", "tid_score"));
@@ -285,7 +310,7 @@
 			for( var j = 0; j < s.wins.length; j++ ) {
 				var sub = table.appendChild(el("tr", "tid_reached"));
 				sub.appendChild(el("td"));
-				sub.appendChild(el("td", null, "\u00ab\u00a0" + tr(s.wins[j].title) + "\u00a0\u00bb"));
+				sub.appendChild(el("td")).appendChild(reward(s.wins[j]));
 				sub.appendChild(el("td", "tid_minor", s.wins[j].at == null ? "" : day(s.wins[j].at)));
 			}
 		}
@@ -318,8 +343,9 @@
 				var w = list[j];
 				var row = table.appendChild(el("tr", "tid_reach"));
 				if( tr(w.description) ) row.title = tr(w.description);
-				var cell = row.appendChild(el("td", "tid_name", "\u00ab\u00a0" + tr(w.title) + "\u00a0\u00bb "));
-				cell.appendChild(el("span", "tid_minor", w.at == null ? t("profile.longago") : day(w.at)));
+				var cell = row.appendChild(el("td", "tid_name"));
+				cell.appendChild(reward(w));
+				cell.appendChild(el("span", "tid_minor", " " + (w.at == null ? t("profile.longago") : day(w.at))));
 				row.appendChild(el("td", "tid_value", typeof w.points == "number" ? "+" + num(w.points) : ""));
 			}
 		}
