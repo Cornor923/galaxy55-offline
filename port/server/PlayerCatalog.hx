@@ -18,7 +18,7 @@ typedef CatStat = { key : String, group : String, name : L3, desc : L3, icon : S
 typedef CatGroup = { key : String, name : L3 };
 
 /** un palier tal como se escribe abajo: titulos "masculino|femenino" (uno solo si no cambia), en frances, ingles y espanol */
-private typedef GoalDef = { s : Int, ?t : Array<String>, ?icon : String, ?form : String, ?free : Bool };
+private typedef GoalDef = { s : Int, ?t : Array<String>, ?icon : String, ?form : String, ?free : Bool, ?pts : Float };
 
 /**
  * El catalogo de las estadisticas de los jugadores (anadido del port, PlayerStats): el unico sitio que dice los grupos, las
@@ -26,17 +26,19 @@ private typedef GoalDef = { s : Int, ?t : Array<String>, ?icon : String, ?form :
  * (PlayerProfile) y Eternaltwin Activity (ActivitySync, que lo manda al arrancar). Las claves no cambian nunca: son las de Eternaltwin.
  * - Los paliers: faciles al principio, y meses de juego para los ultimos.
  * - Los puntos: TOTAL_POINTS entre todos los paliers que los dan, de medio en medio, segun su orden en la estadistica y su rareza
- *   (normalize). Las que no dan puntos (demasiado faciles, demasiado raras o sin merito: mensajes, distinciones...) los tienen a 0.
+ *   (normalize), salvo los de puntos fijos (fixed). Los que no dan (demasiado faciles, demasiado raros o sin merito: mensajes,
+ *   distinciones, los ultimos paliers de algunas) los tienen a 0.
  * - Los tipos de planeta salen de ExpData.BIOMES, las causas de muerte de DeathCause, el numero de recetas de KubData: un bioma o
  *   una causa nueva tiene su estadistica sin tocar nada aqui (con titulos genericos si no esta en las tablas de abajo).
- * - Las estadisticas de cada tipo de anomalia (anomaly.<id>, kubindex.json) no estan en el catalogo: solo para los operadores.
+ * - Cada tipo de anomalia (anomaly.<id>, kubindex.json) tiene su estadistica secreta, con un sufijo; los operadores ven ademas la
+ *   fecha de la primera (PlayerProfile).
  */
 @:access(Lang)
 class PlayerCatalog {
 
 	/** los puntos de todos los paliers juntos (Eternaltwin da a cada juego 1000 y reparte segun los del catalogo) */
 	public static inline var TOTAL_POINTS = 1000.;
-	/** prefijo de las estadisticas de cada tipo de anomalia (solo operadores, nunca en el catalogo) */
+	/** prefijo de las estadisticas de cada tipo de anomalia */
 	public static inline var ANOMALY = "anomaly.";
 	/** prefijo de las de cada tipo de planeta y de cada causa de muerte */
 	public static inline var PLANET_TYPE = "planets.";
@@ -54,6 +56,8 @@ class PlayerCatalog {
 	static inline var PTS_ALL = 2;
 
 	static var all : Array<CatStat>;
+	/** los paliers de puntos fijos */
+	static var fixedGoals : Array<CatGoal>;
 	static var byKey : Map<String, CatStat>;
 	static var groups : Array<CatGroup>;
 
@@ -85,6 +89,15 @@ class PlayerCatalog {
 		return d;
 	}
 
+	/** un palier con puntos fijos (fuera del reparto de normalize) */
+	static function fixed( d : GoalDef, pts : Float ) : GoalDef {
+		d.pts = pts;
+		return d;
+	}
+
+	/** un palier sin titulo: solo su picto (ICONS + file) */
+	static function only( s : Int, file : String ) : GoalDef return { s : s, icon : ICONS + file };
+
 	/** "masculino|femenino": uno de los dos (el mismo si no hay |) */
 	static function form( s : String, fem : Bool ) : String {
 		var i = s.indexOf("|");
@@ -101,8 +114,10 @@ class PlayerCatalog {
 		for( i in 0...defs.length ) {
 			var d = defs[i];
 			var scored = d.free != true && (pts == PTS_ALL || (pts == PTS_FIRST && i == 0));
-			goals.push({ score : d.s, points : scored ? weight(i, rarity) : 0., title : title(d, false), titleF : title(d, true),
-				icon : d.icon != null ? d.icon : icon, form : d.form });
+			var g : CatGoal = { score : d.s, points : d.pts != null ? d.pts : scored ? weight(i, rarity) : 0., title : title(d, false),
+				titleF : title(d, true), icon : d.icon != null ? d.icon : icon, form : d.form };
+			if( d.pts != null ) fixedGoals.push(g);
+			goals.push(g);
 		}
 		var st : CatStat = { key : key, group : group, name : name, desc : desc, icon : icon, rarity : rarity, goals : goals };
 		if( hidden ) st.hidden = true;
@@ -166,9 +181,6 @@ class PlayerCatalog {
 		return byKey.get(key);
 	}
 
-	/** lo que se ensena a todos y se manda a Eternaltwin (no las de cada anomalia) */
-	public static inline function isPublic( key : String ) : Bool return !StringTools.startsWith(key, ANOMALY);
-
 	/** los paliers de la ultima cifra n (la de los datos del juego: todos los tipos, todas las recetas) si es mayor que el anterior */
 	static function upTo( defs : Array<GoalDef>, last : GoalDef ) : Array<GoalDef> {
 		if( defs.length == 0 || last.s > defs[defs.length - 1].s ) defs.push(last);
@@ -180,6 +192,7 @@ class PlayerCatalog {
 		groups = [
 			{ key : "exploration", name : t("Exploration", "Exploration", "Exploración") },
 			{ key : "planets", name : t("Types de planète", "Planet types", "Tipos de planeta") },
+			{ key : "anomalies", name : t("Types d'anomalie", "Anomaly types", "Tipos de anomalía") },
 			{ key : "mining", name : t("Mine et construction", "Mining and building", "Minería y construcción") },
 			{ key : "industry", name : t("Industrie", "Industry", "Industria") },
 			{ key : "social", name : t("Vie sociale", "Social life", "Vida social") },
@@ -187,6 +200,7 @@ class PlayerCatalog {
 			{ key : "distinctions", name : t("Distinctions", "Distinctions", "Distinciones") },
 		];
 		all = [];
+		fixedGoals = [];
 		var biomes = planetBiomes();
 		// ---------------------------------------------------------------- exploracion
 		all.push(stat("tutorial", "exploration", t("Formation ESCorp", "ESCorp training", "Formación ESCorp"),
@@ -200,7 +214,7 @@ class PlayerCatalog {
 			g(10, "Éclaireur|Éclaireuse", "Scout", "Explorador|Exploradora"),
 			g(25, "Prospecteur|Prospectrice", "Prospector", "Prospector|Prospectora"),
 			g(50, "Arpenteur stellaire|Arpenteuse stellaire", "Star surveyor", "Agrimensor estelar|Agrimensora estelar"),
-			g(100, "Cartographe galactique", "Galactic cartographer", "Cartógrafo galáctico|Cartógrafa galáctica"),
+			picto(g(100, "Cartographe galactique", "Galactic cartographer", "Cartógrafo galáctico|Cartógrafa galáctica"), "flag.png"),
 			g(250, "Explorateur chevronné|Exploratrice chevronnée", "Seasoned explorer", "Explorador curtido|Exploradora curtida"),
 			g(500, "Conquérant des confins|Conquérante des confins", "Conqueror of the outer reaches", "Conquistador de los confines|Conquistadora de los confines"),
 			g(1000, "Légende de l'ESCorp", "ESCorp legend", "Leyenda de la ESCorp"),
@@ -222,13 +236,10 @@ class PlayerCatalog {
 		all.push(stat("foreign_planets", "exploration", t("Planètes d'autres explorateurs visitées", "Other explorers' planets visited", "Planetas de otros exploradores visitados"),
 			t("Planètes d'autres explorateurs où vous avez posé le pied.", "Other explorers' planets you have set foot on.", "Planetas de otros exploradores que has pisado."), 1, [
 			g(1, "Visiteur|Visiteuse", "Visitor", "Visitante"),
-			g(5, "Invité de marque|Invitée de marque", "Guest of honour", "Invitado de honor|Invitada de honor"),
-			g(10, "Hôte des étoiles", "Guest of the stars", "Huésped de las estrellas"),
-			g(25, "Ambassadeur|Ambassadrice", "Ambassador", "Embajador|Embajadora"),
-			g(50, "Diplomate galactique", "Galactic diplomat", "Diplomático galáctico|Diplomática galáctica"),
-			g(100, "Citoyen de la galaxie|Citoyenne de la galaxie", "Citizen of the galaxy", "Ciudadano de la galaxia|Ciudadana de la galaxia"),
-			g(250, "Nomade éternel|Nomade éternelle", "Eternal nomad", "Nómada eterno|Nómada eterna"),
-		]));
+			g(10, "Ambassadeur|Ambassadrice", "Ambassador", "Embajador|Embajadora"),
+			g(50, "Citoyen de la galaxie|Citoyenne de la galaxie", "Citizen of the galaxy", "Ciudadano de la galaxia|Ciudadana de la galaxia"),
+			g(100, "Nomade éternel|Nomade éternelle", "Eternal nomad", "Nómada eterno|Nómada eterna"),
+		], PTS_NONE));
 		all.push(stat("anomalies", "exploration", t("Anomalies découvertes", "Anomalies discovered", "Anomalías descubiertas"),
 			t("Anomalies où vous êtes entré, chacune une fois, même si un autre explorateur l'avait trouvée avant.",
 				"Anomalies you have entered, each once, even if another explorer found it first.",
@@ -240,7 +251,7 @@ class PlayerCatalog {
 			g(250, "Expert de l'ESCorp|Experte de l'ESCorp", "ESCorp expert", "Experto de la ESCorp|Experta de la ESCorp"),
 			g(500, "Chasseur d'étrangetés|Chasseuse d'étrangetés", "Oddity hunter", "Cazador de rarezas|Cazadora de rarezas"),
 			g(1000, "Archiviste de l'étrange", "Archivist of the strange", "Archivista de lo extraño"),
-			g(2500, "Œil de l'ESCorp", "Eye of the ESCorp", "Ojo de la ESCorp"),
+			picto(g(2500, "Œil de l'ESCorp", "Eye of the ESCorp", "Ojo de la ESCorp"), "painting_volcano.png"),
 		]));
 		all.push(stat("anomaly_types", "exploration", t("Types d'anomalie découverts", "Anomaly types discovered", "Tipos de anomalía descubiertos"),
 			t("Types d'anomalie différents où vous êtes entré.", "Different anomaly types you have entered.", "Tipos de anomalía distintos en los que has entrado."), 3, [
@@ -249,7 +260,7 @@ class PlayerCatalog {
 			g(15, "Curieux de nature|Curieuse de nature", "Naturally curious", "Curioso por naturaleza|Curiosa por naturaleza"),
 			g(20, "Encyclopédiste", "Encyclopedist", "Enciclopedista"),
 			g(25, "Savant de l'étrange|Savante de l'étrange", "Scholar of the strange", "Sabio de lo extraño|Sabia de lo extraño"),
-			g(30, "Mémoire de la galaxie", "Memory of the galaxy", "Memoria de la galaxia"),
+			picto(suf(g(30, "du F.U.R.I", "of the F.U.R.I", "del F.U.R.I")), "furi.png"),
 		]));
 		all.push(stat("first_finds", "exploration", t("Premières découvertes", "First discoveries", "Primeros descubrimientos"),
 			t("Anomalies où vous êtes le premier explorateur du serveur à entrer.", "Anomalies you are the first explorer of the server to enter.",
@@ -261,10 +272,10 @@ class PlayerCatalog {
 			g(100, "Découvreur de mondes|Découvreuse de mondes", "World discoverer", "Descubridor de mundos|Descubridora de mundos"),
 			pre(g(250, "Professeur|Professeure", "Professor", "Profesor|Profesora")),
 			g(500, "Légende des confins", "Legend of the outer reaches", "Leyenda de los confines"),
-			g(1000, "Premier partout|Première partout", "First everywhere", "El primero en todo|La primera en todo"),
+			picto(g(1000, "Premier partout|Première partout", "First everywhere", "El primero en todo|La primera en todo"), "painting_island.png"),
 		]));
 		var rare = rareNames();
-		all.push(stat("rare_first_finds", "exploration", t("Anomalies très rares découvertes en premier", "Very rare anomalies discovered first", "Anomalías muy raras descubiertas primero"),
+		all.push(stat("rare_first_finds", "exploration", t("Anomalie rare", "Rare anomaly", "Anomalía rara"),
 			t("Anomalies très rares (" + rare.fr + ") où vous êtes le premier explorateur du serveur à entrer : elles font une nouvelle sur Eternaltwin.",
 				"Very rare anomalies (" + rare.en + ") you are the first explorer of the server to enter: they make a news item on Eternaltwin.",
 				"Anomalías muy raras (" + rare.es + ") en las que eres el primer explorador del servidor en entrar: dan una noticia en Eternaltwin."), 7, [
@@ -272,21 +283,24 @@ class PlayerCatalog {
 			g(3, "Dénicheur de trésors|Dénicheuse de trésors", "Treasure hunter", "Cazatesoros"),
 			g(5, "Œil de lynx", "Eagle eye", "Ojo de lince"),
 			g(10, "Légende vivante", "Living legend", "Leyenda viva"),
+			g(25, "Élu des étoiles|Élue des étoiles", "Chosen by the stars", "Elegido de las estrellas|Elegida de las estrellas"),
+			g(100, "Mythe de la galaxie", "Myth of the galaxy", "Mito de la galaxia"),
 		], PTS_NONE));
 		all.push(stat("event_finds", "exploration", t("Trouvailles des fêtes", "Holiday finds", "Hallazgos festivos"),
 			t("Anomalies des fêtes du calendrier (le sapin de Noël…) où vous êtes entré.", "Anomalies of the calendar holidays (the Christmas tree…) you have entered.",
 				"Anomalías de las fiestas del calendario (el árbol de Navidad…) en las que has entrado."), 4, [
 			g(1, "Esprit de fête", "Festive spirit", "Espíritu festivo"),
-			g(3, "Lutin de l'espace|Lutine de l'espace", "Space elf", "Duende espacial"),
-			g(5, "Fêtard galactique|Fêtarde galactique", "Galactic reveller", "Juerguista galáctico|Juerguista galáctica"),
-			g(10, "Maître des fêtes|Maîtresse des fêtes", "Master of revels|Mistress of revels", "Maestro de fiestas|Maestra de fiestas"),
-			g(25, "Calendrier vivant", "Living calendar", "Calendario viviente"),
-			g(50, "Toujours en fête", "Always celebrating", "Siempre de fiesta"),
+			g(5, "Lutin de l'espace|Lutine de l'espace", "Space elf", "Duende espacial"),
+			g(10, "Fêtard galactique|Fêtarde galactique", "Galactic reveller", "Juerguista galáctico|Juerguista galáctica"),
+			g(25, "Maître des fêtes|Maîtresse des fêtes", "Master of revels|Mistress of revels", "Maestro de fiestas|Maestra de fiestas"),
+			g(50, "Calendrier vivant", "Living calendar", "Calendario viviente"),
+			g(100, "Toujours en fête", "Always celebrating", "Siempre de fiesta"),
+			picto(free(g(500, "Éternel fêtard|Éternelle fêtarde", "Eternal reveller", "Juerguista eterno|Juerguista eterna")), "lights.png"),
 		]));
-		all.push(stat("walked", "exploration", t("Kubes parcourus à pied", "Kubes walked", "Kubes recorridos a pie"),
-			t("Distance parcourue à pied sur les planètes et les comètes, en kubes (sans le vaisseau ni les téléportations).",
-				"Distance walked on planets and comets, in kubes (no ship, no teleports).",
-				"Distancia recorrida a pie por planetas y cometas, en kubes (sin la nave ni los teletransportes)."), 1, [
+		all.push(stat("walked", "exploration", t("Kubes parcourus", "Kubes travelled", "Kubes recorridos"),
+			t("Distance parcourue sur les planètes et les comètes, à pied, en sautant ou au jetpack, en kubes (sans le vaisseau ni les téléportations).",
+				"Distance covered on planets and comets, walking, jumping or with the jetpack, in kubes (no ship, no teleports).",
+				"Distancia recorrida por planetas y cometas, a pie, saltando o con el jetpack, en kubes (sin la nave ni los teletransportes)."), 1, [
 			g(1000, "Promeneur|Promeneuse", "Stroller", "Paseante"),
 			g(10000, "Randonneur|Randonneuse", "Hiker", "Excursionista"),
 			g(50000, "Marcheur infatigable|Marcheuse infatigable", "Tireless walker", "Caminante incansable"),
@@ -295,6 +309,7 @@ class PlayerCatalog {
 			g(500000, "Mollets d'acier", "Steel calves", "Pantorrillas de acero"),
 			g(1000000, "Arpenteur de l'infini|Arpenteuse de l'infini", "Walker of the infinite", "Caminante del infinito"),
 			suf(g(2500000, "l'Infatigable", "the Tireless", "el Incansable|la Incansable")),
+			picto(free(g(5000000, "Au bout du monde", "To the end of the world", "Al fin del mundo")), "painting_moon.png"),
 		]));
 		all.push(stat("light_years", "exploration", t("Années-lumière parcourues", "Light-years travelled", "Años luz recorridos"),
 			t("Distance parcourue sur la carte des étoiles (100 px de la carte = 1 année-lumière).", "Distance travelled on the star map (100 map px = 1 light-year).",
@@ -307,12 +322,12 @@ class PlayerCatalog {
 			pre(g(10000, "Amiral|Amirale", "Admiral", "Almirante")),
 			g(25000, "Au-delà des cartes", "Beyond the charts", "Más allá de los mapas"),
 			g(50000, "Voyageur de l'infini|Voyageuse de l'infini", "Infinite voyager", "Viajero del infinito|Viajera del infinito"),
-		]));
+		], PTS_NONE));
 		// ---------------------------------------------------------------- tipos de planeta (ExpData.BIOMES, con su peso)
 		var weights : Array<Int> = @:privateAccess ExpData.ExpOffline.BWEIGHTS;
 		for( i in 0...biomes.length ) {
 			var b = biomes[i], n = biomeName(b);
-			var w = i < weights.length ? weights[i] : 50;
+			var w = i < weights.length ? weights[i] : 50, sx = BIOME_SUFFIX.get(biomeKey(b));
 			var rarity = w >= 100 ? 1 : w >= 80 ? 2 : 3;
 			function bg( s : Int, fr : String, en : String, es : String ) return g(s, StringTools.replace(fr, "%b", n.fr), StringTools.replace(en, "%b", n.en), StringTools.replace(es, "%b", n.es));
 			all.push(stat(PLANET_TYPE + biomeKey(b), "planets", n, t("Planètes « " + n.fr + " » de votre galaxie où vous avez posé le pied.",
@@ -323,7 +338,19 @@ class PlayerCatalog {
 				bg(50, "Spécialiste de %b", "%b specialist", "Especialista de %b"),
 				bg(100, "Maître de %b|Maîtresse de %b", "%b expert", "Maestro de %b|Maestra de %b"),
 				bg(200, "Seigneur de %b|Dame de %b", "Lord of %b|Lady of %b", "Señor de %b|Señora de %b"),
+				suf(free(sx != null ? g(500, sx[0], sx[1], sx[2]) : bg(500, "de %b", "of %b", "de %b"))),
 			], PTS_ALL, false, "/site/img/planets/" + biomeKey(b) + ".png"));
+		}
+		// ---------------------------------------------------------------- tipos de anomalia (kubindex.json): un sufijo cada uno, secretas
+		var suffixes = anomalySuffixes();
+		for( a in KubData.get().anomalies ) {
+			var n = t(a.names[2], a.names[1], a.names[0]), sx = suffixes.get(a.id);
+			var rare = RareFind.isRare(a.id), event = a.event != null, cave = a.biomes != null;
+			var need = rare ? 3 : event ? 5 : cave || a.id == "invisible" ? 10 : 25;
+			all.push(stat(ANOMALY + a.id, "anomalies", n, t("Anomalies « " + n.fr + " » où vous êtes entré.", "\"" + n.en + "\" anomalies you have entered.",
+				"Anomalías «" + n.es + "» en las que has entrado."), rare ? 6 : event ? 5 : 3, [
+				suf(sx != null ? g(need, sx[0], sx[1], sx[2]) : g(need, "de " + n.fr, "of " + n.en, "de " + n.es)),
+			], PTS_NONE, true));
 		}
 		// ---------------------------------------------------------------- mina y construccion
 		all.push(stat("blocks_broken", "mining", t("Blocs cassés", "Blocks broken", "Bloques rotos"),
@@ -336,7 +363,7 @@ class PlayerCatalog {
 			g(100000, "Terrassier de l'espace|Terrassière de l'espace", "Space digger", "Excavador espacial|Excavadora espacial"),
 			g(250000, "Dévoreur de planètes|Dévoreuse de planètes", "Planet eater", "Devorador de planetas|Devoradora de planetas"),
 			g(500000, "Fléau des roches", "Bane of rocks", "Azote de las rocas"),
-			suf(g(1000000, "Brise-Monde", "Worldbreaker", "Rompemundos")),
+			picto(suf(g(1000000, "Brise-Monde", "Worldbreaker", "Rompemundos")), "digger.png"),
 		]));
 		all.push(stat("blocks_placed", "mining", t("Blocs posés", "Blocks placed", "Bloques colocados"),
 			t("Blocs posés.", "Blocks placed.", "Bloques colocados."), 0, [
@@ -347,7 +374,7 @@ class PlayerCatalog {
 			g(50000, "Maître d'œuvre|Maîtresse d'œuvre", "Master builder", "Maestro de obras|Maestra de obras"),
 			g(100000, "Bâtisseur de mondes|Bâtisseuse de mondes", "Worldbuilder", "Constructor de mundos|Constructora de mundos"),
 			g(250000, "Urbaniste galactique", "Galactic planner", "Urbanista galáctico|Urbanista galáctica"),
-			g(500000, "Sculpteur de planètes|Sculptrice de planètes", "Planet sculptor", "Escultor de planetas|Escultora de planetas"),
+			picto(g(500000, "Sculpteur de planètes|Sculptrice de planètes", "Planet sculptor", "Escultor de planetas|Escultora de planetas"), "painting_village.png"),
 		]));
 		all.push(stat("kubes_found", "mining", t("Kubes répertoriés", "Kubes catalogued", "Kubes catalogados"),
 			t("Kubes répertoriés dans la Base de données ESCorp.", "Kubes catalogued in the ESCorp database.", "Kubes catalogados en la base de datos de la ESCorp."), 1, [
@@ -357,7 +384,7 @@ class PlayerCatalog {
 			g(100, "Géologue", "Geologist", "Geólogo|Geóloga"),
 			g(150, "Minéralogiste", "Mineralogist", "Mineralogista"),
 			g(200, "Taxinomiste", "Taxonomist", "Taxonomista"),
-			g(250, "Encyclopédie vivante", "Living encyclopedia", "Enciclopedia viviente"),
+			picto(g(250, "Encyclopédie vivante", "Living encyclopedia", "Enciclopedia viviente"), "bust.png"),
 		]));
 		all.push(stat("bedrock", "mining", t("Roche mère atteinte", "Bedrock reached", "Roca madre alcanzada"),
 			t("Vous avez tenté de miner la roche mère, le fond indestructible des planètes.", "You tried to mine the bedrock, the unbreakable bottom of planets.",
@@ -381,7 +408,7 @@ class PlayerCatalog {
 				g(5, "Touche-à-tout", "Jack of all trades", "Aprendiz de todo"),
 				g(10, "Inventeur|Inventrice", "Inventor", "Inventor|Inventora"),
 				g(25, "Savant fou|Savante folle", "Mad scientist", "Científico loco|Científica loca"),
-				g(50, "Alchimiste", "Alchemist", "Alquimista"),
+				only(50, "vase.png"),
 				g(75, "Génie de la synthèse", "Synthesis genius", "Genio de la síntesis"),
 			], pre(g(recipeCount(), "Docteur|Docteure", "Doctor", "Doctor|Doctora")))));
 		all.push(stat("charges_citronox", "industry", t("Charges de citronox utilisées", "Citronox charges used", "Cargas de citronox usadas"),
@@ -422,16 +449,15 @@ class PlayerCatalog {
 			g(1000000, "Millionnaire", "Millionaire", "Millonario|Millonaria"),
 		]));
 		all.push(stat("hexalite_spent", "industry", t("Hexalite dépensée", "Hexalite spent", "Hexalita gastada"),
-			t("Hexalite dépensée : améliorations ESCorp et achats au marché.", "Hexalite spent: ESCorp upgrades and market purchases.",
-				"Hexalita gastada: mejoras de la ESCorp y compras en el mercado."), 1, [
+			t("Hexalite dépensée en améliorations ESCorp.", "Hexalite spent on ESCorp upgrades.", "Hexalita gastada en mejoras de la ESCorp."), 1, [
 			g(100, "Premier achat", "First purchase", "Primera compra"),
 			g(1000, "Bon client|Bonne cliente", "Good customer", "Buen cliente|Buena clienta"),
 			g(10000, "Client privilégié|Cliente privilégiée", "Valued customer", "Cliente preferente"),
 			g(50000, "Dépensier|Dépensière", "Big spender", "Derrochador|Derrochadora"),
 			g(100000, "Actionnaire de l'ESCorp", "ESCorp shareholder", "Accionista de la ESCorp"),
-			g(250000, "Mécène", "Patron", "Mecenas"),
-			g(500000, "Panier percé", "Spendthrift", "Manirroto|Manirrota"),
-			g(1000000, "Pilier de l'économie", "Pillar of the economy", "Pilar de la economía"),
+			free(g(250000, "Mécène", "Patron", "Mecenas")),
+			free(g(500000, "Panier percé", "Spendthrift", "Manirroto|Manirrota")),
+			free(g(1000000, "Pilier de l'économie", "Pillar of the economy", "Pilar de la economía")),
 		]));
 		all.push(stat("upgrades", "industry", t("Améliorations ESCorp", "ESCorp upgrades", "Mejoras de la ESCorp"),
 			t("Améliorations ESCorp achetées.", "ESCorp upgrades bought.", "Mejoras de la ESCorp compradas."), 2, [
@@ -440,7 +466,7 @@ class PlayerCatalog {
 			g(10, "Suréquipé|Suréquipée", "Overequipped", "Sobreequipado|Sobreequipada"),
 			g(25, "Fidèle de l'ESCorp", "ESCorp loyalist", "Fiel de la ESCorp"),
 			g(50, "Vaisseau amiral", "Flagship", "Buque insignia"),
-			g(100, "Rien ne manque", "Fully loaded", "A tope"),
+			picto(suf(g(100, "de l'ESCorp", "of the ESCorp", "de la ESCorp")), "escorp.png"),
 		]));
 		all.push(stat("market_bought", "industry", t("Articles achetés au marché", "Items bought at the market", "Artículos comprados en el mercado"),
 			t("Articles achetés aux robots du marché.", "Items bought from the market robots.", "Artículos comprados a los robots del mercado."), 0, [
@@ -451,7 +477,7 @@ class PlayerCatalog {
 			g(5000, "Dévaliseur de robots|Dévaliseuse de robots", "Robot raider", "Saqueador de robots|Saqueadora de robots"),
 			g(10000, "Terreur des robots", "Robots' nightmare", "Pesadilla de los robots"),
 			g(50000, "Roi du shopping|Reine du shopping", "Shopping king|Shopping queen", "Rey de las compras|Reina de las compras"),
-		]));
+		], PTS_NONE));
 		all.push(stat("market_sold", "industry", t("Articles vendus au marché", "Items sold at the market", "Artículos vendidos en el mercado"),
 			t("Articles vendus aux robots du marché.", "Items sold to the market robots.", "Artículos vendidos a los robots del mercado."), 0, [
 			g(10, "Vendeur|Vendeuse", "Seller", "Vendedor|Vendedora"),
@@ -461,7 +487,7 @@ class PlayerCatalog {
 			g(5000, "Baron du commerce|Baronne du commerce", "Trade baron|Trade baroness", "Barón del comercio|Baronesa del comercio"),
 			g(10000, "Magnat du marché", "Market mogul", "Magnate del mercado"),
 			g(50000, "Empire commercial", "Trading empire", "Imperio comercial"),
-		]));
+		], PTS_NONE));
 		// ---------------------------------------------------------------- vida social
 		all.push(stat("days", "social", t("Jours de jeu", "Days played", "Días de juego"),
 			t("Jours différents où vous avez joué (date du serveur).", "Different days you have played (server date).", "Días distintos en los que has jugado (fecha del servidor)."), 1, [
@@ -472,7 +498,7 @@ class PlayerCatalog {
 			g(200, "Pilier du serveur", "Server pillar", "Pilar del servidor"),
 			g(365, "Un an de voyage", "A year of travel", "Un año de viaje"),
 			g(730, "Vétéran de l'ESCorp|Vétérane de l'ESCorp", "ESCorp veteran", "Veterano de la ESCorp|Veterana de la ESCorp"),
-			suf(g(1000, "l'Ancien|l'Ancienne", "the Elder", "el Anciano|la Anciana")),
+			picto(suf(g(1000, "l'Ancien|l'Ancienne", "the Elder", "el Anciano|la Anciana")), "painting_tree.png"),
 		]));
 		all.push(stat("hours", "social", t("Heures de jeu", "Hours played", "Horas de juego"),
 			t("Heures de jeu actif (plus de 5 minutes sans rien faire ne comptent pas).", "Hours of active play (over 5 minutes idle do not count).",
@@ -485,6 +511,7 @@ class PlayerCatalog {
 			g(500, "Insomniaque galactique", "Galactic insomniac", "Insomne galáctico|Insomne galáctica"),
 			g(1000, "Né dans les étoiles|Née dans les étoiles", "Star-born", "Nacido en las estrellas|Nacida en las estrellas"),
 			g(2000, "Éternel voyageur|Éternelle voyageuse", "Eternal traveller", "Viajero eterno|Viajera eterna"),
+			picto(suf(free(g(5000, "de Galaxy55", "of Galaxy55", "de Galaxy55"))), "portrait.png"),
 		]));
 		all.push(stat("messages", "social", t("Messages envoyés", "Messages sent", "Mensajes enviados"),
 			t("Messages envoyés sur tous les canaux (monde, planète, privés), ceux que l'anti-spam laisse passer.",
@@ -527,13 +554,13 @@ class PlayerCatalog {
 		], PTS_NONE));
 		all.push(stat("gallery_kubes", "social", t("Kubes publiés dans la galerie", "Kubes in the gallery", "Kubes publicados en la galería"),
 			t("Kubes publiés en ce moment dans la galerie du site.", "Kubes currently published in the site gallery.", "Kubes publicados ahora en la galería del sitio."), 3, [
-			g(1, "Exposant|Exposante", "Exhibitor", "Expositor|Expositora"),
+			fixed(g(1, "Exposant de Galaxy55|Exposante de Galaxy55", "Galaxy55 exhibitor", "Expositor de Galaxy55|Expositora de Galaxy55"), 10),
 			g(5, "Artiste", "Artist", "Artista"),
 			g(10, "Designer", "Designer", "Diseñador|Diseñadora"),
 			g(25, "Maître kubiste|Maîtresse kubiste", "Master cubist", "Maestro cubista|Maestra cubista"),
 			g(50, "Galeriste", "Gallery owner", "Galerista"),
-			g(100, "Kubiste de génie", "Cubist genius", "Genio cubista"),
-		], PTS_FIRST));
+			picto(g(100, "Kubiste de génie", "Cubist genius", "Genio cubista"), "painting_hero.png"),
+		], PTS_NONE));
 		all.push(stat("gallery_likes", "social", t("« J'aime » reçus", "Likes received", "«Me gusta» recibidos"),
 			t("« J'aime » reçus par vos kubes de la galerie.", "Likes received by your gallery kubes.", "«Me gusta» recibidos por tus kubes de la galería."), 3, [
 			g(1, "Remarqué|Remarquée", "Noticed", "Notado|Notada"),
@@ -553,7 +580,7 @@ class PlayerCatalog {
 			g(100, "Increvable", "Unkillable", "Indestructible"),
 			g(250, "Trompe-la-mort", "Death dodger", "Burlamuerte"),
 			g(500, "Immortel (ou presque)|Immortelle (ou presque)", "Immortal (almost)", "Inmortal (casi)"),
-			suf(g(1000, "l'Immortel|l'Immortelle", "the Immortal", "el Inmortal|la Inmortal")),
+			picto(suf(g(1000, "l'Immortel|l'Immortelle", "the Immortal", "el Inmortal|la Inmortal")), "heart.png"),
 		]));
 		var causes = deathTexts();
 		for( c in deathCauses() ) {
@@ -570,24 +597,24 @@ class PlayerCatalog {
 		], PTS_NONE));
 		// ---------------------------------------------------------------- distinciones (las da un operador, sin puntos)
 		all.push(stat("made_blocks", "distinctions", t("Blocs créés et intégrés au jeu", "Blocks created and added to the game", "Bloques creados e integrados en el juego"),
-			t("Blocs créés par le joueur et entrés dans le jeu. Donné par un opérateur.", "Blocks created by the player that made it into the game. Given by an operator.",
-				"Bloques creados por el jugador que han entrado en el juego. Lo da un operador."), 7, [
+			t("Blocs créés par le joueur et entrés dans le jeu.", "Blocks created by the player that made it into the game.",
+				"Bloques creados por el jugador que han entrado en el juego."), 7, [
 			g(1, "Créateur de blocs|Créatrice de blocs", "Block creator", "Creador de bloques|Creadora de bloques"),
 			g(5, "Kubiste du jeu", "Game cubist", "Cubista del juego"),
 			g(10, "Façonneur de matière|Façonneuse de matière", "Matter shaper", "Moldeador de materia|Moldeadora de materia"),
 			g(25, "Bâtisseur de Galaxy55|Bâtisseuse de Galaxy55", "Galaxy55 builder", "Constructor de Galaxy55|Constructora de Galaxy55"),
 		], PTS_NONE));
 		all.push(stat("made_planets", "distinctions", t("Planètes créées et intégrées au jeu", "Planets created and added to the game", "Planetas creados e integrados en el juego"),
-			t("Planètes créées par le joueur et entrées dans le jeu. Donné par un opérateur.", "Planets created by the player that made it into the game. Given by an operator.",
-				"Planetas creados por el jugador que han entrado en el juego. Lo da un operador."), 8, [
+			t("Planètes créées par le joueur et entrées dans le jeu.", "Planets created by the player that made it into the game.",
+				"Planetas creados por el jugador que han entrado en el juego."), 8, [
 			g(1, "Démiurge", "Demiurge", "Demiurgo"),
 			g(3, "Créateur de mondes|Créatrice de mondes", "World creator", "Creador de mundos|Creadora de mundos"),
 			g(5, "Architecte cosmique", "Cosmic architect", "Arquitecto cósmico|Arquitecta cósmica"),
 			g(10, "Dieu des planètes|Déesse des planètes", "Planet god|Planet goddess", "Dios de los planetas|Diosa de los planetas"),
 		], PTS_NONE));
 		all.push(stat("ideas", "distinctions", t("Idées suggérées et retenues", "Ideas suggested and accepted", "Ideas sugeridas y aceptadas"),
-			t("Idées proposées par le joueur et retenues pour le jeu. Donné par un opérateur.", "Ideas suggested by the player and accepted for the game. Given by an operator.",
-				"Ideas propuestas por el jugador y aceptadas para el juego. Lo da un operador."), 6, [
+			t("Idées proposées par le joueur et retenues pour le jeu.", "Ideas suggested by the player and accepted for the game.",
+				"Ideas propuestas por el jugador y aceptadas para el juego."), 6, [
 			g(1, "Bonne idée !", "Good idea!", "¡Buena idea!"),
 			g(5, "Force de proposition", "Idea machine", "Fuente de ideas"),
 			g(10, "Conseiller de l'ESCorp|Conseillère de l'ESCorp", "ESCorp advisor", "Asesor de la ESCorp|Asesora de la ESCorp"),
@@ -595,8 +622,8 @@ class PlayerCatalog {
 			g(50, "Pilier du projet", "Project pillar", "Pilar del proyecto"),
 		], PTS_NONE));
 		all.push(stat("bugs", "distinctions", t("Bugs signalés", "Bugs reported", "Errores señalados"),
-			t("Bugs signalés par le joueur et confirmés. Donné par un opérateur.", "Bugs reported by the player and confirmed. Given by an operator.",
-				"Errores señalados por el jugador y confirmados. Lo da un operador."), 5, [
+			t("Bugs signalés par le joueur et confirmés.", "Bugs reported by the player and confirmed.",
+				"Errores señalados por el jugador y confirmados."), 5, [
 			g(1, "Œil de testeur", "Tester's eye", "Ojo de probador"),
 			g(5, "Chasseur de bugs|Chasseuse de bugs", "Bug hunter", "Cazador de errores|Cazadora de errores"),
 			g(10, "Exterminateur|Exterminatrice", "Exterminator", "Exterminador|Exterminadora"),
@@ -608,24 +635,25 @@ class PlayerCatalog {
 	}
 
 	/**
-	 * los puntos: TOTAL_POINTS repartidos segun el peso de cada palier (BASE por su orden y la rareza), de medio en medio, al menos
-	 * medio punto; lo que falta o sobra al redondear, de medio en medio en los mas grandes
+	 * los puntos: TOTAL_POINTS (menos los fijos) repartidos segun el peso de cada palier (BASE por su orden y la rareza), de medio en
+	 * medio, al menos medio punto; lo que falta o sobra al redondear, de medio en medio en los mas grandes
 	 */
 	static function normalize() {
-		var gs = [for( s in all ) for( g in s.goals ) if( g.points > 0 ) g];
-		var sum = 0.;
+		var gs = [for( s in all ) for( g in s.goals ) if( g.points > 0 && fixedGoals.indexOf(g) < 0 ) g];
+		var sum = 0., total = TOTAL_POINTS;
+		for( g in fixedGoals ) total -= g.points;
 		for( g in gs ) sum += g.points;
 		if( sum <= 0 ) return;
 		var got = 0.;
 		for( g in gs ) {
-			g.points = Math.max(0.5, Math.round(g.points * TOTAL_POINTS / sum * 2) / 2);
+			g.points = Math.max(0.5, Math.round(g.points * total / sum * 2) / 2);
 			got += g.points;
 		}
 		var order = [for( i in 0...gs.length ) i];
 		order.sort((a, b) -> gs[a].points != gs[b].points ? (gs[a].points > gs[b].points ? -1 : 1) : a - b);
 		var i = 0;
-		while( Math.abs(TOTAL_POINTS - got) > 0.25 && i < order.length * 4 ) {
-			var step = TOTAL_POINTS > got ? 0.5 : -0.5;
+		while( Math.abs(total - got) > 0.25 && i < order.length * 4 ) {
+			var step = total > got ? 0.5 : -0.5;
 			var g = gs[order[i % order.length]];
 			if( g.points + step >= 0.5 ) {
 				g.points += step;
@@ -635,11 +663,59 @@ class PlayerCatalog {
 		}
 	}
 
+	/** el sufijo de cada tipo de planeta (su ultimo palier, sin puntos): fr, en, es; los demas, "de <tipo>" */
+	static var BIOME_SUFFIX = [
+		"autumn" => ["des Terres Rouges", "of Autumn", "del Otoño"],
+		"winterpeaks" => ["des Sommets enneigés", "of the Winter Peaks", "de las Cumbres nevadas"],
+		"mars" => ["des Sables arides", "of Mars", "de Marte"],
+		"moon" => ["de la Rocaille sombre", "of the Moon", "de la Luna"],
+		"acidforest" => ["de la Forêt acide", "of the Acid Forest", "del Bosque ácido"],
+	];
+
+	/** el sufijo de cada tipo de anomalia (kubindex.json): fr, en, es; las demas, "de <nombre>" */
+	static function anomalySuffixes() : Map<String, Array<String>> {
+		return [
+			"capsule" => ["de la Capsule", "of the Capsule", "de la Cápsula"],
+			"pillars" => ["des Piliers", "of the Pillars", "de los Pilares"],
+			"robot" => ["du Robot", "of the Robot", "del Robot"],
+			"bigcrater" => ["du Grand Cratère", "of the Great Crater", "del Gran Cráter"],
+			"pyramid" => ["de la Pyramide", "of the Pyramid", "de la Pirámide"],
+			"ruins" => ["des Ruines", "of the Ruins", "de las Ruinas"],
+			"bigmush" => ["du Champignon géant", "of the Giant Mushroom", "de la Seta gigante"],
+			"largepit" => ["du Gouffre", "of the Abyss", "de la Sima"],
+			"ice" => ["de la Banquise", "of the Ice Field", "de la Banquisa"],
+			"grove" => ["du Bosquet", "of the Grove", "de la Arboleda"],
+			"artifact" => ["de l'Artefact", "of the Artifact", "del Artefacto"],
+			"pit" => ["du Puits", "of the Pit", "del Pozo"],
+			"fence" => ["de l'Enclos", "of the Enclosure", "del Cercado"],
+			"volcano" => ["du Volcan", "of the Volcano", "del Volcán"],
+			"crater" => ["des Météorites", "of the Meteorites", "de los Meteoritos"],
+			"meadow" => ["des Prairies", "of the Meadows", "de las Praderas"],
+			"cascade" => ["des Cascades", "of the Waterfalls", "de las Cascadas"],
+			"lavafall" => ["des Cascades de lave", "of the Lava Falls", "de las Cascadas de lava"],
+			"tree" => ["de l'Arbre isolé", "of the Lone Tree", "del Árbol solitario"],
+			"burned" => ["des Terres brûlées", "of the Burnt Lands", "de las Tierras quemadas"],
+			"heal" => ["des Calendulas", "of the Calendulas", "de las Caléndulas"],
+			"bonus" => ["de l'Hexalite", "of Hexalite", "de la Hexalita"],
+			"invisible" => ["l'Invisible", "the Invisible", "el Invisible|la Invisible"],
+			"cavesphere" => ["des Géodes", "of the Geodes", "de las Geodas"],
+			"caveruins" => ["des Profondeurs", "of the Depths", "de las Profundidades"],
+			"cavefrozen" => ["des Grottes gelées", "of the Frozen Caves", "de las Cuevas heladas"],
+			"cavegarden" => ["des Jardins souterrains", "of the Underground Gardens", "de los Jardines subterráneos"],
+			"cavecharges" => ["du Citronox", "of Citronox", "del Citronox"],
+			"caveveins" => ["des Filons", "of the Veins", "de las Vetas"],
+			"cavecascade" => ["des Sources", "of the Springs", "de los Manantiales"],
+			"cavelava" => ["des Sources de lave", "of the Lava Springs", "de los Manantiales de lava"],
+			"cavebonus" => ["des Cristaux", "of the Crystals", "de los Cristales"],
+			"christmastree" => ["de Noël", "of Christmas", "de Navidad"],
+		];
+	}
+
 	/** nombre, descripcion y paliers de cada causa de muerte conocida (DeathCause) */
 	static function deathTexts() : Map<String, { name : L3, desc : L3, goals : Array<GoalDef>, pts : Int }> {
 		function d( fr : String, en : String, es : String ) return t("Morts " + fr + ".", "Deaths " + en + ".", "Muertes " + es + ".");
 		return [
-			"fall" => { name : t("Chutes mortelles", "Fatal falls", "Caídas mortales"), desc : d("par chute", "from a fall", "por caída"), pts : PTS_ALL, goals : [
+			"fall" => { name : t("Chutes mortelles", "Fatal falls", "Caídas mortales"), desc : d("par chute", "from a fall", "por caída"), pts : PTS_NONE, goals : [
 				g(1, "Mal du vide", "Fear of heights", "Vértigo"),
 				g(10, "Ami de la gravité|Amie de la gravité", "Gravity's friend", "Amigo de la gravedad|Amiga de la gravedad"),
 				g(50, "Parachute ? Quel parachute ?", "Parachute? What parachute?", "¿Paracaídas? ¿Qué paracaídas?"),
@@ -662,10 +738,10 @@ class PlayerCatalog {
 			"dryad" => { name : t("Victimes des dryades", "Dryad victims", "Víctimas de las dríadas"), desc : d("par une dryade", "by a dryad", "por una dríada"), pts : PTS_NONE, goals : [
 				g(1, "Mauvaise rencontre", "Bad encounter", "Mal encuentro"), g(10, "Engrais pour dryades", "Dryad fertilizer", "Abono de dríadas"),
 				g(50, "Ennemi des forêts|Ennemie des forêts", "Enemy of the forests", "Enemigo de los bosques|Enemiga de los bosques"), g(100, "Proie des dryades", "Dryad prey", "Presa de las dríadas")] },
-			"bomb" => { name : t("Explosions", "Explosions", "Explosiones"), desc : d("dans une explosion", "in an explosion", "en una explosión"), pts : PTS_FIRST, goals : [
-				g(1, "Boum", "Boom", "Bum"), g(10, "Artificier maladroit|Artificière maladroite", "Clumsy blaster", "Artificiero torpe|Artificiera torpe"),
+			"bomb" => { name : t("Explosions", "Explosions", "Explosiones"), desc : d("dans une explosion", "in an explosion", "en una explosión"), pts : PTS_NONE, goals : [
+				fixed(g(1, "Boum", "Boom", "Bum"), 5), g(10, "Artificier maladroit|Artificière maladroite", "Clumsy blaster", "Artificiero torpe|Artificiera torpe"),
 				g(50, "Tête brûlée", "Hothead", "Cabeza loca"), g(100, "Feu d'artifice", "Fireworks", "Fuegos artificiales")] },
-			"other" => { name : t("Autres morts", "Other deaths", "Otras muertes"), desc : d("d'autres causes", "from other causes", "por otras causas"), pts : PTS_ALL, goals : [
+			"other" => { name : t("Autres morts", "Other deaths", "Otras muertes"), desc : d("d'une autre cause que celles-ci", "from any other cause", "por otra causa"), pts : PTS_NONE, goals : [
 				g(1, "Mystère", "Mystery", "Misterio"), g(10, "Malchanceux|Malchanceuse", "Unlucky", "Gafe"), g(50, "Chat noir", "Black cat", "Gato negro|Gata negra")] },
 		];
 	}
