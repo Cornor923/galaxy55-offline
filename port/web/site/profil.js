@@ -14,7 +14,7 @@
 	var DIGIT_X = [1, 8, 13, 20, 27, 34, 41, 48, 55, 62];
 	// view: loading, login, unknown, error o profile; tab: stats o wins; open: las estadisticas con sus titulos desplegados
 	var st = { view: "loading", id: null, self: false, session: null, data: null, tab: "stats", open: {}, help: false, busy: false,
-		msg: null, copied: 0, keep: null };
+		msg: null, keep: null };
 
 	function el( tag, cls, text ) {
 		var e = document.createElement(tag);
@@ -155,32 +155,6 @@
 		return any ? sum : null;
 	}
 
-	// ---- copiar el enlace publico (/user/<id>)
-
-	function copyLink() {
-		var url = location.origin + "/user/" + encodeURIComponent(st.id);
-		function done() {
-			st.copied = Date.now();
-			render();
-			setTimeout(function() { if( Date.now() - st.copied >= 1900 ) { st.copied = 0; render(); } }, 2000);
-		}
-		function manual() {
-			var f = el("textarea");
-			f.value = url;
-			f.setAttribute("readonly", "");
-			f.style.position = "fixed";
-			f.style.opacity = "0";
-			document.body.appendChild(f);
-			f.select();
-			var ok = false;
-			try { ok = document.execCommand("copy"); } catch( e ) {}
-			document.body.removeChild(f);
-			if( ok ) done(); else window.prompt(t("profile.copy"), url);
-		}
-		if( navigator.clipboard && navigator.clipboard.writeText ) navigator.clipboard.writeText(url).then(done, manual);
-		else manual();
-	}
-
 	// ---- la ficha del jugador (la de Twinoid: cabecera con el nombre y el titulo, avatar, detalles, botones)
 
 	function sheet( d ) {
@@ -205,6 +179,7 @@
 		av.appendChild(el("span", null, (d.user.name || "?").charAt(0)));
 		var det = body.appendChild(el("div", "tid_details"));
 		var asv = det.appendChild(el("div", "tid_asv"));
+		// en linea y la ultima conexion: solo si el servidor los manda (al propio jugador; despues, a sus amigos)
 		if( d.online ) asv.appendChild(el("div", "tid_age tid_online", t("profile.online")));
 		else if( d.last ) asv.appendChild(el("div", "tid_age", t("profile.last").replace("{d}", ago(d.last))));
 		if( d.since ) asv.appendChild(el("div", "tid_city", t("profile.since").replace("{d}", day(d.since))));
@@ -213,12 +188,6 @@
 		a.href = portal() + "/users/" + encodeURIComponent(d.user.id);
 		a.target = "_blank";
 		a.rel = "noopener";
-		if( st.self ) {
-			var c = bar.appendChild(el("a", null, t(st.copied ? "profile.copied" : "profile.copy")));
-			c.href = "/user/" + encodeURIComponent(st.id);
-			c.setAttribute("data-focus", "copy");
-			c.onclick = function( e ) { e.preventDefault(); copyLink(); };
-		}
 		card.appendChild(el("div", "tid_footer")).appendChild(el("div", "tid_footerRight"));
 		return card;
 	}
