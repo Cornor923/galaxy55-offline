@@ -7630,12 +7630,27 @@ class NetTest {
 		var g1 : Dynamic = Lambda.find(goals, g -> g.stat == "planets" && g.score == 1);
 		check("perfil: los paliers alcanzados, con fecha", g1 != null && (g1.at : Float) > 0 && (g1.title.fr : String) == "Premiers pas"
 			&& !Lambda.exists(goals, g -> g.stat == "planets" && g.score == 5), haxe.Json.stringify(g1));
+		var sum = 0;
+		for( g in goals ) sum += g.points;
+		check("perfil: los puntos, los de cada palier y el total", sum > 0 && pub.points == sum && g1.points == PlayerCatalog.get("planets").goals[0].points);
+		check("perfil: las distinciones con sus notas, solo para los operadores", pub.manual == null && Std.isOfType(staff.manual, Array));
 		var planets : Array<Dynamic> = pub.planets;
-		check("perfil: su planeta, con su nombre y su tipo", planets.length == 1 && planets[0].own == true && planets[0].owner == null
-			&& planets[0].name != "?" && planets[0].biome == PlayerCatalog.biomeKey(inst.row.biome) && planets[0].at > 0 && planets[0].type.fr != "", haxe.Json.stringify(planets));
+		check("perfil: su planeta de hoy, con su nombre, su tipo y desde cuando", planets.length == 1 && Reflect.fields(planets[0]).length == 4
+			&& planets[0].name != "?" && planets[0].biome == PlayerCatalog.biomeKey(inst.row.biome) && planets[0].at == d.j[0].t && planets[0].type.fr != "",
+			haxe.Json.stringify(planets));
 		var bpl : Array<Dynamic> = PlayerProfile.build(server, bobUid, BOB, false, "en").planets;
-		check("perfil: el diario de Bob, el de Ada con su propietario, el mas nuevo primero", bpl.length == 2 && bpl[1].own == false
-			&& bpl[1].owner.id == ADA && bpl[1].owner.name == "Ada" && bpl[1].name != "?" && bpl[0].own == true, haxe.Json.stringify(bpl));
+		check("perfil: los de Bob, sin el de Ada (solo visitado)", bpl.length == 1 && bpl[0].name != "?" && bpl[0].at > 0, haxe.Json.stringify(bpl));
+		// Bob le cede a Ada uno de su galaxia que no es el principal: el primero de Ada, con la fecha de la cesion
+		var gift = -1;
+		for( sy in ExpData.ExpOffline.make(sess(bob).record.uni.seed, sess(bob).record.uni.start).systems ) for( p in sy.planets )
+			if( gift < 0 && !Licenses.isMain(sess(bob).record.uni, p.id) && @:privateAccess server.worlds.planetRow(sess(bob), p.id) != null ) gift = p.id;
+		var tGift = server.pstats.now();
+		bob.client.send(CTransfer(gift, ada.id));
+		check("perfil: Bob le cede un planeta a Ada", gift >= 0 && until(() -> noticeCount(ada, "mp.transfer.got") == 1));
+		var apl : Array<Dynamic> = PlayerProfile.build(server, adaUid, ADA, false, "fr").planets;
+		check("perfil: el cedido, el primero, con la fecha de la cesion", apl.length == 2 && apl[0].at >= tGift && apl[1].at == planets[0].at
+			&& apl[0].name != "?" && apl[0].name != apl[1].name, haxe.Json.stringify(apl));
+		check("perfil: Bob ya no lo tiene", (PlayerProfile.build(server, bobUid, BOB, false, "en").planets : Array<Dynamic>).length == 1);
 		check("perfil: una cuenta que nunca ha jugado no tiene perfil", server.db.findIdentity("etwin", "cccccccc-0000-4000-8000-000000000003") == null);
 
 		// 9) las distinciones de los operadores
@@ -7684,7 +7699,7 @@ class NetTest {
 		var ig = server.pstats.goalsOf(adaUid);
 		check("perfil: los paliers del pasado, sin fecha", ig.get("planets|1") == 0 && ig.get("blocks_broken|100") == null);
 		var pl2 : Array<Dynamic> = PlayerProfile.build(server, adaUid, ADA, false, "fr").planets;
-		check("perfil: en el perfil, sin fecha", pl2.length == 1 && pl2[0].at == null);
+		check("perfil: sus planetas, sin fecha", pl2.length == 2 && pl2[0].at == null && pl2[1].at == null, haxe.Json.stringify(pl2));
 		server.pstats.addManual(adaUid, "planet", "Gray Haven", bobUid);
 		server.stop();
 		start(55314);

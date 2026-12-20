@@ -3,8 +3,9 @@ import PlayerStats.PlanetEntry;
 
 /**
  * El perfil de un jugador tal como lo da GET /api/profile/<cuenta de Eternaltwin> (ProfileHttp, anadido del port): sus cifras por
- * grupo (las que no son 0), sus paliers alcanzados, sus distinciones y su diario de planetas, y para un operador (staff) las
- * cifras de cada tipo de anomalia. Aqui, sin nada de Node: lo prueba NetTest.
+ * grupo (las que no son 0), sus paliers alcanzados y sus puntos, y los planetas que tiene hoy; para un operador (staff), las
+ * cifras de cada tipo de anomalia y las distinciones con sus notas (en la pagina publica solo cuentan, como cifras). Aqui, sin
+ * nada de Node: lo prueba NetTest.
  */
 @:access(Lang)
 class PlayerProfile {
@@ -65,40 +66,35 @@ class PlayerProfile {
 			if( stats.length > 0 ) groups.push({ key : gr.key, name : gr.name, stats : stats });
 		}
 		var unlocked = [];
-		var order = 0;
+		var order = 0, points = 0;
 		for( st in PlayerCatalog.stats() ) for( g in st.goals ) {
 			var k = st.key + "|" + g.score;
 			order++;
 			if( !goals.exists(k) ) continue;
+			points += g.points;
 			unlocked.push({ o : order, at : goals.get(k), v : { stat : st.key, score : g.score, title : g.title,
-				description : PlayerCatalog.goalDescription(st, g.score), icon : st.icon, rarity : st.rarity, at : ms(goals.get(k)) } });
+				description : PlayerCatalog.goalDescription(st, g.score), icon : st.icon, rarity : st.rarity, points : g.points, at : ms(goals.get(k)) } });
 		}
 		// los mas nuevos primero; los del pasado (sin fecha) al final, en el orden del catalogo
 		unlocked.sort(function( a, b ) {
 			if( a.at != b.at ) return a.at > b.at ? -1 : 1;
 			return a.o - b.o;
 		});
-		var manual = [for( m in ps.manual(uid) ) { n : m.n, kind : m.k, note : m.note, at : ms(m.t) }];
-		var cache = new Map<Int, StarNames>();
-		var journal = [for( i in 0...d.j.length ) { i : i, e : d.j[i] }];
-		journal.sort(function( a, b ) {
-			var ta = a.e.t == null ? -1. : a.e.t, tb = b.e.t == null ? -1. : b.e.t;
+		// sus planetas de hoy, los mas nuevos primero (los de fecha desconocida al final)
+		var cache = new Map<Int, StarNames>(), sectors = new Map<String, Int>();
+		var owned = ps.ownedPlanets(uid);
+		owned.sort(function( a, b ) {
+			var ta = a.at == null ? -1. : a.at, tb = b.at == null ? -1. : b.at;
 			if( ta != tb ) return ta > tb ? -1 : 1;
-			return b.i - a.i;
+			return Reflect.compare(a.row.gkey, b.row.gkey);
 		});
 		var planets = [];
-		for( x in journal ) {
-			var e = x.e;
-			var own = e.o == uid;
-			planets.push({
-				name : pick(planetName(e, cache), li),
-				biome : PlayerCatalog.biomeKey(e.b),
-				type : PlayerCatalog.biomeName(e.b),
-				own : own,
-				owner : own ? null : { id : ps.etwinOf(e.o), name : nameOf(server, e.o) },
-				comet : e.c == true,
-				at : e.t == null ? null : ms(e.t),
-			});
+		for( x in owned ) {
+			var r = x.row;
+			if( !sectors.exists(r.galaxy) ) sectors.set(r.galaxy, server.worlds.sectorSeed(r.galaxy));
+			var e : PlanetEntry = { g : r.gkey, b : r.biome, o : r.owner, t : x.at, s : sectors.get(r.galaxy), p : r.pid };
+			planets.push({ name : pick(planetName(e, cache), li), biome : PlayerCatalog.biomeKey(r.biome), type : PlayerCatalog.biomeName(r.biome),
+				at : x.at == null ? null : ms(x.at) });
 		}
 		var online = Lambda.exists(server.playing(), s -> s.uid == uid);
 		var out : Dynamic = {
@@ -107,12 +103,13 @@ class PlayerProfile {
 			last : online ? ms(ps.now()) : row == null ? null : ms(row.last * 1000),
 			online : online,
 			groups : groups,
+			points : points,
 			goals : [for( u in unlocked ) u.v],
-			manual : manual,
 			planets : planets,
 			staff : staff,
 		};
 		if( staff ) {
+			out.manual = manualList(server, uid);
 			var anomalies = [];
 			for( a in KubData.get().anomalies ) {
 				var k = PlayerCatalog.ANOMALY + a.id;
