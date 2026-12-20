@@ -61,7 +61,7 @@ class PlayerProfile {
 			var stats = [];
 			for( st in PlayerCatalog.stats() ) {
 				if( st.group != gr.key || st.staff == true || !values.exists(st.key) ) continue;
-				stats.push({ key : st.key, name : st.name, icon : st.icon, value : values.get(st.key) });
+				stats.push({ key : st.key, name : st.name, desc : st.desc, icon : st.icon, value : values.get(st.key) });
 			}
 			if( stats.length > 0 ) groups.push({ key : gr.key, name : gr.name, stats : stats });
 		}
