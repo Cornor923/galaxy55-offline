@@ -49,6 +49,8 @@ typedef PlayerData = {
 	var vis : Array<String>;
 	/** ya mandado a Eternaltwin (el primer envio va con silent: el pasado no se anuncia) */
 	var sent : Bool;
+	/** los planetas que otros le han cedido (CTransfer): gkey -> ms (su perfil: desde cuando los tiene) */
+	var got : DynamicAccess<Float>;
 };
 
 /**
@@ -137,6 +139,7 @@ class PlayerStats {
 			met : o != null && o.met != null ? o.met : [],
 			vis : o != null && o.vis != null ? o.vis : [],
 			sent : o != null && o.sent == true,
+			got : o != null && o.got != null ? o.got : {},
 		};
 		d.e = e;
 		data.set(uid, d);
@@ -277,6 +280,34 @@ class PlayerStats {
 		if( d == null || d.sent ) return;
 		d.sent = true;
 		dirty.set(uid, true);
+	}
+
+	/** uid recibe el planeta gkey de otro jugador (CTransfer): la fecha, para su perfil */
+	public function gotPlanet( uid : String, gkey : String ) {
+		var d = get(uid);
+		if( d == null ) return;
+		d.got.set(gkey, now());
+		dirty.set(uid, true);
+	}
+
+	/**
+	 * los planetas que tiene hoy (sin las cometas) y desde cuando (ms): el dia que se lo cedieron, si no su primera entrada si ya
+	 * era suyo (el que se da de alta al llegar); null si no se sabe (el pasado importado)
+	 */
+	public function ownedPlanets( uid : String ) : Array<{ row : ServerDb.PlanetRow, at : Null<Float> }> {
+		var d = get(uid);
+		if( d == null ) return [];
+		var out = [];
+		for( row in db.allPlanets() ) {
+			if( row.owner != uid || CometRules.isComet(row.biome) ) continue;
+			var t : Null<Float> = d.got.exists(row.gkey) ? d.got.get(row.gkey) : null;
+			if( t == null ) {
+				var e = Lambda.find(d.j, x -> x.g == row.gkey && x.o == uid);
+				if( e != null ) t = e.t;
+			}
+			out.push({ row : row, at : t != null && t > 0 ? t : null });
+		}
+		return out;
 	}
 
 	// ---------------------------------------------------------------- el pasado

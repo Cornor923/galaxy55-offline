@@ -1482,6 +1482,8 @@ class ServerWorlds {
 			db.begin();
 			db.setMeta(ServerDb.TRANSFER_KEY + t.uid, today);
 			saveAccess(row, a, before);
+			// su perfil: desde cuando lo tiene
+			server.pstats.gotPlanet(t.uid, row.gkey);
 			server.files.log(s.display + " gives " + row.gkey + " to " + t.display);
 			t.send(SNotice("mp.transfer.got", [s.display]));
 			s.send(SNotice("mp.transfer.done", [t.display]));
