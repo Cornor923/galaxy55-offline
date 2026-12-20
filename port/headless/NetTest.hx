@@ -7634,11 +7634,11 @@ class NetTest {
 		var tg = tw.block(Std.int(tp.x), Std.int(tp.y), Std.int(tp.z) - 1);
 		tom.client.send(CBreak(1, Std.int(tp.x), Std.int(tp.y), Std.int(tp.z) - 1, tg.index));
 		check("perfil: sin cuenta de Eternaltwin, nada", until(() -> tw.block(Std.int(tp.x), Std.int(tp.y), Std.int(tp.z) - 1) == null)
-			&& server.pstats.get(tomUid) == null && PlayerProfile.build(server, tomUid, "x", true, "fr") == null);
+			&& server.pstats.get(tomUid) == null && PlayerProfile.build(server, tomUid, "x", true, false, "fr") == null);
 
 		// 8) el perfil: publico, y el de un operador con las anomalias
-		var pub : Dynamic = PlayerProfile.build(server, adaUid, ADA, false, "fr");
-		var staff : Dynamic = PlayerProfile.build(server, adaUid, ADA, true, "fr");
+		var pub : Dynamic = PlayerProfile.build(server, adaUid, ADA, false, false, "fr");
+		var staff : Dynamic = PlayerProfile.build(server, adaUid, ADA, true, false, "fr");
 		var json = haxe.Json.stringify(pub);
 		function hasStat( doc : Dynamic, k : String ) {
 			for( g in (doc.groups : Array<Dynamic>) ) for( s in (g.stats : Array<Dynamic>) ) if( s.key == k ) return s.value;
@@ -7647,7 +7647,10 @@ class NetTest {
 		var zeros = 0;
 		for( g in (pub.groups : Array<Dynamic>) ) for( s in (g.stats : Array<Dynamic>) ) if( !(s.value > 0) ) zeros++;
 		check("perfil: el publico, sin fechas de anomalias ni ceros", pub.staff == false && pub.anomalies == null && zeros == 0 && hasStat(pub, "planets") == 1
-			&& hasStat(pub, "anomaly.pyramid") == 1 && pub.user.id == ADA && pub.user.name == "Ada" && pub.online == true, json);
+			&& hasStat(pub, "anomaly.pyramid") == 1 && pub.user.id == ADA && pub.user.name == "Ada", json);
+		var own : Dynamic = PlayerProfile.build(server, adaUid, ADA, false, true, "fr");
+		check("perfil: ultima conexion y en linea, solo para el mismo jugador", !Reflect.hasField(pub, "last") && !Reflect.hasField(pub, "online")
+			&& !Reflect.hasField(staff, "last") && !Reflect.hasField(staff, "online") && own.online == true && own.last > 0 && pub.since > 0);
 		check("perfil: el de un operador, con la piramide y su fecha", staff.staff == true && (staff.anomalies : Array<Dynamic>).length == 1
 			&& staff.anomalies[0].id == "pyramid" && staff.anomalies[0].value == 1 && staff.anomalies[0].first > 0 && staff.anomalies[0].name.fr != "");
 		var goals : Array<Dynamic> = pub.goals;
@@ -7666,7 +7669,7 @@ class NetTest {
 		check("perfil: su planeta de hoy, con su nombre, su tipo y desde cuando", planets.length == 1 && Reflect.fields(planets[0]).length == 4
 			&& planets[0].name != "?" && planets[0].biome == PlayerCatalog.biomeKey(inst.row.biome) && planets[0].at == d.j[0].t && planets[0].type.fr != "",
 			haxe.Json.stringify(planets));
-		var bpl : Array<Dynamic> = PlayerProfile.build(server, bobUid, BOB, false, "en").planets;
+		var bpl : Array<Dynamic> = PlayerProfile.build(server, bobUid, BOB, false, false, "en").planets;
 		check("perfil: los de Bob, sin el de Ada (solo visitado)", bpl.length == 1 && bpl[0].name != "?" && bpl[0].at > 0, haxe.Json.stringify(bpl));
 		// Bob le cede a Ada uno de su galaxia que no es el principal: el primero de Ada, con la fecha de la cesion
 		var gift = -1;
@@ -7675,10 +7678,10 @@ class NetTest {
 		var tGift = server.pstats.now();
 		bob.client.send(CTransfer(gift, ada.id));
 		check("perfil: Bob le cede un planeta a Ada", gift >= 0 && until(() -> noticeCount(ada, "mp.transfer.got") == 1));
-		var apl : Array<Dynamic> = PlayerProfile.build(server, adaUid, ADA, false, "fr").planets;
+		var apl : Array<Dynamic> = PlayerProfile.build(server, adaUid, ADA, false, false, "fr").planets;
 		check("perfil: el cedido, el primero, con la fecha de la cesion", apl.length == 2 && apl[0].at >= tGift && apl[1].at == planets[0].at
 			&& apl[0].name != "?" && apl[0].name != apl[1].name, haxe.Json.stringify(apl));
-		check("perfil: Bob ya no lo tiene", (PlayerProfile.build(server, bobUid, BOB, false, "en").planets : Array<Dynamic>).length == 1);
+		check("perfil: Bob ya no lo tiene", (PlayerProfile.build(server, bobUid, BOB, false, false, "en").planets : Array<Dynamic>).length == 1);
 		check("perfil: una cuenta que nunca ha jugado no tiene perfil", server.db.findIdentity("etwin", "cccccccc-0000-4000-8000-000000000003") == null);
 
 		// 9) las distinciones de los operadores
@@ -7726,7 +7729,7 @@ class NetTest {
 			&& v(adaUid, "first_finds") == 1 && v(adaUid, "rare_first_finds") == 1 && v(adaUid, "tutorial") == 1 && d2.af.get("pyramid") > 0);
 		var ig = server.pstats.goalsOf(adaUid);
 		check("perfil: los paliers del pasado, sin fecha", ig.get("planets|1") == 0 && ig.get("blocks_broken|100") == null);
-		var pl2 : Array<Dynamic> = PlayerProfile.build(server, adaUid, ADA, false, "fr").planets;
+		var pl2 : Array<Dynamic> = PlayerProfile.build(server, adaUid, ADA, false, false, "fr").planets;
 		check("perfil: sus planetas, sin fecha", pl2.length == 2 && pl2[0].at == null && pl2[1].at == null, haxe.Json.stringify(pl2));
 		server.pstats.addManual(adaUid, "planet", "Gray Haven", bobUid);
 		server.stop();

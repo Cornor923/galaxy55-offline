@@ -9,7 +9,8 @@ import WebStore;
  * - GET /api/profile/<cuenta de Eternaltwin>[?lang=fr|en|es]: el perfil (PlayerProfile), para todos; con la sesion de un operador
  *   (GALAXY55_OPERATORS, decidido aqui por la sesion), "staff", las cifras de cada tipo de anomalia y las distinciones con sus
  *   notas ("manual"; para los demas solo son cifras: made_blocks, made_planets, ideas, bugs). 404 { error: "unknown" } si
- *   la cuenta nunca ha jugado en el servidor. lang: el idioma de los nombres de los planetas (fr si no).
+ *   la cuenta nunca ha jugado en el servidor. lang: el idioma de los nombres de los planetas (fr si no). "last" y "online" solo
+ *   con la sesion del mismo jugador.
  * - Operadores: POST /api/profile/<cuenta>/manual { kind: block|planet|idea|bug, note } (NOTE_MAX letras) y DELETE
  *   /api/profile/<cuenta>/manual/<n>: dan y quitan una distincion; contestan { manual: [...] }. 403 a quien no es operador.
  * Los limites de /api por IP (NodeHttp.handle) y, con sesion, los de la cuenta (withSession). Cada GALLERY_MS, los kubes de cada
@@ -66,7 +67,7 @@ class ProfileHttp {
 			if( !http.allow(res, method, ["GET"]) ) return null;
 			var lang = NodeHttp.queryParams(query).get("lang");
 			return http.sessionOf(req).then(function( s : WebSession ) {
-				var o = uid == null ? null : PlayerProfile.build(server, uid, id, s != null && isOperator(s.etwinId), lang);
+				var o = uid == null ? null : PlayerProfile.build(server, uid, id, s != null && isOperator(s.etwinId), s != null && s.etwinId == id, lang);
 				if( o == null ) sendJson(res, 404, { error : "unknown" });
 				else sendJson(res, 200, o);
 				return null;
