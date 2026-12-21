@@ -121,10 +121,10 @@ class Structures {
 		def("crater", "crater", Surface, 10, (g, x, y, z) -> g.detSmallCrater(x, y, z)),
 		// anadido del port: el crater del cristal rosa, solo en Gray Haven (~1 planeta normal de cada 20)
 		def("pinkcrater", "pinkcrater", Surface, 20, (g, x, y, z) -> g.detPinkCrater(x, y, z), ["BIGrayHaven"]),
-		// anadido del port: los Abismos. La epave engloutie, la capsula estrellada del fondo del mar (tan rara como ella), y el templo
-		// marin; con z el fondo (la primera celda de agua)
-		def("abysswreck", "abysswreck", Surface, 250, (g, x, y, z) -> g.abWreck(x, y, z), ["BIAbyss"]),
-		def("seatemple", "seatemple", Surface, 5, (g, x, y, z) -> g.abTemple(x, y, z), ["BIAbyss"]),
+		// anadido del port: los Abismos, con z el fondo (la primera celda de agua). La epave engloutie (la capsula estrellada del fondo
+		// del mar) en ~1 planeta normal de cada 100 y el templo marin en ~1 de cada 5 (los dos solo caben en el fondo llano y hondo)
+		def("abysswreck", "abysswreck", Surface, 90, (g, x, y, z) -> g.abWreck(x, y, z), ["BIAbyss"]),
+		def("seatemple", "seatemple", Surface, 4.75, (g, x, y, z) -> g.abTemple(x, y, z), ["BIAbyss"]),
 		def("pillars", "pillars", Surface, 200, (g, x, y, z) -> g.detStrangePilars(x, y, z)),
 		def("highbuilding", "ruins", Surface, 40, (g, x, y, z) -> g.detHighBuilding(x, y, z), null, null, null, ["BIAcidForest"]),
 		def("groundbuilding", "ruins", Surface, 60, (g, x, y, z) -> g.detGroundBuilding(x, y, z)),

@@ -191,10 +191,10 @@
 4 BIHollows 2 6 3182A451 caveveins,cavecascade
 13 BIHollows 2 6 AFAABB0C etheriumrift,cavegarden,cavecharges,spikeforest
 # Los Abismos (BIAbyss; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube Generator.VERSION):
-# planeta oceano, sin las estructuras de los otros planetas salvo la Invisible (Structures: SURFACE_IN_OCEAN). Templo marino en 15
-# y 31; la epave engloutie es tan rara como la capsula (ninguna en 80 planetas normales; --allstructures la pone).
+# planeta oceano, sin las estructuras de los otros planetas salvo la Invisible (Structures: SURFACE_IN_OCEAN). Templo marino en
+# ~1 planeta normal de cada 5 (aqui el 9), epave engloutie en ~1 de cada 100 (aqui el 123, con la Invisible).
 7 BIAbyss 1 6 77B8172D -
 1234 BIAbyss 2 6 C494A47F -
-15 BIAbyss 2 6 2A58FBF7 seatemple
-31 BIAbyss 2 6 9DFB833B seatemple
+9 BIAbyss 2 6 BD241985 seatemple
+123 BIAbyss 2 6 DCAFC36D abysswreck,invisible
 42 BIAbyss 3 6 A703AA4D -

@@ -28,6 +28,8 @@ import Common;
 	                                                    cada estructura del registro forzada en cada bioma: acaba, sale y su caja
 	                                                    es razonable (1-3, tamanos 1 y 2: en Marte las grutas y en el
 	                                                    bosque acido el artefacto y la cascada solo caben en los grandes)
+	  hl port/out/gen.hl --anomalyblocks ID [CASOS]     los bloques de una anomalia forzada en cada region (como --allstructures):
+	                                                    por tipo, la media por anomalia, el minimo y el maximo (1-20, tamano 2)
 	  hl port/out/gen.hl --fuzz N [--limit S]           todos los biomas (hangar y cometas incluidos) y tamanos con N semillas al
 	                                                    azar: cada planeta acaba en S segundos (60)
 	  hl port/out/gen.hl --registry                     tipos de las estructuras (Structures) frente a las anomalias de kubindex.json
@@ -634,6 +636,55 @@ class GenMain {
 		return g;
 	}
 
+	/**
+	 * --anomalyblocks ID [CASOS] (anadido del port): la anomalia ID forzada en cada region (forceStructure, como --allstructures,
+	 * asi salen muchas en pocos planetas), y en la caja de cada una cuantos bloques hay de cada tipo: la media por anomalia, el
+	 * minimo y el maximo. La caja lleva tambien lo de alrededor (agua, arena, plantas): lo que es de la anomalia, a ojo
+	 */
+	static function anomalyBlocks( args : Array<String> ) {
+		var id = args[1];
+		if( gen.Structures.get(id) == null ) throw "estructura desconocida: " + id;
+		var cases = parseCases([args[0]].concat(args.slice(2)), "1-20", "2");
+		var total = new Map<String, Int>(), lo = new Map<String, Int>(), hi = new Map<String, Int>(), n = 0;
+		var boxes : Array<Map<String, Int>> = [];
+		for( c in cases ) {
+			if( gen.Structures.active(c.biome, gen.Structures.get(id).stage, versionOf(c), id).length == 0 ) continue;
+			var g = generateTimed(c, 60, id);
+			if( g == null ) continue;
+			var bytes = g.getBytes().b, size = g.size;
+			for( p in g.poses ) {
+				if( p.id != id || p.box == null ) continue;
+				var b = p.box, m = new Map<String, Int>();
+				for( dy in b[1]...b[4] + 1 )
+					for( dx in b[0]...b[3] + 1 )
+						for( dz in b[2]...b[5] + 1 ) {
+							var x = (p.x + dx) % size, y = (p.y + dy) % size, z = dz; // la caja: x e y desde la anomalia, z absoluta
+							if( x < 0 ) x += size;
+							if( y < 0 ) y += size;
+							if( z < 0 || z >= Const.ZSIZE ) continue;
+							var k = blockName(g, bytes.get(((x + y * size) << Const.ZBITS) | z));
+							m.set(k, (m.exists(k) ? m.get(k) : 0) + 1);
+						}
+				boxes.push(m);
+				n++;
+			}
+		}
+		for( m in boxes )
+			for( k in m.keys() ) total.set(k, (total.exists(k) ? total.get(k) : 0) + m.get(k));
+		var keys = [for( k in total.keys() ) k];
+		keys.sort((a, b) -> total.get(b) - total.get(a));
+		out(id + ": " + n + " anomalias en " + cases.length + " planetas");
+		for( k in keys ) {
+			var mn = 1 << 30, mx = 0;
+			for( m in boxes ) {
+				var v = m.exists(k) ? m.get(k) : 0;
+				if( v < mn ) mn = v;
+				if( v > mx ) mx = v;
+			}
+			out("  " + pad(k, 26) + lpad("" + Math.round(total.get(k) * 10 / n) / 10, 8) + "  (" + mn + " a " + mx + ")");
+		}
+	}
+
 	/** los biomas de planeta (sin BITest; con BIShed, el hangar) y los de cometa */
 	static function allBiomes( comets : Bool ) : Array<String> {
 		return [for( b in Type.allEnums(BiomeKind) ) if( b != BITest && (comets || !isComet(Type.enumConstructor(b))) ) Type.enumConstructor(b)];
@@ -1021,6 +1072,7 @@ class GenMain {
 			case "--bonus": bonus(args);
 			case "--locality": locality(args);
 			case "--allstructures": allStructures(args);
+			case "--anomalyblocks" if( args.length >= 2 ): anomalyBlocks(args);
 			case "--fuzz": fuzz(args);
 			case "--registry": registry();
 			case "--liquidos": liquids(args);
