@@ -2768,14 +2768,14 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Los macizos: 1 en un planeta pequeno, 2 en uno normal, 3 o 4 en uno grande, lejos unos de otros. Cada uno es una cresta de 2
-	 * a 4 picos que se solapan (base de 30 a 55 de radio, 40 como mucho en uno pequeno; cima de 95 a 110): cada pico sube del pie
+	 * a 4 picos que se solapan (base de 36 a 64 de radio, 46 como mucho en uno pequeno; cima de 95 a 110): cada pico sube del pie
 	 * en (1 - t)^1,4 * (1 + 0,7 t) (la cima algo redondeada), con el borde de la base movido por un ruido y algo de rugosidad a media ladera. Se queda lo mas alto de los
 	 * picos y de las colinas
 	 */
 	function azMassifs() {
 		var n = size * size;
 		var count = size <= 128 ? 1 : (size <= 256 ? 2 : 3 + rnd.random(2));
-		var rmin = 30., rmax = size <= 128 ? 40. : 55.;
+		var rmin = 36., rmax = size <= 128 ? 46. : 64.;
 		var sep = size / Math.sqrt(count) * 0.7;
 		azPeaks = [];
 		var centers = [];
@@ -2826,7 +2826,7 @@ class BiomeGenerator extends Generator {
 					}
 				}
 				if( best <= 0 ) continue;
-				best += 4 * perlin2D(x, y) * (1 - Math.abs(2 * bestT - 1));
+				best += 3 * perlin2D(x, y) * (1 - Math.abs(2 * bestT - 1));
 				var h = Math.round(best);
 				if( h > HEIGHT - 12 ) h = HEIGHT - 12;
 				if( h > hval(p) ) setHeight(x, y, h);
@@ -2928,16 +2928,18 @@ class BiomeGenerator extends Generator {
 		}
 	}
 
-	/** grupos de citronox en las cimas de un planeta normal (azCitronox) */
-	static inline var AZ_CITRONOX = 24;
+	/** grupos de citronox viejos en las cimas de un planeta normal (azCitronox) */
+	static inline var AZ_CITRONOX = 16;
+	/** un arbol de cada AZ_TREE_CITRONOX lleva citronox colgados de su copa (azTreeCitronox) */
+	static inline var AZ_TREE_CITRONOX = 30;
 
 	/**
-	 * Las cargas amarillas de los Montes Azules: grupos de citronox en la roca al aire de las cimas (por encima de AZ_BARE), el premio
-	 * de subir. AZ_CITRONOX grupos en un planeta normal (por superficie); cada uno, de 3 a 7 citronox viejos (BYellowCrystalLight)
-	 * sobre la roca en un disco de radio 3 y, uno de cada dos, un citronox (BYellowCrystalDense) en el centro
+	 * Parte de las cargas amarillas de los Montes Azules: grupos de citronox viejos (BYellowCrystalLight, secos) en la roca al aire
+	 * de las cimas (por encima de AZ_BARE). AZ_CITRONOX grupos en un planeta normal (por superficie); cada uno, de 2 a 5 sobre la
+	 * roca en un disco de radio 3. Los citronox vivos cuelgan de algunos arboles (azTreeCitronox)
 	 */
 	function azCitronox() {
-		var light = alloc(BYellowCrystalLight), dense = alloc(BYellowCrystalDense);
+		var light = alloc(BYellowCrystalLight);
 		var n = Math.round(AZ_CITRONOX * size * size / (256 * 256)), tries = n * 400;
 		inline function bare( x : Int, y : Int ) {
 			var h = height(x, y);
@@ -2946,8 +2948,7 @@ class BiomeGenerator extends Generator {
 		while( n > 0 && tries-- > 0 ) {
 			var x = rnd.random(size), y = rnd.random(size);
 			if( !bare(x, y) ) continue;
-			if( rnd.random(2) == 0 ) set(x, y, height(x, y), dense);
-			var k = 3 + rnd.random(5);
+			var k = 2 + rnd.random(4);
 			for( i in 0...40 ) {
 				if( k <= 0 ) break;
 				var px = real(x + rnd.random(7) - 3), py = real(y + rnd.random(7) - 3);
@@ -3020,10 +3021,11 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Arboles cerca unos de otros en el bosque, alguno suelto en el prado: en las colinas bajas sobre todo arboles de algodon
-	 * (copa redonda de hojas algodonosas), en las laderas y por encima de 52 sobre todo pinos esbeltos de hojas azuladas
+	 * (copa redonda de hojas algodonosas), en las laderas y por encima de 52 sobre todo pinos esbeltos de agujas azules
 	 */
 	function azTrees() {
 		var trunk = alloc(BAzureTrunk), pine = alloc(BAzureLeaves), cotton = alloc(BAzureCottonLeaves);
+		var citronox = alloc(BYellowCrystalDense);
 		ghTaken = haxe.io.Bytes.alloc(size * size);
 		for( y in 0...size )
 			for( x in 0...size ) {
@@ -3037,11 +3039,30 @@ class BiomeGenerator extends Generator {
 				if( slope > 2 || ghNear(x, y, f == 0 ? 6 : (f > 150 ? 3 : 4)) ) continue;
 				ghTaken.set(p, 1);
 				var high = h >= waterLevel + 20 || slope > 0;
-				if( high ? rnd.random(5) != 0 : rnd.random(3) == 0 )
+				var leaves = high ? (rnd.random(5) != 0 ? pine : cotton) : (rnd.random(3) == 0 ? pine : cotton);
+				if( leaves == pine )
 					azPine(x, y, h, trunk, pine);
 				else
 					azCottonTree(x, y, h, trunk, cotton);
+				if( rnd.random(AZ_TREE_CITRONOX) == 0 ) azTreeCitronox(x, y, h, leaves, citronox);
 			}
+	}
+
+	/**
+	 * 1 o 2 citronox (BYellowCrystalDense: cuelgan, BFAnchor(Up), y dan luz) bajo las hojas de la copa del arbol de x, y (pie en
+	 * h): en las celdas vacias justo debajo de una hoja
+	 */
+	function azTreeCitronox( x : Int, y : Int, h : Int, leaves : Int, citronox : Int ) {
+		var spots = [];
+		for( dz in 1...16 )
+			for( dy in -3...4 )
+				for( dx in -3...4 )
+					if( get(x + dx, y + dy, h + dz) == leaves && get(x + dx, y + dy, h + dz - 1) == EMPTY ) spots.push([dx, dy, dz - 1]);
+		var k = 1 + rnd.random(2);
+		while( k-- > 0 && spots.length > 0 ) {
+			var c = spots.splice(rnd.random(spots.length), 1)[0];
+			set(x + c[0], y + c[1], h + c[2], citronox);
+		}
 	}
 
 	/** el pino esbelto: tronco de 9 a 12, capas de hojas de radio 2 abajo y 1 arriba, una de cada dos algo mas estrecha */
@@ -3124,8 +3145,8 @@ class BiomeGenerator extends Generator {
 	/**
 	 * Las nubes solidas, por todo el planeta: un banco por cada AZ_CLOUD columnas, con el centro entre 88 y 112. Cada banco son de
 	 * 3 a 8 bolas aplanadas que se solapan (radio de 4 a 10, casi siempre pequeno; 3 a 6 de grueso: azCloudBalls), puestas en el aire (no tapan
-	 * nada). Un banco de cada tres con una bola de radio 7 o mas lleva Corazones de nube en el centro de la mayor (azCloudBank). Los
-	 * bancos que tocan las columnas de una anomalia del aire (air) se tiran en otro sitio
+	 * nada). Todos llevan Corazones de nube en el centro de su bola mayor, de 1 a 6 segun su tamano (azCloudBank). Los bancos que
+	 * tocan las columnas de una anomalia del aire (air) se tiran en otro sitio
 	 */
 	function azClouds( air : haxe.io.Bytes ) {
 		var cloud = alloc(BAzureCloud), heart = alloc(BAzureCloudHeart);
@@ -3133,7 +3154,7 @@ class BiomeGenerator extends Generator {
 		while( n > 0 && tries-- > 0 ) {
 			var balls = azCloudBalls(rnd.random(size), rnd.random(size), 88 + rnd.random(25), 3 + rnd.random(6), 4., 6.);
 			if( air != null && azCloudsTouch(balls, air) ) continue;
-			azCloudBank(balls, cloud, heart, rnd.random(3) == 0 ? 1 + rnd.random(6) : 0);
+			azCloudBank(balls, cloud, heart, 1 + rnd.random(6));
 			n--;
 		}
 	}
@@ -3189,17 +3210,20 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Pone las bolas de nube en el aire y hearts Corazones de nube en el centro de la mayor (si mide 7 o mas): en su capa del medio,
-	 * las celdas de nube a menos de un tercio de su radio, de la mas cercana al centro a la mas lejana. Devuelve los corazones puestos
+	 * Pone las bolas de nube en el aire y hasta hearts Corazones de nube en el centro de la mayor (al menos 1; como mucho 1 mas por
+	 * cada bloque de radio por encima de 4): en su capa del medio, las celdas de nube a menos de un tercio de su radio (1,5 al menos),
+	 * de la mas cercana al centro a la mas lejana. Devuelve los corazones puestos
 	 */
 	function azCloudBank( balls : Array<AzCloudBall>, cloud : Int, heart : Int, hearts : Int ) {
 		for( b in balls )
 			azCloudBall(b, function(dx, dy, dz) oset(b.x + dx, b.y + dy, b.z + dz, cloud));
 		var big : AzCloudBall = null;
-		for( b in balls ) if( b.r >= 7 && (big == null || b.r > big.r) ) big = b;
+		for( b in balls ) if( big == null || b.r > big.r ) big = b;
 		if( big == null || hearts <= 0 ) return 0;
+		var most = 1 + Std.int(big.r - 4);
+		if( hearts > most ) hearts = most;
 		var cells = [];
-		circle(big.r / 3, big.ry / 3, function(dx, dy) if( get(big.x + dx, big.y + dy, big.z) == cloud ) cells.push([dx, dy, dx * dx + dy * dy]));
+		circle(Math.max(1.5, big.r / 3), Math.max(1.5, big.ry / 3), function(dx, dy) if( get(big.x + dx, big.y + dy, big.z) == cloud ) cells.push([dx, dy, dx * dx + dy * dy]));
 		cells.sort(function(a, b) return a[2] - b[2]);
 		var put = 0;
 		for( c in cells ) {

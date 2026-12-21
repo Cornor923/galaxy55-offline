@@ -38,6 +38,15 @@ wait 20
 lookat fx fy fz
 wait 10
 shot azur_corazones
+# un citronox colgado de la copa de un arbol (uno de cada 30 lleva 1 o 2)
+find BYellowCrystalDense 128
+print found
+set fx+4 fy+4 fz BAzureCloud
+tp fx+4.5 fy+4.5 fz+1
+wait 20
+lookat fx fy fz
+wait 10
+shot azur_citronox_arbre
 # el lago de una cima: la arena palida mas cercana desde lo alto
 tp fx fy 120
 find BAzureSand 128
