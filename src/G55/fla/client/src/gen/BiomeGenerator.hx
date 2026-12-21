@@ -2941,7 +2941,7 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Lo que los Abismos ponen al final (stageDecor), fuera de las cajas de las anomalias: palmeras, arrecifes, plantas del fondo,
-	 * fuentes de aire y los detalles de las anomalias (luces del pecio, cofre del templo)
+	 * fuentes de aire, las cargas (eterium y anemonas de citronox) y los detalles de las anomalias (luces del pecio, cofre del templo)
 	 */
 	function abDecor( blocked : haxe.io.Bytes ) {
 		ghBlocked = blocked;
@@ -2954,6 +2954,8 @@ class BiomeGenerator extends Generator {
 		abPlants();
 		rnd = stream(biomeName + "/decor/vents");
 		abVents();
+		rnd = stream(biomeName + "/decor/charges");
+		abCharges();
 		rnd = stream(biomeName + "/decor/sites");
 		abSiteDetails();
 		ghBlocked = null;
@@ -3035,10 +3037,12 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Plantas del fondo, por hondo: praderas de herbier (manchas, alguna de 2 de alto) de 3 a 20; corales-llama y abanicos sueltos;
-	 * anemonas sobre todo en las fosas (por debajo de 52); estrellas de mar y benitiers en la arena y la roca
+	 * anemonas sobre todo en las fosas (por debajo de 52), un tercio de ellas de citronox; estrellas de mar y benitiers en la arena
+	 * y la roca
 	 */
 	function abPlants() {
 		var grass = alloc(BAbyssSeagrass), flame = alloc(BAbyssFlameCoral), fan = alloc(BAbyssSeaFan), anemone = alloc(BAbyssAnemone);
+		var citro = alloc(BAbyssCitronoxAnemone);
 		var star = alloc(BAbyssStarfish), clam = alloc(BAbyssClam);
 		initPerlin(3);
 		for( y in 0...size )
@@ -3050,7 +3054,7 @@ class BiomeGenerator extends Generator {
 				var depth = waterLevel - f;
 				var r = rnd.rand();
 				if( f < waterLevel - 28 ) {
-					if( r < 0.03 ) set(x, y, f, anemone);
+					if( r < 0.03 ) set(x, y, f, r < 0.01 ? citro : anemone);
 					continue;
 				}
 				if( depth >= 3 && depth <= 20 && r < (meadow ? 0.3 : 0.01) ) {
@@ -3061,6 +3065,73 @@ class BiomeGenerator extends Generator {
 				else if( r < 0.012 && depth >= 4 ) set(x, y, f, clam);
 				else if( r < 0.013 ) set(x, y, f, anemone);
 			}
+	}
+
+	/**
+	 * Las cargas de los Abismos, todas bajo el agua (con el chiffrage: como los Treefonds, por debajo de los Sables arides): vetas
+	 * de eterium (de 3 a 8 bloques) en la roca que toca el agua a 20 o mas de hondo (paredes de fosas y grutas, fondo rocoso); matas
+	 * de anemonas de citronox (de 2 a 5) en el suelo de las grutas, ademas de las de las fosas (abPlants)
+	 */
+	function abCharges() {
+		var eth = alloc(BAbyssEtherium), citro = alloc(BAbyssCitronoxAnemone);
+		var deep = waterLevel - 20;
+		var cand = [];
+		for( i in 0...Math.round(size * size / 1800) ) {
+			var ntry = 50;
+			while( ntry-- > 0 ) {
+				var x = rnd.random(size), y = rnd.random(size);
+				if( !abFree(x, y) ) continue;
+				cand.resize(0);
+				var zmax = height(x, y);
+				if( zmax > deep ) zmax = deep;
+				for( z in 6...zmax + 1 )
+					if( get(x, y, z) == ROCK && abWet(x, y, z) ) cand.push(z);
+				if( cand.length == 0 ) continue;
+				var z = cand[rnd.random(cand.length)];
+				set(x, y, z, eth);
+				var n = 2 + rnd.random(6);
+				for( k in 0...40 ) {
+					var px = x + rnd.random(3) - 1, py = y + rnd.random(3) - 1, pz = z + rnd.random(3) - 1;
+					if( get(px, py, pz) == ROCK && abFree(px, py) ) {
+						set(px, py, pz, eth);
+						if( --n == 0 ) break;
+					}
+				}
+				break;
+			}
+		}
+		for( i in 0...Math.round(size * size / 4400) ) {
+			var ntry = 50;
+			while( ntry-- > 0 ) {
+				var x = rnd.random(size), y = rnd.random(size);
+				if( !abFree(x, y) ) continue;
+				cand.resize(0);
+				var f = abFloor(x, y);
+				for( z in 6...f - 2 )
+					if( abOnFloor(x, y, z) ) cand.push(z);
+				if( cand.length == 0 ) continue;
+				var z = cand[rnd.random(cand.length)];
+				set(x, y, z, citro);
+				var n = 1 + rnd.random(4);
+				for( k in 0...30 ) {
+					var px = x + rnd.random(5) - 2, py = y + rnd.random(5) - 2;
+					for( pz in z - 1...z + 2 )
+						if( abFree(px, py) && pz < abFloor(px, py) - 2 && abOnFloor(px, py, pz) ) {
+							set(px, py, pz, citro);
+							n--;
+							break;
+						}
+					if( n == 0 ) break;
+				}
+				break;
+			}
+		}
+	}
+
+	/** la celda (x, y, z) toca el agua por un lado, arriba o abajo */
+	inline function abWet( x : Int, y : Int, z : Int ) : Bool {
+		return get(x - 1, y, z) == WATER || get(x + 1, y, z) == WATER || get(x, y - 1, z) == WATER || get(x, y + 1, z) == WATER
+			|| get(x, y, z + 1) == WATER || get(x, y, z - 1) == WATER;
 	}
 
 	/**

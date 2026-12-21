@@ -44,12 +44,13 @@ class Chiffrage {
 	static var MINERAIS_NOMBRES : Array<String> = [];
 
 	/**
-	 * fuentes de cargas que son lo mismo para el jugador, en una sola medida (src.CLAVE): la roca con eterium de los Treefonds y el
-	 * meteorito de eterium (los dos sueltan 3 azules); la carga rosa suelta y el cristal rosa de Gray Haven (los dos, una rosa)
+	 * fuentes de cargas que son lo mismo para el jugador, en una sola medida (src.CLAVE): la roca con eterium de los Treefonds, el
+	 * meteorito de eterium y el eterium de los Abismos (los tres sueltan 3 azules); la carga rosa suelta y el cristal rosa de Gray
+	 * Haven (los dos, una rosa)
 	 */
-	static var SRC_UNIR = ["BHollowsRockEtherium" => "roche-etherium", "BMarsBlueRock" => "roche-etherium", "BPinkCharge" => "rose",
-		"BPinkCrystal" => "rose"];
-	static var SRC_NOMBRES = ["roche-etherium" => "Roche à étherium (et météorite d'étherium)", "rose" => "Charge rose et cristal rose"];
+	static var SRC_UNIR = ["BHollowsRockEtherium" => "roche-etherium", "BMarsBlueRock" => "roche-etherium", "BAbyssEtherium" => "roche-etherium",
+		"BPinkCharge" => "rose", "BPinkCrystal" => "rose"];
+	static var SRC_NOMBRES = ["roche-etherium" => "Roche à étherium (et météorite d'étherium, étherium des fonds)", "rose" => "Charge rose et cristal rose"];
 	static var SRC_AYUDA = ["roche-etherium" => "3 charges d'étherium en cassant, par bloc", "rose" => "1 charge rose en cassant, par bloc"];
 
 	/** bloques que corren (cascadas y lava, sin sus fuentes): fuera de la lista de bloques */
