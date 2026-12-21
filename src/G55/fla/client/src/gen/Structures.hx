@@ -120,6 +120,9 @@ class Structures {
 		def("crater", "crater", Surface, 10, (g, x, y, z) -> g.detSmallCrater(x, y, z)),
 		// anadido del port: el crater del cristal rosa, solo en Gray Haven (~1 planeta normal de cada 20)
 		def("pinkcrater", "pinkcrater", Surface, 20, (g, x, y, z) -> g.detPinkCrater(x, y, z), ["BIGrayHaven"]),
+		// anadido del port: la caldera, solo en la Fournaise: p 3.75, con los sitios que no valen (mar, conos, desnivel) ~1 planeta
+		// normal de cada 8 (121 de 1000; p 4 da 1 de 7 y p 4.5, 1 de 11: el azar de la region no es lineal en p)
+		def("caldera", "caldera", Surface, 3.75, (g, x, y, z) -> g.detCaldera(x, y, z), ["BIEmber"]),
 		def("pillars", "pillars", Surface, 200, (g, x, y, z) -> g.detStrangePilars(x, y, z)),
 		def("highbuilding", "ruins", Surface, 40, (g, x, y, z) -> g.detHighBuilding(x, y, z), null, null, null, ["BIAcidForest"]),
 		def("groundbuilding", "ruins", Surface, 60, (g, x, y, z) -> g.detGroundBuilding(x, y, z)),

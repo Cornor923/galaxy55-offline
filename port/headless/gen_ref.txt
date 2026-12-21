@@ -193,9 +193,11 @@
 
 # La Fournaise (BIEmber; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube Generator.VERSION):
 # planeta volcanico, conos con crater de costra de magma, mar hirviente, campos de fumaderos. 808 grande con dos volcanes (la
-# anomalia, el doble de frecuente alli); 7 pequeno: el de port/dev/fournaise.txt.
+# anomalia, el doble de frecuente alli); 7 pequeno: el de port/dev/fournaise.txt; 13 normal con la caldera, su anomalia propia
+# (port/dev/caldeira.txt).
 1234 BIEmber 2 6 0E3C12FD caveveins,cavegarden,cavelava,cavecharges
 5 BIEmber 1 6 140AE537 -
 808 BIEmber 3 6 3DD3EA84 cavelava,cavegarden,cavelava,cavelava,cavegarden,pyramid,volcano,ruins,volcano,meadow
 7 BIEmber 1 6 1BE222F5 cavelava
 2 BIEmber 2 6 5FE07F8D caveveins,cavelava,cavelava
+13 BIEmber 2 6 98D0D84F caveveins,cavecharges,lavafall,burned,caldera

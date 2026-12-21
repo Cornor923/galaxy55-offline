@@ -14,7 +14,7 @@ import EscorpUpgrades;
  *   tpl x y z [yaw pitch]   igual, con coordenadas locales de la nave
  *   look yaw pitch          orientar la camara
  *   nudge dx dy [dz]        mover al jugador desde donde esta
- *   lookat x y z            mirar a ese punto (planeta)    lookl x y z   (nave)
+ *   lookat x y z            mirar a ese punto (planeta; z = "topN": N por encima del suelo de x y)    lookl x y z   (nave)
  *   lookremote              multijugador: mirar a la cabeza del primer jugador que se ve en el planeta
  *   ship | planet           ir a la nave / bajar al planeta
  *   pilot | pilotgo dx dy | pilotkeys a l | pilotland | pilotstop   pilotar la nave (anadido del port): empezar, moverla de golpe,
@@ -1122,7 +1122,8 @@ class Dev {
 					}
 				case "lookat", "lookl":
 					var l = a[0] == "lookl";
-					var dx = f(a[1]) + (l ? sdx : 0) - g.px, dy = f(a[2]) + (l ? sdy : 0) - g.py, dz = f(a[3]) + (l ? sz : 0) - (g.pz + g.viewZ);
+					var tz = !l && StringTools.startsWith(a[3], "top") ? w.topCollide(Std.int(f(a[1])), Std.int(f(a[2]))) + (a[3].length > 3 ? Std.parseInt(a[3].substr(3)) : 0) : f(a[3]) + (l ? sz : 0);
+					var dx = f(a[1]) + (l ? sdx : 0) - g.px, dy = f(a[2]) + (l ? sdy : 0) - g.py, dz = tz - (g.pz + g.viewZ);
 					g.yaw = Math.atan2(dy, dx);
 					g.pitch = Math.atan2(dz, Math.sqrt(dx * dx + dy * dy));
 				case "lookremote":

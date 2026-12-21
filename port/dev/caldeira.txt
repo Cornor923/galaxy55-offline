@@ -1,0 +1,70 @@
+# La caldera de la Fournaise (anomalia propia de BIEmber): tres partidas creativas nuevas en planetas normales con una caldera
+# (semillas 8, 13 y 18: el botin cambia) y capturas de cada una: la cuenca entera desde lo alto, por encima del reborde (lago
+# de costra de magma, pozos de lava, orilla con fumarolas y azufre, islote de obsidiana) y el botin, de pie en el islote. Para
+# la vista de lo alto, el jugador se pone sobre un bloque de obsidiana (si no, cae). Capturas port/out/caldeira_*.png (F2: sin
+# casco).
+# uso: devrun.ps1 -Script port/dev/caldeira.txt -Extra "--lang=fr" -Timeout 900
+wait 3
+setlang fr
+newgame 8 t2 der der der der der der der der
+waitfor planet 6000
+wait 40
+print biome
+print anomalies
+f2
+wait 5
+find anomaly caldera
+print found
+set fx+22 fy+12 fz+22 BEmberObsidian
+tp fx+22.5 fy+12.5 fz+23
+wait 240
+lookat fx fy fz-9
+wait 60
+shot caldeira_vue
+tp fx+3.5 fy+1.5 top
+wait 120
+lookat fx+0.5 fy+0.5 top0
+wait 30
+print smoke
+shot caldeira_ilot
+newgame 13 t2 der der der der der der der der
+waitfor planet 6000
+wait 40
+print anomalies
+f2
+wait 5
+find anomaly caldera
+print found
+set fx+22 fy+12 fz+22 BEmberObsidian
+tp fx+22.5 fy+12.5 fz+23
+wait 240
+lookat fx fy fz-9
+wait 60
+shot caldeira_vue2
+tp fx+3.5 fy+1.5 top
+wait 120
+lookat fx+0.5 fy+0.5 top0
+wait 30
+print smoke
+shot caldeira_ilot2
+newgame 18 t2 der der der der der der der der
+waitfor planet 6000
+wait 40
+print anomalies
+f2
+wait 5
+find anomaly caldera
+print found
+set fx+22 fy+12 fz+22 BEmberObsidian
+tp fx+22.5 fy+12.5 fz+23
+wait 240
+lookat fx fy fz-9
+wait 60
+shot caldeira_vue3
+tp fx+3.5 fy+1.5 top
+wait 120
+lookat fx+0.5 fy+0.5 top0
+wait 30
+print smoke
+shot caldeira_ilot3
+quit
