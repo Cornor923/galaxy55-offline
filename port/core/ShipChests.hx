@@ -8,10 +8,41 @@ import Common;
  * se rompe llena) ni una puesta a bordo en una zona del sintetizador (una nave nueva quita esas zonas, SaveInfo.shipEdits = []).
  * El servidor mira lo mismo (ServerShip.saveShip), y lo que se quedo sin cantina con versiones de antes vuelve como regalo
  * (ServerGifts.recoverShipChests).
+ * Cuantas caben a bordo (cambio del port: antes sin limite): BASE_MAX y MAX_PER_LEVEL por nivel de la mejora
+ * EscorpUpgrades.STORAGE_SLOTS, de 4 a 20; en creativo, sin limite. Lo mira quien pone una (GameView.place en el hangar y en las
+ * zonas del sintetizador, ServerShip.set y saveShip). Una nave que ya tiene mas (de antes del limite) las conserva, pero no se pone
+ * ninguna mas hasta bajar del maximo.
  */
 class ShipChests {
 
 	public static inline var PREFIX = "s:";
+
+	/** cantinas a bordo sin mejoras */
+	public static inline var BASE_MAX = 4;
+	/** las que se ganan con cada nivel de EscorpUpgrades.STORAGE_SLOTS */
+	public static inline var MAX_PER_LEVEL = 2;
+
+	/** cuantas cantinas caben a bordo en la partida */
+	public static function max( info : SaveData.SaveInfo ) : Int {
+		return BASE_MAX + MAX_PER_LEVEL * EscorpUpgrades.level(info, EscorpUpgrades.STORAGE_SLOTS);
+	}
+
+	/** se puede poner otra con n ya a bordo (en creativo, siempre) */
+	public static function canAdd( info : SaveData.SaveInfo, n : Int, creative : Bool ) : Bool {
+		return creative || n < max(info);
+	}
+
+	/** el aviso de cuando no cabe ninguna mas */
+	public static function fullText( info : SaveData.SaveInfo ) : String {
+		return Lang.t("ship.chest_max").split("%n%").join("" + max(info));
+	}
+
+	/** cuantas hay en la nave w: las del plano que siguen alli (plan: containers) y las puestas en las zonas del sintetizador */
+	public static function aboard( w : WorldData, plan : Map<String, Bool>, crafts : Array<ShipData.CraftArea> ) : Int {
+		var all = inCraftZones(w, crafts);
+		for( k in plan.keys() ) if( inWorld(w, k) ) all.set(k, true);
+		return Lambda.count(all);
+	}
 
 	public static inline function key( x : Int, y : Int, z : Int ) return PREFIX + x + "," + y + "," + z;
 

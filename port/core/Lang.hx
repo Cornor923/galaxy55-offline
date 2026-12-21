@@ -145,6 +145,7 @@ class Lang {
 		"hangar.chest_closed" => ["Esta cantina se abre a bordo.", "This canteen opens on board.", "Ce conteneur s'ouvre à bord."],
 		"hangar.chest_full" => ["Vacía esta cantina a bordo para quitarla.", "Empty this canteen on board to remove it.", "Videz ce conteneur à bord pour le retirer."],
 		"hangar.chest_synth" => ["Vacía a bordo la cantina puesta sobre las losas de ensamblaje.", "Empty the canteen on the assembly slabs on board first.", "Videz à bord le conteneur posé sur les dalles d'assemblage."],
+		"ship.chest_max" => ["No más de %n% cantinas a bordo.", "No more than %n% canteens on board.", "Pas plus de %n% conteneurs à bord."],
 		"hangar.exit_ship_no_save" => ["La nave no es válida: los cambios no se guardarán. ¿Salir?", "The ship is not valid: changes will not be saved. Leave?", "Le vaisseau n'est pas valide : les modifications ne seront pas sauvegardées. Quitter ?"],
 		"hangar.help" => ["HANGAR - rompe y coloca bloques para rehacer tu nave. Sal por las casillas de teletransporte para guardar.", "HANGAR - break/place blocks to rebuild your ship. Leave through the teleporter tiles to save.", "HANGAR - retirez et posez des kubes pour refaire votre vaisseau. Sortez par les téléporteurs pour sauvegarder."],
 		"helptext" => ["Ayuda en pantalla", "On-screen help", "Aide à l'écran"],
@@ -450,7 +451,7 @@ class Lang {
 		"upgrades.ask.level" => ["¿Comprar %name%, nivel %n%?", "Buy %name%, level %n%?", "Acheter %name%, niveau %n% ?"],
 		// las mejoras (EscorpUpgrades.ALL): nombre, descripcion debajo del boton y, para un contador, su confirmacion
 		"upgrade.storage_slots" => ["Ampliación del almacén", "Storage expansion", "Agrandissement du stockage"],
-		"upgrade.storage_slots.desc" => ["+2 casillas de bloques en el almacén de la nave por nivel.", "+2 block slots in the ship storage per level.", "+2 cases de blocs dans le stockage du vaisseau par niveau."],
+		"upgrade.storage_slots.desc" => ["+2 casillas de bloques en el almacén de la nave y +2 cantinas a bordo por nivel.", "+2 block slots in the ship storage and +2 canteens on board per level.", "+2 cases de blocs dans le stockage du vaisseau et +2 conteneurs à bord par niveau."],
 		"upgrade.storage_charges" => ["Depósitos del almacén", "Storage tanks", "Réservoirs du stockage"],
 		"upgrade.storage_charges.desc" => ["Por nivel, +24 cargas de citronox, +12 de eterium y +2 rosas en el almacén de la nave.", "Per level, +24 Citronox, +12 Etherium and +2 pink charges in the ship storage.", "Par niveau, +24 charges de Citronox, +12 d'étherium et +2 roses dans le stockage du vaisseau."],
 		"upgrade.licenses" => ["Licencia de exploración adicional", "Extra exploration license", "Licence d'exploration supplémentaire"],

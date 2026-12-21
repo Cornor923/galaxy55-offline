@@ -80,6 +80,7 @@ class NetTest {
 		if( Sys.args().indexOf("--cantinas") >= 0 ) {
 			ServerWorlds.fixedSeed = 4242;
 			shipChestsTest("port/out/net_test_cantinas");
+			shipChestsMaxTest("port/out/net_test_cantinas_max");
 			Sys.println(fails == 0 ? "FIN OK" : "FALLOS: " + fails);
 			Sys.exit(fails == 0 ? 0 : 1);
 		}
@@ -136,6 +137,7 @@ class NetTest {
 		shipTest(Sys.args().length > 0 ? Sys.args()[0] + "_nave" : "port/out/net_test_nave");
 		hangarTest(Sys.args().length > 0 ? Sys.args()[0] + "_hangar" : "port/out/net_test_hangar");
 		shipChestsTest(Sys.args().length > 0 ? Sys.args()[0] + "_cantinas" : "port/out/net_test_cantinas");
+		shipChestsMaxTest(Sys.args().length > 0 ? Sys.args()[0] + "_cantinas_max" : "port/out/net_test_cantinas_max");
 		cometTest(Sys.args().length > 0 ? Sys.args()[0] + "_comete" : "port/out/net_test_comete");
 		upgradesTest(Sys.args().length > 0 ? Sys.args()[0] + "_ameliorations" : "port/out/net_test_ameliorations");
 		tutoTest(Sys.args().length > 0 ? Sys.args()[0] + "_tuto" : "port/out/net_test_tuto");
@@ -2846,6 +2848,93 @@ class NetTest {
 		g.client.send(CSaveShip(9, hangarBytes(cells), stairBack));
 		check("hangar: quitar una escalera girada devuelve la escalera de la paleta", until(() -> g.has(m -> m.match(SInventory(9, _))))
 			&& sd.b == stair && gs.record.shipData == haxe.crypto.Base64.encode(hangarBytes(cells)) && count(lastInv(g), stair.index) == s0 + 1);
+		server.stop();
+	}
+
+	/**
+	 * Cuantas cantinas caben a bordo (ShipChests.max): 4 sin mejoras y 2 mas por nivel de STORAGE_SLOTS. Una nave del hangar con
+	 * una de mas no pasa; en las zonas del sintetizador no se pone una de mas (y se queda en el inventario); con un nivel caben 2
+	 * mas. Una nave que ya tenia mas (de antes del limite) se guarda con las mismas o con menos, no con una mas.
+	 */
+	static function shipChestsMaxTest( dir : String ) {
+		deleteDir(dir);
+		sys.FileSystem.createDirectory(dir);
+		server = new GameServer(dir);
+		server.listen("127.0.0.1", 55113);
+		clients = [];
+		var ma = add(new TestClient("Maia", secret(151)));
+		ma.tcp(55113);
+		until(() -> ma.welcome != null);
+		ma.client.send(CSetMode(false));
+		ma.client.send(CNewGame(false));
+		until(() -> ma.has(m -> m.match(SRecord(_))) && lastInv(ma) != null);
+		var ms = @:privateAccess server.sessionById(ma.id);
+		var chest = Block.get(BChest);
+		inline function chests() return count(lastInv(ma), chest.index);
+		inline function refusedShips() return Lambda.count(ma.msgs, m -> m.match(SPatch("ship", _)));
+		inline function withChests( n : Int ) return invWith(invWith(lastInv(ma), chest, 0), chest, n);
+		check("cantinas max: 4 sin mejoras", ShipChests.max(ms.record) == 4);
+		var base = Lambda.count(ShipChests.containers(ShipData.load(ShipData.current(ms.record))));
+		check("cantinas max: la nave de serie no tiene cantinas", base == 0, "" + base);
+		// el plano con 5 cantinas, y con 4
+		var cells = new Map<Int, Int>();
+		for( c in Hangar.shedData(ShipData.current(ms.record)).cells ) cells.set((c.x << 16) | (c.y << 8) | c.z, c.id);
+		var at = [for( i in 0...5 ) shipCellFor(cells, chest)];
+		check("cantinas max: sitio para 5 cantinas en la nave", at.indexOf(-1) < 0, Std.string(at));
+		var five = hangarBytes(cells);
+		cells.remove(at[4]);
+		var four = hangarBytes(cells);
+		server.worlds.items.devGive(ms, chest, 9);
+		until(() -> chests() == 9);
+		var orig = ms.record.shipData, r0 = refusedShips();
+		ma.client.send(CSaveShip(1, five, withChests(4)));
+		check("cantinas max: una nave con 5 no pasa", until(() -> ma.has(m -> m.match(SInventory(1, _)))) && refusedShips() == r0 + 1
+			&& ms.record.shipData == orig && chests() == 9);
+		ma.client.send(CSaveShip(2, four, withChests(5)));
+		check("cantinas max: con 4, si", until(() -> ma.has(m -> m.match(SInventory(2, _)))) && refusedShips() == r0 + 1
+			&& ms.record.shipData == haxe.crypto.Base64.encode(four) && chests() == 5);
+		ma.client.send(CWhere(WNone));
+		// a bordo, en la zona del sintetizador: con las 4 del plano, ninguna mas
+		var ship = server.worlds.shipOf(ms);
+		var cz = ship.crafts[0];
+		check("cantinas max: las 4 del plano, a bordo", ShipChests.aboard(ship.world, ShipChests.containers(ShipData.load(four)), ship.crafts) == 4);
+		var seq = 10;
+		function putChest( dx : Int, dy : Int ) : Bool {
+			var li = lastInv(ma), slot = -1;
+			for( i in 0...li.t.length ) if( li.t[i] != null && li.t[i].k == chest.index ) slot = i + 1;
+			var x = cz.x + dx, y = cz.y + dy, here = ship.world.block(x, y, cz.z), q = seq++;
+			ma.client.send(CShipSet(q, x, y, cz.z, here == null ? 0 : here.index, chest.index, slot));
+			var ok = false;
+			until(() -> ma.has(m -> switch( m ) { case SSetResult(sq, r, _) if( sq == q ): ok = r; true; default: false; }));
+			return ok && ship.world.block(x, y, cz.z) == chest;
+		}
+		check("cantinas max: una quinta en la zona del sintetizador no se pone", !putChest(0, 0) && ship.world.block(cz.x, cz.y, cz.z) == null
+			&& until(() -> chests() == 5));
+		// un nivel de Agrandissement du stockage: 6
+		ms.record.upgradeLevels = {};
+		ms.record.upgradeLevels.set(EscorpUpgrades.STORAGE_SLOTS, 1);
+		check("cantinas max: 6 con un nivel", ShipChests.max(ms.record) == 6);
+		check("cantinas max: con un nivel, la quinta", putChest(0, 0) && until(() -> chests() == 4));
+		check("cantinas max: y la sexta", putChest(1, 0) && until(() -> chests() == 3));
+		check("cantinas max: la septima no", !putChest(0, 1) && until(() -> chests() == 3));
+		// una nave de antes del limite, con 5 y sin mejoras: se guarda con las mismas, no con una mas
+		ms.record.upgradeLevels.set(EscorpUpgrades.STORAGE_SLOTS, 0);
+		ms.record.shipData = haxe.crypto.Base64.encode(five);
+		ms.record.shipEdits = [];
+		ms.ship = null;
+		ma.client.send(CWhere(WHangar));
+		ma.client.send(CSaveShip(3, five, withChests(3)));
+		check("cantinas max: la nave de antes con sus 5 pasa", until(() -> ma.has(m -> m.match(SInventory(3, _)))) && refusedShips() == r0 + 1);
+		cells.set(at[4], chest.index);
+		var six = shipCellFor(cells, chest);
+		ma.client.send(CSaveShip(4, hangarBytes(cells), withChests(2)));
+		check("cantinas max: con una mas, no", six >= 0 && until(() -> ma.has(m -> m.match(SInventory(4, _)))) && refusedShips() == r0 + 2
+			&& ms.record.shipData == haxe.crypto.Base64.encode(five) && chests() == 3);
+		// la quitada da lo suyo (Hangar.delta)
+		var cd = chest.getDrop(), back = cd.b == chest ? 3 + cd.count : 3;
+		ma.client.send(CSaveShip(5, four, cd.b == chest ? withChests(back) : invWith(withChests(3), cd.b, cd.count)));
+		check("cantinas max: con menos, si", until(() -> ma.has(m -> m.match(SInventory(5, _)))) && refusedShips() == r0 + 2
+			&& ms.record.shipData == haxe.crypto.Base64.encode(four) && chests() == back);
 		server.stop();
 	}
 

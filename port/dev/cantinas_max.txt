@@ -1,0 +1,88 @@
+# Conteneurs ESCorp a bordo, como mucho ShipChests.max: 4 y 2 mas por nivel de Agrandissement du stockage. Aventura sin
+# tutorial, semilla 4242. -Timeout 300 -Extra "--lang=fr"
+# Esperado: 1) en vuelo, con 4 cantinas arriba en la zona del sintetizador (x 59..60, y 62..63, z 4), la quinta no se pone en
+#    59,62,3 (aviso rojo "Pas plus de 4 conteneurs a bord.", celda vacia, sigue en el inventario); con un nivel, si; con 6 (otra
+#    en 59,63,3), la septima no se pone en 60,63,3 ("Pas plus de 6 conteneurs a bord."). 2) en el hangar, con 6 en la zona
+#    construible, la septima no se pone en 7,3,1; con dos niveles (8), si. Capturas port/out/cantinas_max_*.png
+maxfps 60
+wait 3
+tuto notuto 4242
+waitfor map
+waitfor system
+expplanet 0
+waitfor window
+expbutton
+waitfor planet 6000
+wait 30
+ship
+wait 10
+# 1) en vuelo
+setl 59 62 4 BChest
+setl 60 62 4 BChest
+setl 59 63 4 BChest
+setl 60 63 4 BChest
+give BChest 5
+tpl 62.5 63.5 3.0 3.14 -0.2
+wait 5
+hand BChest
+lookl 59.5 62.5 3.0
+wait 3
+print select
+key place
+wait 3
+unkey
+wait 5
+print blockl 59 62 3
+print msg
+print inv
+shot cantinas_max_vuelo
+upgrade storage_slots 1
+wait 20
+key place
+wait 3
+unkey
+wait 10
+print blockl 59 62 3
+print msg
+setl 59 63 3 BChest
+tpl 62.5 63.5 3.0 3.14 -0.2
+wait 5
+lookl 60.5 63.5 3.0
+wait 30
+key place
+wait 3
+unkey
+wait 5
+print blockl 60 63 3
+print msg
+shot cantinas_max_vuelo6
+print msg
+# 2) en el hangar: 6 en la zona construible, delante de la nave
+hangar
+wait 60
+tp 5.5 3.5 1 0 0
+lookat 7.5 3.5 1
+wait 5
+set 9 2 1 BChest
+set 10 2 1 BChest
+set 11 2 1 BChest
+set 12 2 1 BChest
+set 13 2 1 BChest
+set 14 2 1 BChest
+give BChest 3
+hand BChest
+wait 3
+key place
+wait 30
+unkey
+print msg
+print block 7 3 1
+shot cantinas_max_hangar
+upgrade storage_slots 2
+wait 20
+key place
+wait 10
+unkey
+print block 7 3 1
+print msg
+quit

@@ -2247,6 +2247,8 @@ class GameView {
 		var why = refused != null ? Lang.t("hangar." + refused) : (hangar != null && hangarRule != null ? hangarRule(true, s.tx, s.ty, s.tz, hand) : null);
 		// tutorial: en la zona del sintetizador, solo la bauxita y el aluminio (Tutorial.synthRule)
 		if( why == null && hangar == null && s.tz >= World.SHIP_Z && ship.inCraft(s.tx, s.ty, s.tz) ) why = Tutorial.synthRule(info, hand);
+		// las cantinas de a bordo, como mucho ShipChests.max: en el hangar, las de la zona construible; en vuelo, las de la nave
+		if( why == null && hand.hasProp(PContainer) && !ShipChests.canAdd(info, chestsAboard(s), creative) ) why = ShipChests.fullText(info);
 		// el agua (y la fuente de cascada) no se pone en la esfera de una braise solidificada: se queda en la mano
 		if( why == null && heatRefused(s.tx, s.ty, s.tz, hand) ) why = Lang.t("place.heat_water");
 		if( why != null ) {
@@ -2290,6 +2292,22 @@ class GameView {
 		Kubindex.placed(info, put);
 		select = null;
 	}
+
+	/**
+	 * cuantas cantinas cuentan para poner una en la celda elegida (ShipChests.max): en el hangar, las de la zona construible (la
+	 * nave nueva); en la nave en vuelo, las de a bordo. 0 en un planeta o fuera de la zona: alli no hay limite
+	 */
+	function chestsAboard( s : Select ) : Int {
+		if( hangar != null ) return Hangar.inZone(s.tx, s.ty, s.tz) ? Hangar.chests(world) : 0;
+		if( s.tz < World.SHIP_Z || ship == null || !ship.inCraft(s.tx, s.ty, s.tz) ) return 0;
+		// place se llama en cada imagen con el boton pulsado: el plano se lee una vez por nave
+		if( planChests == null || planChests.ship != info.shipData )
+			planChests = { ship : info.shipData, keys : ShipChests.containers(ShipData.load(Hangar.currentShip(info))) };
+		return ShipChests.aboard(ship.world, planChests.keys, ship.crafts);
+	}
+
+	/** las cantinas del plano de la nave (ShipChests.containers) y la nave de la partida de la que son (SaveInfo.shipData) */
+	var planChests : { ship : String, keys : Map<String, Bool> };
 
 	/** Game.blockBreak: suelta lo que corresponda (con su probabilidad) y quita el bloque. */
 	/** clave de una cantina: en la nave, coordenadas de la nave (se mueve de planeta en planeta); si no, planeta y celda */

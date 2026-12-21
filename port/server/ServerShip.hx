@@ -19,6 +19,8 @@ class ServerShip {
 
 	public var world(default, null) : WorldData;
 	public var crafts(default, null) : Array<ShipData.CraftArea>;
+	/** las cantinas del plano de la nave (ShipChests.containers): con las de las zonas del sintetizador, las de a bordo */
+	var planChests : Map<String, Bool>;
 	public var loot = new Map<Int, { b : Block, n : Int }>();
 	var nextId = LOOT_BASE;
 	var s : Session;
@@ -37,6 +39,7 @@ class ServerShip {
 		world = new WorldData(info.seed, biome, 1, edits, data);
 		while( !world.genStep(haxe.Timer.stamp(), 1e9) ) {}
 		crafts = data.crafts;
+		planChests = ShipChests.containers(data);
 		// Ship.initCrafts: lo que ya hay en las zonas cuenta para el sintetizador
 		for( c in crafts )
 			for( dx in 0...c.w )
@@ -82,7 +85,9 @@ class ServerShip {
 				ok = true;
 			} else if( gi > 0 && cur == null ) {
 				var b = Block.all[gi];
-				if( b.type != BTWater && worlds.items.consumeForPlace(s, slot, gi) ) {
+				// una cantina mas, solo si cabe a bordo (ShipChests.max)
+				var room = !b.hasProp(PContainer) || ShipChests.canAdd(s.record, ShipChests.aboard(world, planChests, crafts), s.creative);
+				if( b.type != BTWater && room && worlds.items.consumeForPlace(s, slot, gi) ) {
 					world.setBlock(x, y, z, b);
 					c.engine.add(b, x - c.x, y - c.y, z - c.z);
 					ok = true;
@@ -279,6 +284,11 @@ class ServerShip {
 		// cada cantina con algo dentro que hay a bordo (en el plano o en una zona del sintetizador) sigue en la nave nueva
 		// (ShipChests: su contenido es el de a bordo); si no, ese contenido se quedaria sin cantina. Las vacias que ya no estan se borran
 		var after = why == null ? ShipChests.containers(ShipData.load(ship)) : null;
+		// las cantinas del plano, como mucho ShipChests.max; una nave que ya tenia mas (de antes del limite) puede quedarse con ellas
+		if( why == null && !s.creative ) {
+			var n = Lambda.count(after), had = Lambda.count(ShipChests.containers(ShipData.load(ShipData.current(info))));
+			if( n > ShipChests.max(info) && n > had ) why = "too many canteens (" + n + ", max " + ShipChests.max(info) + ")";
+		}
 		if( why == null ) {
 			var w = worlds.shipOf(s).world;
 			for( c in ShipChests.lost(info.chests, k -> after.exists(k)) )

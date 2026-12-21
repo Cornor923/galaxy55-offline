@@ -63,6 +63,18 @@ class Hangar {
 		return null;
 	}
 
+	/** cuantas cantinas (PContainer) hay en la zona construible del mundo w (ShipChests.max) */
+	public static function chests( w : WorldData ) : Int {
+		var n = 0;
+		for( y in 0...SY )
+			for( x in 0...SX )
+				for( z in 0...SZ ) {
+					var b = w.block(2 + x + OX, 2 + y, 1 + z);
+					if( b != null && b.hasProp(PContainer) ) n++;
+				}
+		return n;
+	}
+
 	public static function shedData( ship : haxe.io.Bytes ) : ShipData.ShipDataInfo {
 		var cells = new Map<Int, Int>();
 		inline function set( x : Int, y : Int, z : Int, b : BlockKind ) {
