@@ -469,6 +469,27 @@ class NetTest {
 		check("mundo: braise quitada", until(() -> w.has(m -> m.match(SSetResult(8, true, _)))) && inst.world.block(bx, by, bz + 3) == null);
 		w.client.send(CPlace(9, bx, by, bz + 2, src.index, 0, 1));
 		check("mundo: braise quitada: el agua se vuelve a poner", until(() -> w.has(m -> m.match(SSetResult(9, true, _)))) && inst.world.block(bx, by, bz + 2) == src);
+		// agua del mar por encima de su nivel (un lago de cima de los Montes Azules): al quitar la roca de al lado no corre (ni de
+		// lado ni hacia abajo) ni cuenta para bajar el mar; solo vuelve a llenar donde la puso el generador (WorldProcess.flood)
+		var sea = inst.world.seaBlock, lx = (bx + 5) % local.size, lz = (bz > inst.world.waterLevel() ? bz : inst.world.waterLevel()) + 12;
+		if( sea != null ) {
+			// el contador del mar no sirve aqui: el mar vuelve a llenar la esfera de la braise de arriba mientras tanto
+			var wx = (lx + 1) % local.size;
+			var around = [[lx, by, lz], [(wx + 1) % local.size, by, lz], [wx, (by + 1) % local.size, lz], [wx, (by + local.size - 1) % local.size, lz], [wx, by, lz - 1]];
+			inst.world.setBlock(lx, by, lz, rock);
+			inst.world.setWater(wx, by, lz, sea, 0);
+			var before = [for( c in around ) inst.world.block(c[0], c[1], c[2])];
+			before[0] = null;
+			inst.world.setBlock(lx, by, lz, null);
+			inst.process.onSet(lx, by, lz, rock, null);
+			until(() -> false, 2);
+			var after = [for( c in around ) inst.world.block(c[0], c[1], c[2])];
+			var same = true;
+			for( i in 0...around.length ) if( after[i] != before[i] ) same = false;
+			check("mundo: agua sobre el nivel del mar: no corre al hueco de al lado ni cae", same && inst.world.block(wx, by, lz) == sea,
+				before + " -> " + after);
+			inst.world.setBlock((lx + 1) % local.size, by, lz, null);
+		}
 		// lo que cuelga cae entero, como en solo (PlanetInstance: lo que rompe el proceso pasa tambien por onSet): una liana de tres
 		// celdas colgada de una hoja; antes solo caia la primera
 		var leaf = Block.get(BGreenLeaves), vine = Block.get(BVines), vx = (bx + 3) % local.size;

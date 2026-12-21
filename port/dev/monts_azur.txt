@@ -43,11 +43,28 @@ tp fx fy 120
 find BAzureSand 128
 print found
 set fx+6 fy+6 fz+12 BAzureCloud
-tp fx+6 fy+6 fz+13
+tp fx+6.5 fy+6.5 fz+13
 wait 20
 lookat fx fy fz
 wait 10
 shot azur_lago
+# una zanja del fondo del lago hasta fuera del borde: el agua vuelve a llenar el lago y no sale de el, la arena quitada se queda
+# vacia y el mar no baja (WorldProcess.flood)
+print sea
+filla fx fy fx+16 fy fz fz+10 none
+wait 80
+tp fx+6.5 fy+6.5 fz+13
+wait 10
+lookat fx fy fz
+wait 10
+shot azur_lago_zanja
+set fx+15 fy-7 fz+6 BAzureCloud
+tp fx+15.5 fy-6.5 fz+7
+wait 10
+lookat fx+6 fy fz+3
+wait 10
+shot azur_lago_brecha
+print sea
 # el Islote celeste (semilla 5): desde su lado, un poco por debajo
 newgame 5 izq
 waitfor planet 6000

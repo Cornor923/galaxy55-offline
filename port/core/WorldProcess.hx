@@ -5,6 +5,7 @@ import Block;
  * Process.hx del original: lo que pasa en el mundo despues de poner o quitar un bloque.
  * - el agua del mar (BTWater) inunda los huecos que se abren a su lado, hacia los lados y hacia abajo, y hacia arriba solo
  *   por debajo del nivel del mar (updateFlood, cada 0,4 s): llena todo, sin capas, como el original;
+ *   cambio del port: la que esta por encima del nivel del mar (un lago en una cima) solo vuelve a llenar su sitio (flood);
  * - el agua puesta por el jugador (anadido del port) se extiende como la cascada: cae y da 4 pasos a los lados, cada uno
  *   mas bajo (nivel en World.waterLvl: sin entrada = mar, 9 = puesta, 1..4 = pasos), y se seca sin fuente;
  * - los liquidos con BFPropagate (cascada, lava) caen y se extienden con su bloque de "flujo"; si pierden la fuente,
@@ -143,6 +144,9 @@ class WorldProcess {
 
 	function flood( x : Int, y : Int, z : Int, b : Block ) {
 		if( z < 1 || z >= WorldData.HEIGHT - 1 ) return false;
+		// cambio del port: por encima del nivel del mar (los lagos de las cimas de los Montes Azules) el agua solo vuelve a llenar las
+		// celdas donde la puso el generador: abrirle un hueco al lado o debajo no la hace correr por la montana ni baja el mar
+		if( z > world.waterLevel() && !world.generatedHas(real(x), real(y), z, b) ) return false;
 		// la esfera de una braise solidificada: como una pared (el mar no la llena ni baja por llenarla)
 		if( heated(x, y, z) ) return false;
 		var b2 = get(x, y, z);
