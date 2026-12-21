@@ -483,7 +483,7 @@ class DetailsGenerator extends BiomeGenerator {
 		if( zc > 106 ) return false;
 		var cloud = alloc(BAzureCloud), heart = alloc(BAzureCloudHeart), soil = alloc(BAzureSoil);
 		var balls = azCloudBalls(x, y, zc, 4 + rnd.random(3), 7., 2.);
-		azCloudBank(balls, cloud, heart, 3 + rnd.random(4));
+		azCloudBank(balls, cloud, heart, 2 * (3 + rnd.random(4)));
 		var base = zc;
 		while( get(x, y, base + 1) == cloud )
 			base++;
