@@ -80,7 +80,7 @@ class Palette extends h2d.Object {
 			if( (b.k == BAcidHerbBox || b.inBox != null) && all.remove(b) ) all.insert(at++, b);
 		// el agua de cada planeta no se vendia; en creativo se puede poner (fluye como en Minecraft). El agua acida si tiene precio en
 		// los datos y ya esta en la lista: no se repite
-		for( k in [BWater, BDarkWater, BAcidWater, BWinterWater] )
+		for( k in [BWater, BDarkWater, BAcidWater, BWinterWater, BAbyssWater] )
 			if( all.indexOf(Block.get(k)) < 0 ) all.push(Block.get(k));
 		// al final, los kubes del editor de kubes (EditorKubes, solo en las partidas creativas), con una marca en la esquina
 		for( b in EditorKubes.palette() ) all.push(b);

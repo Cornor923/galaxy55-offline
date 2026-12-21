@@ -367,6 +367,7 @@ class Lang {
 		"biome.BICometCinder" => ["Cometa calcinado", "Cinder comet", "Comète calcinée"],
 		"biome.BIGrayHaven" => ["Gray Haven", "Gray Haven", "Gray Haven"],
 		"biome.BIHollows" => ["Simas", "Hollows", "Tréfonds"],
+		"biome.BIAbyss" => ["Abismos", "Abyss", "Abysses"],
 		"biome.random" => ["Aleatorio", "Random", "Aléatoire"],
 		// mapa de estrellas (textos de exp.OfflineData)
 		"exp.system" => ["Sistema", "System", "Système"],

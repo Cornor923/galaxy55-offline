@@ -227,7 +227,7 @@ class GalaxyApp extends hxd.App {
 	static inline var LOAD_COLOR = 0xC93814;
 	static var BIOMES = ["BIAutumn", "BIMoon", "BIMars", "BIWinterPeaks", "BIAcidForest"];
 	/** se pueden elegir pero no salen al azar: Gray Haven y los Treefonds (anadido del port) salen en el espacio */
-	static var EXTRA_BIOMES = ["BIGrayHaven", "BIHollows"];
+	static var EXTRA_BIOMES = ["BIGrayHaven", "BIHollows", "BIAbyss"];
 
 	var state : State = Boot;
 	var atlas : h3d.mat.Texture;

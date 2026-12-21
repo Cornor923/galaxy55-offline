@@ -58,6 +58,9 @@ class Market {
 		// la roca y la bomba antiguas y los fosiles (carga azul), el corazon negro (carga rosa) y la luz negra que se fabrica con
 		// el: se encuentran, no se comercian
 		"BAlienRock", "BMarsRockFossil", "BMarsCactusFossil", "BArtiBomb", "BBlackIceLight", "BBlackLight",
+		// las perlas de los Abismos (y el benitier, que la suelta): se encuentran y sirven para el nacar y la campana de aire; venderlas
+		// no da nada
+		"BAbyssPearl", "BAbyssClam",
 	];
 
 	/** lo especial del Kubindex que el robot si vende y compra: el motor espacial y la cantina */
@@ -72,7 +75,7 @@ class Market {
 	static var NOT_SOLD = [
 		// suelo y roca
 		"BSoilCover", "BMoonSoilCover", "BMoonBrokenRock", "BPlantSoil", "BPlantRock",
-		"BMarsHardRock", "BFrozenRock", "BLavaRock", "BAcidWater", "BCoal", "BGrayHavenSoil", "BGrayHavenFloweringSoil", "BHollowsMoss",
+		"BMarsHardRock", "BFrozenRock", "BLavaRock", "BAcidWater", "BCoal", "BGrayHavenSoil", "BGrayHavenFloweringSoil", "BHollowsMoss", "BAbyssMoss",
 		"BHollowsRockEtherium",
 		// plantas
 		"BHighHerb1", "BHighHerb2", "BHighHerb3", "BHighHerb4", "BHighHerb5", "BHighHerb6", "BAcidHerb1", "BAcidHerb2", "BAcidHerbCeil",
@@ -80,7 +83,7 @@ class Market {
 		"BPinkFlower", "BAcidMush", "BLeavesCurtain", "BFreezerPlant", "BHealPlant", "BBlackIce",
 		"BGrayHavenBasicPlant", "BGrayHavenBasicPlantFlowering", "BGrayHavenTallPlant", "BGrayHavenTallPlantFlowering", "BGrayHavenLandCoral",
 		"BHollowsRoots", "BHollowsRootsGlow", "BHollowsBells", "BHollowsFern", "BHollowsStalactite", "BHollowsStalactite2",
-		"BHollowsStalagmite", "BHollowsStalagmite2",
+		"BHollowsStalagmite", "BHollowsStalagmite2", "BAbyssSeagrass", "BAbyssFlameCoral", "BAbyssSeaFan", "BAbyssAnemone", "BAbyssStarfish",
 		// tintes en bruto y minerales
 		"BRawRed", "BRawPurple", "BRawWhite", "BRawOrange", "BRawGreen", "BRawBrown", "BRawPink", "BCoalHot",
 		"BMinIron", "BMinAluminium", "BYellowCrystalDense", "BBlueCrystalDense", "BLava",
@@ -89,14 +92,16 @@ class Market {
 		"BVineColumn", "BStainEmpty", "BStainRed", "BGlass", "BIronFence", "BLight", "BIronLight", "BJumper", "BCascadeSource",
 		// la braise solidificada se fabrica (basalto, o hierro y lava): el robot la compra, no la vende
 		"BHeater",
+		// la fuente de aire se encuentra (los Abismos) y la campana de aire se fabrica con ella: el robot las compra, no las vende
+		"BAbyssVent", "BAbyssAirBell",
 		// muros y zocalos: se fabrican con la roca (el contrato de muros de rouge'rosh, ademas, paga las cargas azules que
 		// cuesta picarla: comprados hechos, daba dinero)
 		"BRockWall", "BHardRockWall", "BMarsWall", "BWinterWall", "BAcidWall",
 		"BRockWallSquare", "BHardRockWallSquare", "BAcidWallSquare", "BWinterWallSquare", "BGrayHavenWall", "BGrayHavenWallSquare",
-		"BHollowsWall", "BHollowsWallSquare",
+		"BHollowsWall", "BHollowsWallSquare", "BAbyssWall", "BAbyssNacre", "BAbyssNacrePlate",
 		// escaleras: como los muros, se fabrican con su material
 		"BWoodStairs", "BRockStairs", "BHardRockStairs", "BShipHullStairs", "BWinterStairs", "BAcidStairs", "BMarsStairs",
-		"BGrayHavenStairs", "BHollowsStairs",
+		"BGrayHavenStairs", "BHollowsStairs", "BAbyssNacreStairs",
 		// nave y aparatos
 		"BShipPlate", "BShipWire", "BShipTubes", "BShipGlass2", "BShipGlassBlack", "BShipLight", "BShipHull", "BShipGlass", "BShipDoor",
 		// las vitres de gema: la gema sale del Cofre de Kube, que el robot no vende

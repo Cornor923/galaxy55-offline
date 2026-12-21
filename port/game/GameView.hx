@@ -394,7 +394,8 @@ class GameView {
 	/** Hero.inWater: isRealWater = solo agua (BTWater), no cascadas ni arena movediza */
 	function inWater( ?dz : Float, isRealWater = false ) : Bool {
 		if( dz == null ) dz = viewZ;
-		var b = world.block(Math.floor(px), Math.floor(py), Std.int(pz + dz));
+		// la celda de una planta sumergida (BFUnderwater) es agua: liquidBlock da la del mar
+		var b = world.liquidBlock(Math.floor(px), Math.floor(py), Std.int(pz + dz));
 		return b != null && b.hasFlag(BFLiquid) && (!isRealWater || b.type == BTWater);
 	}
 
@@ -583,6 +584,7 @@ class GameView {
 		world.flush();
 		if( !piloting ) drops.update(this, tmod); // pilotando, los sueltos de la nave van con ella (pilotMove)
 		fx.update(this, realDt, tmod);
+		parts.bubbles(tmod, px, py, pz);
 		parts.update(tmod, s3d.camera, px, py);
 	}
 
@@ -1089,7 +1091,7 @@ class GameView {
 	function doMove( dt : Float, speed : Float, strafe : Float, useJetpack : Bool ) {
 		if( stun > 0 ) stun -= dt;
 
-		var waterBlock = world.block(Math.floor(px), Math.floor(py), Std.int(pz + 0.1));
+		var waterBlock = world.liquidBlock(Math.floor(px), Math.floor(py), Std.int(pz + 0.1));
 		if( waterBlock != null && !waterBlock.hasFlag(BFLiquid) ) waterBlock = null;
 		var sand = waterBlock != null && waterBlock.k == BMarsQuickSand;
 		if( sand ) {
@@ -1113,10 +1115,13 @@ class GameView {
 		inSand = sand;
 
 		swimming = inWater();
+		// anadido del port (los Abismos): en la columna de burbujas de una fuente de aire el aire vuelve bajo el agua como fuera, y
+		// en el radio de una campana de aire (WorldProcess.airSupply) no baja
+		var bubbles = swimming && world.inBubbles(Math.floor(px), Math.floor(py), Std.int(pz + viewZ));
 		if( creative ) {
 			oxygen = hero.oxygenMax;
-		} else if( swimming ) {
-			if( oxygen > 0 ) oxygen -= dt * hero.oxygenUse;
+		} else if( swimming && !bubbles ) {
+			if( oxygen > 0 && !process.airSupply ) oxygen -= dt * hero.oxygenUse;
 			if( oxygen < 0 ) oxygen = 0;
 		} else {
 			if( oxygen < hero.oxygenMax ) oxygen += dt * hero.oxygenBack;
@@ -2204,6 +2209,8 @@ class GameView {
 		if( here != null && !overridable(here) ) return false;
 		if( inShip ) return true; // select.ignoreMagnets del original
 		if( heatRefused(x, y, z, put) ) return false;
+		// planta sumergida (BFUnderwater): solo en el agua, sobre un bloque solido o sobre otra igual
+		if( put.underwater() ) return WorldProcess.underwaterFits(world, x, y, z, put);
 		var tmp : Block;
 		if( put.wall >= 0 ) return (tmp = world.block(s.x, s.y, s.z)) != null && tmp.hasMagnet(LeftRight);
 		if( hand.canPut(Up) && (tmp = world.block(x, y, z + 1)) != null && tmp.hasMagnet(Down) ) return true;
@@ -2522,7 +2529,7 @@ class GameView {
 	function updateLiquidView( ez : Float ) {
 		liquidTime += 1 / 60;
 		liquidFade = null;
-		var b = world.block(Math.floor(px), Math.floor(py), Std.int(ez));
+		var b = world.liquidBlock(Math.floor(px), Math.floor(py), Std.int(ez));
 		if( b != null && b.hasFlag(BFLiquid) )
 			for( f in b.flags )
 				switch( f ) {

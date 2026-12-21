@@ -24,6 +24,8 @@ enum BlockProp {
 	PPlaceOver;
 	/** anadido del port: BFSideContact */
 	PSideContact;
+	/** anadido del port: BFUnderwater */
+	PUnderwater;
 }
 
 class Block {
@@ -168,6 +170,11 @@ class Block {
 	/** anadido del port: se pisa al poner, como canOverride, y suelta lo suyo (BFPlaceOver: hierba alta, sbelelebs) */
 	public inline function placeOver() {
 		return props.has(PPlaceOver);
+	}
+
+	/** anadido del port: planta sumergida (BFUnderwater): su celda cuenta como agua */
+	public inline function underwater() {
+		return props.has(PUnderwater);
 	}
 
 	/** anadido del port: cura o hace dano tambien al tocarlo de lado, no solo al pisarlo (BFSideContact: cajas de plantas) */
@@ -403,6 +410,8 @@ class Block {
 					b.props.set(PPlaceOver);
 				case BFSideContact:
 					b.props.set(PSideContact);
+				case BFUnderwater:
+					b.props.set(PUnderwater);
 				case BFAlpha(_), BFColor(_), BFDamage(_), BFSlippy, BFHeal(_), BFJump(_), BFNoOptimize, BFScroll(_):
 					// nothing
 				}

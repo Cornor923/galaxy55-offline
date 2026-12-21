@@ -15,6 +15,8 @@ private class Part {
 	public var oy : Float;
 	/** 3 vertices: desplazamiento en pantalla (dx, dy) y uv */
 	public var v : Array<Float>;
+	/** anadido del port: burbuja de una fuente de aire (Parts.bubbles): sube y desaparece al llegar a esta altura; -1 = un trozo */
+	public var top = -1.;
 	public function new() {}
 }
 
@@ -151,6 +153,67 @@ class Parts {
 		add(sx, sy, sz, b, bx, by, bz, 1., bx + 0.5, by + 0.5);
 	}
 
+	/** fuentes de aire (BAbyssVent) alrededor del jugador: x, y, z seguidos; se buscan cada medio segundo */
+	var vents : Array<Int> = [];
+	var ventScan = 0.;
+	static inline var VENT_SCAN = 12;
+
+	/**
+	 * Anadido del port (los Abismos): las burbujas que suben de las fuentes de aire de alrededor del jugador, por el agua, hasta
+	 * WorldData.VENT_HEIGHT bloques o hasta el primer bloque que no es agua. dt en tmod, como update
+	 */
+	public function bubbles( dt : Float, px : Float, py : Float, pz : Float ) {
+		var ix = Math.floor(px), iy = Math.floor(py), iz = Math.floor(pz);
+		if( iz >= World.SHIP_Z ) return;
+		ventScan -= dt;
+		if( ventScan <= 0 ) {
+			ventScan = 15;
+			vents = [];
+			for( z in iz - VENT_SCAN...iz + VENT_SCAN + 1 ) {
+				if( z < 1 || z >= World.HEIGHT - 1 ) continue;
+				for( y in iy - VENT_SCAN...iy + VENT_SCAN + 1 )
+					for( x in ix - VENT_SCAN...ix + VENT_SCAN + 1 ) {
+						var b = world.block(x, y, z);
+						if( b != null && b.k == BAbyssVent ) {
+							vents.push(x);
+							vents.push(y);
+							vents.push(z);
+						}
+					}
+			}
+		}
+		var i = 0;
+		while( i < vents.length ) {
+			var vx = vents[i], vy = vents[i + 1], vz = vents[i + 2];
+			i += 3;
+			// unas 3 burbujas por segundo (tmod: 30 por segundo)
+			if( Math.random() > 0.1 * dt || list.length >= MAX ) continue;
+			var top = vz + 1;
+			while( top <= vz + WorldData.VENT_HEIGHT ) {
+				var w = world.liquidBlock(vx, vy, top);
+				if( w == null || !w.hasProp(PLiquid) ) break;
+				top++;
+			}
+			if( top == vz + 1 ) continue;
+			var p = new Part();
+			p.x = vx + 0.3 + Math.random() * 0.4;
+			p.y = vy + 0.3 + Math.random() * 0.4;
+			p.z = vz + 1.05;
+			p.ox = vx + 0.5;
+			p.oy = vy + 0.5;
+			p.top = top;
+			p.vz = 0.035 + Math.random() * 0.02;
+			p.life = Math.random() * 6;
+			p.light = Math.min(1.3, lightAt(p.x, p.y, p.z) / World.LBASE);
+			// el triangulo (16,2) (1,30) (31,30) de la casilla [26,49], con la bulle (centro (16,21), radio 7 pixeles) en el punto
+			var k = (0.07 + Math.random() * 0.07) / 7;
+			inline function u( t : Float ) return (26 + t / 32) / 64;
+			inline function v( t : Float ) return (49 + t / 32) / 64;
+			p.v = [0, 19 * k, u(16), v(2), -15 * k, -9 * k, u(1), v(30), 15 * k, -9 * k, u(31), v(30)];
+			list.push(p);
+		}
+	}
+
 	/** Particles.doBreakParts (la velocidad inicial que depende de la direccion se sustituye enseguida, como en el original) */
 	function add( sx : Float, sy : Float, sz : Float, b : Block, bx : Int, by : Int, bz : Int, scale : Float, ox : Float, oy : Float ) {
 		// cambio del port: como mucho MAX trozos a la vez (una cadena de bombas antiguas soltaba decenas de miles)
@@ -245,6 +308,18 @@ class Parts {
 		var i = 0;
 		while( i < list.length ) {
 			var p = list[i];
+			// burbuja: sube balanceandose y desaparece arriba de su columna
+			if( p.top > 0 ) {
+				p.z += p.vz * dt;
+				p.x += Math.sin(p.z * 5 + p.life) * 0.003 * dt;
+				if( p.z < p.top - 0.15 ) {
+					i++;
+					continue;
+				}
+				list[i] = list[list.length - 1];
+				list.pop();
+				continue;
+			}
 			p.x += p.vx * dt;
 			p.y += p.vy * dt;
 			p.z += p.vz * dt;

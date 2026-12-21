@@ -114,7 +114,7 @@ class DetailsGenerator extends BiomeGenerator {
 	 * plantas
 	 */
 	override function stageDecor() {
-		if( biomeName != "BIGrayHaven" && biomeName != "BIHollows" ) return;
+		if( biomeName != "BIGrayHaven" && biomeName != "BIHollows" && biomeName != "BIAbyss" ) return;
 		// Gray Haven : fuera de las cajas de las anomalias de la superficie ; los Treefonds : de las grutas y de la superficie (los
 		// racinieres salen arriba: ni en un crater ni en una piramide)
 		var stage = biomeName == "BIHollows" ? "Cave" : "Surface";
@@ -126,7 +126,7 @@ class DetailsGenerator extends BiomeGenerator {
 				for( dx in b[0] - 3...b[3] + 4 )
 					mask.set(real(p.x + dx) + real(p.y + dy) * size, 1);
 		}
-		if( biomeName == "BIHollows" ) hoDecor(mask) else ghDecor(mask);
+		if( biomeName == "BIHollows" ) hoDecor(mask) else if( biomeName == "BIAbyss" ) abDecor(mask) else ghDecor(mask);
 	}
 
 	/**

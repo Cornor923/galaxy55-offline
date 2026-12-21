@@ -42,6 +42,8 @@ class WorldData {
 	/** agua del bioma (la del mar) */
 	public var seaBlock(default, null) : Block;
 	var seaId = -1;
+	/** numero local del agua de las plantas sumergidas (underwaterLiquid), para dibujarla en los hilos de las mallas sin dar altas */
+	var underLiquidId = -1;
 	/** agua del generador en cada altura (lo que desaparece si el mar baja esa capa) */
 	var seaCount : Array<Int>;
 	/** hay que bajar el mar (Local.processBlock: el agua puesta ha llegado al umbral) */
@@ -344,6 +346,41 @@ class WorldData {
 		if( z >= SHIP_Z ) return shipBlock(x, y, z);
 		var id = voxel(x, y, z);
 		return id <= 0 ? null : gen.blocks[id];
+	}
+
+	/**
+	 * anadido del port: el agua de una celda con planta sumergida (BFUnderwater): la del mar del planeta, o el agua de siempre si
+	 * su mar no es agua (el hielo de Marte)
+	 */
+	public function underwaterLiquid() : Block {
+		return seaBlock != null && seaBlock.type == BTWater ? seaBlock : Block.get(BWater);
+	}
+
+	/**
+	 * el bloque de la celda, con el agua en lugar de una planta sumergida: donde el jugador nada, pierde el aire y ve el agua. En la
+	 * nave y en el hangar (sin mar) la planta es solo una planta
+	 */
+	public function liquidBlock( x : Int, y : Int, z : Int ) : Block {
+		var b = block(x, y, z);
+		if( b == null || !b.underwater() || z >= SHIP_Z || seaBlock == null ) return b;
+		return underwaterLiquid();
+	}
+
+	/** altura de la columna de burbujas de una fuente de aire (BAbyssVent) */
+	public static inline var VENT_HEIGHT = 8;
+
+	/**
+	 * anadido del port: la celda esta en la columna de burbujas de una fuente de aire (los Abismos): hasta VENT_HEIGHT bloques por
+	 * encima de ella, cortada por el primer bloque con el que se choca. En ella el aire del jugador vuelve bajo el agua (GameView)
+	 */
+	public function inBubbles( x : Int, y : Int, z : Int ) : Bool {
+		for( k in 1...VENT_HEIGHT + 1 ) {
+			var b = block(x, y, z - k);
+			if( b == null ) continue;
+			if( b.k == BAbyssVent ) return true;
+			if( b.collide ) return false;
+		}
+		return false;
 	}
 
 	/** Igual que Level.collide del original: consulta de un punto, con la caja de los bloques parciales. */
@@ -669,6 +706,7 @@ class WorldData {
 		waterTotal = gen.getWaterInfos().total;
 		waterFlood = flood;
 		seaId = localId(seaBlock);
+		underLiquidId = localId(underwaterLiquid());
 		if( gl > HEIGHT - 2 ) gl = HEIGHT - 2;
 		seaLevel = level < 0 ? 0 : (level > gl ? gl : level);
 		seaCount = [for( _ in 0...gl + 1 ) 0];

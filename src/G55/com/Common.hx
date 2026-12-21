@@ -499,6 +499,32 @@ enum BlockKind {
 	BRawBrown;
 	BStainPink;
 	BRawPink;
+	// anadidos del port: el planeta oceano de los Abismos (BIAbyss), atlas fila 49. Agua clara, arena dorada y palmeras en los
+	// atolones, fondo de arena, roca y musgo; las plantas del fondo van sumergidas (BFUnderwater), las fuentes de aire (BAbyssVent)
+	// sueltan burbujas que devuelven el aire y la campana de aire (BAbyssAirBell) lo guarda alrededor
+	BAbyssWater;
+	BAbyssSand;
+	BAbyssSeabed;
+	BAbyssRock;
+	BAbyssWall;
+	BAbyssMoss;
+	BAbyssPalmTrunk;
+	BAbyssPalmLeaves;
+	BAbyssVent;
+	BAbyssAirBell;
+	BAbyssSeagrass;
+	BAbyssFlameCoral;
+	BAbyssSeaFan;
+	BAbyssAnemone;
+	BAbyssStarfish;
+	BAbyssClam;
+	BAbyssPearl;
+	BAbyssNacre;
+	BAbyssNacrePlate;
+	BAbyssNacreStairs;
+	BAbyssNacreStairsTurn1;
+	BAbyssNacreStairsTurn2;
+	BAbyssNacreStairsTurn3;
 	// anadido del port: el tableau del creador (un caballero en pixel art sobre fondo azul noche), como los de CroqueMotel: 4 bloques,
 	// el de la paleta y sus giros (Turn1..3). En el marco dorado de los suyos (paintXl), una columna mas ancho (30x32) para que el
 	// caballero (20x25) quepa entero. Textura en la casilla [16,43] del atlas; su .kube en port/kubes
@@ -545,6 +571,8 @@ enum Where {
 enum TriggerEffect {
 	TCustom;
 	TMiningSpeed;
+	// anadido del port: la campana de aire de los Abismos (BAbyssAirBell): en su radio el aire del jugador no baja bajo el agua
+	TAirSupply;
 }
 
 enum BlockFlag {
@@ -598,6 +626,10 @@ enum BlockFlag {
 	// anadido del port: se pisa al poner, como las hierbas (Block.canOverride), y suelta lo que daria al romperlo (hierba alta y
 	// sbelelebs: sin iman no sostienen nada y en el original no se podia poner apuntandolas)
 	BFPlaceOver;
+	// anadido del port: planta sumergida de los Abismos (herbier, corales, anemona, estrella de mar, benitier). Solo se pone en el
+	// agua (mar o agua puesta), sobre un bloque solido o sobre otro igual; su celda sigue siendo agua: se dibuja el agua alrededor,
+	// se nada y se pierde el aire en ella (GameView.inWater) y el mar no la rompe al inundar. Sin agua (braise solidificada) se rompe
+	BFUnderwater;
 	// anadido del port: cura (BFHeal) o hace dano (BFDamage) tambien al tocarlo de lado (GameView.updateLife), no solo al pisarlo
 	BFSideContact;
 }
@@ -646,6 +678,8 @@ enum BiomeKind {
 	BIGrayHaven;
 	// anadido del port: los Treefonds, planeta caverna (grandes cavernas con pilares, Racinieres, nada en la superficie)
 	BIHollows;
+	// anadido del port: los Abismos, planeta oceano (mar a 80, unos atolones de arena dorada; plantas sumergidas y fuentes de aire)
+	BIAbyss;
 }
 
 typedef BiomeData = {

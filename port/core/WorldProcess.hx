@@ -18,6 +18,10 @@ import Block;
  *   en el cliente original hace net/Local.hx); la bajada (World.reduceWater) se hace en la siguiente actualizacion;
  * - braise solidificada (BHeater, anadido del port): el agua de la misma esfera que el congelador desaparece y no vuelve a
  *   entrar mientras siga puesta; el agua de encima se queda donde esta. Al quitarla, el agua de alrededor vuelve a fluir.
+ * - plantas sumergidas (BFUnderwater, anadido del port: los Abismos): su celda es agua; el mar no las rompe ni las llena, el agua
+ *   puesta no cae ni se extiende en ellas, la braise las rompe con el agua de su esfera y, por encima del nivel del mar, sin agua
+ *   al lado (el agua puesta que se va) se rompen (checkBroken). Se ponen en el agua, sobre algo solido o sobre otra igual (underwaterFits);
+ * - campana de aire (BFTrack TAirSupply, anadido del port): con el jugador en su radio, su aire no baja bajo el agua (airSupply).
  * En el hangar (EditShip) no hay transformaciones (allowTransforms) y los liquidos no se mueven (allowFlow).
  * No se porta lo del servidor: camara compartida.
  */
@@ -114,6 +118,8 @@ class WorldProcess {
 	static inline var STEPS = 4;
 
 	inline function isWater( b : Block ) return b != null && b.type == BTWater;
+	/** agua o planta sumergida (BFUnderwater, cuya celda es agua): el agua puesta no cae ni se extiende en ella */
+	inline function wet( b : Block ) return b != null && (b.type == BTWater || b.underwater());
 
 	function updateFlood() {
 		if( flooding.length == 0 ) return;
@@ -146,6 +152,8 @@ class WorldProcess {
 		// la esfera de una braise solidificada: como una pared (el mar no la llena ni baja por llenarla)
 		if( heated(x, y, z) ) return false;
 		var b2 = get(x, y, z);
+		// una planta sumergida ya esta en el agua: el mar no la rompe ni la llena (sigue por el agua de alrededor)
+		if( b2 != null && b2.underwater() ) return false;
 		if( b2 == b ) {
 			// agua puesta junto al mar: el mar la llena
 			if( world.waterLevelAt(x, y, z) == 0 ) return false;
@@ -199,18 +207,18 @@ class WorldProcess {
 		}
 		// cae: la fuente suelta el paso 1, los pasos caen iguales (la esfera de una braise para el agua como una pared)
 		var under = get(x, y, z - 1);
-		if( z > 1 && canPropagate(b, under) && !isWater(under) && !heated(x, y, z - 1) ) {
+		if( z > 1 && canPropagate(b, under) && !wet(under) && !heated(x, y, z - 1) ) {
 			setWater(x, y, z - 1, b, st == 0 ? 1 : st);
 			return;
 		}
-		if( isWater(under) ) return; // sobre agua no se extiende (como la cascada: under == b.propagate)
+		if( wet(under) ) return; // sobre agua no se extiende (como la cascada: under == b.propagate)
 		// a los lados, un paso mas (y mas bajo); reemplaza pasos peores
 		var next = st + 1;
 		if( next > STEPS ) return;
 		for( d in DIRS ) {
 			var tx = x + d[0], ty = y + d[1];
 			var t = get(tx, ty, z);
-			if( !isWater(t) && canPropagate(b, t) && !heated(tx, ty, z) )
+			if( !wet(t) && canPropagate(b, t) && !heated(tx, ty, z) )
 				setWater(tx, ty, z, b, next);
 			else if( t == b ) {
 				var ts = placedStep(tx, ty, z, b);
@@ -386,7 +394,8 @@ class WorldProcess {
 		if( b == null ) return false;
 		return switch( b.k ) {
 		case BCascadeSource, BCascadeFall, BCascadeFall2, BCascadeFall3, BCascadeFall4: true;
-		default: b.type == BTWater;
+		// anadido del port: las plantas sumergidas (BFUnderwater) se rompen con su agua y no se ponen en la esfera
+		default: b.type == BTWater || b.underwater();
 		}
 	}
 
@@ -561,8 +570,29 @@ class WorldProcess {
 		if( b == null || !allowFlow ) return;
 		if( b.type == BTWater )
 			pushFlood(x, y, z);
+		else if( b.underwater() ) {
+			// planta sumergida sin agua al lado (el agua puesta que se va): se rompe y suelta lo suyo. Por debajo del nivel del mar
+			// el mar vuelve a llenar lo que se abre: alli no se mira (si no, al romper una se iban las de al lado)
+			if( (z > world.waterLevel() || !isWater(world.seaBlock)) && !wetAround(x, y, z) ) breakFn(real(x), real(y), z, b);
+		}
 		else if( b.propagate != null )
 			propagate.push({ x : real(x), y : real(y), z : z, b : b, t : 2 + GameRng.int(3) });
+	}
+
+	function wetAround( x : Int, y : Int, z : Int ) : Bool {
+		for( d in DIRS ) if( wet(get(x + d[0], y + d[1], z)) ) return true;
+		return wet(get(x, y, z + 1)) || wet(get(x, y, z - 1));
+	}
+
+	/**
+	 * anadido del port: una planta sumergida (BFUnderwater) se pone en el agua (el mar o la puesta), sobre un bloque con el que se
+	 * choca o sobre otra igual. Lo miran GameView.canPlace y el servidor (ServerWorlds, CPlace)
+	 */
+	public static function underwaterFits( world : WorldData, x : Int, y : Int, z : Int, b : Block ) : Bool {
+		var here = world.block(x, y, z);
+		if( here == null || here.type != BTWater ) return false;
+		var under = world.block(x, y, z - 1);
+		return under != null && (under == b || (under.collide && under.type != BTWater));
 	}
 
 	function updatePropagate() {
@@ -638,6 +668,9 @@ class WorldProcess {
 	/** potencia de excavacion del jugador (Hero.miningPower): 3 en el radio de algun turbo minero, si no 1. El turbo no se
 	    gasta ni se apaga: sirve mientras siga puesto */
 	public var miningPower(default, null) = 1.;
+	var airSupplyCount = 0;
+	/** anadido del port: el jugador esta en el radio de una campana de aire (BFTrack TAirSupply): su aire no baja bajo el agua */
+	public var airSupply(default, null) = false;
 
 	/** radio de un bloque BFTrack (el mayor si tiene varios) */
 	static function trackDist( b : Block ) : Int {
@@ -732,6 +765,9 @@ class WorldProcess {
 			case BFTrack(TMiningSpeed, _):
 				miningSpeedCount += on ? 1 : -1;
 				miningPower = miningSpeedCount <= 0 ? 1 : 3;
+			case BFTrack(TAirSupply, _):
+				airSupplyCount += on ? 1 : -1;
+				airSupply = airSupplyCount > 0;
 			default:
 			}
 	}

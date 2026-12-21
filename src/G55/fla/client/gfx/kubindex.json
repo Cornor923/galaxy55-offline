@@ -460,6 +460,28 @@
    "biomes": [
     "BIHollows"
    ]
+  },
+  {
+   "id": "abysswreck",
+   "names": [
+    "Pecio sumergido",
+    "Sunken wreck",
+    "Épave engloutie"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
+  },
+  {
+   "id": "seatemple",
+   "names": [
+    "Templo marino",
+    "Sea temple",
+    "Temple marin"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
   }
  ],
  "special": [
@@ -501,7 +523,11 @@
     "BGrayHavenWallSquare",
     "BHollowsWall",
     "BHollowsStairs",
-    "BHollowsWallSquare"
+    "BHollowsWallSquare",
+    "BAbyssWall",
+    "BAbyssNacre",
+    "BAbyssNacrePlate",
+    "BAbyssNacreStairs"
    ]
   },
   {
@@ -570,7 +596,8 @@
     "BAcidHerbBox",
     "BCircuit",
     "BCamera",
-    "BChest"
+    "BChest",
+    "BAbyssAirBell"
    ]
   },
   {
@@ -624,7 +651,8 @@
    "BIWinterPeaks",
    "BIMars",
    "BIGrayHaven",
-   "BIHollows"
+   "BIHollows",
+   "BIAbyss"
   ],
   "BMinIron": [
    "BIAutumn",
@@ -634,7 +662,8 @@
    "BIMars",
    "BIGrayHaven",
    "a:tree",
-   "BIHollows"
+   "BIHollows",
+   "BIAbyss"
   ],
   "BMinAluminium": [
    "BIAutumn",
@@ -645,7 +674,8 @@
    "BIGrayHaven",
    "a:bigcrater",
    "a:tree",
-   "BIHollows"
+   "BIHollows",
+   "BIAbyss"
   ],
   "BWood": [
    "BIAutumn",
@@ -778,7 +808,8 @@
    "BIMoon"
   ],
   "BCoral2": [
-   "BIMoon"
+   "BIMoon",
+   "BIAbyss"
   ],
   "BAcidRock": [
    "BIAcidForest",
@@ -856,7 +887,8 @@
    "a:meadow"
   ],
   "BCoral1": [
-   "BIAcidForest"
+   "BIAcidForest",
+   "BIAbyss"
   ],
   "BWinterRock": [
    "BIWinterPeaks",
@@ -1026,17 +1058,20 @@
   ],
   "BShipHull": [
    "a:capsule",
-   "a:robot"
+   "a:robot",
+   "a:abysswreck"
   ],
   "BShipEngine": [
    "a:capsule"
   ],
   "BShipWire": [
    "a:capsule",
-   "a:robot"
+   "a:robot",
+   "a:abysswreck"
   ],
   "BShipGlass": [
-   "a:capsule"
+   "a:capsule",
+   "a:abysswreck"
   ],
   "BAlienRock": [
    "a:pillars",
@@ -1045,7 +1080,8 @@
    "a:cavesphere"
   ],
   "BShipTubes": [
-   "a:robot"
+   "a:robot",
+   "a:abysswreck"
   ],
   "BBonusMedium": [
    "a:pyramid",
@@ -1061,7 +1097,8 @@
    "a:ruins",
    "a:artifact",
    "a:cavesphere",
-   "a:caveruins"
+   "a:caveruins",
+   "a:seatemple"
   ],
   "BHardRockWall": [
    "a:ruins",
@@ -1369,6 +1406,51 @@
   ],
   "BStainPink": [
    "BIGrayHaven"
+  ],
+  "BAbyssSand": [
+   "BIAbyss"
+  ],
+  "BAbyssSeabed": [
+   "BIAbyss"
+  ],
+  "BAbyssRock": [
+   "BIAbyss"
+  ],
+  "BAbyssMoss": [
+   "BIAbyss"
+  ],
+  "BAbyssPalmTrunk": [
+   "BIAbyss"
+  ],
+  "BAbyssPalmLeaves": [
+   "BIAbyss"
+  ],
+  "BAbyssVent": [
+   "BIAbyss"
+  ],
+  "BAbyssSeagrass": [
+   "BIAbyss"
+  ],
+  "BAbyssFlameCoral": [
+   "BIAbyss"
+  ],
+  "BAbyssSeaFan": [
+   "BIAbyss"
+  ],
+  "BAbyssAnemone": [
+   "BIAbyss"
+  ],
+  "BAbyssStarfish": [
+   "BIAbyss"
+  ],
+  "BAbyssClam": [
+   "BIAbyss"
+  ],
+  "BAbyssWall": [
+   "a:seatemple"
+  ],
+  "BAbyssNacre": [
+   "a:seatemple"
   ]
  }
 }

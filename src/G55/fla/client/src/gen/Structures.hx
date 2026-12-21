@@ -65,7 +65,7 @@ class Structures {
 	 * los planetas de verdad: solo ellos tienen estructuras y cristales de hexalita (bonus, DetailsGenerator.hasStructures). El
 	 * hangar (BIShed) no es un planeta (se construye con shipData), ni el bioma de prueba (BITest) ni las cometas (CometGenerator)
 	 */
-	public static var PLANET_BIOMES = ["BIAutumn", "BIMoon", "BIMars", "BIWinterPeaks", "BIAcidForest", "BIGrayHaven", "BIHollows"];
+	public static var PLANET_BIOMES = ["BIAutumn", "BIMoon", "BIMars", "BIWinterPeaks", "BIAcidForest", "BIGrayHaven", "BIHollows", "BIAbyss"];
 
 	/** biomas con grutas (los que guardan las celdas CAVE: saveCaveMask) */
 	static var CAVE_BIOMES = ["BIAutumn", "BIWinterPeaks", "BIMars", "BIGrayHaven", "BIHollows"];
@@ -78,6 +78,12 @@ class Structures {
 	static var SURFACE_IN_CAVES_ONLY = ["capsule", "robot", "invisible", "bigmush", "crater", "bigcrater", "pillars", "pyramid",
 		"cascade", "largepit"];
 
+	/**
+	 * anadido del port: biomas oceano (los Abismos): ni relieves, ni grutas, ni lo de la superficie de los otros planetas (no cabria
+	 * en el mar), salvo SURFACE_IN_OCEAN; si las suyas (con el bioma en biomes)
+	 */
+	static var OCEAN_ONLY = ["BIAbyss"];
+	static var SURFACE_IN_OCEAN = ["invisible"];
 	/** anadido del port: la p de una estructura en un bioma, si no es la suya (los Treefonds: el doble de ruinas subterraneas) */
 	static var P_IN : haxe.ds.Map<String, haxe.ds.Map<String, Float>> = [
 		"BIHollows" => ["cavebuilding" => 7.5],
@@ -115,6 +121,10 @@ class Structures {
 		def("crater", "crater", Surface, 10, (g, x, y, z) -> g.detSmallCrater(x, y, z)),
 		// anadido del port: el crater del cristal rosa, solo en Gray Haven (~1 planeta normal de cada 20)
 		def("pinkcrater", "pinkcrater", Surface, 20, (g, x, y, z) -> g.detPinkCrater(x, y, z), ["BIGrayHaven"]),
+		// anadido del port: los Abismos. La epave engloutie, la capsula estrellada del fondo del mar (tan rara como ella), y el templo
+		// marin; con z el fondo (la primera celda de agua)
+		def("abysswreck", "abysswreck", Surface, 250, (g, x, y, z) -> g.abWreck(x, y, z), ["BIAbyss"]),
+		def("seatemple", "seatemple", Surface, 5, (g, x, y, z) -> g.abTemple(x, y, z), ["BIAbyss"]),
 		def("pillars", "pillars", Surface, 200, (g, x, y, z) -> g.detStrangePilars(x, y, z)),
 		def("highbuilding", "ruins", Surface, 40, (g, x, y, z) -> g.detHighBuilding(x, y, z), null, null, null, ["BIAcidForest"]),
 		def("groundbuilding", "ruins", Surface, 60, (g, x, y, z) -> g.detGroundBuilding(x, y, z)),
@@ -186,6 +196,7 @@ class Structures {
 		if( (e.since != null && version < e.since) || (e.until != null && version >= e.until) ) return false;
 		if( !isPlanet(biome) || (e.biomes != null && e.biomes.indexOf(biome) < 0) ) return false;
 		if( e.stage != Cave && CAVES_ONLY.indexOf(biome) >= 0 && SURFACE_IN_CAVES_ONLY.indexOf(e.id) < 0 ) return false;
+		if( OCEAN_ONLY.indexOf(biome) >= 0 && e.biomes == null && SURFACE_IN_OCEAN.indexOf(e.id) < 0 ) return false;
 		return e.notIn == null || e.notIn.indexOf(biome) < 0;
 	}
 

@@ -268,6 +268,32 @@ class BiomeGenerator extends Generator {
 				removeBlobs();
 			});
 
+		case BIAbyss:
+			// anadido del port: los Abismos, planeta oceano. El mar a 80 sobre un fondo de arena entre 50 y 70, unas fosas largas que
+			// bajan hasta 38-48 y un 5 % de tierra: islas de arena dorada (el suelo del bioma) y, en lo mas alto de las grandes, una
+			// laguna (atolones). Bajo el fondo, grutas inundadas con las vetas de minerales (como en los Sables arides, no mas). Las
+			// plantas del fondo, los arrecifes, las fuentes de aire y las palmeras van al final (stageDecor, abDecor): nada las corta
+			waterLevel = 80;
+			globalScale = 2;
+			Macro.generate({
+				var t = 0.;
+				t += addHeight(1, 1);
+				t += addHeight(2, 0.5);
+				t += addHeight(3, 0.333);
+				t += addHeight(6, 0.15);
+				addMulHeight(t, 0.5 / t);
+				abHeights();
+				smoothHeight();
+				abTrenches();
+				fillSoil(0);
+				abSeabed();
+				abCaves();
+				// pirita, bauxita y rouge'rosh un poco por debajo de los Sables arides: 21 vetas en un planeta normal (con 1,67, como
+				// los Treefonds, un 11 a 14 % mas)
+				addCaveMinerals(1.38, 5, 70, EMPTY);
+				abFlood();
+			});
+
 		default:
 			waterLevel = 64;
 			globalScale = 5;
@@ -2692,6 +2718,388 @@ class BiomeGenerator extends Generator {
 				for( z in 3...h - 2 )
 					if( get(x, y, z) == EMPTY && get(x, y, z - 1) == dirt && rnd.random(100) < 15 ) set(x, y, z, fern);
 			}
+	}
+
+	// ---------------------------------------------------------------- los Abismos (BIAbyss), anadido del port
+
+	/**
+	 * Alturas de los Abismos, sobre el mar a 80: el fondo entre -30 y -3 (la mitad por debajo de -16), el 5,5 % mas alto en tierra
+	 * (tras smoothHeight, ~5 %;
+	 * sube 4 como mucho) y, en lo mas alto de las islas grandes, una laguna de 2 de hondo: atolones
+	 */
+	function abHeights() {
+		var n = size * size;
+		var v = ghSorted([for( p in 0...n ) realHeight(p)]);
+		inline function q( f : Float ) return v[Std.int(f * (n - 1))];
+		var levels = [
+			{ v : v[0] - 0.001, h : -30 }, { v : q(0.05), h : -24 }, { v : q(0.5), h : -16 }, { v : q(0.85), h : -9 },
+			{ v : q(0.92), h : -3 }, { v : q(0.945), h : 1 }, { v : q(0.975), h : 3 }, { v : q(0.99), h : 4 },
+			{ v : q(0.996), h : 1 }, { v : v[n - 1] + 0.001, h : -2 },
+		];
+		for( i in 1...levels.length )
+			if( levels[i].v <= levels[i - 1].v ) levels[i].v = levels[i - 1].v + 1e-6;
+		fillHeight(levels);
+	}
+
+	/**
+	 * Fosas: caminos de 40 a 120 columnas por el fondo (lejos de las islas), uno cada 4000 columnas, con un fondo llano de 3 a 6 de
+	 * ancho entre 38 y 48 y paredes de roca casi rectas (abSeabed); los extremos suben poco a poco
+	 */
+	function abTrenches() {
+		for( i in 0...Math.round(size * size / 4000) ) {
+			var x = rnd.rand() * size, y = rnd.rand() * size, a = rnd.rand() * Math.PI * 2;
+			var len = 40 + rnd.random(80), floor = 38 + rnd.random(11), w = 1.5 + rnd.rand() * 1.5;
+			var r = Math.ceil(w + 2);
+			for( s in 0...len ) {
+				a += (rnd.rand() - 0.5) * 0.35;
+				x += Math.cos(a);
+				y += Math.sin(a);
+				var t = Math.min(s, len - 1 - s) / 12;
+				if( t > 1 ) t = 1;
+				for( dy in -r...r + 1 )
+					for( dx in -r...r + 1 ) {
+						var d = Math.sqrt(dx * dx + dy * dy);
+						if( d > w + 2 ) continue;
+						var cx = Std.int(x) + dx, cy = Std.int(y) + dy, h = height(cx, cy);
+						if( h > waterLevel - 6 ) continue;
+						var target = d <= w ? floor : floor + Std.int((d - w) * 6);
+						target = h - Std.int((h - target) * t);
+						if( target < h ) setHeight(cx, cy, target);
+					}
+			}
+		}
+	}
+
+	/** la arena del fondo (abSeabed) */
+	var abSand = -1;
+
+	/**
+	 * El fondo, encima de la roca (fillSoil apenas deja tierra con tan poco relieve sobre el mar): 2 a 4 de arena dorada (el suelo
+	 * del bioma) en las islas y en el agua de 3 de hondo o menos (las playas); mas abajo, arena del fondo. Roca al aire en las
+	 * pendientes fuertes (las paredes de las fosas) y en manchas; mousse noyee en otras
+	 */
+	function abSeabed() {
+		abSand = alloc(BAbyssSeabed);
+		var moss = alloc(BAbyssMoss);
+		initPerlin(3);
+		var rocky = [for( y in 0...size ) for( x in 0...size ) perlin2D(x, y)];
+		initPerlin(2);
+		var mossy = [for( y in 0...size ) for( x in 0...size ) perlin2D(x, y)];
+		for( y in 0...size )
+			for( x in 0...size ) {
+				var p = x + y * size, h = height(x, y);
+				var shore = waterLevel - 3 - Std.int((mossy[p] + 1) * 1.5);
+				var addr = p << HBITS, sand = h > shore ? SOIL : abSand;
+				for( z in 1...h )
+					if( fget(addr + z) == SOIL ) fset(addr + z, sand);
+				for( z in h - 2 - Std.int((rocky[p] + 1) * 1.2)...h )
+					if( z > 0 ) fset(addr + z, sand);
+				if( h > shore ) continue;
+				var steep = false;
+				for( d in [[1, 0], [-1, 0], [0, 1], [0, -1]] )
+					if( height(x + d[0], y + d[1]) - h > 3 ) steep = true;
+				if( steep || rocky[p] > 0.42 ) {
+					for( z in h - 2...h ) fset(addr + z, ROCK);
+				} else if( mossy[p] > 0.3 && h < waterLevel - 6 && h > waterLevel - 26 )
+					fset(addr + h - 1, moss);
+			}
+	}
+
+	/**
+	 * Grutas inundadas bajo el fondo: una cada 2500 columnas, un gusano de 30 a 90 pasos de 1,5 a 3 de radio entre 6 y 2 bajo el
+	 * fondo; la mitad empieza en el fondo (su entrada). Las vetas de minerales se ponen en sus paredes (addCaveMinerals) y el
+	 * agua las llena despues (abFlood)
+	 */
+	function abCaves() {
+		for( i in 0...Math.round(size * size / 2500) ) {
+			var x = rnd.rand() * size, y = rnd.rand() * size;
+			var top = height(Std.int(x), Std.int(y));
+			if( top > waterLevel - 4 || top < 24 ) continue;
+			var open = rnd.random(2) == 0;
+			var z = open ? top - 1. : 8 + rnd.rand() * (top - 14);
+			var a = rnd.rand() * Math.PI * 2, b = open ? -0.4 : (rnd.rand() - 0.5) * 0.4;
+			var r = 1.5 + rnd.rand() * 1.5;
+			for( s in 0...30 + rnd.random(61) ) {
+				a += (rnd.rand() - 0.5) * 0.5;
+				b += (rnd.rand() - 0.5) * 0.2;
+				if( b < -0.4 ) b = -0.4 else if( b > 0.4 ) b = 0.4;
+				x += Math.cos(a) * Math.cos(b);
+				y += Math.sin(a) * Math.cos(b);
+				z += Math.sin(b);
+				var ix = Std.int(x), iy = Std.int(y);
+				var roof = height(ix, iy) - (s < 4 && open ? 0 : 2);
+				if( z < 6 ) { z = 6; b = Math.abs(b); }
+				if( z > roof - r ) { z = roof - r; b = -Math.abs(b); }
+				var iz = Std.int(z);
+				elipse(r, r, r * 0.8, function(dx, dy, dz) {
+					var c = get(ix + dx, iy + dy, iz + dz);
+					if( iz + dz > 1 && (c == ROCK || c == SOIL || c == abSand) ) set(ix + dx, iy + dy, iz + dz, EMPTY);
+				});
+			}
+		}
+	}
+
+	/**
+	 * Todo lo vacio bajo el nivel del mar se llena de agua: las grutas, las lagunas de los atolones (fillSoil no echa agua en las
+	 * columnas mas altas que la primera isla) y lo que hayan dejado las vetas
+	 */
+	function abFlood() {
+		for( p in 0...size * size ) {
+			var addr = p << HBITS;
+			for( z in 1...waterLevel + 1 )
+				if( fget(addr + z) == EMPTY ) fset(addr + z, WATER);
+		}
+	}
+
+	/** parte de las columnas de tierra (lo de arriba por encima del mar), para GenMain */
+	public function abLandShare() : Float {
+		var n = 0;
+		for( p in 0...size * size ) if( fget((p << HBITS) + waterLevel) != WATER ) n++;
+		return n / (size * size);
+	}
+
+	/** el agua que queda justo encima del fondo de la columna (la celda en la que se pone algo en el fondo); -1 en tierra */
+	function abFloor( x : Int, y : Int ) : Int {
+		var top = height(x, y);
+		var z = (top > waterLevel ? top : waterLevel) + 2;
+		if( z > HEIGHT - 2 ) z = HEIGHT - 2;
+		while( z > 1 && (get(x, y, z - 1) == WATER || get(x, y, z - 1) == EMPTY) ) z--;
+		return get(x, y, z) == WATER ? z : -1;
+	}
+
+	/** las anomalias de los Abismos puestas (x, y, z del suelo, tipo): sus detalles se ponen al final (abDecor) */
+	var abSites : Array<{ x : Int, y : Int, z : Int, temple : Bool, along : Bool, len : Int }> = [];
+
+	/** fondo casi llano (2 de diferencia como mucho) en un cuadrado de radio r */
+	function abFlat( x : Int, y : Int, z : Int, r : Int ) : Bool {
+		for( dy in -r...r + 1 )
+			for( dx in -r...r + 1 ) {
+				var f = abFloor(x + dx, y + dy);
+				if( f < 0 || f - z > 2 || z - f > 2 ) return false;
+			}
+		return true;
+	}
+
+	/**
+	 * Epave engloutie: la capsula estrellada de los Abismos (muy rara), un casco de nave de 11 a 15 de largo tumbado en el fondo
+	 * a 8 o mas de hondo, medio hundido y un poco inclinado, roto por arriba y abierto por detras, con la arena que ha entrado.
+	 * Solo bloques llenos y vitres (checkWater rellena de tierra lo transparente junto al agua): sus luces, al final (abDecor)
+	 */
+	function abWreck( x : Int, y : Int, z : Int ) : Bool {
+		if( get(x, y, z) != WATER || z > waterLevel - 8 || !abFlat(x, y, z, 6) ) return false;
+		var hull = alloc(BShipHull), wire = alloc(BShipWire), tubes = alloc(BShipTubes), glass = alloc(BShipGlass);
+		var along = rnd.random(2) == 0, len = 11 + rnd.random(5), tilt = rnd.random(3) - 1, r = 2.6;
+		for( i in 0...len ) {
+			var u = i - (len >> 1);
+			var cz = z + 1 + Math.round(tilt * u * 2 / len);
+			for( b in -3...4 )
+				for( a in -3...4 ) {
+					var d = Math.sqrt(a * a + b * b);
+					if( d > r + 0.5 ) continue;
+					var cx = along ? x + u : x + a, cy = along ? y + a : y + u, cell = cz + b;
+					if( d > r - 0.7 || i == 0 ) {
+						if( (b > 0 && rnd.random(100) < 25) || (i == len - 1 && rnd.random(2) == 0) ) {
+							if( get(cx, cy, cell) == EMPTY ) set(cx, cy, cell, WATER);
+							continue;
+						}
+						set(cx, cy, cell, b == 0 && i % 3 == 1 ? glass : (b == 1 && i % 4 == 2 ? tubes : (rnd.random(6) == 0 ? wire : hull)));
+					} else
+						set(cx, cy, cell, b <= -2 ? abSand : WATER);
+				}
+		}
+		abSites.push({ x : x, y : y, z : z, temple : false, along : along, len : len });
+		return true;
+	}
+
+	/**
+	 * Temple marin: una plataforma de mur des fonds (9 x 9 u 11 x 11) en el fondo a 10 o mas de hondo, con columnas en el borde
+	 * rematadas de nacar (algunas rotas), restos de un techo de nacar y un altar en el centro. El cofre del altar, al final (abDecor)
+	 */
+	function abTemple( x : Int, y : Int, z : Int ) : Bool {
+		if( get(x, y, z) != WATER || z > waterLevel - 10 || !abFlat(x, y, z, 5) ) return false;
+		var wall = alloc(BAbyssWall), nacre = alloc(BAbyssNacre);
+		var r = 4 + rnd.random(2), top = z + 6;
+		for( dy in -r...r + 1 )
+			for( dx in -r...r + 1 ) {
+				set(x + dx, y + dy, z - 1, wall);
+				set(x + dx, y + dy, z, wall);
+				for( h in z + 1...top + 1 ) set(x + dx, y + dy, h, WATER);
+				var edge = dx == -r || dx == r || dy == -r || dy == r;
+				if( edge && (dx + dy) & 1 == 0 ) {
+					var broken = rnd.random(3) == 0, ph = broken ? 1 + rnd.random(4) : top - z - 1;
+					for( h in z + 1...z + 1 + ph ) set(x + dx, y + dy, h, wall);
+					if( !broken ) set(x + dx, y + dy, top, nacre);
+				} else if( edge && rnd.random(2) == 0 )
+					set(x + dx, y + dy, top, nacre);
+				else if( !edge && (dx == -r + 1 || dx == r - 1 || dy == -r + 1 || dy == r - 1) && rnd.random(3) == 0 )
+					set(x + dx, y + dy, top, nacre);
+			}
+		set(x, y, z + 1, nacre);
+		abSites.push({ x : x, y : y, z : z, temple : true, along : false, len : 0 });
+		return true;
+	}
+
+	/**
+	 * Lo que los Abismos ponen al final (stageDecor), fuera de las cajas de las anomalias: palmeras, arrecifes, plantas del fondo,
+	 * fuentes de aire y los detalles de las anomalias (luces del pecio, cofre del templo)
+	 */
+	function abDecor( blocked : haxe.io.Bytes ) {
+		ghBlocked = blocked;
+		if( abSand < 0 ) abSand = alloc(BAbyssSeabed);
+		rnd = stream(biomeName + "/decor/palms");
+		abPalms();
+		rnd = stream(biomeName + "/decor/reefs");
+		abReefs();
+		rnd = stream(biomeName + "/decor/plants");
+		abPlants();
+		rnd = stream(biomeName + "/decor/vents");
+		abVents();
+		rnd = stream(biomeName + "/decor/sites");
+		abSiteDetails();
+		ghBlocked = null;
+	}
+
+	inline function abFree( x : Int, y : Int ) : Bool {
+		return ghBlocked == null || ghBlocked.get(real(x) + real(y) * size) == 0;
+	}
+
+	/**
+	 * Palmeras en las islas: tronco de 5 a 8 que se inclina hacia un lado (un paso cada 2 o 3 bloques) y, arriba, de 6 a 8 palmas
+	 * de 3 o 4 que caen hacia fuera, alrededor de un penacho
+	 */
+	function abPalms() {
+		var trunk = alloc(BAbyssPalmTrunk), leaves = alloc(BAbyssPalmLeaves), sand = SOIL;
+		var taken = haxe.io.Bytes.alloc(size * size);
+		for( y in 0...size )
+			for( x in 0...size ) {
+				var h = height(x, y);
+				if( h <= waterLevel + 1 || get(x, y, h) != EMPTY || get(x, y, h - 1) != sand || !abFree(x, y) ) continue;
+				if( rnd.rand() >= 0.03 ) continue;
+				var near = false;
+				for( dy in -3...4 ) for( dx in -3...4 ) if( taken.get(real(x + dx) + real(y + dy) * size) != 0 ) near = true;
+				if( near ) continue;
+				taken.set(x + y * size, 1);
+				var d = [[1, 0], [-1, 0], [0, 1], [0, -1]][rnd.random(4)];
+				var tx = x, ty = y, th = 5 + rnd.random(4), step = 2 + rnd.random(2);
+				for( i in 0...th ) {
+					if( i > 1 && i % step == 0 ) {
+						tx += d[0];
+						ty += d[1];
+					}
+					if( get(tx, ty, h + i) != EMPTY ) break;
+					set(tx, ty, h + i, trunk);
+				}
+				var top = h + th;
+				oset(tx, ty, top, leaves);
+				for( k in 0...8 ) {
+					if( k >= 6 && rnd.random(2) == 0 ) continue;
+					var ax = [1, -1, 0, 0, 1, -1, 1, -1][k], ay = [0, 0, 1, -1, 1, 1, -1, -1][k];
+					var l = 3 + rnd.random(2);
+					for( j in 1...l + 1 )
+						oset(tx + ax * j, ty + ay * j, top - (j > 1 ? Std.int((j - 1) / 2) + 1 : 0), leaves);
+				}
+			}
+	}
+
+	/** algo solido bajo la celda de agua (x, y, z): ahi se pone una planta sumergida */
+	inline function abOnFloor( x : Int, y : Int, z : Int ) : Bool {
+		return get(x, y, z) == WATER && isSolidAt(x, y, z - 1);
+	}
+
+	/**
+	 * Arrecifes en el agua de 4 a 18 de hondo: montones de corail-or y corail-jade (bloques del juego) de 2 a 4 de radio y 1 a 3
+	 * de alto, con corales-llama y abanicos encima y alrededor
+	 */
+	function abReefs() {
+		var gold = alloc(BCoral1), jade = alloc(BCoral2), flame = alloc(BAbyssFlameCoral), fan = alloc(BAbyssSeaFan);
+		for( y in 0...size )
+			for( x in 0...size ) {
+				if( rnd.rand() >= 0.0012 || !abFree(x, y) ) continue;
+				var f = abFloor(x, y);
+				if( f < 0 || f > waterLevel - 4 || f < waterLevel - 18 ) continue;
+				var rx = 2 + rnd.rand() * 2, ry = 2 + rnd.rand() * 2, rz = 1 + rnd.random(3);
+				elipse(rx, ry, rz, function(dx, dy, dz) {
+					if( dz < 0 || !abFree(x + dx, y + dy) ) return;
+					var cz = abFloor(x + dx, y + dy);
+					if( cz < 0 || cz > f + 1 ) return;
+					if( get(x + dx, y + dy, cz + dz) == WATER && rnd.random(100) < 70 )
+						set(x + dx, y + dy, cz + dz, rnd.random(3) == 0 ? jade : gold);
+				});
+				for( i in 0...12 + rnd.random(12) ) {
+					var px = x + rnd.random(9) - 4, py = y + rnd.random(9) - 4;
+					var cz = abFloor(px, py);
+					if( cz > 0 && abFree(px, py) && abOnFloor(px, py, cz) ) set(px, py, cz, rnd.random(2) == 0 ? flame : fan);
+				}
+			}
+	}
+
+	/**
+	 * Plantas del fondo, por hondo: praderas de herbier (manchas, alguna de 2 de alto) de 3 a 20; corales-llama y abanicos sueltos;
+	 * anemonas sobre todo en las fosas (por debajo de 52); estrellas de mar y benitiers en la arena y la roca
+	 */
+	function abPlants() {
+		var grass = alloc(BAbyssSeagrass), flame = alloc(BAbyssFlameCoral), fan = alloc(BAbyssSeaFan), anemone = alloc(BAbyssAnemone);
+		var star = alloc(BAbyssStarfish), clam = alloc(BAbyssClam);
+		initPerlin(3);
+		for( y in 0...size )
+			for( x in 0...size ) {
+				if( !abFree(x, y) ) continue;
+				var meadow = perlin2D(x, y) > 0.2;
+				var f = abFloor(x, y);
+				if( f < 0 || !abOnFloor(x, y, f) ) continue;
+				var depth = waterLevel - f;
+				var r = rnd.rand();
+				if( f < waterLevel - 28 ) {
+					if( r < 0.03 ) set(x, y, f, anemone);
+					continue;
+				}
+				if( depth >= 3 && depth <= 20 && r < (meadow ? 0.3 : 0.01) ) {
+					set(x, y, f, grass);
+					if( rnd.random(5) == 0 && get(x, y, f + 1) == WATER ) set(x, y, f + 1, grass);
+				} else if( r < 0.004 ) set(x, y, f, rnd.random(2) == 0 ? flame : fan);
+				else if( r < 0.007 ) set(x, y, f, star);
+				else if( r < 0.012 && depth >= 4 ) set(x, y, f, clam);
+				else if( r < 0.013 ) set(x, y, f, anemone);
+			}
+	}
+
+	/**
+	 * Fuentes de aire: una cada ~900 columnas de fondo, en el fondo mismo (en lugar del bloque de arriba) con al menos 4 de agua
+	 * libre encima: sus burbujas suben hasta 8 (WorldData.inBubbles)
+	 */
+	function abVents() {
+		var vent = alloc(BAbyssVent);
+		for( y in 0...size )
+			for( x in 0...size ) {
+				if( rnd.rand() >= 0.0011 || !abFree(x, y) ) continue;
+				var f = abFloor(x, y);
+				if( f < 0 || f > waterLevel - 5 || !isSolidAt(x, y, f - 1) ) continue;
+				var clear = true;
+				for( k in 0...4 ) if( get(x, y, f + k) != WATER ) clear = false;
+				if( clear ) set(x, y, f - 1, vent);
+			}
+	}
+
+	/** las luces del pecio (en el suelo de dentro) y, en el altar del templo, el cofre antiguo con anemonas alrededor */
+	function abSiteDetails() {
+		var light = alloc(BShedLight), chest = alloc(BAlienTreasure), anemone = alloc(BAbyssAnemone);
+		for( s in abSites ) {
+			if( s.temple ) {
+				if( get(s.x, s.y, s.z + 2) == WATER ) set(s.x, s.y, s.z + 2, chest);
+				for( i in 0...6 ) {
+					var px = s.x + rnd.random(15) - 7, py = s.y + rnd.random(15) - 7;
+					var f = abFloor(px, py);
+					if( f > 0 && abOnFloor(px, py, f) ) set(px, py, f, anemone);
+				}
+				continue;
+			}
+			for( k in [-3, 2] ) {
+				var px = s.along ? s.x + k : s.x, py = s.along ? s.y : s.y + k;
+				var z = s.z;
+				while( z < s.z + 4 && get(px, py, z) != WATER ) z++;
+				if( abOnFloor(px, py, z) ) set(px, py, z, light);
+			}
+		}
 	}
 
 }

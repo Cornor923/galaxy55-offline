@@ -716,7 +716,14 @@ class World extends WorldData {
 		var id = voxel(x, y, z);
 		if( id == 0 ) return z > 0;
 		var t = tagOf(id);
-		return t != BTFull && t != BTWater;
+		// anadido del port: la celda de una planta sumergida (BFUnderwater) es agua: entre las dos no hay cara
+		return t != BTFull && t != BTWater && !underId(id);
+	}
+
+	/** anadido del port: el id es el de una planta sumergida (BFUnderwater): su celda se dibuja con el agua del mar alrededor */
+	inline function underId( id : Int ) : Bool {
+		var b = gen.blocks[id];
+		return b != null && b.underwater();
 	}
 
 	// ---------------------------------------------------------------- luz
@@ -1257,6 +1264,7 @@ class World extends WorldData {
 		if( tagOf(id) == BTWater ) return 1;
 		var b = gen.blocks[id];
 		if( b == null ) return 0;
+		if( b.underwater() ) return 1;
 		return switch( b.k ) { case BCascadeSource, BCascadeFall, BCascadeFall2, BCascadeFall3, BCascadeFall4: 2; default: 0; };
 	}
 
@@ -2337,6 +2345,12 @@ class World extends WorldData {
 						if( open(x, y - 1, z) ) addQuadL(c, alphaBuf, qp(c, fx, fy, fz, fx + 1, fy, fz, fx + 1, fy, fz + 1, fx, fy, fz + 1), b.tu >> 12, sy, neg, 0, -1, 0, x, y, z);
 						if( open(x, y + 1, z) ) addQuadL(c, alphaBuf, qp(c, fx + 1, fy + 1, fz, fx, fy + 1, fz, fx, fy + 1, fz + 1, fx + 1, fy + 1, fz + 1), b.td >> 12, sy, neg, 0, 1, 0, x, y, z);
 					default:
+					}
+					// anadido del port: una planta sumergida (BFUnderwater) lleva el agua del mar en su celda, como una celda del mar
+					if( b.underwater() && underLiquidId > 0 ) {
+						var w = gen.blocks[underLiquidId];
+						var wi = shadeIndex(underLiquidId);
+						addLiquid(c, waterBuf, w, 1, x, y, z, waterOpen, shadeTab[wi], shadeTab[wi + 1], shadeTab[wi + 2], shadeTab[wi + 3], w.hasFlag(BFNoShade), waterTouchBuf);
 					}
 				}
 
