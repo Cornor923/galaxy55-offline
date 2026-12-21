@@ -269,6 +269,17 @@
    "biomes": null
   },
   {
+   "id": "skyisland",
+   "names": [
+    "Islote celeste",
+    "Sky islet",
+    "Îlot céleste"
+   ],
+   "biomes": [
+    "BIAzure"
+   ]
+  },
+  {
    "id": "cavesphere",
    "names": [
     "Geoda",
@@ -501,7 +512,10 @@
     "BGrayHavenWallSquare",
     "BHollowsWall",
     "BHollowsStairs",
-    "BHollowsWallSquare"
+    "BHollowsWallSquare",
+    "BAzureWall",
+    "BAzureStairs",
+    "BAzureWallSquare"
    ]
   },
   {
@@ -553,7 +567,8 @@
     "BRawOrange",
     "BRawGreen",
     "BRawBrown",
-    "BRawPink"
+    "BRawPink",
+    "BRawBlue"
    ]
   },
   {
@@ -601,12 +616,14 @@
    "BIAutumn"
   ],
   "BBrokenRock": [
-   "BIAutumn"
+   "BIAutumn",
+   "BIAzure"
   ],
   "BBlueCrystalLight": [
    "BIAutumn",
    "BIMoon",
-   "BIWinterPeaks"
+   "BIWinterPeaks",
+   "BIAzure"
   ],
   "BBlueCrystalDense": [
    "BIAutumn",
@@ -615,7 +632,8 @@
    "BIGrayHaven",
    "BICometCinder",
    "BIHollows",
-   "a:etheriumrift"
+   "a:etheriumrift",
+   "BIAzure"
   ],
   "BHardRock": [
    "BIAutumn",
@@ -624,7 +642,8 @@
    "BIWinterPeaks",
    "BIMars",
    "BIGrayHaven",
-   "BIHollows"
+   "BIHollows",
+   "BIAzure"
   ],
   "BMinIron": [
    "BIAutumn",
@@ -634,7 +653,8 @@
    "BIMars",
    "BIGrayHaven",
    "a:tree",
-   "BIHollows"
+   "BIHollows",
+   "BIAzure"
   ],
   "BMinAluminium": [
    "BIAutumn",
@@ -645,7 +665,8 @@
    "BIGrayHaven",
    "a:bigcrater",
    "a:tree",
-   "BIHollows"
+   "BIHollows",
+   "BIAzure"
   ],
   "BWood": [
    "BIAutumn",
@@ -689,11 +710,13 @@
   ],
   "BYellowCrystalLight": [
    "BIAutumn",
-   "BIMoon"
+   "BIMoon",
+   "BIAzure"
   ],
   "BYellowCrystalDense": [
    "BIAutumn",
-   "BIMoon"
+   "BIMoon",
+   "BIAzure"
   ],
   "BAutumnStraw": [
    "BIAutumn"
@@ -736,7 +759,8 @@
    "BIMars",
    "a:meadow",
    "BIHollows",
-   "BIGrayHaven"
+   "BIGrayHaven",
+   "BIAzure"
   ],
   "BPurpleLeaves": [
    "BIMoon",
@@ -1369,6 +1393,52 @@
   ],
   "BStainPink": [
    "BIGrayHaven"
+  ],
+  "BAzureRock": [
+   "BIAzure"
+  ],
+  "BAzureSoil": [
+   "BIAzure",
+   "a:skyisland"
+  ],
+  "BAzureSand": [
+   "BIAzure"
+  ],
+  "BAzureTrunk": [
+   "BIAzure",
+   "a:skyisland"
+  ],
+  "BAzureLeaves": [
+   "BIAzure"
+  ],
+  "BAzureCottonLeaves": [
+   "BIAzure",
+   "a:skyisland"
+  ],
+  "BAzureCloud": [
+   "BIAzure",
+   "a:skyisland"
+  ],
+  "BAzureCloudHeart": [
+   "BIAzure",
+   "a:skyisland"
+  ],
+  "BAzureGrass": [
+   "BIAzure",
+   "a:skyisland"
+  ],
+  "BAzureBellflower": [
+   "BIAzure"
+  ],
+  "BAzureCottonTuft": [
+   "BIAzure"
+  ],
+  "BStainBlue": [
+   "BIAzure"
+  ],
+  "BAzureSoilCover": [
+   "BIAzure",
+   "a:skyisland"
   ]
  }
 }

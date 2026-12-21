@@ -1186,7 +1186,11 @@ class GameView {
 		if( !col ) {
 			standingBlock = null;
 			// el jetpack y la gravedad: HeroStats.airStep (el anti-triche del servidor simula lo mismo)
+			var g0 = gravity;
 			if( hero.airStep(this, dt, useJetpack, swimming) ) thrusting = true;
+			// anadido del port: en un Corazon de nube (BFCushion) la caida no acelera (HeroStats.cushionFall)
+			var feet = world.block(Math.floor(px), Math.floor(py), Std.int(pz + 0.1));
+			if( feet != null && feet.cushion() ) gravity = hero.cushionFall(g0, gravity, dt);
 		} else {
 			// recolocar los pies sobre el suelo (resolucion de 1/32)
 			if( gravity >= 0 ) {

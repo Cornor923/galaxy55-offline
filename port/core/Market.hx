@@ -73,7 +73,7 @@ class Market {
 		// suelo y roca
 		"BSoilCover", "BMoonSoilCover", "BMoonBrokenRock", "BPlantSoil", "BPlantRock",
 		"BMarsHardRock", "BFrozenRock", "BLavaRock", "BAcidWater", "BCoal", "BGrayHavenSoil", "BGrayHavenFloweringSoil", "BHollowsMoss",
-		"BHollowsRockEtherium",
+		"BHollowsRockEtherium", "BAzureSoilCover",
 		// plantas
 		"BHighHerb1", "BHighHerb2", "BHighHerb3", "BHighHerb4", "BHighHerb5", "BHighHerb6", "BAcidHerb1", "BAcidHerb2", "BAcidHerbCeil",
 		"BCavePlantCeil", "BMush", "BBigMushTrunk", "BBigMushHead", "BCoral1", "BCoral2", "BVines",
@@ -81,8 +81,11 @@ class Market {
 		"BGrayHavenBasicPlant", "BGrayHavenBasicPlantFlowering", "BGrayHavenTallPlant", "BGrayHavenTallPlantFlowering", "BGrayHavenLandCoral",
 		"BHollowsRoots", "BHollowsRootsGlow", "BHollowsBells", "BHollowsFern", "BHollowsStalactite", "BHollowsStalactite2",
 		"BHollowsStalagmite", "BHollowsStalagmite2",
+		"BAzureGrass", "BAzureBellflower", "BAzureCottonTuft",
+		// el Corazon de nube: la rareza de los Montes Azules, se encuentra
+		"BAzureCloudHeart",
 		// tintes en bruto y minerales
-		"BRawRed", "BRawPurple", "BRawWhite", "BRawOrange", "BRawGreen", "BRawBrown", "BRawPink", "BCoalHot",
+		"BRawRed", "BRawPurple", "BRawWhite", "BRawOrange", "BRawGreen", "BRawBrown", "BRawPink", "BRawBlue", "BCoalHot",
 		"BMinIron", "BMinAluminium", "BYellowCrystalDense", "BBlueCrystalDense", "BLava",
 		// construccion
 		"BWoodPlate", "BWoodWindow", "BWoodColumn", "BRockColumn", "BHardRockColumn", "BMoonRockColumn", "BMoonLightColumn",
@@ -93,10 +96,10 @@ class Market {
 		// cuesta picarla: comprados hechos, daba dinero)
 		"BRockWall", "BHardRockWall", "BMarsWall", "BWinterWall", "BAcidWall",
 		"BRockWallSquare", "BHardRockWallSquare", "BAcidWallSquare", "BWinterWallSquare", "BGrayHavenWall", "BGrayHavenWallSquare",
-		"BHollowsWall", "BHollowsWallSquare",
+		"BHollowsWall", "BHollowsWallSquare", "BAzureWall", "BAzureWallSquare",
 		// escaleras: como los muros, se fabrican con su material
 		"BWoodStairs", "BRockStairs", "BHardRockStairs", "BShipHullStairs", "BWinterStairs", "BAcidStairs", "BMarsStairs",
-		"BGrayHavenStairs", "BHollowsStairs",
+		"BGrayHavenStairs", "BHollowsStairs", "BAzureStairs",
 		// nave y aparatos
 		"BShipPlate", "BShipWire", "BShipTubes", "BShipGlass2", "BShipGlassBlack", "BShipLight", "BShipHull", "BShipGlass", "BShipDoor",
 		// las vitres de gema: la gema sale del Cofre de Kube, que el robot no vende

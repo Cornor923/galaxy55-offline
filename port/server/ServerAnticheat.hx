@@ -33,6 +33,8 @@ class CheatTrack {
 	public var peakZ = 0.;
 	public var airTime = 0.;
 	public var airLog : Array<Float> = [];
+	/** en el aire: Corazones de nube (BFCushion) atravesados cayendo; no cuentan en la altura de la caida (HeroStats.cushionFall) */
+	public var cushion = 0.;
 	/** lo andado con el cuerpo dentro de bloques solidos */
 	public var embedded = 0.;
 	/** con los ojos bajo un liquido desde (-1: no), y si habia algo que cura cerca */
@@ -102,6 +104,7 @@ class CheatTrack {
 		has = false;
 		air = false;
 		airLog = [];
+		cushion = 0;
 		embedded = 0;
 		underSince = -1;
 		lethalAt = -1;
@@ -428,6 +431,19 @@ class ServerAnticheat {
 		return z < 0 || z >= WorldData.HEIGHT ? null : w.block(Math.floor(x), Math.floor(y), Std.int(z));
 	}
 
+	/**
+	 * anadido del port: los Corazones de nube (BFCushion) de la columna de x, y desde la celda de los pies en z0 (+ 0.1) hasta la
+	 * de z1, sin esta (contada en el estado anterior): lo atravesado bajando de z1 a z0
+	 */
+	static function cushionRun( w : WorldData, x : Float, y : Float, z0 : Float, z1 : Float ) : Int {
+		var n = 0;
+		for( z in Std.int(z0 + 0.1)...Std.int(z1 + 0.1) ) {
+			var b = cellAt(w, x, y, z);
+			if( b != null && b.cushion() ) n++;
+		}
+		return n;
+	}
+
 	/** puntos bajo los pies: los del juego (a 0.1 del centro) con margen, y mas lejos (0.35) */
 	static var FEET = [for( r in [0., 0.12, 0.35] ) for( k in 0...(r == 0 ? 1 : 8) ) { x : Math.cos(k * Math.PI / 4) * r, y : Math.sin(k * Math.PI / 4) * r }];
 
@@ -752,14 +768,18 @@ class ServerAnticheat {
 			tr.freeZ = p.z;
 		}
 		var tuto = s.record.tuto != null;
+		// cayendo: los Corazones de nube atravesados desde el estado anterior (anadido del port)
+		if( tr.air && p.z < tr.z ) tr.cushion += cushionRun(w, p.x, p.y, p.z, tr.z);
 		if( supported(w, p.x, p.y, p.z) ) {
-			// aterriza: tras una caida que mata, la muerte debe llegar (no en un liquido; si en la arena movediza)
-			if( tr.air && !tuto && tr.peakZ - p.z >= lim.lethal && !softLiquid(cellAt(w, p.x, p.y, p.z + 0.1)) && now - tr.deathAt > 2 ) {
+			// aterriza: tras una caida que mata, la muerte debe llegar (no en un liquido; si en la arena movediza). La altura de la
+			// caida, sin los Corazones de nube atravesados
+			var fall = tr.peakZ - p.z - tr.cushion;
+			if( tr.air && !tuto && fall >= lim.lethal && !softLiquid(cellAt(w, p.x, p.y, p.z + 0.1)) && now - tr.deathAt > 2 ) {
 				tr.lethalAt = now;
-				tr.lethalFall = tr.peakZ - p.z;
+				tr.lethalFall = fall;
 			} else if( tr.air && !tuto && !softLiquid(cellAt(w, p.x, p.y, p.z + 0.1)) && now - tr.deathAt > 2 ) {
 				// una caida que no mata tambien hace dano (GameView.fallImpact)
-				var dmg = lim.fallHurt(tr.peakZ - p.z);
+				var dmg = lim.fallHurt(fall);
 				if( dmg > 0 ) hurt(tr, dmg, DFall, now, lim);
 			}
 			tr.air = false;
@@ -774,6 +794,7 @@ class ServerAnticheat {
 				tr.peakZ = Math.max(tr.z, p.z);
 				tr.airTime = 0;
 				tr.airLog = [0, p.z];
+				tr.cushion = 0;
 			} else
 				tr.airTime += gap;
 			if( p.z > tr.peakZ ) tr.peakZ = p.z;
@@ -796,6 +817,12 @@ class ServerAnticheat {
 				i -= 2;
 			}
 			if( i > 0 ) log.splice(0, i);
+			// en un Corazon de nube se baja despacio (HeroStats.cushionSink): no es flotar, la cuenta vuelve a empezar
+			var feetCell = cellAt(w, p.x, p.y, p.z + 0.1);
+			if( feetCell != null && feetCell.cushion() ) {
+				tr.airLog = [t, p.z];
+				old = null;
+			}
 			if( lim.hoverDrop > 0 && old != null && p.z > old - lim.hoverDrop )
 				return correct(s, tr, p, CheatChecks.HOVER, 2, HOVER_TIME, old - p.z, tr.groundX, tr.groundY, tr.groundZ);
 		}

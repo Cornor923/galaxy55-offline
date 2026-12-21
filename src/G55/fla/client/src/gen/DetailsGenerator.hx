@@ -114,6 +114,10 @@ class DetailsGenerator extends BiomeGenerator {
 	 * plantas
 	 */
 	override function stageDecor() {
+		if( biomeName == "BIAzure" ) {
+			azStageDecor();
+			return;
+		}
 		if( biomeName != "BIGrayHaven" && biomeName != "BIHollows" ) return;
 		// Gray Haven : fuera de las cajas de las anomalias de la superficie ; los Treefonds : de las grutas y de la superficie (los
 		// racinieres salen arriba: ni en un crater ni en una piramide)
@@ -127,6 +131,26 @@ class DetailsGenerator extends BiomeGenerator {
 					mask.set(real(p.x + dx) + real(p.y + dy) * size, 1);
 		}
 		if( biomeName == "BIHollows" ) hoDecor(mask) else ghDecor(mask);
+	}
+
+	/**
+	 * Los Montes Azules: la vegetacion fuera de las cajas de las anomalias de la superficie y del aire (y 3 columnas alrededor), las
+	 * nubes fuera de las del aire (y 4 alrededor: la Invisible, el Islote celeste)
+	 */
+	function azStageDecor() {
+		var mask = haxe.io.Bytes.alloc(size * size), air = haxe.io.Bytes.alloc(size * size);
+		for( p in poses ) {
+			if( (p.stage != "Surface" && p.stage != "Air") || p.box == null ) continue;
+			var b = p.box;
+			for( dy in b[1] - 4...b[4] + 5 )
+				for( dx in b[0] - 4...b[3] + 5 ) {
+					var c = real(p.x + dx) + real(p.y + dy) * size;
+					var edge = dx < b[0] - 3 || dx > b[3] + 3 || dy < b[1] - 3 || dy > b[4] + 3;
+					if( !edge ) mask.set(c, 1);
+					if( p.stage == "Air" ) air.set(c, 1);
+				}
+		}
+		azDecor(mask, air);
 	}
 
 	/**
@@ -292,6 +316,8 @@ class DetailsGenerator extends BiomeGenerator {
 		"BIGrayHaven" => [112., 112., 112.],
 		// los Treefonds: unos 200 cristales en un planeta normal (85 al principio: 150), mas que los otros planetas con grutas
 		"BIHollows" => [64., 64., 64.],
+		// los Montes Azules: unos 153 cristales en un planeta normal, como los Terres Rouges y Gray Haven (con 110: 174)
+		"BIAzure" => [125., 125., 125.],
 		"BIMars" => [46., 62., 81.],
 		"BIMoon" => [43., 43., 43.],
 		"BIAcidForest" => [43., 43., 43.],
@@ -435,6 +461,49 @@ class DetailsGenerator extends BiomeGenerator {
 		// la caja baja hasta el suelo: alli ya se identifica (GameView.updateAnomalies)
 		trackPoint(realDist(real(x + c) - trackX), realDist(real(y + c) - trackY), top + 1, top + 1);
 		return top + 1;
+	}
+
+	/**
+	 * Anadido del port: el Islote celeste de los Montes Azules. Un banco de nubes de 4 a 6 bolas (radio de 7 a 9) de 12 a 20 por
+	 * encima de lo mas alto de debajo y alrededor (entre 92 y 106), con 3 a 6 Corazones de nube en el centro de la mayor; encima,
+	 * una isla de tierra azul (una lente de radio 4 a 6, 3 de grueso en el centro) con un arbol de algodon y algo de herbe bleue.
+	 * Su origen (poseOrigin) es el centro, al pie: se identifica al pasar por debajo o a su lado, como la Invisible
+	 */
+	function detSkyIsland( x : Int, y : Int ) : Bool {
+		var top = 0;
+		for( dy in -14...15 )
+			for( dx in -14...15 ) {
+				var z = HEIGHT - 1;
+				while( z > top && get(x + dx, y + dy, z) == EMPTY )
+					z--;
+				if( z > top ) top = z;
+			}
+		var zc = top + 12 + rnd.random(9);
+		if( zc < 92 ) zc = 92 + rnd.random(8);
+		if( zc > 106 ) return false;
+		var cloud = alloc(BAzureCloud), heart = alloc(BAzureCloudHeart), soil = alloc(BAzureSoil);
+		var balls = azCloudBalls(x, y, zc, 4 + rnd.random(3), 7., 2.);
+		azCloudBank(balls, cloud, heart, 3 + rnd.random(4));
+		var base = zc;
+		while( get(x, y, base + 1) == cloud )
+			base++;
+		base++;
+		var r = 4 + rnd.random(3);
+		circle(r, r, function(dx, dy) {
+			var d = Math.sqrt(dx * dx + dy * dy) / r;
+			var depth = Math.round(3 * Math.sqrt(1 - d * d));
+			for( dz in -depth...1 )
+				set(x + dx, y + dy, base + dz, soil);
+		});
+		azCottonTree(x, y, base + 1, alloc(BAzureTrunk), alloc(BAzureCottonLeaves));
+		var grass = alloc(BAzureGrass);
+		circle(r - 1, r - 1, function(dx, dy) {
+			if( rnd.random(100) < 30 && get(x + dx, y + dy, base) == soil ) oset(x + dx, y + dy, base + 1, grass);
+		});
+		poseOrigin = [real(x), real(y), top + 1];
+		// la caja baja hasta el suelo: alli ya se identifica (GameView.updateAnomalies)
+		trackPoint(realDist(real(x) - trackX), realDist(real(y) - trackY), top + 1, top + 1);
+		return true;
 	}
 
 	function detStrangePilars(x, y, z) {

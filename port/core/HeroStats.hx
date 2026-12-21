@@ -44,6 +44,12 @@ class HeroStats {
 	/** caida: sin dano hasta safeFall de maxFall; despues 1 + (x * fallHurt)^2, con x de 0 a 1 entre safeFall y maxFall */
 	public var safeFall = 0.4;
 	public var fallHurt = 15.;
+	/**
+	 * en un Corazon de nube (BFCushion, anadido del port): la caida no acelera, se frena cushionSlow por tick y no baja de
+	 * cushionSink (se sigue hundiendo despacio desde quieto): cada bloque atravesado borra un bloque de altura de caida
+	 */
+	public var cushionSlow = 0.995;
+	public var cushionSink = 0.06;
 	/** multiplicador del laser (1 = el del original) */
 	public var laser = 1.;
 	/** pilotando la nave: bloques por segundo a toda velocidad */
@@ -65,7 +71,7 @@ class HeroStats {
 	/** lo que distingue un cuerpo de otro (ServerAnticheat guarda sus limites con esta clave) */
 	public function key() : String {
 		return [walk, jump, gravity, maxFall, jetUse, jetFall, jetRise, jetAir, jetSwim, jetGround, jetLand, lifeMax, oxygenMax, oxygenUse,
-			oxygenBack, drownHit, drownEvery, safeFall, fallHurt, laser, pilot].join(",");
+			oxygenBack, drownHit, drownEvery, safeFall, fallHurt, laser, pilot, cushionSlow, cushionSink].join(",");
 	}
 
 	/**
@@ -93,6 +99,15 @@ class HeroStats {
 			if( a.gravity > maxFall ) a.gravity = maxFall;
 		}
 		return thrust;
+	}
+
+	/**
+	 * la velocidad de caida tras un paso de dt ticks en un Corazon de nube (BFCushion), con g0 la de antes del paso y g la que deja
+	 * airStep: cayendo, no pasa de la de antes (frenada cushionSlow por tick) ni de cushionSink; subiendo o casi quieto, la de
+	 * airStep hasta cushionSink. El jetpack frena como fuera
+	 */
+	public function cushionFall( g0 : Float, g : Float, dt : Float ) : Float {
+		return Math.min(g, Math.max(cushionSink, g0 * Math.pow(cushionSlow, dt)));
 	}
 
 	/** lo fuerte que es aterrizar cayendo a g: 0 sin dano, 1 a la velocidad maxima (GameView.fallImpact) */

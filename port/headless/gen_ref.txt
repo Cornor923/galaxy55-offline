@@ -190,3 +190,14 @@
 2 BIHollows 2 6 9DA9BAFF caveveins,giantroot,pillarhall
 4 BIHollows 2 6 3182A451 caveveins,cavecascade
 13 BIHollows 2 6 AFAABB0C etheriumrift,cavegarden,cavecharges,spikeforest
+
+# Los Montes Azules (BIAzure; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube
+# Generator.VERSION): colinas, macizos con lagos en la cima, nubes solidas con Corazones de nube. El Islote celeste en 5 (pequeno
+# y normal); 59 grande: 4 macizos.
+59 BIAzure 1 6 F770D3D4 -
+5 BIAzure 1 6 BD205DB0 skyisland
+1040 BIAzure 2 6 294E663D cavegarden,volcano
+64 BIAzure 2 6 72EE2EFA caveveins,cavecascade,cavecascade,cavegarden,heal,crater
+5 BIAzure 2 6 AD82F396 cavegarden,cavegarden,cavefrozen,skyisland
+7 BIAzure 2 6 95810391 cavelava,cavelava,cavegarden,caveveins
+59 BIAzure 3 6 FCFD2C30 cavelava,cavecharges,cavecharges,cavecascade,caveruins,heal,tree

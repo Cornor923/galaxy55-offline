@@ -1440,11 +1440,14 @@ class NetTest {
 	}
 
 	/** en el aire (sin paredes), un tick de 1/32 s en 10 pasos, con la fisica del juego (HeroStats.airStep, como GameView.doMove) */
-	static function airTick( a : { gravity : Float, jetpack : Float, z : Float }, thrust : Bool ) {
+	static function airTick( a : { gravity : Float, jetpack : Float, z : Float }, thrust : Bool, ?cushion : Float -> Bool ) {
 		var h = HeroStats.of(null);
 		for( _ in 0...10 ) {
 			a.z -= a.gravity * 0.1;
+			var g0 = a.gravity;
 			h.airStep(a, 0.1, thrust, false);
+			// los pies en un Corazon de nube (GameView.doMove)
+			if( cushion != null && cushion(a.z + 0.1) ) a.gravity = h.cushionFall(g0, a.gravity, 0.1);
 			if( a.jetpack > 1 ) a.jetpack = 1;
 		}
 	}
@@ -1721,6 +1724,34 @@ class NetTest {
 		play(ls, gx, gy, WorldData.SHIP_Z + 2);
 		wait(8);
 		check("anticheat: caer " + tall + " bloques y morir, 45 con el jetpack: nada", total() == 0 && fixed == 0, countsText());
+		// anadido del port: la misma caida con Corazones de nube (BFCushion) en el camino, del pie a 6 bloques de lo alto: la caida no
+		// acelera dentro (HeroStats.cushionFall), se aterriza casi sin dano y el servidor no espera la muerte
+		var heartB = Block.get(BAzureCloudHeart);
+		var w = ls.instance.world, hx = col.x + 1;
+		for( z in Std.int(gz)...Std.int(gz) + tall ) w.setBlock(col.x, col.y, z, rockB);
+		for( z in Std.int(gz)...Std.int(gz) + tall - 6 ) w.setBlock(hx, col.y, z, heartB);
+		place(ls, gx, gy, gz + tall);
+		for( _ in 0...10 ) play(ls, gx, gy, gz + tall);
+		var a = { gravity : 0., jetpack : 1., z : gz + tall };
+		var acc = 0.;
+		while( a.z > gz ) {
+			airTick(a, false, z -> w.block(hx, col.y, Std.int(z)) == heartB);
+			acc += 1 / 32;
+			if( acc >= 0.05 ) {
+				play(ls, gx + 1.1, gy, Math.max(gz, a.z), acc);
+				acc = 0;
+			}
+		}
+		play(ls, gx + 1.1, gy, gz);
+		for( _ in 0...10 ) play(ls, gx + 1.1, gy, gz);
+		var heartHurt = base.fallDamage(a.gravity);
+		for( z in Std.int(gz)...Std.int(gz) + tall ) {
+			w.setBlock(col.x, col.y, z, null);
+			w.setBlock(hx, col.y, z, null);
+		}
+		wait(8);
+		check("anticheat: caer " + tall + " bloques con " + (tall - 6) + " Corazones de nube (dano " + Math.round(heartHurt) + "): nada",
+			total() == 0 && fixed == 0 && heartHurt < 5 && ls.cheat.lethalAt < 0, countsText() + " dano " + heartHurt);
 		// lanzarse desde lo alto con el jetpack como en el navegador: el tiempo en el aire es el del juego, no la hora a la que llegan
 		// los estados. El juego avanza como mucho 0.1 s por imagen (GameView.update) y manda un estado cada 0.05 s de juego o mas
 		// (NetGame.update): imagenes lentas, paradas (los trozos del planeta, la pestana), la red que retiene los estados y los

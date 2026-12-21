@@ -24,6 +24,8 @@ enum BlockProp {
 	PPlaceOver;
 	/** anadido del port: BFSideContact */
 	PSideContact;
+	/** anadido del port: BFCushion */
+	PCushion;
 }
 
 class Block {
@@ -173,6 +175,14 @@ class Block {
 	/** anadido del port: cura o hace dano tambien al tocarlo de lado, no solo al pisarlo (BFSideContact: cajas de plantas) */
 	public inline function sideContact() {
 		return props.has(PSideContact);
+	}
+
+	/**
+	 * anadido del port: se atraviesa y amortigua la caida (BFCushion: el Corazon de nube de los Montes Azules). Dentro la caida no
+	 * acelera: cada bloque atravesado borra un bloque de altura de caida (HeroStats.cushionFall, ServerAnticheat)
+	 */
+	public inline function cushion() {
+		return props.has(PCushion);
 	}
 
 	public inline function hasAnchor( a : BlockFace ) {
@@ -403,6 +413,8 @@ class Block {
 					b.props.set(PPlaceOver);
 				case BFSideContact:
 					b.props.set(PSideContact);
+				case BFCushion:
+					b.props.set(PCushion);
 				case BFAlpha(_), BFColor(_), BFDamage(_), BFSlippy, BFHeal(_), BFJump(_), BFNoOptimize, BFScroll(_):
 					// nothing
 				}

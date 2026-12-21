@@ -506,6 +506,28 @@ enum BlockKind {
 	BKubePaintingCreatorTurn1;
 	BKubePaintingCreatorTurn2;
 	BKubePaintingCreatorTurn3;
+	// anadidos del port: los Montes Azules (BIAzure), la Montana Azul de Kube: roca azur de los macizos, tierra azul de las colinas,
+	// nubes solidas por todo el cielo con su Corazon de nube (lleno pero se atraviesa: BFCushion), pinos y arboles de algodon
+	BAzureRock;
+	BAzureSoil;
+	BAzureSoilCover;
+	BAzureSand;
+	BAzureTrunk;
+	BAzureLeaves;
+	BAzureCottonLeaves;
+	BAzureCloud;
+	BAzureCloudHeart;
+	BAzureGrass;
+	BAzureBellflower;
+	BAzureCottonTuft;
+	BAzureWall;
+	BAzureWallSquare;
+	BAzureStairs;
+	BAzureStairsTurn1;
+	BAzureStairsTurn2;
+	BAzureStairsTurn3;
+	BStainBlue;
+	BRawBlue;
 }
 
 enum BlockModel {
@@ -600,6 +622,9 @@ enum BlockFlag {
 	BFPlaceOver;
 	// anadido del port: cura (BFHeal) o hace dano (BFDamage) tambien al tocarlo de lado (GameView.updateLife), no solo al pisarlo
 	BFSideContact;
+	// anadido del port: lleno pero se atraviesa (con BFNoCollide), como el Corazon de nube de los Montes Azules: dentro la caida no
+	// acelera, cada bloque atravesado borra un bloque de altura de caida, y se frena un poco (HeroStats.cushionFall)
+	BFCushion;
 }
 
 typedef BlockData = {
@@ -646,6 +671,8 @@ enum BiomeKind {
 	BIGrayHaven;
 	// anadido del port: los Treefonds, planeta caverna (grandes cavernas con pilares, Racinieres, nada en la superficie)
 	BIHollows;
+	// anadido del port: los Montes Azules, la Montana Azul de Kube (colinas azul verdoso, macizos de roca azur, nubes solidas)
+	BIAzure;
 }
 
 typedef BiomeData = {

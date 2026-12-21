@@ -3,6 +3,9 @@ package gen;
 import Common;
 import gen.Generator;
 
+/** una bola de un banco de nubes de los Montes Azules (BiomeGenerator.azCloudBalls) */
+typedef AzCloudBall = { x : Int, y : Int, z : Int, r : Float, ry : Float, rz : Float, rd : Float };
+
 class BiomeGenerator extends Generator {
 	
 	static inline var EMPTY = Generator.EMPTY;
@@ -266,6 +269,37 @@ class BiomeGenerator extends Generator {
 				hoEtheriumRock();
 				saveCaveMask();
 				removeBlobs();
+			});
+
+		case BIAzure:
+			// anadido del port: los Montes Azules, la Montana Azul de Kube. Colinas de tierra azul (de 34 a 55) con un mar al 32, y de 1
+			// a 4 macizos de roca azur (crestas de 2 a 4 picos, cimas de 95 a 110, roca al aire por encima de 80) con un lago en la
+			// cima de uno de cada dos. La vegetacion y las nubes solidas van al final, en stageDecor (azDecor): nada las corta
+			waterLevel = 32;
+			globalScale = 2;
+			Macro.generate({
+				var t = 0.;
+				t += addHeight(1, 1);
+				t += addHeight(2, 0.5);
+				t += addHeight(3, 0.333);
+				t += addHeight(6, 0.15);
+				addMulHeight(t, 0.5 / t);
+				azHeights();
+				smoothHeight();
+				smoothHeight();
+				azMassifs();
+				fillSoil(0);
+				azRockCap();
+				azSeaBed();
+				addCaves(1, 1, BBrokenRock);
+				saveCaveMask();
+				removeBlobs();
+				azLakes();
+				azCitronox();
+				addSand(BAzureSand);
+				addCaveCrystals(1.0, BBlueCrystalLight, BBlueCrystalDense, BBrokenRock);
+				// minerales como en los Sables arides (no mas): con 1, como los Terres Rouges, el doble de hierro y de bauxita
+				addMineralsRocks(0.45);
 			});
 
 		default:
@@ -2694,4 +2728,512 @@ class BiomeGenerator extends Generator {
 			}
 	}
 
+	// ---------------------------------------------------------------- los Montes Azules (anadido del port)
+
+	/** altura del pie de los macizos (lo alto de las colinas, mas o menos) */
+	static inline var AZ_FOOT = 40;
+	/** desde esta altura (con +-3 de ruido) la roca azur se queda al aire: ni tierra ni arboles */
+	static inline var AZ_BARE = 80;
+	/** columnas por banco de nubes (un planeta normal: 60 bancos) */
+	static inline var AZ_CLOUD = 1100;
+	/** matas de champiteintes azules en un planeta normal (como las rosas de Gray Haven: unas 25 azules) */
+	static inline var AZ_STAINS = 4;
+
+	/** los picos de los macizos: centro, radio de la base, altura de la cima y numero de su macizo */
+	var azPeaks : Array<{ x : Int, y : Int, r : Float, h : Int, m : Int }>;
+	/** bosque de cada columna: 0 = prado, 1..255 = cada vez mas espeso */
+	var azForest : haxe.io.Bytes;
+	/** columnas de las anomalias (stageDecor): ni plantas ni arboles */
+	var azBlocked : haxe.io.Bytes;
+	/** la tierra azul cubierta (BAzureSoilCover) en stageDecor, que va despues de coverAll; -1 antes */
+	var azCovered = -1;
+
+	/**
+	 * Las colinas por cuantiles del ruido, como Gray Haven: el 12 % mas bajo bajo el agua (hasta 12 de hondo), luego de 33 a 55
+	 * con la mayor parte entre 35 y 47
+	 */
+	function azHeights() {
+		var n = size * size;
+		var v = ghSorted([for( p in 0...n ) realHeight(p)]);
+		inline function q( f : Float ) return v[Std.int(f * (n - 1))];
+		var lo = v[0] - 0.001, hi = v[n - 1] + 0.001;
+		var levels = [
+			{ v : lo, h : -12 }, { v : q(0.05), h : -4 }, { v : q(0.12), h : 1 }, { v : q(0.2), h : 3 }, { v : q(0.55), h : 8 },
+			{ v : q(0.85), h : 15 }, { v : q(0.97), h : 21 }, { v : hi, h : 23 },
+		];
+		for( i in 1...levels.length )
+			if( levels[i].v <= levels[i - 1].v ) levels[i].v = levels[i - 1].v + 1e-6;
+		fillHeight(levels);
+	}
+
+	/**
+	 * Los macizos: 1 en un planeta pequeno, 2 en uno normal, 3 o 4 en uno grande, lejos unos de otros. Cada uno es una cresta de 2
+	 * a 4 picos que se solapan (base de 30 a 55 de radio, 40 como mucho en uno pequeno; cima de 95 a 110): cada pico sube del pie
+	 * en (1 - t)^1,4 * (1 + 0,7 t) (la cima algo redondeada), con el borde de la base movido por un ruido y algo de rugosidad a media ladera. Se queda lo mas alto de los
+	 * picos y de las colinas
+	 */
+	function azMassifs() {
+		var n = size * size;
+		var count = size <= 128 ? 1 : (size <= 256 ? 2 : 3 + rnd.random(2));
+		var rmin = 30., rmax = size <= 128 ? 40. : 55.;
+		var sep = size / Math.sqrt(count) * 0.7;
+		azPeaks = [];
+		var centers = [];
+		var tries = 0;
+		while( centers.length < count && tries < 2000 ) {
+			tries++;
+			var x = rnd.random(size), y = rnd.random(size);
+			var d = sep * (1 - tries / 2000);
+			var ok = true;
+			for( c in centers ) {
+				var dx = realDist(x - c[0]), dy = realDist(y - c[1]);
+				if( dx * dx + dy * dy < d * d ) ok = false;
+			}
+			if( ok ) centers.push([x, y]);
+		}
+		for( m in 0...centers.length ) {
+			var c = centers[m];
+			var np = 2 + rnd.random(3);
+			var a = rnd.rand() * Math.PI;
+			var radii = [for( i in 0...np ) rmin + rnd.rand() * (rmax - rmin)];
+			var mean = 0.;
+			for( r in radii ) mean += r / np;
+			var step = (0.45 + 0.2 * rnd.rand()) * mean;
+			for( i in 0...np ) {
+				var along = (i - (np - 1) / 2) * step, side = (rnd.rand() - 0.5) * 0.3 * step;
+				var x = real(c[0] + Math.round(Math.cos(a) * along - Math.sin(a) * side));
+				var y = real(c[1] + Math.round(Math.sin(a) * along + Math.cos(a) * side));
+				azPeaks.push({ x : x, y : y, r : radii[i], h : 95 + rnd.random(16), m : m });
+			}
+		}
+		initPerlin(3);
+		var warp = [for( p in 0...n ) 1 + 0.18 * perlin2D(p % size, Std.int(p / size))];
+		initPerlin(10);
+		for( y in 0...size )
+			for( x in 0...size ) {
+				var p = x + y * size;
+				var best = 0., bestT = 1.;
+				for( k in azPeaks ) {
+					var r = k.r * warp[p];
+					var dx = realDist(x - k.x), dy = realDist(y - k.y);
+					if( dx > r || dx < -r || dy > r || dy < -r ) continue;
+					var t = Math.sqrt(dx * dx + dy * dy) / r;
+					if( t >= 1 ) continue;
+					var z = AZ_FOOT + (k.h - AZ_FOOT) * Math.pow(1 - t, 1.4) * (1 + 0.7 * t);
+					if( z > best ) {
+						best = z;
+						bestT = t;
+					}
+				}
+				if( best <= 0 ) continue;
+				best += 4 * perlin2D(x, y) * (1 - Math.abs(2 * bestT - 1));
+				var h = Math.round(best);
+				if( h > HEIGHT - 12 ) h = HEIGHT - 12;
+				if( h > hval(p) ) setHeight(x, y, h);
+			}
+	}
+
+	/**
+	 * Por encima de AZ_BARE (con +-3 de ruido) y en las paredes (4 de desnivel o mas con una vecina), la roca azur al aire: sin la
+	 * tierra que fillSoil pone arriba. Mas abajo, la roca que se quedaba arriba se tapa con 1 a 3 de tierra
+	 */
+	function azRockCap() {
+		initPerlin(4);
+		for( y in 0...size )
+			for( x in 0...size ) {
+				var p = x + y * size;
+				var h = hval(p);
+				if( h <= waterLevel ) continue;
+				var a = (p << HBITS) + h - 1;
+				var low = height(x - 1, y);
+				for( d in [height(x + 1, y), height(x, y - 1), height(x, y + 1)] ) if( d < low ) low = d;
+				if( h >= AZ_BARE + Math.round(3 * perlin2D(x, y)) || h - low >= 4 ) {
+					for( i in 0...10 )
+						if( fget(a - i) == SOIL ) fset(a - i, ROCK);
+					continue;
+				}
+				if( fget(a) != ROCK ) continue;
+				for( i in 0...1 + rnd.random(3) )
+					if( fget(a - i) == ROCK ) fset(a - i, SOIL);
+			}
+	}
+
+	/** el fondo del mar: 2 bloques de arena palida y 3 de tierra azul sobre la roca */
+	function azSeaBed() {
+		var sand = alloc(BAzureSand);
+		for( p in 0...size * size ) {
+			var h = hval(p);
+			if( h > waterLevel ) continue;
+			var a = (p << HBITS) + h - 1;
+			for( i in 0...5 )
+				if( h - 1 - i > 0 && fget(a - i) != EMPTY && fget(a - i) != WATER ) fset(a - i, i < 2 ? sand : SOIL);
+		}
+	}
+
+	/**
+	 * Los lagos de las cimas, como los picos coronados de agua de la Montana Azul de Kube: un macizo de cada dos (uno si o uno no,
+	 * empezando al azar). En la cima de su pico mas alto, un disco de 4 a 6 de radio se vacia hasta el borde mas bajo de alrededor
+	 * y se llena de agua (de 1 a 3 de hondo, sobre arena palida); lo que no es roca alrededor del agua (una gruta) se tapa con roca
+	 */
+	function azLakes() {
+		var sand = alloc(BAzureSand);
+		var massifs = 0;
+		for( k in azPeaks ) if( k.m + 1 > massifs ) massifs = k.m + 1;
+		var first = rnd.random(2);
+		for( m in 0...massifs ) {
+			if( (m + first) & 1 != 0 ) continue;
+			var best = null;
+			for( k in azPeaks ) if( k.m == m && (best == null || k.h > best.h) ) best = k;
+			var cx = best.x, cy = best.y, top = height(cx, cy);
+			for( dy in -4...5 )
+				for( dx in -4...5 ) {
+					var h = height(best.x + dx, best.y + dy);
+					if( h > top ) {
+						top = h;
+						cx = real(best.x + dx);
+						cy = real(best.y + dy);
+					}
+				}
+			var r = 4 + rnd.random(3), depth = 1 + rnd.random(3);
+			var rim = HEIGHT;
+			for( dy in -r - 2...r + 3 )
+				for( dx in -r - 2...r + 3 ) {
+					var d = Math.sqrt(dx * dx + dy * dy);
+					if( d < r || d > r + 1.5 ) continue;
+					var h = height(cx + dx, cy + dy);
+					if( h < rim ) rim = h;
+				}
+			if( rim <= waterLevel + 2 ) continue;
+			var cells = [];
+			for( dy in -r...r + 1 )
+				for( dx in -r...r + 1 ) {
+					var d = Math.sqrt(dx * dx + dy * dy);
+					if( d >= r ) continue;
+					var x = real(cx + dx), y = real(cy + dy);
+					var deep = Math.round(depth * (1 - (d / r) * (d / r)));
+					var bottom = rim - 1 - (deep < 1 ? 1 : deep);
+					for( z in bottom...height(x, y) ) set(x, y, z, EMPTY);
+					for( z in bottom...rim ) {
+						set(x, y, z, WATER);
+						cells.push([x, y, z]);
+					}
+					set(x, y, bottom - 1, sand);
+					setHeight(x, y, bottom);
+				}
+			for( c in cells )
+				for( d in [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, -1]] ) {
+					var x = c[0] + d[0], y = c[1] + d[1], z = c[2] + d[2];
+					if( get(x, y, z) & 127 == EMPTY ) set(x, y, z, ROCK);
+				}
+		}
+	}
+
+	/** grupos de citronox en las cimas de un planeta normal (azCitronox) */
+	static inline var AZ_CITRONOX = 24;
+
+	/**
+	 * Las cargas amarillas de los Montes Azules: grupos de citronox en la roca al aire de las cimas (por encima de AZ_BARE), el premio
+	 * de subir. AZ_CITRONOX grupos en un planeta normal (por superficie); cada uno, de 3 a 7 citronox viejos (BYellowCrystalLight)
+	 * sobre la roca en un disco de radio 3 y, uno de cada dos, un citronox (BYellowCrystalDense) en el centro
+	 */
+	function azCitronox() {
+		var light = alloc(BYellowCrystalLight), dense = alloc(BYellowCrystalDense);
+		var n = Math.round(AZ_CITRONOX * size * size / (256 * 256)), tries = n * 400;
+		inline function bare( x : Int, y : Int ) {
+			var h = height(x, y);
+			return h >= AZ_BARE && get(x, y, h - 1) == ROCK && get(x, y, h) == EMPTY;
+		}
+		while( n > 0 && tries-- > 0 ) {
+			var x = rnd.random(size), y = rnd.random(size);
+			if( !bare(x, y) ) continue;
+			if( rnd.random(2) == 0 ) set(x, y, height(x, y), dense);
+			var k = 3 + rnd.random(5);
+			for( i in 0...40 ) {
+				if( k <= 0 ) break;
+				var px = real(x + rnd.random(7) - 3), py = real(y + rnd.random(7) - 3);
+				if( !bare(px, py) ) continue;
+				set(px, py, height(px, py), light);
+				k--;
+			}
+			n--;
+		}
+	}
+
+	/**
+	 * La vegetacion y las nubes, despues de las anomalias (DetailsGenerator.stageDecor) y fuera de sus cajas, cada una con su azar:
+	 * bosque, arboles, plantas, champiteintes y nubes
+	 */
+	function azDecor( blocked : haxe.io.Bytes, air : haxe.io.Bytes ) {
+		azBlocked = blocked;
+		azCovered = alloc(BAzureSoilCover);
+		initStep(biomeName + "/decor/forest");
+		azForestMask();
+		initStep(biomeName + "/decor/trees");
+		azTrees();
+		initStep(biomeName + "/decor/plants");
+		azPlants();
+		initStep(biomeName + "/decor/stains");
+		azStains();
+		initStep(biomeName + "/decor/clouds");
+		azClouds(air);
+		azBlocked = null;
+	}
+
+	/** una columna de suelo libre: tierra azul arriba, aire encima, por debajo de la roca al aire y fuera de las anomalias */
+	inline function azGround( p : Int, h : Int ) {
+		var g = fget((p << HBITS) + h - 1);
+		return h > waterLevel && h < AZ_BARE && (g == SOIL || g == azCovered) && fget((p << HBITS) + h) == EMPTY
+			&& (azBlocked == null || azBlocked.get(p) == 0);
+	}
+
+	/** el mayor desnivel con las 4 vecinas */
+	function azSlope( x : Int, y : Int, h : Int ) {
+		var s = 0;
+		for( d in [[1, 0], [-1, 0], [0, 1], [0, -1]] ) {
+			var dh = height(x + d[0], y + d[1]) - h;
+			if( dh < 0 ) dh = -dh;
+			if( dh > s ) s = dh;
+		}
+		return s;
+	}
+
+	/** bosque y prado: un ruido grande con algo de detalle; el bosque es un 40 % de la tierra por debajo de la roca */
+	function azForestMask() {
+		var n = size * size;
+		initPerlin(1.5);
+		var f = [for( p in 0...n ) perlin2D(p % size, Std.int(p / size))];
+		initPerlin(5);
+		for( p in 0...n ) f[p] += 0.35 * perlin2D(p % size, Std.int(p / size));
+		inline function land( h : Int ) return h > waterLevel && h < AZ_BARE;
+		var low = ghSorted([for( p in 0...n ) if( land(hval(p)) ) f[p]]);
+		azForest = haxe.io.Bytes.alloc(n);
+		if( low.length == 0 ) return;
+		var t = low[Std.int(low.length * 0.6)];
+		var dense = low[Std.int((low.length - 1) * 0.97)];
+		var spread = dense > t ? dense - t : 1.;
+		for( p in 0...n ) {
+			if( !land(hval(p)) || f[p] <= t ) continue;
+			var k = 1 + Std.int((f[p] - t) / spread * 254);
+			azForest.set(p, k > 255 ? 255 : k);
+		}
+	}
+
+	/**
+	 * Arboles cerca unos de otros en el bosque, alguno suelto en el prado: en las colinas bajas sobre todo arboles de algodon
+	 * (copa redonda de hojas algodonosas), en las laderas y por encima de 52 sobre todo pinos esbeltos de hojas azuladas
+	 */
+	function azTrees() {
+		var trunk = alloc(BAzureTrunk), pine = alloc(BAzureLeaves), cotton = alloc(BAzureCottonLeaves);
+		ghTaken = haxe.io.Bytes.alloc(size * size);
+		for( y in 0...size )
+			for( x in 0...size ) {
+				var p = x + y * size;
+				var h = hval(p);
+				if( h >= AZ_BARE - 4 || !azGround(p, h) ) continue;
+				var f = azForest.get(p);
+				var chance = f == 0 ? 0.002 : 0.02 + 0.05 * f / 255;
+				if( rnd.rand() >= chance ) continue;
+				var slope = azSlope(x, y, h);
+				if( slope > 2 || ghNear(x, y, f == 0 ? 6 : (f > 150 ? 3 : 4)) ) continue;
+				ghTaken.set(p, 1);
+				var high = h >= waterLevel + 20 || slope > 0;
+				if( high ? rnd.random(5) != 0 : rnd.random(3) == 0 )
+					azPine(x, y, h, trunk, pine);
+				else
+					azCottonTree(x, y, h, trunk, cotton);
+			}
+	}
+
+	/** el pino esbelto: tronco de 9 a 12, capas de hojas de radio 2 abajo y 1 arriba, una de cada dos algo mas estrecha */
+	function azPine( x : Int, y : Int, h : Int, trunk : Int, leaves : Int ) {
+		var height = 9 + rnd.random(4);
+		var top = h + height;
+		for( z in h...top ) set(x, y, z, trunk);
+		var start = h + 2 + rnd.random(2);
+		for( z in start...top ) {
+			var k = (top - z) / (top - start);
+			var r = k > 0.55 ? 2.5 : 1.5;
+			if( (top - z) & 1 == 1 ) r -= 0.6;
+			circle(r, r, function(dx, dy) if( dx != 0 || dy != 0 ) oset(x + dx, y + dy, z, leaves));
+		}
+		for( d in [[1, 0], [-1, 0], [0, 1], [0, -1]] ) oset(x + d[0], y + d[1], top, leaves);
+		oset(x, y, top, leaves);
+		oset(x, y, top + 1, leaves);
+	}
+
+	/** el arbol de algodon: tronco de 5 a 7 y una copa en bola de hojas algodonosas, como una nube */
+	function azCottonTree( x : Int, y : Int, h : Int, trunk : Int, leaves : Int ) {
+		var height = 5 + rnd.random(3);
+		var top = h + height;
+		for( z in h...top ) set(x, y, z, trunk);
+		var r = 2.4 + rnd.rand() * 0.8, rz = 2.0 + rnd.rand() * 0.5;
+		var cz = top;
+		elipse(r, r, rz, function(dx, dy, dz) {
+			if( dx == 0 && dy == 0 && dz < 0 ) return;
+			oset(x + dx, y + dy, cz + dz, leaves);
+		});
+	}
+
+	/** herbe bleue en manchas (mas en el prado), campanulas en el prado y touffes cotonneuses sobre todo en lo alto */
+	function azPlants() {
+		var grass = alloc(BAzureGrass), bell = alloc(BAzureBellflower), tuft = alloc(BAzureCottonTuft);
+		initPerlin(6);
+		for( y in 0...size )
+			for( x in 0...size ) {
+				var p = x + y * size;
+				var h = hval(p);
+				if( !azGround(p, h) ) continue;
+				var patch = perlin2D(x, y);
+				var forest = azForest.get(p) != 0;
+				var pGrass = forest ? 0.05 + 0.03 * patch : 0.10 + 0.06 * patch;
+				var pBell = forest ? 0.004 : 0.012 + 0.008 * patch;
+				var pTuft = h >= waterLevel + 20 ? 0.03 : 0.008;
+				var r = rnd.rand();
+				if( r < pGrass )
+					set(x, y, h, grass);
+				else if( r < pGrass + pBell )
+					set(x, y, h, bell);
+				else if( r < pGrass + pBell + pTuft )
+					set(x, y, h, tuft);
+			}
+	}
+
+	/**
+	 * Champiteintes azules como las rosas de Gray Haven (ghStains): el centro de una mata en suelo llano (sus 4 vecinas a la misma
+	 * altura, 3 por encima del agua como poco); en un disco de radio 4, una columna de suelo libre de cada tres lleva una, azul 6
+	 * veces de cada 10 y muerta si no. AZ_STAINS matas en un planeta normal (por superficie)
+	 */
+	function azStains() {
+		var stain = alloc(BStainBlue), empty = alloc(BStainEmpty);
+		var n = Math.round(AZ_STAINS * size * size / (256 * 256)), tries = n * 200;
+		while( n > 0 && tries-- > 0 ) {
+			var x = rnd.random(size), y = rnd.random(size);
+			var p = x + y * size, h = hval(p);
+			if( h < waterLevel + 3 || !azGround(p, h) ) continue;
+			if( height(x + 1, y) != h || height(x - 1, y) != h || height(x, y + 1) != h || height(x, y - 1) != h ) continue;
+			elipse(4, 4, 0, function(dx, dy, dz) {
+				var px = real(x + dx), py = real(y + dy);
+				var pp = px + py * size, ph = hval(pp);
+				if( rnd.random(100) < 30 && ph - h <= 2 && h - ph <= 2 && azGround(pp, ph) )
+					set(px, py, ph, rnd.random(100) < 60 ? stain : empty);
+			});
+			n--;
+		}
+	}
+
+	/**
+	 * Las nubes solidas, por todo el planeta: un banco por cada AZ_CLOUD columnas, con el centro entre 88 y 112. Cada banco son de
+	 * 3 a 8 bolas aplanadas que se solapan (radio de 4 a 10, casi siempre pequeno; 3 a 6 de grueso: azCloudBalls), puestas en el aire (no tapan
+	 * nada). Un banco de cada tres con una bola de radio 7 o mas lleva Corazones de nube en el centro de la mayor (azCloudBank). Los
+	 * bancos que tocan las columnas de una anomalia del aire (air) se tiran en otro sitio
+	 */
+	function azClouds( air : haxe.io.Bytes ) {
+		var cloud = alloc(BAzureCloud), heart = alloc(BAzureCloudHeart);
+		var n = Math.round(size * size / AZ_CLOUD), tries = n * 20;
+		while( n > 0 && tries-- > 0 ) {
+			var balls = azCloudBalls(rnd.random(size), rnd.random(size), 88 + rnd.random(25), 3 + rnd.random(6), 4., 6.);
+			if( air != null && azCloudsTouch(balls, air) ) continue;
+			azCloudBank(balls, cloud, heart, rnd.random(3) == 0 ? 1 + rnd.random(6) : 0);
+			n--;
+		}
+	}
+
+	/**
+	 * Las bolas de un banco: la primera en x, y, z, cada una de las demas pegada a una de las anteriores (casi a la misma altura);
+	 * radio de rmin a rmin + span. Como un cumulo: de 3 a 6 de grueso (mas las grandes), dos tercios por encima del centro y uno
+	 * por debajo, asi el banco tiene la base casi llana y el lomo abombado
+	 */
+	function azCloudBalls( x : Int, y : Int, z : Int, count : Int, rmin : Float, span : Float ) : Array<AzCloudBall> {
+		var balls : Array<AzCloudBall> = [];
+		for( i in 0...count ) {
+			var r = rmin + span * rnd.rand() * rnd.rand();
+			var th = 3 + Std.int((r - 4) * 0.5 + rnd.rand() * 1.5);
+			if( th > 6 ) th = 6;
+			var rz = th * 0.65, rd = Math.max(1.05, th * 0.35);
+			var bx = x, by = y, bz = z;
+			if( i > 0 ) {
+				var o = balls[rnd.random(balls.length)];
+				var a = rnd.rand() * Math.PI * 2, d = (o.r + r) * (0.1 + 0.2 * rnd.rand());
+				bx = real(o.x + Math.round(Math.cos(a) * d));
+				by = real(o.y + Math.round(Math.sin(a) * d));
+				bz = o.z + (rnd.random(4) == 0 ? rnd.random(3) - 1 : 0);
+			}
+			var zmin = 85 + Std.int(rd), zmax = 115 - Std.int(rz);
+			if( bz < zmin ) bz = zmin;
+			if( bz > zmax ) bz = zmax;
+			balls.push({ x : bx, y : by, z : bz, r : r, ry : r * (0.75 + 0.25 * rnd.rand()), rz : rz, rd : rd });
+		}
+		return balls;
+	}
+
+	/** las celdas de una bola de nube: elipsoide de radio r, ry, con rz por encima del centro y rd por debajo */
+	inline function azCloudBall( b : AzCloudBall, f : Int -> Int -> Int -> Void ) {
+		var ix = Math.ceil(b.r), iy = Math.ceil(b.ry), iz = Math.ceil(b.rz), id = Math.ceil(b.rd);
+		for( dx in -ix...ix + 1 )
+			for( dy in -iy...iy + 1 )
+				for( dz in -id...iz + 1 ) {
+					var h = dz > 0 ? dz / b.rz : dz / b.rd;
+					if( (dx / b.r) * (dx / b.r) + (dy / b.ry) * (dy / b.ry) + h * h > 1 ) continue;
+					f(dx, dy, dz);
+				}
+	}
+
+	/** alguna columna de las bolas en la mascara */
+	function azCloudsTouch( balls : Array<AzCloudBall>, mask : haxe.io.Bytes ) {
+		for( b in balls ) {
+			var hit = false;
+			circle(b.r, b.ry, function(dx, dy) if( mask.get(real(b.x + dx) + real(b.y + dy) * size) != 0 ) hit = true);
+			if( hit ) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Pone las bolas de nube en el aire y hearts Corazones de nube en el centro de la mayor (si mide 7 o mas): en su capa del medio,
+	 * las celdas de nube a menos de un tercio de su radio, de la mas cercana al centro a la mas lejana. Devuelve los corazones puestos
+	 */
+	function azCloudBank( balls : Array<AzCloudBall>, cloud : Int, heart : Int, hearts : Int ) {
+		for( b in balls )
+			azCloudBall(b, function(dx, dy, dz) oset(b.x + dx, b.y + dy, b.z + dz, cloud));
+		var big : AzCloudBall = null;
+		for( b in balls ) if( b.r >= 7 && (big == null || b.r > big.r) ) big = b;
+		if( big == null || hearts <= 0 ) return 0;
+		var cells = [];
+		circle(big.r / 3, big.ry / 3, function(dx, dy) if( get(big.x + dx, big.y + dy, big.z) == cloud ) cells.push([dx, dy, dx * dx + dy * dy]));
+		cells.sort(function(a, b) return a[2] - b[2]);
+		var put = 0;
+		for( c in cells ) {
+			if( put >= hearts ) break;
+			set(big.x + c[0], big.y + c[1], big.z, heart);
+			put++;
+		}
+		return put;
+	}
+
+	/**
+	 * Para GenMain (la linea "nubes="): los macizos y sus picos, el cielo cubierto de nubes (columnas con alguna nube, en %), los
+	 * Corazones de nube y los lagos de las cimas (celdas de agua por encima del mar)
+	 */
+	public function azCloudStats() : String {
+		var cloud = alloc(BAzureCloud), heart = alloc(BAzureCloudHeart);
+		var covered = 0, hearts = 0, clouds = 0, lake = 0;
+		for( p in 0...size * size ) {
+			var base = p << HBITS, any = false;
+			for( z in 1...HEIGHT ) {
+				var c = fget(base + z);
+				if( c == cloud ) {
+					clouds++;
+					any = true;
+				} else if( c == heart ) {
+					hearts++;
+					any = true;
+				} else if( c == WATER && z > waterLevel )
+					lake++;
+			}
+			if( any ) covered++;
+		}
+		var massifs = 0;
+		if( azPeaks != null ) for( k in azPeaks ) if( k.m + 1 > massifs ) massifs = k.m + 1;
+		return 'macizos=$massifs picos=${azPeaks == null ? 0 : azPeaks.length} cielo=${Math.round(covered * 1000 / (size * size)) / 10}% nubes=$clouds corazones=$hearts lago=$lake';
+	}
 }

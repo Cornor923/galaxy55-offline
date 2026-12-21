@@ -1,6 +1,7 @@
 # Nueva partida: el planeta creado es el del bioma elegido en el formulario (y el mapa de estrellas lo nombra igual)
 #   powershell -File port/dev/devrun.ps1 -Script port/dev/bioma_nueva.txt -Timeout 400
-# opciones del bioma: 0 Aleatorio, 1 Otono, 2 Luna, 3 Marte, 4 Cumbres nevadas, 5 Bosque acido, 6 Gray Haven, 7 Simas (estas dos solo se eligen)
+# opciones del bioma: 0 Aleatorio, 1 Otono, 2 Luna, 3 Marte, 4 Cumbres nevadas, 5 Bosque acido, 6 Gray Haven, 7 Simas, 8 Montes Azules
+# (estas tres solo se eligen)
 # en cada "bioma:" el mundo y la partida deben ser los de la linea "formulario:" anterior, con su suelo (BSoilCover, BMoonSoilCover...)
 wait 3
 # con las flechas, uno por uno
@@ -19,7 +20,7 @@ print biome
 newgame 777 der der der der der
 waitfor planet
 print biome
-# la anterior a Aleatorio es la ultima (Simas)
+# la anterior a Aleatorio es la ultima (Montes Azules)
 newgame 777 izq
 waitfor planet
 print biome
@@ -31,7 +32,7 @@ print biome
 newgame 777 der der ok
 waitfor planet
 print biome
-# raton: clic en "<" va a la anterior (Aleatorio -> Simas, Marte -> Luna; antes iba a la siguiente), en ">" y en el
+# raton: clic en "<" va a la anterior (Aleatorio -> Montes Azules, Marte -> Luna; antes iba a la siguiente), en ">" y en el
 # titulo de la fila a la siguiente
 newgame 777 clic<
 waitfor planet
@@ -45,7 +46,7 @@ print biome
 newgame 777 clicfila
 waitfor planet
 print biome
-# el planeta de salida en el mapa con el nombre y los colores de su bioma: "planeta 0 ... BIHollows (Simas)"
+# el planeta de salida en el mapa con el nombre y los colores de su bioma: "planeta 0 ... BIAzure (Montes Azules)"
 newgame 777 izq
 waitfor planet
 explore
@@ -56,7 +57,7 @@ expplanet 0
 waitfor window 600
 wait 30
 shot bioma_mapa_salida
-# aterrizar en otro planeta: la partida pasa a su bioma (lo que muestra la lista de partidas); la salida sigue siendo Simas
+# aterrizar en otro planeta: la partida pasa a su bioma (lo que muestra la lista de partidas); la salida sigue siendo Montes Azules
 expplanet 1
 waitfor window 600
 expbutton

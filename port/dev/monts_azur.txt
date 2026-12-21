@@ -1,0 +1,67 @@
+# Les Monts Azur (BIAzure): una partida creativa nueva en ese bioma (el ultimo de la fila: una flecha a la izquierda desde
+# Aleatorio) y capturas: la llegada, el planeta desde 80 encima de la nave (4 direcciones, sobre un bloque de nube), un
+# banco de nubes con sus Corazones de nube abierto por un lado (la mitad hacia +x), el lago de una cima (la arena palida mas cercana desde lo alto) y
+# el Islote celeste de la semilla 5. Capturas port/out/azur_*.png.
+# uso: devrun.ps1 -Script port/dev/monts_azur.txt -Extra "--lang=fr" -Timeout 400
+wait 3
+setlang fr
+newgame 4 izq
+waitfor planet 6000
+wait 40
+print biome
+print ship
+print anomalies
+helptext 0
+shot azur_llegada
+find ship
+print found
+set fx fy 79 BAzureCloud
+tp fx fy 80 0 -0.12
+wait 20
+shot azur_alto_e
+tp fx fy 80 1.571 -0.12
+wait 20
+shot azur_alto_n
+tp fx fy 80 3.142 -0.12
+wait 20
+shot azur_alto_o
+tp fx fy 80 -1.571 -0.12
+wait 20
+shot azur_alto_s
+# un banco con corazones: abierto por delante (el cuarto de bola hacia el jugador) para verlos
+find BAzureCloudHeart 128
+print found
+filla fx+1 fy-12 fx+12 fy+12 fz-2 fz+6 none
+set fx+6 fy fz-2 BAzureCloud
+tp fx+6 fy fz-1
+wait 20
+lookat fx fy fz
+wait 10
+shot azur_corazones
+# el lago de una cima: la arena palida mas cercana desde lo alto
+tp fx fy 120
+find BAzureSand 128
+print found
+set fx+6 fy+6 fz+12 BAzureCloud
+tp fx+6 fy+6 fz+13
+wait 20
+lookat fx fy fz
+wait 10
+shot azur_lago
+# el Islote celeste (semilla 5): desde su lado, un poco por debajo
+newgame 5 izq
+waitfor planet 6000
+wait 40
+helptext 0
+find anomaly skyisland
+print found
+tp fx fy 100
+find BAzureCottonLeaves 40
+print found
+set fx+18 fy+18 fz-6 BAzureCloud
+tp fx+18 fy+18 fz-5
+wait 20
+lookat fx fy fz-4
+wait 10
+shot azur_islote
+quit

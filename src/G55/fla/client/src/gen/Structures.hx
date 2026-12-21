@@ -65,10 +65,10 @@ class Structures {
 	 * los planetas de verdad: solo ellos tienen estructuras y cristales de hexalita (bonus, DetailsGenerator.hasStructures). El
 	 * hangar (BIShed) no es un planeta (se construye con shipData), ni el bioma de prueba (BITest) ni las cometas (CometGenerator)
 	 */
-	public static var PLANET_BIOMES = ["BIAutumn", "BIMoon", "BIMars", "BIWinterPeaks", "BIAcidForest", "BIGrayHaven", "BIHollows"];
+	public static var PLANET_BIOMES = ["BIAutumn", "BIMoon", "BIMars", "BIWinterPeaks", "BIAcidForest", "BIGrayHaven", "BIHollows", "BIAzure"];
 
 	/** biomas con grutas (los que guardan las celdas CAVE: saveCaveMask) */
-	static var CAVE_BIOMES = ["BIAutumn", "BIWinterPeaks", "BIMars", "BIGrayHaven", "BIHollows"];
+	static var CAVE_BIOMES = ["BIAutumn", "BIWinterPeaks", "BIMars", "BIGrayHaven", "BIHollows", "BIAzure"];
 
 	/**
 	 * anadido del port: biomas sin nada fuera de las grutas (ni relieves, ni superficie, ni aire, ni eventos del calendario): los
@@ -137,6 +137,8 @@ class Structures {
 		def("heal", "heal", Surface, 5, (g, x, y, z) -> g.detHeal(x, y, z)),
 		// aire (la anomalia Invisible: ~1 planeta normal de cada 8, flotando sobre lo mas alto de debajo)
 		def("invisible", "invisible", Air, 8, (g, x, y, z) -> g.detInvisible(x, y) >= 0),
+		// anadido del port: el Islote celeste, solo en los Montes Azules (~1 planeta normal de cada 20, como el crater rosa)
+		def("skyisland", "skyisland", Air, 20, (g, x, y, z) -> g.detSkyIsland(x, y), ["BIAzure"]),
 		// eventos del calendario (CalendarEvents), en los planetas generados por primera vez mientras dura el evento (se quedan
 		// con el: SaveInfo.events): ~1 planeta de cada p, una sola vez (placeEvents)
 		def("christmastree", "christmastree", Surface, 5, (g, x, y, z) -> g.detChristmasTree(x, y, z), null, null, null, null, null, "christmas", 11),

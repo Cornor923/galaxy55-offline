@@ -169,6 +169,7 @@ class GenMain {
 					out('seed=$seed biome=$biomeName size=${gen.size} bytes=$len adler=$adler');
 					out('water=' + haxe.Json.stringify(gen.getWaterInfos()));
 					if( biomeName == "BIHollows" ) out('entradas=' + gen.hoEntranceList.length + " " + [for( e in gen.hoEntranceList ) e.join(",")].join(" "));
+					if( biomeName == "BIAzure" ) out('nubes=' + gen.azCloudStats());
 					out('blocks=' + [for( k in 0...256 ) if( counts[k] > 0 ) blockName(gen, k) + ":" + counts[k]].join(" "));
 					out('time_ms=' + Std.int(dt * 1000));
 					out('ref=' + ref);
