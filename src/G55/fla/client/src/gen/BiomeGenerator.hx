@@ -3211,26 +3211,34 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Pone las bolas de nube en el aire y hasta hearts Corazones de nube en el centro de la mayor (como mucho 2, y 2 mas por cada
-	 * bloque de radio por encima de 4): en su capa del medio y las de encima y debajo, las celdas de nube a menos de un tercio de su
-	 * radio (1,5 al menos), de la mas cercana al centro a la mas lejana. Devuelve los corazones puestos
+	 * bloque de radio por encima de 4): solo en su capa del medio, en las celdas con nube encima, debajo y a los 4 lados (nunca en la
+	 * piel de la nube: dentro, aunque se extiendan), a menos de 0,6 de su radio, de la mas cercana al centro a la mas lejana. Devuelve
+	 * los corazones puestos
 	 */
 	function azCloudBank( balls : Array<AzCloudBall>, cloud : Int, heart : Int, hearts : Int ) {
 		for( b in balls )
 			azCloudBall(b, function(dx, dy, dz) oset(b.x + dx, b.y + dy, b.z + dz, cloud));
+		return azCloudHearts(balls, cloud, heart, hearts);
+	}
+
+	/** los Corazones de nube de un banco ya puesto (azCloudBank; el Islote celeste los pone despues de su tierra) */
+	function azCloudHearts( balls : Array<AzCloudBall>, cloud : Int, heart : Int, hearts : Int ) {
 		var big : AzCloudBall = null;
 		for( b in balls ) if( big == null || b.r > big.r ) big = b;
 		if( big == null || hearts <= 0 ) return 0;
 		var most = 2 * (1 + Std.int(big.r - 4));
 		if( hearts > most ) hearts = most;
-		var cells = [];
-		for( dz in -1...2 )
-			circle(Math.max(1.5, big.r / 3), Math.max(1.5, big.ry / 3), function(dx, dy)
-				if( get(big.x + dx, big.y + dy, big.z + dz) == cloud ) cells.push([dx, dy, dz, dx * dx + dy * dy + dz * dz * 2]));
-		cells.sort(function(a, b) return a[3] - b[3]);
+		var cells = [], z = big.z;
+		inline function inside( x : Int, y : Int )
+			return get(x, y, z) == cloud && get(x, y, z + 1) == cloud && get(x, y, z - 1) == cloud && get(x - 1, y, z) == cloud
+				&& get(x + 1, y, z) == cloud && get(x, y - 1, z) == cloud && get(x, y + 1, z) == cloud;
+		circle(Math.max(1.5, big.r * 0.6), Math.max(1.5, big.ry * 0.6), function(dx, dy)
+			if( inside(big.x + dx, big.y + dy) ) cells.push([dx, dy, dx * dx + dy * dy]));
+		cells.sort(function(a, b) return a[2] - b[2]);
 		var put = 0;
 		for( c in cells ) {
 			if( put >= hearts ) break;
-			set(big.x + c[0], big.y + c[1], big.z + c[2], heart);
+			set(big.x + c[0], big.y + c[1], z, heart);
 			put++;
 		}
 		return put;
@@ -3238,11 +3246,12 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Para GenMain (la linea "nubes="): los macizos y sus picos, el cielo cubierto de nubes (columnas con alguna nube, en %), los
-	 * Corazones de nube y los lagos de las cimas (celdas de agua por encima del mar)
+	 * Corazones de nube (y los que tocan otra cosa que nube o corazon: tienen que ser 0) y los lagos de las cimas (celdas de agua por
+	 * encima del mar)
 	 */
 	public function azCloudStats() : String {
 		var cloud = alloc(BAzureCloud), heart = alloc(BAzureCloudHeart);
-		var covered = 0, hearts = 0, clouds = 0, lake = 0;
+		var covered = 0, hearts = 0, clouds = 0, lake = 0, bare = 0;
 		for( p in 0...size * size ) {
 			var base = p << HBITS, any = false;
 			for( z in 1...HEIGHT ) {
@@ -3253,6 +3262,14 @@ class BiomeGenerator extends Generator {
 				} else if( c == heart ) {
 					hearts++;
 					any = true;
+					var x = p % size, y = Std.int(p / size);
+					for( d in [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] ) {
+						var n = get(x + d[0], y + d[1], z + d[2]);
+						if( n != cloud && n != heart ) {
+							bare++;
+							break;
+						}
+					}
 				} else if( c == WATER && z > waterLevel )
 					lake++;
 			}
@@ -3260,6 +3277,6 @@ class BiomeGenerator extends Generator {
 		}
 		var massifs = 0;
 		if( azPeaks != null ) for( k in azPeaks ) if( k.m + 1 > massifs ) massifs = k.m + 1;
-		return 'macizos=$massifs picos=${azPeaks == null ? 0 : azPeaks.length} cielo=${Math.round(covered * 1000 / (size * size)) / 10}% nubes=$clouds corazones=$hearts lago=$lake';
+		return 'macizos=$massifs picos=${azPeaks == null ? 0 : azPeaks.length} cielo=${Math.round(covered * 1000 / (size * size)) / 10}% nubes=$clouds corazones=$hearts (al aire $bare) lago=$lake';
 	}
 }

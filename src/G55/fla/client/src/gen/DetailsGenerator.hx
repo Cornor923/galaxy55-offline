@@ -483,7 +483,8 @@ class DetailsGenerator extends BiomeGenerator {
 		if( zc > 106 ) return false;
 		var cloud = alloc(BAzureCloud), heart = alloc(BAzureCloudHeart), soil = alloc(BAzureSoil);
 		var balls = azCloudBalls(x, y, zc, 4 + rnd.random(3), 7., 2.);
-		azCloudBank(balls, cloud, heart, 2 * (3 + rnd.random(4)));
+		var hearts = 2 * (3 + rnd.random(4));
+		azCloudBank(balls, cloud, heart, 0);
 		var base = zc;
 		while( get(x, y, base + 1) == cloud )
 			base++;
@@ -495,6 +496,8 @@ class DetailsGenerator extends BiomeGenerator {
 			for( dz in -depth...1 )
 				set(x + dx, y + dy, base + dz, soil);
 		});
+		// los corazones despues de la tierra: dentro de la nube, nunca pegados a ella
+		azCloudHearts(balls, cloud, heart, hearts);
 		azCottonTree(x, y, base + 1, alloc(BAzureTrunk), alloc(BAzureCottonLeaves));
 		var grass = alloc(BAzureGrass);
 		circle(r - 1, r - 1, function(dx, dy) {
