@@ -506,6 +506,26 @@ enum BlockKind {
 	BKubePaintingCreatorTurn1;
 	BKubePaintingCreatorTurn2;
 	BKubePaintingCreatorTurn3;
+	// anadidos del port: la Fournaise (BIEmber), planeta volcanico: mar de agua hirviente, conos de toba con crater de costra de
+	// magma, campos de escorias y fumaderos (Ember: nunca BFurnace, que se leeria como una bandera BF...)
+	BEmberWater;
+	BEmberSoil;
+	BEmberTuff;
+	BEmberScoria;
+	BEmberPumice;
+	BEmberObsidian;
+	BEmberMagma;
+	BEmberFumarole;
+	BEmberSulfur;
+	BEmberSmoker;
+	BEmberSalt;
+	BEmberSaltLamp;
+	BEmberWood;
+	BEmberLeaves;
+	BEmberGrass;
+	BEmberFlower;
+	BGlassBoxEmberGrass;
+	BGlassBoxEmberFlower;
 }
 
 enum BlockModel {
@@ -646,6 +666,8 @@ enum BiomeKind {
 	BIGrayHaven;
 	// anadido del port: los Treefonds, planeta caverna (grandes cavernas con pilares, Racinieres, nada en la superficie)
 	BIHollows;
+	// anadido del port: la Fournaise, planeta volcanico (agua hirviente, conos de toba, sal y azufre)
+	BIEmber;
 }
 
 typedef BiomeData = {

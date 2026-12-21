@@ -97,7 +97,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -280,7 +281,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -295,7 +297,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -325,7 +328,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -340,7 +344,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -355,7 +360,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -370,7 +376,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -385,7 +392,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -400,7 +408,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ],
    "byBlocks": true
   },
@@ -606,7 +615,8 @@
   "BBlueCrystalLight": [
    "BIAutumn",
    "BIMoon",
-   "BIWinterPeaks"
+   "BIWinterPeaks",
+   "BIEmber"
   ],
   "BBlueCrystalDense": [
    "BIAutumn",
@@ -615,7 +625,8 @@
    "BIGrayHaven",
    "BICometCinder",
    "BIHollows",
-   "a:etheriumrift"
+   "a:etheriumrift",
+   "BIEmber"
   ],
   "BHardRock": [
    "BIAutumn",
@@ -624,7 +635,8 @@
    "BIWinterPeaks",
    "BIMars",
    "BIGrayHaven",
-   "BIHollows"
+   "BIHollows",
+   "BIEmber"
   ],
   "BMinIron": [
    "BIAutumn",
@@ -634,7 +646,8 @@
    "BIMars",
    "BIGrayHaven",
    "a:tree",
-   "BIHollows"
+   "BIHollows",
+   "BIEmber"
   ],
   "BMinAluminium": [
    "BIAutumn",
@@ -645,7 +658,8 @@
    "BIGrayHaven",
    "a:bigcrater",
    "a:tree",
-   "BIHollows"
+   "BIHollows",
+   "BIEmber"
   ],
   "BWood": [
    "BIAutumn",
@@ -1369,6 +1383,48 @@
   ],
   "BStainPink": [
    "BIGrayHaven"
+  ],
+  "BEmberSoil": [
+   "BIEmber"
+  ],
+  "BEmberTuff": [
+   "BIEmber"
+  ],
+  "BEmberScoria": [
+   "BIEmber"
+  ],
+  "BEmberPumice": [
+   "BIEmber"
+  ],
+  "BEmberObsidian": [
+   "BIEmber"
+  ],
+  "BEmberMagma": [
+   "BIEmber"
+  ],
+  "BEmberFumarole": [
+   "BIEmber"
+  ],
+  "BEmberSulfur": [
+   "BIEmber"
+  ],
+  "BEmberSmoker": [
+   "BIEmber"
+  ],
+  "BEmberSalt": [
+   "BIEmber"
+  ],
+  "BEmberWood": [
+   "BIEmber"
+  ],
+  "BEmberLeaves": [
+   "BIEmber"
+  ],
+  "BEmberGrass": [
+   "BIEmber"
+  ],
+  "BEmberFlower": [
+   "BIEmber"
   ]
  }
 }

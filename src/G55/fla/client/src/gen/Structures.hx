@@ -65,10 +65,10 @@ class Structures {
 	 * los planetas de verdad: solo ellos tienen estructuras y cristales de hexalita (bonus, DetailsGenerator.hasStructures). El
 	 * hangar (BIShed) no es un planeta (se construye con shipData), ni el bioma de prueba (BITest) ni las cometas (CometGenerator)
 	 */
-	public static var PLANET_BIOMES = ["BIAutumn", "BIMoon", "BIMars", "BIWinterPeaks", "BIAcidForest", "BIGrayHaven", "BIHollows"];
+	public static var PLANET_BIOMES = ["BIAutumn", "BIMoon", "BIMars", "BIWinterPeaks", "BIAcidForest", "BIGrayHaven", "BIHollows", "BIEmber"];
 
 	/** biomas con grutas (los que guardan las celdas CAVE: saveCaveMask) */
-	static var CAVE_BIOMES = ["BIAutumn", "BIWinterPeaks", "BIMars", "BIGrayHaven", "BIHollows"];
+	static var CAVE_BIOMES = ["BIAutumn", "BIWinterPeaks", "BIMars", "BIGrayHaven", "BIHollows", "BIEmber"];
 
 	/**
 	 * anadido del port: biomas sin nada fuera de las grutas (ni relieves, ni superficie, ni aire, ni eventos del calendario): los
@@ -78,9 +78,13 @@ class Structures {
 	static var SURFACE_IN_CAVES_ONLY = ["capsule", "robot", "invisible", "bigmush", "crater", "bigcrater", "pillars", "pyramid",
 		"cascade", "largepit"];
 
-	/** anadido del port: la p de una estructura en un bioma, si no es la suya (los Treefonds: el doble de ruinas subterraneas) */
+	/**
+	 * anadido del port: la p de una estructura en un bioma, si no es la suya (los Treefonds: el doble de ruinas subterraneas; la
+	 * Fournaise: el doble de volcanes, la unica lava de verdad del planeta con sus cascadas, que alli son siempre de lava)
+	 */
 	static var P_IN : haxe.ds.Map<String, haxe.ds.Map<String, Float>> = [
 		"BIHollows" => ["cavebuilding" => 7.5],
+		"BIEmber" => ["volcano" => 7.5],
 	];
 
 	public static var ALL : Array<StructureDef> = [
@@ -99,7 +103,8 @@ class Structures {
 		def("cavecascade", "cavecascade", Cave, 1, (g, x, y, z) -> g.detCaveCascade(x, y, z), CAVE_BIOMES, null, null, null, "cavelava"),
 		def("caveceilcascade", "cavecascade", Cave, 1, (g, x, y, z) -> g.detCaveCeilCascade(x, y, z), CAVE_BIOMES, null, null, null, "cavelava"),
 		def("cavematerial", "caveveins", Cave, 3, (g, x, y, z) -> g.detCaveMaterial(x, y, z), CAVE_BIOMES),
-		def("cavefrozen", "cavefrozen", Cave, 6, (g, x, y, z) -> g.detCaveFrozen(x, y, z), CAVE_BIOMES),
+		// la Fournaise (anadido del port): nada helado en un planeta que hierve
+		def("cavefrozen", "cavefrozen", Cave, 6, (g, x, y, z) -> g.detCaveFrozen(x, y, z), CAVE_BIOMES, null, null, ["BIEmber"]),
 		def("cavetoxic", "cavegarden", Cave, 4, (g, x, y, z) -> g.detCaveToxicPlants(x, y, z), CAVE_BIOMES),
 		def("caveceilcharges", "cavecharges", Cave, 3, (g, x, y, z) -> g.detCaveCeilCharges(x, y, z), CAVE_BIOMES),
 		def("cavewall", "caveveins", Cave, 2, (g, x, y, z) -> g.detCaveWallDetails(x, y, z), CAVE_BIOMES),
@@ -127,7 +132,7 @@ class Structures {
 		def("pyramid", "pyramid", Surface, 100, (g, x, y, z) -> g.detPyramid(x, y, z)),
 		def("tree", "tree", Surface, 6, (g, x, y, z) -> g.detTree(x, y, z)),
 		def("grove", "grove", Surface, 30, (g, x, y, z) -> g.detForest(x, y, z)),
-		def("ice", "ice", Surface, 40, (g, x, y, z) -> g.detIce(x, y, z)),
+		def("ice", "ice", Surface, 40, (g, x, y, z) -> g.detIce(x, y, z), null, null, null, ["BIEmber"]),
 		def("burned", "burned", Surface, 6, (g, x, y, z) -> g.detBurned(x, y, z)),
 		def("meadow", "meadow", Surface, 8, (g, x, y, z) -> g.detField(x, y, z)),
 		def("largepit", "largepit", Surface, 50, (g, x, y, z) -> g.detLargePit(x, y, z)),

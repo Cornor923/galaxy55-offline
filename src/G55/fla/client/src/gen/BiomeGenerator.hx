@@ -268,6 +268,35 @@ class BiomeGenerator extends Generator {
 				removeBlobs();
 			});
 
+		case BIEmber:
+			// anadido del port: la Fournaise, planeta volcanico. Llanos de ceniza (Terre cendree sobre Tuf) de 34 a 50, mar hirviente
+			// en un 25 %, conos volcanicos de Tuf con crater de costra de magma, grutas en el Tuf con los minerales y el eterium de
+			// siempre. Lo que va al final (fumaderos, balsas de pomez, escorias sueltas, arboles, plantas) va en stageDecor (emDecor)
+			waterLevel = 32;
+			globalScale = 2;
+			Macro.generate({
+				var t = 0.;
+				t += addHeight(1, 1);
+				t += addHeight(2, 0.5);
+				t += addHeight(3, 0.333);
+				t += addHeight(6, 0.15);
+				addMulHeight(t, 0.5 / t);
+				emHeights();
+				smoothHeight();
+				smoothHeight();
+				emCones();
+				fillSoil(0);
+				emGround();
+				emConeRock();
+				addCaves(0.6, 1, BEmberTuff);
+				ghCaveRoof();
+				addCaveMinerals(0.42, 5, 60);
+				addCaveCrystals(3.3, BBlueCrystalLight, BBlueCrystalDense, BEmberScoria, CAVE);
+				saveCaveMask();
+				removeBlobs();
+				addMineralsRocks(0.35);
+			});
+
 		default:
 			waterLevel = 64;
 			globalScale = 5;
@@ -2691,6 +2720,388 @@ class BiomeGenerator extends Generator {
 				var h = height(x, y);
 				for( z in 3...h - 2 )
 					if( get(x, y, z) == EMPTY && get(x, y, z - 1) == dirt && rnd.random(100) < 15 ) set(x, y, z, fern);
+			}
+	}
+
+	// ---------------------------------------------------------------- la Fournaise (BIEmber), anadido del port
+
+	/** los conos del planeta: centro, radio de la base, cumbre (el borde del crater), radio y fondo del crater, tunel */
+	var emConeList : Array<{ x : Int, y : Int, r : Float, top : Int, cr : Float, floor : Int, tunnel : Bool, ang : Float, k : Int, ph : Float }>;
+	/** cono de cada columna (indice + 1; 0 = ninguno) */
+	var emConeOf : haxe.io.Bytes;
+	/** columnas de las anomalias de la superficie (stageDecor): el decor no se pone en ellas */
+	var emBlocked : haxe.io.Bytes;
+
+	/**
+	 * Alturas por cuantiles del ruido, como Gray Haven: el 25 % mas bajo bajo el mar hirviente (hasta 16 de fondo), una orilla
+	 * baja y llanos de ceniza ondulados de 34 a 50
+	 */
+	function emHeights() {
+		var n = size * size;
+		var v = ghSorted([for( p in 0...n ) realHeight(p)]);
+		inline function q( f : Float ) return v[Std.int(f * (n - 1))];
+		var lo = v[0] - 0.001, hi = v[n - 1] + 0.001;
+		var levels = [
+			{ v : lo, h : -16 }, { v : q(0.10), h : -7 }, { v : q(0.25), h : 0 }, { v : q(0.28), h : 2 }, { v : q(0.60), h : 6 },
+			{ v : q(0.92), h : 14 }, { v : hi, h : 18 },
+		];
+		for( i in 1...levels.length )
+			if( levels[i].v <= levels[i - 1].v ) levels[i].v = levels[i - 1].v + 1e-6;
+		fillHeight(levels);
+	}
+
+	/**
+	 * Los conos volcanicos (relieve del planeta, no la anomalia del volcan): 1, 3 o 6 segun el tamano, centrados en tierra y
+	 * separados, base de 25 a 45 de radio (de 22 a 30 en uno pequeno; los anchos, mas altos), cumbre de 80 a 105 con un borde algo
+	 * irregular y un reborde llano de 2 bloques alrededor del crater (sin el, la cresta era una fila de almenas), crater de 5 a 10
+	 * de radio y de 6 a 12 de hondo. Solo sube las alturas: los bloques van en emConeRock, despues de fillSoil
+	 */
+	function emCones() {
+		emConeList = [];
+		emConeOf = haxe.io.Bytes.alloc(size * size);
+		var want = size <= 128 ? 1 : (size <= 256 ? 3 : 6);
+		var small = size <= 128;
+		var tries = 600;
+		while( emConeList.length < want && tries-- > 0 ) {
+			var x = rnd.random(size), y = rnd.random(size);
+			if( height(x, y) <= waterLevel + 2 ) continue;
+			var r = small ? 22 + rnd.random(9) : 25 + rnd.random(21);
+			var ok = true;
+			for( c in emConeList ) {
+				var dx = realDist(c.x - x), dy = realDist(c.y - y);
+				if( Math.sqrt(dx * dx + dy * dy) < (c.r + r) * 0.9 ) ok = false;
+			}
+			if( !ok ) continue;
+			var cr = 5 + rnd.random(6);
+			var top = 80 + Std.int((r - 22) * 0.6) + rnd.random(8);
+			if( top > 105 ) top = 105;
+			emConeList.push({ x : x, y : y, r : r * 1., top : top, cr : cr * 1., floor : top - 6 - rnd.random(7), tunnel : rnd.random(2) == 0,
+				ang : rnd.rand() * Math.PI * 2, k : 7 + rnd.random(5), ph : rnd.rand() * Math.PI * 2 });
+		}
+		initPerlin(3);
+		for( i in 0...emConeList.length ) {
+			var c = emConeList[i];
+			var ir = Math.ceil(c.r * 1.15);
+			var base = waterLevel + 3;
+			for( dy in -ir...ir + 1 )
+				for( dx in -ir...ir + 1 ) {
+					var x = real(c.x + dx), y = real(c.y + dy);
+					var d = Math.sqrt(dx * dx + dy * dy);
+					// borde irregular: el radio cambia un 12 % con el ruido
+					var R = c.r * (1 + 0.12 * perlin2D(x, y));
+					if( d >= R ) continue;
+					var h : Float;
+					if( d <= c.cr ) {
+						var t = d / c.cr;
+						h = c.floor + (c.top - c.floor) * t * t;
+					} else if( d <= c.cr + 2 )
+						h = c.top;
+					else {
+						var t = 1 - (d - c.cr - 2) / (R - c.cr - 2);
+						h = base + (c.top - base) * Math.pow(t, 1.2);
+					}
+					var p = x + y * size;
+					if( d > c.cr && h <= hval(p) ) continue;
+					setHeight(x, y, Std.int(h));
+					emConeOf.set(p, i + 1);
+				}
+		}
+	}
+
+	/**
+	 * El suelo despues de fillSoil: de 3 a 5 de Terre cendree sobre el Tuf en la tierra, Tuf en el fondo del mar, Pierre ponce en
+	 * la orilla (tierra baja junto al agua), campos de escorias por manchas en los llanos y algo de sal: costras en la orilla y
+	 * manchas en el fondo, pocas
+	 */
+	function emGround() {
+		var pumice = alloc(BEmberPumice), scoria = alloc(BEmberScoria), salt = alloc(BEmberSalt);
+		initPerlin(2.5);
+		var field = [for( p in 0...size * size ) perlin2D(p % size, Std.int(p / size))];
+		initPerlin(6);
+		for( y in 0...size )
+			for( x in 0...size ) {
+				var p = x + y * size;
+				if( emConeOf.get(p) != 0 ) continue;
+				var h = hval(p);
+				var a = (p << HBITS) + h - 1;
+				if( h <= waterLevel ) {
+					// fondo del mar: Tuf, alguna mancha de sal
+					for( i in 0...4 )
+						if( h - 1 - i > 0 && fget(a - i) == SOIL ) fset(a - i, ROCK);
+					if( rnd.random(400) == 0 ) setBlockRec(x, y, h - 1, ROCK, salt, 2 + rnd.random(5));
+					continue;
+				}
+				var depth = 3 + rnd.random(3);
+				for( i in 0...8 ) {
+					var c = fget(a - i);
+					if( c != ROCK && c != SOIL ) continue;
+					fset(a - i, i < depth ? SOIL : ROCK);
+				}
+				// orilla: tierra baja a 2 columnas del agua
+				var shore = false;
+				if( h <= waterLevel + 3 )
+					for( d in [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, -1], [1, -1], [-1, 1]] )
+						if( height(x + d[0], y + d[1]) <= waterLevel ) shore = true;
+				if( shore ) {
+					fset(a, pumice);
+					if( rnd.random(2) == 0 ) fset(a - 1, pumice);
+					if( rnd.random(60) == 0 ) setBlockRec(x, y, h - 1, pumice, salt, 3 + rnd.random(6));
+					continue;
+				}
+				// campos de escorias: manchas grandes (un 15 % de los llanos), el borde deshilachado
+				var f = field[p] + 0.15 * perlin2D(x, y);
+				if( f > 0.42 || (f > 0.36 && rnd.random(3) == 0) ) {
+					fset(a, scoria);
+					if( f > 0.5 && rnd.random(2) == 0 ) fset(a - 1, scoria);
+				}
+			}
+	}
+
+	/**
+	 * Los bloques de los conos: Tuf al aire (sin ceniza, salvo al pie), rayas de Scories que bajan por los flancos, vetas de
+	 * Obsidienne junto al borde, el fondo del crater de Croute de magma con Fumerolles y Soufre alrededor, y un cono de cada dos
+	 * atravesado por un tunel vacio (paredes de Obsidienne y Croute de magma, sin lava) del crater al flanco
+	 */
+	function emConeRock() {
+		var scoria = alloc(BEmberScoria), obsidian = alloc(BEmberObsidian), magma = alloc(BEmberMagma);
+		var fumarole = alloc(BEmberFumarole), sulfur = alloc(BEmberSulfur);
+		for( i in 0...emConeList.length ) {
+			var c = emConeList[i];
+			var ir = Math.ceil(c.r * 1.15);
+			for( dy in -ir...ir + 1 )
+				for( dx in -ir...ir + 1 ) {
+					var x = real(c.x + dx), y = real(c.y + dy), p = x + y * size;
+					if( emConeOf.get(p) != i + 1 ) continue;
+					var h = hval(p);
+					var a = (p << HBITS) + h - 1;
+					var d = Math.sqrt(dx * dx + dy * dy);
+					if( h <= waterLevel ) continue;
+					// al pie (el ultimo 15 %) se queda la ceniza
+					if( d > c.cr && d > c.r * 0.85 ) continue;
+					for( k in 0...6 )
+						if( fget(a - k) == SOIL ) fset(a - k, ROCK);
+					if( d <= c.cr * 0.75 ) {
+						// fondo del crater
+						fset(a, magma);
+						continue;
+					}
+					var ang = Math.atan2(dy, dx);
+					if( d > c.cr && Math.sin(ang * c.k + c.ph + d * 0.12) > 0.8 ) {
+						fset(a, scoria);
+						if( rnd.random(2) == 0 ) fset(a - 1, scoria);
+					}
+				}
+			// vetas de obsidiana: arcos junto al borde, por fuera y en el borde mismo
+			for( v in 0...6 + rnd.random(5) ) {
+				var a0 = rnd.rand() * Math.PI * 2, len = 6 + rnd.random(10), rr = c.cr + rnd.rand() * 4;
+				var da = (rnd.random(2) * 2 - 1) / rr;
+				for( s in 0...len ) {
+					var ang = a0 + s * da;
+					var x = real(c.x + Math.round(Math.cos(ang) * rr)), y = real(c.y + Math.round(Math.sin(ang) * rr));
+					var h = hval(x + y * size);
+					if( emConeOf.get(x + y * size) != i + 1 || h <= waterLevel ) continue;
+					var base = ((x + y * size) << HBITS) + h - 1;
+					fset(base, obsidian);
+					if( rnd.random(3) == 0 ) fset(base - 1, obsidian);
+					rr += (rnd.rand() - 0.5) * 0.6;
+				}
+			}
+			// fumarolas al pie de la pared del crater, con costras de azufre alrededor
+			for( f in 0...2 + rnd.random(3) ) {
+				var ang = rnd.rand() * Math.PI * 2, rr = c.cr * (0.75 + rnd.rand() * 0.2);
+				var x = real(c.x + Math.round(Math.cos(ang) * rr)), y = real(c.y + Math.round(Math.sin(ang) * rr));
+				var h = hval(x + y * size);
+				if( emConeOf.get(x + y * size) != i + 1 ) continue;
+				set(x, y, h - 1, fumarole);
+				for( s in 0...3 + rnd.random(4) ) {
+					var sx = x + rnd.random(5) - 2, sy = y + rnd.random(5) - 2;
+					var sh = height(sx, sy);
+					var b = get(sx, sy, sh - 1);
+					if( b == ROCK || b == magma || b == scoria ) set(sx, sy, sh - 1, sulfur);
+				}
+			}
+			if( c.tunnel ) emTunnel(c, obsidian, magma);
+		}
+	}
+
+	/** el tunel de un cono: del fondo del crater, bajando, hasta salir por el flanco; 3 a 5 de ancho, vacio */
+	function emTunnel( c : { x : Int, y : Int, r : Float, top : Int, cr : Float, floor : Int, tunnel : Bool, ang : Float, k : Int, ph : Float }, obsidian : Int, magma : Int ) {
+		var w = 1.5 + rnd.rand();
+		var cosA = Math.cos(c.ang), sinA = Math.sin(c.ang);
+		// la salida: donde el flanco baja a unos 20 por encima del pie
+		var d1 = c.cr + 2.;
+		while( d1 < c.r * 0.9 && height(c.x + Math.round(cosA * d1), c.y + Math.round(sinA * d1)) > waterLevel + 22 ) d1 += 1;
+		var x1 = c.x + cosA * d1, y1 = c.y + sinA * d1;
+		var z1 = height(Math.round(x1), Math.round(y1)) + 1.;
+		var x0 = c.x + cosA * c.cr * 0.3, y0 = c.y + sinA * c.cr * 0.3, z0 = c.floor + 1.;
+		var len = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0));
+		var steps = Std.int(len * 2) + 1;
+		var wall = Math.ceil(w) + 1;
+		for( s in 0...steps + 1 ) {
+			var t = s / steps;
+			var x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, z = z0 + (z1 - z0) * t;
+			var ix = Math.round(x), iy = Math.round(y), iz = Math.round(z);
+			elipse(wall, wall, wall, function(dx, dy, dz) {
+				var cx = ix + dx, cy = iy + dy, cz = iz + dz;
+				if( cz <= 1 ) return;
+				var dd = Math.sqrt(dx * dx + dy * dy + dz * dz);
+				var b = get(cx, cy, cz);
+				if( dd <= w ) {
+					if( b != EMPTY && b != WATER ) set(cx, cy, cz, EMPTY);
+				} else if( b == ROCK || b == SOIL ) {
+					// las paredes: obsidiana y costra de magma (nunca en el suelo del tunel: quemaria al andar)
+					var r = rnd.random(100);
+					if( r < 55 ) set(cx, cy, cz, obsidian);
+					else if( r < 70 && dz >= 0 ) set(cx, cy, cz, magma);
+				}
+			});
+		}
+	}
+
+	/** columna de suelo libre en la superficie: Terre cendree arriba, aire encima, fuera de las anomalias */
+	inline function emGround2( p : Int, h : Int ) {
+		return h > waterLevel && fget((p << HBITS) + h - 1) == SOIL && fget((p << HBITS) + h) == EMPTY && (emBlocked == null || emBlocked.get(p) == 0);
+	}
+
+	/**
+	 * Lo de la Fournaise que va despues de las anomalias (DetailsGenerator.stageDecor) y fuera de sus cajas, cada cosa con su
+	 * azar: campos de fumaderos, balsas de piedra pomez en el mar, escorias sueltas, arboles calcinados y plantas
+	 */
+	function emDecor( blocked : haxe.io.Bytes ) {
+		emBlocked = blocked;
+		rnd = stream(biomeName + "/decor/smokers");
+		emSmokerFields();
+		rnd = stream(biomeName + "/decor/rafts");
+		emRafts();
+		rnd = stream(biomeName + "/decor/debris");
+		emDebris();
+		rnd = stream(biomeName + "/decor/trees");
+		emTrees();
+		rnd = stream(biomeName + "/decor/plants");
+		emPlants();
+		emBlocked = null;
+	}
+
+	/**
+	 * Campos de fumaderos junto a la costa: 1, 3 o 6 segun el tamano (por superficie), en tierra llana a menos de 8 del mar; una
+	 * costra de sal en un disco de radio 4 a 6 y de 5 a 10 fumaderos en ella
+	 */
+	function emSmokerFields() {
+		var smoker = alloc(BEmberSmoker), salt = alloc(BEmberSalt);
+		var n = Math.round(3 * size * size / (256 * 256)), tries = 3000;
+		if( n < 1 ) n = 1;
+		while( n > 0 && tries-- > 0 ) {
+			var x = rnd.random(size), y = rnd.random(size);
+			var p = x + y * size, h = hval(p);
+			if( !emGround2(p, h) || h > waterLevel + 4 ) continue;
+			var coast = false;
+			for( d in [[8, 0], [-8, 0], [0, 8], [0, -8], [5, 5], [-5, -5], [5, -5], [-5, 5]] )
+				if( height(x + d[0], y + d[1]) <= waterLevel ) coast = true;
+			if( !coast ) continue;
+			var r = 4 + rnd.random(3);
+			var cells = [];
+			circle(r, r, function(dx, dy) {
+				var px = real(x + dx), py = real(y + dy), pp = px + py * size, ph = hval(pp);
+				if( ph - h > 1 || h - ph > 1 || ph <= waterLevel ) return;
+				var b = fget((pp << HBITS) + ph - 1);
+				if( (b == SOIL || b == ROCK) && fget((pp << HBITS) + ph) == EMPTY && (emBlocked == null || emBlocked.get(pp) == 0) ) {
+					if( rnd.random(100) < 80 ) fset((pp << HBITS) + ph - 1, salt);
+					cells.push(pp);
+				}
+			});
+			if( cells.length < 12 ) continue;
+			for( k in 0...5 + rnd.random(6) ) {
+				var pp = cells[rnd.random(cells.length)];
+				fset((pp << HBITS) + hval(pp) - 1, smoker);
+			}
+			n--;
+		}
+	}
+
+	/** balsas de piedra pomez que flotan en el mar hirviente: grupos de 2 a 7 bloques en la capa de arriba del agua */
+	function emRafts() {
+		var pumice = alloc(BEmberPumice);
+		for( i in 0...Math.round(size * size / 1800) ) {
+			var x = rnd.random(size), y = rnd.random(size);
+			if( get(x, y, waterLevel) != WATER || get(x, y, waterLevel + 1) != EMPTY ) continue;
+			for( k in 0...2 + rnd.random(6) ) {
+				if( get(x, y, waterLevel) == WATER && get(x, y, waterLevel + 1) == EMPTY ) set(x, y, waterLevel, pumice);
+				if( rnd.random(2) == 0 ) x += rnd.random(2) * 2 - 1 else y += rnd.random(2) * 2 - 1;
+			}
+		}
+	}
+
+	/** escorias sueltas en los llanos: una pila de 1 a 3 bloques cada ~150 columnas */
+	function emDebris() {
+		var scoria = alloc(BEmberScoria);
+		for( i in 0...Math.round(size * size / 150) ) {
+			var x = rnd.random(size), y = rnd.random(size);
+			var p = x + y * size, h = hval(p);
+			var b = fget((p << HBITS) + h - 1);
+			if( h <= waterLevel || (b != SOIL && b != scoria) || fget((p << HBITS) + h) != EMPTY || (emBlocked != null && emBlocked.get(p) != 0) ) continue;
+			var n = 1 + (rnd.random(3) == 0 ? rnd.random(3) : 0);
+			oset(x, y, h, scoria);
+			if( n >= 2 ) oset(x + rnd.random(2) * 2 - 1, y, height(x + 1, y) == h ? h : h + 1, scoria);
+			if( n >= 3 ) oset(x, y, h + 1, scoria);
+		}
+	}
+
+	/**
+	 * Arboles, menos que en los otros planetas: troncos de Bois calcine muertos (de 3 a 6, torcidos, con un munon de rama), uno
+	 * cada ~600 columnas, y de vez en cuando uno vivo con una copa redonda de Feuilles de braise
+	 */
+	function emTrees() {
+		var wood = alloc(BEmberWood), leaves = alloc(BEmberLeaves);
+		for( i in 0...Math.round(size * size / 600) ) {
+			var x = rnd.random(size), y = rnd.random(size);
+			var p = x + y * size, h = hval(p);
+			if( !emGround2(p, h) || !ghFlat(x, y, h) ) continue;
+			var alive = rnd.random(5) == 0;
+			var n = alive ? 5 + rnd.random(3) : 3 + rnd.random(4);
+			var ok = true;
+			for( z in h...h + n + 3 ) if( get(x, y, z) != EMPTY ) ok = false;
+			if( !ok ) continue;
+			for( z in h...h + n ) set(x, y, z, wood);
+			if( alive ) {
+				var r = 2.0 + rnd.rand() * 0.8, cz = h + n - 1;
+				elipse(r, r, 1.8, function(dx, dy, dz) {
+					if( dx == 0 && dy == 0 && dz < 1 ) return;
+					oset(x + dx, y + dy, cz + dz, leaves);
+				});
+			} else {
+				// tronco muerto torcido: se dobla hacia un lado una o dos veces (un escalon de dos bloques) y lleva un munon de rama
+				var d = [[1, 0], [-1, 0], [0, 1], [0, -1]][rnd.random(4)];
+				var tx = x, ty = y, bends = 0, at = [];
+				for( z in h...h + n ) {
+					oset(tx, ty, z, wood);
+					if( z >= h + 2 && z < h + n - 1 && bends < 2 && rnd.random(3) == 0 ) {
+						tx += d[0];
+						ty += d[1];
+						oset(tx, ty, z, wood);
+						bends++;
+					}
+					at.push(tx);
+					at.push(ty);
+				}
+				var k = 1 + rnd.random(n - 2);
+				var e = rnd.random(2) == 0 ? [d[1], d[0]] : [-d[1], -d[0]];
+				oset(at[k * 2] + e[0], at[k * 2 + 1] + e[1], h + k, wood);
+			}
+		}
+	}
+
+	/** Herbe de cendre en touffes clairsemees (un ruido), Fleurs de braise rares */
+	function emPlants() {
+		var grass = alloc(BEmberGrass), flower = alloc(BEmberFlower);
+		initPerlin(5);
+		for( y in 0...size )
+			for( x in 0...size ) {
+				var p = x + y * size, h = hval(p);
+				if( !emGround2(p, h) ) continue;
+				var r = rnd.rand();
+				var pg = 0.03 + 0.04 * perlin2D(x, y);
+				if( r < 0.003 ) set(x, y, h, flower);
+				else if( r < 0.003 + pg ) set(x, y, h, grass);
 			}
 	}
 

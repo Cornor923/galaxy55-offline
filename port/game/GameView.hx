@@ -85,6 +85,8 @@ class GameView {
 	public var drops : Drops;
 	var fx : Fx;
 	var parts : Parts;
+	/** humo de los Fumoirs y las Fumerolles (anadido del port, la Fournaise) */
+	var smoke : Smoke;
 	var hand : Hand;
 	/** Process.hx del original: agua y lava que fluyen, hierba, anclas... */
 	public var process : WorldProcess;
@@ -172,6 +174,7 @@ class GameView {
 		process.lavaBombFn = lavaBomb;
 		fx = new Fx(world, atlas);
 		parts = new Parts(world, atlas);
+		smoke = new Smoke(world, atlas);
 		hand = new Hand(world, atlas);
 		if( info.mothership == true ) {
 			// nave nodriza del robot comerciante: se aparece en la primera bahia
@@ -584,6 +587,7 @@ class GameView {
 		if( !piloting ) drops.update(this, tmod); // pilotando, los sueltos de la nave van con ella (pilotMove)
 		fx.update(this, realDt, tmod);
 		parts.update(tmod, s3d.camera, px, py);
+		smoke.update(tmod, s3d.camera, px, py, pz);
 	}
 
 	/** solo pruebas: recorre el rayo de la mira y cuenta la primera celda ocupada y por que se descarta */
@@ -634,6 +638,7 @@ class GameView {
 		if( ship != null ) ship.dispose();
 		fx.dispose();
 		parts.dispose();
+		smoke.dispose();
 		hand.dispose();
 		drops.dispose();
 	}

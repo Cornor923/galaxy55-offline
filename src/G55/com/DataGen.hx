@@ -538,6 +538,29 @@ temporal de gravedad", basePrice : 50, blockFamily : FDevice },
 		{ id : BKubePaintingCreatorTurn1, type : BTModel, texture : [16,43], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFOnWall(1),BFSize(0.0,0.03125,0.0,0.0625,0.96875,1.0),BFMagnet(None)], matter : null, name : "Tableau du créateur", nameEn : "Creator's Painting", nameEs : "Cuadro del creador", basePrice : null },
 		{ id : BKubePaintingCreatorTurn2, type : BTModel, texture : [16,43], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFOnWall(2),BFSize(0.03125,0.0,0.0,0.96875,0.0625,1.0),BFMagnet(None)], matter : null, name : "Tableau du créateur", nameEn : "Creator's Painting", nameEs : "Cuadro del creador", basePrice : null },
 		{ id : BKubePaintingCreatorTurn3, type : BTModel, texture : [16,43], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFOnWall(3),BFSize(0.9375,0.03125,0.0,1.0,0.96875,1.0),BFMagnet(None)], matter : null, name : "Tableau du créateur", nameEn : "Creator's Painting", nameEs : "Cuadro del creador", basePrice : null },
+		// anadidos del port: la Fournaise (BIEmber), casillas de la fila 50 del atlas. El agua hirviente quema como el agua acida
+		// (DeathCause.DBoil): el mar de la Fournaise
+		{ id : BEmberWater, type : BTWater, texture : [20,50], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFColor(0x8B1A10,0.8),BFDamage(1.0),BFLiquid,BFNoPick], matter : null, name : "Eau bouillante", nameEn : "Boiling Water", nameEs : "Agua hirviente", basePrice : 8, blockFamily : FLiquid },
+		{ id : BEmberSoil, type : BTFull, texture : [0,50], texUp : [1,50], texDown : [0,50], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BSoil, name : "Terre cendrée", nameEn : "Ash Soil", nameEs : "Tierra cenicienta", basePrice : 4, blockFamily : FSoil },
+		{ id : BEmberTuff, type : BTFull, texture : [2,50], texUp : [3,50], texDown : [3,50], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BRock, name : "Tuf", nameEn : "Tuff", nameEs : "Toba", basePrice : 4, blockFamily : FRock },
+		{ id : BEmberScoria, type : BTFull, texture : [4,50], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : null, name : "Scories", nameEn : "Scoria", nameEs : "Escoria", basePrice : 4, blockFamily : FDebris },
+		{ id : BEmberPumice, type : BTFull, texture : [5,50], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BMoonSand, name : "Pierre ponce", nameEn : "Pumice", nameEs : "Piedra pómez", basePrice : 4, blockFamily : FSand },
+		{ id : BEmberObsidian, type : BTFull, texture : [6,50], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BHardRock, name : "Obsidienne", nameEn : "Obsidian", nameEs : "Obsidiana", basePrice : 10, blockFamily : FHardRock },
+		// la costra de magma luce y quema al tocarla (tambien de lado), no corre: suelta escorias
+		{ id : BEmberMagma, type : BTFull, texture : [7,50], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFLight(12.0,2.0),BFDamage(1.0),BFSideContact,BFDrop(BEmberScoria)], matter : null, name : "Croûte de magma", nameEn : "Magma Crust", nameEs : "Costra de magma", basePrice : 10, blockFamily : FRock },
+		// la fumarola echa humo sin parar y quema un poco; el fumadero echa una bocanada de vez en cuando (Smoke)
+		{ id : BEmberFumarole, type : BTFull, texture : [8,50], texUp : [9,50], texDown : [3,50], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFDamage(0.5),BFSideContact], matter : null, name : "Fumerolle", nameEn : "Fumarole", nameEs : "Fumarola", basePrice : 6, blockFamily : FDebris },
+		// el azufre da cargas amarillas en el sintetizador (receta 136), como el coral terrestre cargado de Gray Haven
+		{ id : BEmberSulfur, type : BTFull, texture : [10,50], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFLight(6.0,2.0)], matter : null, name : "Soufre", nameEn : "Sulfur", nameEs : "Azufre", basePrice : 100, blockFamily : FGlass },
+		{ id : BEmberSmoker, type : BTFull, texture : [11,50], texUp : [12,50], texDown : [3,50], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BRock, name : "Fumoir", nameEn : "Smoke Vent", nameEs : "Humero", basePrice : 6, blockFamily : FRock },
+		{ id : BEmberSalt, type : BTFull, texture : [13,50], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BRock, name : "Sel gemme", nameEn : "Rock Salt", nameEs : "Sal gema", basePrice : 6, blockFamily : FRockBroken },
+		{ id : BEmberSaltLamp, type : BTFull, texture : [14,50], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFLight(12.0)], matter : null, name : "Lampe de sel", nameEn : "Salt Lamp", nameEs : "Lámpara de sal", basePrice : 20, blockFamily : FGlass },
+		{ id : BEmberWood, type : BTFull, texture : [15,50], texUp : [16,50], texDown : [16,50], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BWood, name : "Bois calciné", nameEn : "Charred Wood", nameEs : "Madera calcinada", basePrice : 6, blockFamily : FWood },
+		{ id : BEmberLeaves, type : BTTransp, texture : [17,50], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BGreenLeaves, name : "Feuilles de braise", nameEn : "Ember Leaves", nameEs : "Hojas de brasa", basePrice : 6, blockFamily : FLeaves },
+		{ id : BEmberGrass, type : BTModel2Side, texture : [18,50], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MCross),BFNoCollide,BFAnchor(Down),BFMagnet(None),BFDropChance(33)], matter : BHighHerb1, name : "Herbe de cendre", nameEn : "Ash Grass", nameEs : "Hierba de ceniza", basePrice : 6, blockFamily : FHerb },
+		{ id : BEmberFlower, type : BTModel2Side, texture : [19,50], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MCross),BFNoCollide,BFAnchor(Down),BFMagnet(None),BFLight(5.0,2.0),BFNoShade,BFDropChance(50)], matter : BHighHerb1, name : "Fleur de braise", nameEn : "Ember Flower", nameEs : "Flor de brasa", basePrice : 8, blockFamily : FHerb },
+		{ id : BGlassBoxEmberGrass, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : null, weight : null, flags : [BFInBox(BEmberGrass)], matter : BGlass, name : "Herbe de cendre sous verre", nameEn : "Ash Grass in Glass", nameEs : "Hierba de ceniza en urna", basePrice : 16, blockFamily : FGlass },
+		{ id : BGlassBoxEmberFlower, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : null, weight : null, flags : [BFInBox(BEmberFlower),BFLight(5.0,2.0)], matter : BGlass, name : "Fleur de braise sous verre", nameEn : "Ember Flower in Glass", nameEs : "Flor de brasa en urna", basePrice : 16, blockFamily : FGlass },
 	];
 
 	public static var BIOMES : Array<BiomeData> = [
@@ -550,7 +573,8 @@ temporal de gravedad", basePrice : 50, blockFamily : FDevice },
 		{ id : BIMars, sunPower : 12.0, sunFalloff : 1.25, fog : [0xffa018,0xb53629,0x760606], fogPower : 1.4, water : BIce, soils : [BMarsRock,BMarsSoil], exploreColors : [0xca6c2e,0x995d3c], proba : 80, startThrough : [] },
 		{ id : BICometCinder, sunPower : 8.0, sunFalloff : null, fog : [0x0,0x4A3328,0x0E0907], fogPower : 1.0, water : BWater, soils : [BMarsCraterRock,BCoal], exploreColors : [0x8A6A58,0x3A3440], proba : 0, startThrough : [] },
 		{ id : BIGrayHaven, sunPower : 10.0, sunFalloff : 0.8, fog : [0x9378E2,0xB792EC,0xDCC6F7], fogPower : 0.8, water : BDarkWater, soils : [BGrayHavenRocks,BGrayHavenDirt], exploreColors : [0xA99BE0,0x6E6A9A], proba : 0, startThrough : [BGrayHavenLeaves,BGrayHavenLeavesEasy] },
-		{ id : BIHollows, sunPower : 6.0, sunFalloff : 1.0, fog : [0x120C09,0x3E2A1E,0x5C4030], fogPower : 1.0, water : BWater, soils : [BHollowsRock,BHollowsDirt], exploreColors : [0x8A5E3C,0x5A4636], proba : 0, startThrough : [BHollowsLeaves] }
+		{ id : BIHollows, sunPower : 6.0, sunFalloff : 1.0, fog : [0x120C09,0x3E2A1E,0x5C4030], fogPower : 1.0, water : BWater, soils : [BHollowsRock,BHollowsDirt], exploreColors : [0x8A5E3C,0x5A4636], proba : 0, startThrough : [BHollowsLeaves] },
+		{ id : BIEmber, sunPower : 8.0, sunFalloff : 1.0, fog : [0x2A1410,0x7A2E14,0xD0642A], fogPower : 1.1, water : BEmberWater, soils : [BEmberTuff,BEmberSoil], exploreColors : [0xB0442A,0x3A2A28], proba : 0, startThrough : [BEmberLeaves] }
 	];
 
 	/** cargas del laser: su capacidad. Que bloques piden cada una (y a que velocidad) lo dice la familia del bloque (BLOCK_FAMILIES: charge) */
@@ -737,7 +761,14 @@ temporal de gravedad", basePrice : 50, blockFamily : FDevice },
 		{ id : 112, schema : [CSSingle(BRaw),CSSingle(BStainBrown)], out : BRawBrown, count : null },
 		{ id : 113, schema : [CSBase(BHollowsDirt,2),CSBase(BHollowsDirt,2)], out : BRaw, count : 2 },
 		{ id : 114, schema : [CSSingle(BRaw),CSSingle(BStainPink)], out : BRawPink, count : null },
-		{ id : 115, schema : [CSBase(BGrayHavenDirt,2),CSBase(BGrayHavenDirt,2)], out : BRaw, count : 2 }
+		{ id : 115, schema : [CSBase(BGrayHavenDirt,2),CSBase(BGrayHavenDirt,2)], out : BRaw, count : 2 },
+		// la Fournaise (anadido del port): recetas 136 a 145
+		{ id : 136, schema : [CSSingle(BEmberSulfur)], out : BYellowCharge, count : 15 },
+		{ id : 137, schema : [CSBase(BEmberSalt,2),CSSingle(BLight)], out : BEmberSaltLamp, count : 2 },
+		{ id : 138, schema : [CSSingle(BEmberWood)], out : BWoodPlank, count : 4 },
+		{ id : 139, schema : [CSSingle(BGlass),CSSingle(BEmberGrass)], out : BGlassBoxEmberGrass, count : null },
+		{ id : 140, schema : [CSSingle(BGlass),CSSingle(BEmberFlower)], out : BGlassBoxEmberFlower, count : null },
+		{ id : 141, schema : [CSBase(BEmberSoil,2),CSBase(BEmberSoil,2)], out : BRaw, count : 2 }
 	];
 
 }

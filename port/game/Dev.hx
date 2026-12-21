@@ -2793,6 +2793,7 @@ class Dev {
 			var ic = @:privateAccess app.statusIcon;
 			Sys.println("potencia " + g.miningPower + " icono " + (ic.visible ? "visible alfa " + Math.round(ic.alpha * 100) / 100 : "no"));
 		case "parts": Sys.println(@:privateAccess g.parts.devInfo(g.px, g.py));
+		case "smoke": Sys.println(@:privateAccess g.smoke.devInfo());
 		case "meshstats":
 			// triangulos de las mallas del planeta por tipo de material (todas / las que se dibujan en esta imagen, sin cullChunks)
 			var st : Map<String, { n : Int, tris : Int, vis : Int }> = new Map();

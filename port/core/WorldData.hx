@@ -539,6 +539,14 @@ class WorldData {
 		registered = gen.blocks.length;
 	}
 
+	/** anadido del port: el id local de un BlockKind si el planeta ya lo tiene, sin darlo de alta (-1 si no lo tiene; Smoke) */
+	public function paletteId( k : BlockKind ) : Int {
+		var l = gen.blocks;
+		for( i in 0...l.length )
+			if( l[i] != null && l[i].k == k ) return i;
+		return -1;
+	}
+
 	/**
 	 * id local (de este planeta) de un bloque global; lo da de alta si el mundo no lo tenia. Un bloque que no es el de su BlockKind
 	 * (los de remplazo de SaveNames: nombre desconocido o kube del editor en aventura, con el BlockKind de BKubeMystery) va por su

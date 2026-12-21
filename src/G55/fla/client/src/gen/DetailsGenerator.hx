@@ -114,7 +114,7 @@ class DetailsGenerator extends BiomeGenerator {
 	 * plantas
 	 */
 	override function stageDecor() {
-		if( biomeName != "BIGrayHaven" && biomeName != "BIHollows" ) return;
+		if( biomeName != "BIGrayHaven" && biomeName != "BIHollows" && biomeName != "BIEmber" ) return;
 		// Gray Haven : fuera de las cajas de las anomalias de la superficie ; los Treefonds : de las grutas y de la superficie (los
 		// racinieres salen arriba: ni en un crater ni en una piramide)
 		var stage = biomeName == "BIHollows" ? "Cave" : "Surface";
@@ -126,7 +126,7 @@ class DetailsGenerator extends BiomeGenerator {
 				for( dx in b[0] - 3...b[3] + 4 )
 					mask.set(real(p.x + dx) + real(p.y + dy) * size, 1);
 		}
-		if( biomeName == "BIHollows" ) hoDecor(mask) else ghDecor(mask);
+		if( biomeName == "BIHollows" ) hoDecor(mask) else if( biomeName == "BIEmber" ) emDecor(mask) else ghDecor(mask);
 	}
 
 	/**
@@ -1615,6 +1615,8 @@ class DetailsGenerator extends BiomeGenerator {
 		for(i in 0...5)
 			set(x+i*dx, y+i*dy,z, EMPTY);
 		var b = randomBlock([BCascadeSource, BLava]);
+		// la Fournaise: siempre de lava (el doble de fuentes de lava; la tirada se hace igual, para el azar de lo que sigue)
+		if( biomeName == "BIEmber" ) b = alloc(BLava);
 		poseLava = blocks[b].k == BLava;
 		set(x,y,z, b);
 		set(x-dx*4,y-dy*4, height(x-dx*4,y-dy*4), b);
@@ -1706,6 +1708,8 @@ class DetailsGenerator extends BiomeGenerator {
 			[BLavaRock, BLava],
 			[BPlantRock, BCascadeSource],
 		]);
+		// la Fournaise: siempre de lava (como detCascade)
+		if( biomeName == "BIEmber" ) blocks = [alloc(BLavaRock), alloc(BLava)];
 		poseLava = this.blocks[blocks[1]].k == BLava;
 		
 		var coords = [];
@@ -1754,6 +1758,8 @@ class DetailsGenerator extends BiomeGenerator {
 			[BLavaRock, BLava],
 			[BPlantRock, BCascadeSource],
 		]);
+		// la Fournaise: siempre de lava (como detCascade)
+		if( biomeName == "BIEmber" ) blocks = [alloc(BLavaRock), alloc(BLava)];
 		poseLava = this.blocks[blocks[1]].k == BLava;
 		
 		boxCentered( 3,3,1, function(dx,dy,dz) set(x+dx, y+dy, z+dz, blocks[0]) );

@@ -65,11 +65,13 @@ class ExpOffline {
 	static var SEC(get, never) : String; static inline function get_SEC() return Lang.t("exp.sector");
 	/**
 	 * Los tipos de planeta del espacio y su parte, por mil (cambio del port: antes 100, 100, 80, 80, 50 y Gray Haven aparte, con su
-	 * propio azar). Otono y Cumbres 21,5 %, Marte y Luna 15 %, Bosque acido 10 %, Gray Haven y los Treefonds 8,5 %: en una partida
-	 * ya empezada, los planetas aun sin visitar pueden cambiar de tipo en el mapa (los visitados se quedan con el suyo)
+	 * propio azar). Con los tres planetas del sector Beta (v1.2, el sector Beta no esta programado: van en la misma tabla): Otono y
+	 * Cumbres 18,5 %, Marte y Luna 12,5 %, Bosque acido 8 %, Gray Haven y los Treefonds 7,5 %, Monts Azur, Abysses y la Fournaise
+	 * 5 % cada uno (cada rama anade el suyo). En una partida ya empezada, los planetas aun sin visitar pueden cambiar de tipo en el
+	 * mapa (los visitados se quedan con el suyo)
 	 */
-	static var BIOMES = ["BIAutumn", "BIWinterPeaks", "BIMars", "BIMoon", "BIAcidForest", "BIGrayHaven", "BIHollows"];
-	static var BWEIGHTS = [215, 215, 150, 150, 100, 85, 85];
+	static var BIOMES = ["BIAutumn", "BIWinterPeaks", "BIMars", "BIMoon", "BIAcidForest", "BIGrayHaven", "BIHollows", "BIEmber"];
+	static var BWEIGHTS = [185, 185, 125, 125, 80, 75, 75, 50];
 	/** sistemas del sector; los que sustituyen a uno desaparecido (Licenses) siguen con los ids SYSTEMS, SYSTEMS + 1... */
 	public static inline var SYSTEMS = 10;
 

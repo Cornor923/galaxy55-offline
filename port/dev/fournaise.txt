@@ -1,0 +1,53 @@
+# La Fournaise (BIEmber), planeta volcanico: una partida creativa nueva en ese bioma (el ultimo de la fila, 8 flechas a la
+# derecha desde Aleatorio) y capturas: un cono volcanico desde el llano, su crater desde el reborde (costra de magma,
+# fumarolas, azufre), un campo de fumaderos con su humo, la orilla del mar hirviente con balsas de piedra pomez, un tronco
+# muerto. La ceniza cae en todas. Para la vista del crater el jugador se pone sobre un bloque de obsidiana (si no, cae).
+# Capturas port/out/fournaise_*.png (F2: sin casco).
+# uso: devrun.ps1 -Script port/dev/fournaise.txt -Extra "--lang=fr" -Timeout 400
+wait 3
+setlang fr
+newgame 7 der der der der der der der der
+waitfor planet 6000
+wait 40
+print biome
+print anomalies
+f2
+wait 5
+find BEmberMagma 200
+print found
+tp fx+40 fy+28 top3
+wait 240
+lookat fx fy fz-25
+wait 10
+print pos
+shot fournaise_cono
+set fx+12 fy+4 fz+12 BEmberObsidian
+tp fx+12.5 fy+4.5 fz+13
+wait 200
+lookat fx fy fz
+wait 60
+print smoke
+shot fournaise_crater
+find BEmberSmoker 200
+print found
+tp fx+6 fy+5 fz+3
+wait 30
+lookat fx fy fz+1
+wait 120
+print smoke
+shot fournaise_fumoirs
+find BEmberPumice 200
+print found
+tp fx+4 fy+6 fz+4
+wait 30
+lookat fx-4 fy-6 fz
+wait 10
+shot fournaise_orilla
+find BEmberWood 200
+print found
+tp fx+5 fy+4 fz+1
+wait 30
+lookat fx fy fz+1
+wait 10
+shot fournaise_tronc
+quit

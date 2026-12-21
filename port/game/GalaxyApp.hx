@@ -226,8 +226,8 @@ class GalaxyApp extends hxd.App {
 	/** color de fx.Load */
 	static inline var LOAD_COLOR = 0xC93814;
 	static var BIOMES = ["BIAutumn", "BIMoon", "BIMars", "BIWinterPeaks", "BIAcidForest"];
-	/** se pueden elegir pero no salen al azar: Gray Haven y los Treefonds (anadido del port) salen en el espacio */
-	static var EXTRA_BIOMES = ["BIGrayHaven", "BIHollows"];
+	/** se pueden elegir pero no salen al azar: Gray Haven, los Treefonds y la Fournaise (anadidos del port) salen en el espacio */
+	static var EXTRA_BIOMES = ["BIGrayHaven", "BIHollows", "BIEmber"];
 
 	var state : State = Boot;
 	var atlas : h3d.mat.Texture;
@@ -7170,8 +7170,11 @@ class GalaxyApp extends hxd.App {
 		else if( (state == Menu || state == Loading) && bgIndex < bgWorlds.length )
 			snowWorld = bgWorlds[bgIndex];
 		var winter = snowWorld != null && snowWorld.biomeName == "BIWinterPeaks";
-		snow.area = snowWorld == null || winter ? null : snowArea(snowWorld);
-		snow.visible = (winter || snow.area != null) && dim.alpha < 0.5;
+		// la Fournaise: lluvia de ceniza en todo el planeta (Snow.ash)
+		var ember = snowWorld != null && snowWorld.biomeName == "BIEmber";
+		snow.ash = ember;
+		snow.area = snowWorld == null || winter || ember ? null : snowArea(snowWorld);
+		snow.visible = (winter || ember || snow.area != null) && dim.alpha < 0.5;
 		// dentro de la nave no nieva (la nave flota sobre el planeta)
 		if( snow.visible && (state == Playing || state == Paused) && game != null && game.pz >= World.SHIP_Z - 1 ) snow.visible = false;
 		// dentro de un liquido: velo de su color y sin nieve (reporte de Sekhmet: nevaba bajo el agua)
