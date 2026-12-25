@@ -139,7 +139,7 @@
 # con el pie en el agua: DetailsGenerator); de estos casos solo cambia 602240 (cratere grande sobre un lago).
 1234 BIAutumn 2 6 8508FBC6 cavegarden,cavelava
 5 BIAutumn 1 6 83E3C743 -
-808 BIAutumn 3 6 B90448B8 cavegarden,cavecascade,cavecascade,cavegarden,cavecascade,largepit,crater,invisible,invisible
+808 BIAutumn 3 6 9035CD4E cavegarden,cavecascade,cavecascade,cavegarden,cavecascade,largepit,crater,ancientwall,invisible,invisible
 7 BIMoon 2 6 91965022 fence
 321 BIMoon 1 6 CF7572CD burned
 9001 BIMoon 3 6 EC80F048 artifact,invisible
@@ -151,7 +151,7 @@
 2026 BIWinterPeaks 3 6 026C86E2 cavelava,cavecascade,cavegarden,cavelava,cavelava,cavegarden,artifact,tree,meadow
 31 BIAcidForest 2 6 4CBEAA4E -
 600 BIAcidForest 1 6 9CD22994 -
-123 BIAcidForest 3 6 FCD9C3BF ruins,invisible
+123 BIAcidForest 3 6 50AE5717 ruins,ancientwall,invisible
 5 BIShed 3 6 E1BE6430 -
 1 BICometCinder 1 6 82E465F3 -
 777 BICometCinder 1 6 81C8742F -
@@ -190,3 +190,9 @@
 2 BIHollows 2 6 9DA9BAFF caveveins,giantroot,pillarhall
 4 BIHollows 2 6 3182A451 caveveins,cavecascade
 13 BIHollows 2 6 AFAABB0C etheriumrift,cavegarden,cavecharges,spikeforest
+# El muro antiguo y el circulo runico (anadidos del port, version 6): 1 y 13 un muro a lo largo de y y de x; 28 y 79 un circulo con
+# escalones. Con ellos cambiaron de suma 808 BIAutumn 3 y 123 BIAcidForest 3 de la version 6, que no habia salido
+1 BIAutumn 2 6 8C4BEB57 cavefrozen,cavegarden,cavelava,ancientwall
+13 BIMoon 2 6 93576EB7 lavafall,ancientwall
+28 BIWinterPeaks 2 6 40260D0D caveruins,caveveins,runiccircle
+79 BIWinterPeaks 2 6 3ED7EE5B caveveins,cavelava,cavegarden,cavelava,pit,runiccircle

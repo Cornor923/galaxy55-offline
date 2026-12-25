@@ -115,6 +115,11 @@ class Structures {
 		def("crater", "crater", Surface, 10, (g, x, y, z) -> g.detSmallCrater(x, y, z)),
 		// anadido del port: el crater del cristal rosa, solo en Gray Haven (~1 planeta normal de cada 20)
 		def("pinkcrater", "pinkcrater", Surface, 20, (g, x, y, z) -> g.detPinkCrater(x, y, z), ["BIGrayHaven"]),
+		// anadidos del port (version 6): el muro antiguo de mosaico, en ~1 planeta normal de cada 10, y el circulo runico de las Cumbres
+		// nevadas, en ~1 de cada 8 (GenMain --census)
+		def("ancientwall", "ancientwall", Surface, 10, (g, x, y, z) -> g.detAncientWall(x, y, z),
+			["BIAutumn", "BIMoon", "BIMars", "BIAcidForest", "BIGrayHaven"], 6),
+		def("runiccircle", "runiccircle", Surface, 8, (g, x, y, z) -> g.detRunicCircle(x, y, z), ["BIWinterPeaks"], 6),
 		def("pillars", "pillars", Surface, 200, (g, x, y, z) -> g.detStrangePilars(x, y, z)),
 		def("highbuilding", "ruins", Surface, 40, (g, x, y, z) -> g.detHighBuilding(x, y, z), null, null, null, ["BIAcidForest"]),
 		def("groundbuilding", "ruins", Surface, 60, (g, x, y, z) -> g.detGroundBuilding(x, y, z)),

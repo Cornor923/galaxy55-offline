@@ -94,6 +94,12 @@ class Market {
 		"BRockWall", "BHardRockWall", "BMarsWall", "BWinterWall", "BAcidWall",
 		"BRockWallSquare", "BHardRockWallSquare", "BAcidWallSquare", "BWinterWallSquare", "BGrayHavenWall", "BGrayHavenWallSquare",
 		"BHollowsWall", "BHollowsWallSquare",
+		// los bloques del muro antiguo y del circulo runico: solo se encuentran alli
+		"BAncientMosaic1", "BAncientMosaic2", "BAncientMosaic3", "BAncientMosaic4", "BAncientMosaic5", "BAncientMosaic6", "BAncientMosaic7", "BAncientMosaic8",
+		"BAncientMosaic9", "BAncientMosaic10", "BAncientMosaic11", "BAncientMosaic12", "BAncientMosaic13", "BAncientMosaic14", "BAncientMosaic15", "BAncientMosaic16",
+		"BBronzePlate", "BBronzeHeart", "BBronzeFan", "BBronzeMask", "BHammerStele", "BCrystalStele", "BAncientLantern", "BMossyBrick",
+		"BCryptPaving", "BAncientIce1", "BAncientIce2", "BBlueMarbleTile", "BBlueMarbleBrick", "BStriatedCrystal",
+		"BRunicIce1", "BRunicIce2", "BRunicIce3", "BRunicIce4", "BRunicIce5", "BRunicIce6", "BRunicIce7", "BRunicIce8", "BRunicIce9",
 		// escaleras: como los muros, se fabrican con su material
 		"BWoodStairs", "BRockStairs", "BHardRockStairs", "BShipHullStairs", "BWinterStairs", "BAcidStairs", "BMarsStairs",
 		"BGrayHavenStairs", "BHollowsStairs",

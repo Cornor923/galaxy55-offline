@@ -506,6 +506,102 @@ enum BlockKind {
 	BKubePaintingCreatorTurn1;
 	BKubePaintingCreatorTurn2;
 	BKubePaintingCreatorTurn3;
+	// anadidos del port: bloques de paquetes de texturas libres, con los colores del juego (credit, DataGen.BLOCK_CREDITS)
+	BBronzePlate;
+	BBronzePlateEngraved;
+	BBronzeTree;
+	BBronzeTree2;
+	BBronzeHeart;
+	BBronzeDial;
+	BBronzeDial2;
+	BBronzeFan;
+	BBronzeMask;
+	BCrystalStele;
+	BHammerStele;
+	BLeadStele;
+	BGreenEnamel;
+	BEnamelSeal;
+	BSetObsidian;
+	BAncientLantern;
+	BStriatedCrystal;
+	BIlmenite;
+	BPaleStone;
+	BPaleStoneBrick;
+	BGrayStone;
+	BRedStone;
+	BRedStoneBrick;
+	BRedCobble;
+	BCobble;
+	BMossyCobble;
+	BFiredBrick;
+	BSandstoneBrick;
+	BOrangeSandstone;
+	BBrownSandstone;
+	BBlueSandstone;
+	BBlueSandstoneBrick;
+	BBlueFlagstone;
+	BVioletObsidian;
+	BBlueMarble;
+	BBlueMarbleBrick;
+	BBlueMarbleTile;
+	BRoseMarble;
+	BGoldenLimestone;
+	BShadowStone;
+	BFramedStone;
+	BMossyBrick;
+	BReliefGray;
+	BReliefBrown;
+	BBoneWall;
+	BCryptPaving;
+	BCobaltMaze;
+	BTreasureWall;
+	BRubyPoint;
+	BTinBlock;
+	BSteelBlock;
+	BGildedBlock;
+	BRustedGrate;
+	BLoudspeaker;
+	BOakPlank;
+	BAcaciaPlank;
+	BBirchPlank;
+	BBambooFloor;
+	BWovenFloor;
+	BJungleLeaves;
+	BJungleLeaves2;
+	BTwilightLeaves;
+	BNightLeaves;
+	BDryLeaves;
+	BCutCactus;
+	BSilverSand;
+	BGrayWool;
+	BSlateWool;
+	BAncientMosaic1;
+	BAncientMosaic2;
+	BAncientMosaic3;
+	BAncientMosaic4;
+	BAncientMosaic5;
+	BAncientMosaic6;
+	BAncientMosaic7;
+	BAncientMosaic8;
+	BAncientMosaic9;
+	BAncientMosaic10;
+	BAncientMosaic11;
+	BAncientMosaic12;
+	BAncientMosaic13;
+	BAncientMosaic14;
+	BAncientMosaic15;
+	BAncientMosaic16;
+	BAncientIce1;
+	BAncientIce2;
+	BRunicIce1;
+	BRunicIce2;
+	BRunicIce3;
+	BRunicIce4;
+	BRunicIce5;
+	BRunicIce6;
+	BRunicIce7;
+	BRunicIce8;
+	BRunicIce9;
 }
 
 enum BlockModel {
@@ -629,6 +725,12 @@ typedef BlockData = {
 	 * FStandard. power sigue siendo la excepcion del bloque (gana a la familia). Ver Block.resolveBlockFamily
 	 */
 	@:optional var blockFamily : Null<BlockFamilyKind>;
+	/**
+	 * anadido del port: de donde viene la textura (DataGen.BLOCK_CREDITS: nombre, autor, licencia y direccion) y su archivo alli, sin
+	 * la extension. Van siempre los dos; sin ellos, la textura es del juego original o hecha para este
+	 */
+	@:optional var credit : Null<BlockCreditKind>;
+	@:optional var creditFile : Null<String>;
 }
 
 @:native('_BK')
@@ -730,6 +832,24 @@ typedef BlockFamilyData = {
 	@:optional var chargeSpeed : Null<Float>;
 }
 
+/** anadido del port: los paquetes de texturas libres de los que vienen bloques (BlockData.credit), en el orden de DataGen.BLOCK_CREDITS */
+enum BlockCreditKind {
+	CrDungeonCrawl;
+	CrHandPainted;
+	CrHandPaintedExpanded;
+	CrWinterCoreDwemer;
+	CrWinterCoreThra;
+}
+
+typedef BlockCreditData = {
+	var id : BlockCreditKind;
+	/** nombre del paquete y su autor, como salen en la ficha del Kubindex */
+	var name : String;
+	var author : String;
+	var license : String;
+	var url : String;
+}
+
 enum CraftSchema {
 	CSSingle( b : BlockKind );
 	CSBase( b : BlockKind, size : Int );
@@ -763,10 +883,13 @@ class Data {
 	static var BIOMES = DataGen.BIOMES;
 	static var CHARGES = DataGen.CHARGES;
 	static var BLOCK_FAMILIES = DataGen.BLOCK_FAMILIES;
+	static var BLOCK_CREDITS = DataGen.BLOCK_CREDITS;
 	
 	public static function getAllCharges() return CHARGES;
 	public static function getAllBlockFamilies() return BLOCK_FAMILIES;
 	public static function getBlockFamily( f : BlockFamilyKind ) return BLOCK_FAMILIES[Type.enumIndex(f)];
+	public static function getAllBlockCredits() return BLOCK_CREDITS;
+	public static function getBlockCredit( c : BlockCreditKind ) return BLOCK_CREDITS[Type.enumIndex(c)];
 	public static function getBiome( b : BiomeKind ) return BIOMES[Type.enumIndex(b)];
 	public static function getCharge( c : ChargeKind ) return CHARGES[Type.enumIndex(c)];
 	public static function getBlocksData() return BLOCKS;

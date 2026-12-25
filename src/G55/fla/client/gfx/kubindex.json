@@ -71,6 +71,32 @@
    ]
   },
   {
+   "id": "ancientwall",
+   "names": [
+    "Muro antiguo",
+    "Ancient wall",
+    "Mur ancien"
+   ],
+   "biomes": [
+    "BIAutumn",
+    "BIMoon",
+    "BIMars",
+    "BIAcidForest",
+    "BIGrayHaven"
+   ]
+  },
+  {
+   "id": "runiccircle",
+   "names": [
+    "Círculo rúnico",
+    "Runic circle",
+    "Cercle runique"
+   ],
+   "biomes": [
+    "BIWinterPeaks"
+   ]
+  },
+  {
    "id": "bigmush",
    "names": [
     "Seta gigante",
@@ -1054,14 +1080,18 @@
    "a:bonus",
    "a:cavesphere",
    "a:caveruins",
-   "a:cavebonus"
+   "a:cavebonus",
+   "a:ancientwall",
+   "a:runiccircle"
   ],
   "BAlienTreasure": [
    "a:pyramid",
    "a:ruins",
    "a:artifact",
    "a:cavesphere",
-   "a:caveruins"
+   "a:caveruins",
+   "a:ancientwall",
+   "a:runiccircle"
   ],
   "BHardRockWall": [
    "a:ruins",
@@ -1118,21 +1148,27 @@
    "a:heal",
    "a:cavesphere",
    "a:caveruins",
-   "a:cavegarden"
+   "a:cavegarden",
+   "a:ancientwall",
+   "a:runiccircle"
   ],
   "BBonusLarge": [
    "a:ruins",
    "a:artifact",
    "a:cavesphere",
    "a:caveruins",
-   "a:cavebonus"
+   "a:cavebonus",
+   "a:ancientwall",
+   "a:runiccircle"
   ],
   "BBlackLight": [
    "a:ruins",
    "a:artifact",
    "a:crater",
    "a:cavesphere",
-   "a:caveruins"
+   "a:caveruins",
+   "a:ancientwall",
+   "a:runiccircle"
   ],
   "BBigMushHead": [
    "a:bigmush"
@@ -1225,7 +1261,9 @@
    "a:ruins",
    "a:artifact",
    "a:cavesphere",
-   "a:caveruins"
+   "a:caveruins",
+   "a:ancientwall",
+   "a:runiccircle"
   ],
   "BKubeInvisible": [
    "a:invisible"
@@ -1369,6 +1407,51 @@
   ],
   "BStainPink": [
    "BIGrayHaven"
+  ],
+  "BAncientMosaic1": [
+   "a:ancientwall"
+  ],
+  "BBronzePlate": [
+   "a:ancientwall"
+  ],
+  "BAncientLantern": [
+   "a:ancientwall"
+  ],
+  "BMossyBrick": [
+   "a:ancientwall"
+  ],
+  "BCryptPaving": [
+   "a:ancientwall"
+  ],
+  "BHammerStele": [
+   "a:ancientwall"
+  ],
+  "BBronzeHeart": [
+   "a:ancientwall"
+  ],
+  "BCrystalStele": [
+   "a:ancientwall"
+  ],
+  "BBronzeFan": [
+   "a:ancientwall"
+  ],
+  "BBronzeMask": [
+   "a:ancientwall"
+  ],
+  "BAncientIce1": [
+   "a:runiccircle"
+  ],
+  "BRunicIce1": [
+   "a:runiccircle"
+  ],
+  "BBlueMarbleTile": [
+   "a:runiccircle"
+  ],
+  "BBlueMarbleBrick": [
+   "a:runiccircle"
+  ],
+  "BStriatedCrystal": [
+   "a:runiccircle"
   ]
  }
 }

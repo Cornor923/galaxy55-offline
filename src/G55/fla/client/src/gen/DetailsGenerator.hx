@@ -1925,6 +1925,136 @@ class DetailsGenerator extends BiomeGenerator {
 	}
 	
 
+	// ---------------------------------------------------------------- el muro antiguo y el circulo runico (anadido del port)
+
+	/** suelo de tierra firme en x, y para una construccion: seco, a dz bloques de z como mucho y sin nada solido (troncos) hasta z + free */
+	function firmGround( x : Int, y : Int, z : Int, dz : Int, free : Int ) : Bool {
+		var h = height(x, y);
+		if( h <= waterLevel || h > z + dz || h < z - dz || !isSolidAt(x, y, h - 1) ) return false;
+		for( zz in h...z + free ) if( isSolidAt(x, y, zz) ) return false;
+		return true;
+	}
+
+	/** quita lo que haya en la columna desde z hasta z + n o el suelo (la tierra, las hierbas y las hojas) */
+	function clearColumn( x : Int, y : Int, z : Int, n : Int ) {
+		for( zz in z...Std.int(Math.max(z + n, height(x, y) + 1)) ) if( get(x, y, zz) != EMPTY ) set(x, y, zz, EMPTY);
+	}
+
+	/** rellena la columna desde z hacia abajo hasta el suelo, y 2 bloques dentro de el */
+	function foundation( x : Int, y : Int, z : Int, b : Int ) {
+		for( zz in Std.int(Math.min(z, height(x, y))) - 2...z + 1 ) if( get(x, y, zz) != BEDROCK ) set(x, y, zz, b);
+	}
+
+	/**
+	 * Muro antiguo: un muro de mosaico de 2 de grueso y 17 a 23 de largo, medio derruido hacia las puntas, con pilares de bronce
+	 * cada 4 bloques y, en el centro, un nicho con un tesoro entre dos estelas, bajo una mascara. Las 16 piezas del mosaico son
+	 * trozos de una misma cinta y casan todas entre si: puestas al azar, la cinta corre por todo el muro
+	 */
+	function detAncientWall( x : Int, y : Int, z : Int ) {
+		var alongX = rnd.random(2) == 0, half = 8 + rnd.random(4), top = 7 + rnd.random(3);
+		inline function px( a : Int, b : Int ) return alongX ? x + a : x + b;
+		inline function py( a : Int, b : Int ) return alongX ? y + b : y + a;
+		for( a in -half...half + 1 )
+			for( b in -3...2 )
+				if( !firmGround(px(a, b), py(a, b), z, 3, a >= -2 && a <= 2 ? top : 1) ) return false;
+		var mosaic = [for( k in [BAncientMosaic1, BAncientMosaic2, BAncientMosaic3, BAncientMosaic4, BAncientMosaic5, BAncientMosaic6,
+			BAncientMosaic7, BAncientMosaic8, BAncientMosaic9, BAncientMosaic10, BAncientMosaic11, BAncientMosaic12, BAncientMosaic13,
+			BAncientMosaic14, BAncientMosaic15, BAncientMosaic16] ) alloc(k)];
+		var plate = alloc(BBronzePlate), lantern = alloc(BAncientLantern), moss = alloc(BMossyBrick), floor = alloc(BCryptPaving);
+		for( a in -half...half + 1 ) {
+			var d = a < 0 ? -a : a, pillar = d % 4 == 2;
+			// el centro entero; hacia las puntas, cada vez mas bajo
+			var crest = d <= 2 ? top : top - Std.int(d * d * 5 / (half * half)) - rnd.random(pillar ? 1 : 3);
+			for( b in 0...2 ) {
+				var cx = px(a, b), cy = py(a, b), ground = height(cx, cy);
+				foundation(cx, cy, z - 1, moss);
+				for( zz in z...z + crest ) {
+					if( d > 2 && !pillar && zz > z + 2 && rnd.random(100) < 6 ) continue;
+					set(cx, cy, zz, pillar ? plate : zz <= ground + 1 && rnd.random(100) < 30 ? moss : mosaic[rnd.random(mosaic.length)]);
+				}
+			}
+			if( pillar && crest > 4 ) set(px(a, 0), py(a, 0), z + 4, lantern);
+			// el pavimento de delante: entero ante el nicho, a trozos en el resto
+			for( b in -3...0 ) {
+				var cx = px(a, b), cy = py(a, b), h = height(cx, cy);
+				if( d <= 2 ) {
+					foundation(cx, cy, z - 1, floor);
+					clearColumn(cx, cy, z, 5);
+				} else if( rnd.random(100) < 45 ) {
+					set(cx, cy, h - 1, floor);
+					clearColumn(cx, cy, h, 1);
+				}
+			}
+		}
+		// el nicho: 3 de ancho y 3 de alto en la cara de delante
+		var back = [[plate, plate, plate], [alloc(BHammerStele), alloc(BBronzeHeart), alloc(BCrystalStele)], [plate, alloc(BBronzeFan), plate]];
+		for( a in -1...2 )
+			for( dz in 0...3 ) {
+				set(px(a, 0), py(a, 0), z + dz, EMPTY);
+				set(px(a, 1), py(a, 1), z + dz, back[dz][a + 1]);
+			}
+		for( a in -1...2 ) {
+			set(px(a, 0), py(a, 0), z - 1, floor);
+			set(px(a, 0), py(a, 0), z + 3, a == 0 ? alloc(BBronzeMask) : plate);
+		}
+		set(px(0, 0), py(0, 0), z, randomTreasure());
+		return true;
+	}
+
+	/**
+	 * Circulo runico (las Cumbres nevadas): un muro redondo de hielo antiguo, casi la mitad con runas que brillan, de 7 de radio, con
+	 * 12 pilares altos, medio derruido entre ellos y abierto por dos lados, con escalones; dentro, un suelo de marmol azul y un tesoro en el centro
+	 */
+	function detRunicCircle( x : Int, y : Int, z : Int ) {
+		var alongX = rnd.random(2) == 0;
+		for( dy in -8...9 )
+			for( dx in -8...9 )
+				if( dx * dx + dy * dy <= 57 && !firmGround(x + dx, y + dy, z, 3, 3) ) return false;
+		var ice = [alloc(BAncientIce1), alloc(BAncientIce2)];
+		var runes = [for( k in [BRunicIce1, BRunicIce2, BRunicIce3, BRunicIce4, BRunicIce5, BRunicIce6, BRunicIce7, BRunicIce8, BRunicIce9] ) alloc(k)];
+		var tile = alloc(BBlueMarbleTile), brick = alloc(BBlueMarbleBrick), crystal = alloc(BStriatedCrystal);
+		for( dy in -8...9 )
+			for( dx in -8...9 ) {
+				var d = dx * dx + dy * dy, cx = x + dx, cy = y + dy;
+				if( d > 57 ) continue;
+				if( d < 42 ) {
+					// el suelo, con un anillo de ladrillos, y nada encima
+					foundation(cx, cy, z - 1, d >= 12 && d < 21 ? brick : tile);
+					clearColumn(cx, cy, z, 5);
+					continue;
+				}
+				var ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, across = alongX ? ay : ax;
+				if( across <= 1 ) {
+					// las dos puertas
+					foundation(cx, cy, z - 1, brick);
+					clearColumn(cx, cy, z, 5);
+					continue;
+				}
+				var pillar = (ax == 5 && ay == 5) || (ax == 7 && ay == 2) || (ax == 2 && ay == 7);
+				var crest = pillar ? 6 : 2 + rnd.random(3);
+				foundation(cx, cy, z - 1, ice[0]);
+				for( zz in z...z + crest )
+					set(cx, cy, zz, rnd.random(100) < 45 ? runes[rnd.random(runes.length)] : ice[rnd.random(ice.length)]);
+			}
+		// los escalones de las dos puertas: bajan hasta el suelo de fuera, o suben por el
+		for( side in [-1, 1] )
+			for( s in 1...5 )
+				for( w in -1...2 ) {
+					var cx = alongX ? x + side * (7 + s) : x + w, cy = alongX ? y + w : y + side * (7 + s), h = height(cx, cy);
+					if( h < z - s && h > waterLevel ) foundation(cx, cy, z - 1 - s, brick);
+					else if( h > z + s ) {
+						foundation(cx, cy, z - 1 + s, brick);
+						clearColumn(cx, cy, z + s, 4);
+					}
+				}
+		for( dy in -1...2 )
+			for( dx in -1...2 ) set(x + dx, y + dy, z, brick);
+		set(x, y, z + 1, randomTreasure());
+		for( c in [[-3, -3], [3, -3], [-3, 3], [3, 3]] )
+			for( dz in 0...2 ) set(x + c[0], y + c[1], z + dz, crystal);
+		return true;
+	}
+
 	// ---------------------------------------------------------------- anomalias de los Treefonds (anadido del port)
 
 	/** el volumen de x0..x1, y0..y1, z0..z1 (relativo a x, y) sin agua y con 6 bloques de roca como poco por encima */

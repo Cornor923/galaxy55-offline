@@ -54,6 +54,8 @@ class KubText {
 		"kub.stats" => ["Puestos: %p%   Rotos: %b%   Fabricados: %c%", "Placed: %p%   Broken: %b%   Crafted: %c%", "Posés : %p%   Cassés : %b%   Fabriqués : %c%"],
 		"kub.broken" => ["Se produce al romperlo", "Produced when broken", "Produit en cassant"],
 		"kub.made" => ["Fabricación", "Crafting", "Fabrication"],
+		// de donde viene la textura (Block.credit), al pie de la ficha
+		"kub.credit" => ["Textura: %name%, %author% (%license%)", "Texture: %name%, %author% (%license%)", "Texture : %name%, %author% (%license%)"],
 		"kub.uses" => ["Se usa en", "Used in", "Utilisé dans"],
 		"kub.locked" => [
 			"Recupera este kube para desbloquear sus recetas y sus estadísticas.",

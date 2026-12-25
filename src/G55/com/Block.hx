@@ -79,6 +79,9 @@ class Block {
 	/** anadido del port: familia de bloques resuelta (DataGen.BLOCK_FAMILIES) y de donde sale; la carga que pide (PRequireCharge, quickBreaks) es la suya */
 	public var blockFamily : BlockFamilyKind;
 	public var blockFamilyFrom : BlockFamilyFrom;
+	/** anadido del port: el paquete del que viene la textura y su archivo alli (DataGen.BLOCK_CREDITS), o null */
+	public var credit : BlockCreditData;
+	public var creditFile : String;
 	/** el bloque lleva un power propio en DataGen.BLOCKS: una excepcion a la dureza de su familia */
 	public var powerOwn : Bool;
 	/** precio base en créditos (los datos originales lo traen; el juego original lo usaba en la tienda ESCorp, web) */
@@ -287,12 +290,21 @@ class Block {
 		if( fams.length != Type.getEnumConstructs(BlockFamilyKind).length ) throw "DataGen.BLOCK_FAMILIES: una linea por BlockFamilyKind";
 		for( i in 0...fams.length )
 			if( Type.enumIndex(fams[i].id) != i ) throw "DataGen.BLOCK_FAMILIES: " + fams[i].id + " no esta en el orden de BlockFamilyKind";
+		var credits = Data.getAllBlockCredits();
+		if( credits.length != Type.getEnumConstructs(BlockCreditKind).length ) throw "DataGen.BLOCK_CREDITS: una linea por BlockCreditKind";
+		for( i in 0...credits.length )
+			if( Type.enumIndex(credits[i].id) != i ) throw "DataGen.BLOCK_CREDITS: " + credits[i].id + " no esta en el orden de BlockCreditKind";
 		var bdata = Data.getBlocksData();
 		for( b in blocks ) {
 			var d = bdata[b.index];
 			if( d == null ) throw "Missing block #" + b.k + " (" + b.index + ")";
 			b.type = d.type;
 			b.flags = d.flags;
+			if( (d.credit == null) != (d.creditFile == null) ) throw "DataGen.BLOCKS: " + b.k + ": credit y creditFile van juntos";
+			if( d.credit != null ) {
+				b.credit = Data.getBlockCredit(d.credit);
+				b.creditFile = d.creditFile;
+			}
 			if( d.name != "-" )
 				b.name = d.name;
 			b.ownNames = [for( n in [d.nameEs, d.nameEn, d.name] ) n == null || n == "" || n == "-" ? null : n];

@@ -61,6 +61,7 @@ class KubDetail extends h2d.Object {
 		if( st != Got ) {
 			cy += 8;
 			line(KubText.get("kub.locked"), 1.3, Theme.DIM);
+			credit(e);
 			box.contentH = cy;
 			box.done();
 			return;
@@ -78,6 +79,7 @@ class KubDetail extends h2d.Object {
 			recipes(KubText.get("kub.broken"), [{ id : -1, schema : [CSSingle(e.k)], out : drop.b.k, count : drop.count }]);
 		recipes(KubText.get("kub.made"), d.recipesMaking(e));
 		recipes(KubText.get("kub.uses"), d.recipesUsing(e));
+		credit(e);
 		box.contentH = cy;
 		box.done();
 	}
@@ -162,6 +164,14 @@ class KubDetail extends h2d.Object {
 		Theme.rect(g, 0, y, w - 10, h, 0xFFFFFF, 0.05);
 		Theme.rect(g, 0, y, 3, h, Theme.ACCENT, 0.8);
 		cy = y + h + 10;
+	}
+
+	/** al pie de la ficha, de donde viene la textura (DataGen.BLOCK_CREDITS); nada si es del juego */
+	function credit( e : Block ) {
+		if( e.credit == null ) return;
+		cy += 8;
+		line(KubText.get("kub.credit").split("%name%").join(e.credit.name).split("%author%").join(e.credit.author)
+			.split("%license%").join(e.credit.license), 1.2, Theme.DIM);
 	}
 
 	function header( s : String ) {

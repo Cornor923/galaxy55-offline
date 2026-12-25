@@ -77,6 +77,8 @@ class Generator {
 	 *   (dropFloatingTrees), el pozo pequeno (detSmallPit) quita el arbol que se quedaba encima de su hueco, una ruina en el fondo
 	 *   de un lago (detRuin) se queda inundada en vez de llena de aire, y dropFloatingTrees cuenta el agua como apoyo (ya no quita
 	 *   entero, con su tronco sumergido, un arbol del bosque acido al que el cratere ha cortado la copa).
+	 *   Y dos anomalias nuevas: el muro antiguo de mosaico (detAncientWall) y, en las cumbres nevadas, el circulo runico
+	 *   (detRunicCircle).
 	 * Reglas: lo que cambie lo que genera el generador sube VERSION y solo se aplica con version >= la nueva (Structures: since /
 	 * until); port/headless/gen_ref.txt: las lineas de las versiones que ya han salido no cambian nunca.
 	 */
