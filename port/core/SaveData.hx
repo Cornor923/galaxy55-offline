@@ -40,6 +40,9 @@ typedef UniInfo = {
 	@:optional var robot : { x : Float, y : Float };
 	/** la partida esta en el espacio (despegaste y no has aterrizado): al cargarla se abre el mapa */
 	@:optional var space : Bool;
+	/** multijugador (anadido del port, solo en el servidor): el planeta de otro jugador en el que esta (su clave, galaxia:planeta);
+	    al volver se entra en el como en uno suyo. null en los suyos y en el espacio */
+	@:optional var visit : String;
 	/** en el espacio: donde esta la nave en el sector o, con sys, dentro de ese sistema (anadido del port; antes no se guardaba y al
 	    cargar la partida la nave salia en la entrada del sistema) */
 	@:optional var ship : MapShip;
@@ -157,6 +160,11 @@ typedef SaveInfo = {
 	@:optional var inMother : MotherPos;
 	/** contenido de las cantinas (cofres): clave "s:x,y,z" en la nave o "p<planeta>:x,y,z" en un planeta */
 	@:optional var chests : Array<{ key : String, t : Protocol.BlockInventory }>;
+	/**
+	 * texto de los panneaux en bois (Sign, anadido del port), en solo: clave "p<planeta>:x,y,z" como la de una cantina y sus
+	 * Sign.LINES lineas. En multijugador los lleva el servidor (ServerSigns)
+	 */
+	@:optional var signs : Array<{ key : String, l : Array<String> }>;
 	/** equipo dejado al morir o con Mayus+K (DeathDrops, anadido del port): un Conteneur ESCorp pequeno en el sitio, sin caducar */
 	@:optional var deathDrops : Array<DeathDrops.DeathDropInfo>;
 	/** opcion de la partida (Nueva partida > Personalizar, Continuar > Modificar): false = morir y Mayus+K no dejan el equipo en
@@ -200,37 +208,6 @@ typedef SaveInfo = {
 class SaveData {
 
 	public static inline var VERSION = 1;
-
-	/**
-	 * Multijugador (anadido del port): la partida que el juego manda a su servidor (CSaveRecord). El juego pone
-	 * EditorKubes.encodeForServer (los kubes del editor van aparte, por su archivo); sin el juego (pruebas de red), la misma
-	 */
-	public static var serverEncode : SaveInfo -> SaveInfo = function( i ) return i;
-
-	/**
-	 * Multijugador (anadido del port): lo que la partida manda a su servidor (CSaveRecord), sin lo que el servidor no toma
-	 * (ServerWorlds.clientRecord: el terreno es suyo, como el inventario, los contenedores, la nave y la economia). Con los cambios
-	 * de los planetas, un planeta muy cambiado pasaba del limite de un mensaje y el guardado fallaba, o el servidor la tiraba sin
-	 * decir nada (y con ella la posicion y el tutorial). Una copia: la partida en juego no cambia
-	 */
-	public static function forServer( info : SaveInfo ) : SaveInfo {
-		var out : SaveInfo = Reflect.copy(info);
-		out.edits = [];
-		out.shipEdits = [];
-		out.chests = null;
-		out.deathDrops = null;
-		out.inv = null;
-		out.storage = null;
-		out.shipData = null;
-		out.market = null;
-		out.contracts = null;
-		out.editorKubes = null;
-		if( info.uni != null ) {
-			out.uni = Reflect.copy(info.uni);
-			out.uni.planets = [for( p in info.uni.planets ) { id : p.id, edits : [], shipAt : p.shipAt, genVersion : p.genVersion }];
-		}
-		return out;
-	}
 
 	/** por que fallo la ultima escritura (write, edit), para el aviso */
 	public static var lastError(default, null) : String;
@@ -320,6 +297,18 @@ class SaveData {
 		return (v : Float);
 	}
 
+	/**
+	 * tamano de un planeta en trozos de 128: de 1 a 8, como en la red (Msg, SPlanetData). Antes se tomaba cualquiera: con uno
+	 * enorme, WorldData reservaba un mundo de ese lado al cargar la partida (o al hospedarla) y el juego se quedaba sin memoria
+	 */
+	public static inline var CHUNKS_MAX = 8;
+
+	static function chunks( v : Dynamic ) : Int {
+		var n = int(v);
+		if( n < 1 || n > CHUNKS_MAX ) throw "tamano " + n + " fuera de 1 a " + CHUNKS_MAX;
+		return n;
+	}
+
 	static inline function arr( v : Dynamic ) : Array<Dynamic> {
 		if( !Std.isOfType(v, Array) ) throw "lista esperada";
 		return v;
@@ -335,13 +324,14 @@ class SaveData {
 		if( o.seed == null || o.planetId == null || o.pos == null || o.start == null || o.planets == null ) throw "faltan seed, planetId, pos, start o planets";
 		return {
 			seed : int(o.seed), planetId : int(o.planetId), pos : ints(o.pos),
-			start : { seed : int(o.start.seed), biome : SaveNames.biome(Std.string(o.start.biome)), size : int(o.start.size) },
+			start : { seed : int(o.start.seed), biome : SaveNames.biome(Std.string(o.start.biome)), size : chunks(o.start.size) },
 			planets : [for( p in arr(o.planets) ) {
 				id : int(p.id), edits : ints(p.edits), shipAt : readSpot(p.shipAt), genVersion : genVersion(p.genVersion), events : strs(p.events),
-				seed : p.seed != null ? int(p.seed) : null, biome : p.biome != null ? SaveNames.biome(Std.string(p.biome)) : null, size : p.size != null ? int(p.size) : null,
+				seed : p.seed != null ? int(p.seed) : null, biome : p.biome != null ? SaveNames.biome(Std.string(p.biome)) : null, size : p.size != null ? chunks(p.size) : null,
 			}],
 			robot : o.robot != null ? { x : num(o.robot.x), y : num(o.robot.y) } : null,
 			space : o.space == true ? true : null,
+			visit : Std.isOfType(o.visit, String) ? o.visit : null,
 			ship : readMapShip(o.ship),
 			traveled : o.traveled != null ? num(o.traveled) : 0,
 			licenses : ints(o.licenses),
@@ -433,6 +423,17 @@ class SaveData {
 		return [for( c in arr(o) ) { key : Std.string(c.key), t : readSlots(c.t) }];
 	}
 
+	/** los panneaux guardados, con sus lineas limpias (Sign.clean); uno sin texto no se guarda */
+	static function readSigns( o : Dynamic ) : Array<{ key : String, l : Array<String> }> {
+		if( o == null ) return null;
+		var out = [];
+		for( e in arr(o) ) {
+			var l = Sign.clean(e.l == null ? [] : strs(e.l));
+			if( e.key != null && !Sign.isBlank(l) ) out.push({ key : Std.string(e.key), l : l });
+		}
+		return out;
+	}
+
 	static function readComet( o : Dynamic ) : CometInfo {
 		if( o == null ) return null;
 		return { sys : int(o.sys), slot : int(o.slot), left : o.left != null ? num(o.left) : 0 };
@@ -511,7 +512,7 @@ class SaveData {
 		if( uni != null ) Licenses.migrate(uni, tuto != null);
 		return field("partida", function() : SaveInfo return {
 			version : int(o.version), id : id, name : o.name != null ? Std.string(o.name) : id, seed : int(o.seed), biome : SaveNames.biome(Std.string(o.biome)),
-			sizeChunks : o.sizeChunks != null ? int(o.sizeChunks) : 1,
+			sizeChunks : o.sizeChunks != null ? chunks(o.sizeChunks) : 1,
 			created : o.created != null ? num(o.created) : 0, saved : o.saved != null ? num(o.saved) : 0,
 			createdWith : o.createdWith != null ? Std.string(o.createdWith) : null, savedWith : o.savedWith != null ? Std.string(o.savedWith) : null,
 			playSeconds : o.playSeconds != null ? num(o.playSeconds) : 0,
@@ -524,6 +525,7 @@ class SaveData {
 			contracts : field("contracts", function() return readContracts(o.contracts)),
 			special : field("special", function() return readSpecial(o.special)),
 			chests : field("chests", function() return readChests(o.chests)),
+			signs : field("signs", function() return readSigns(o.signs)),
 			shipData : o.shipData != null ? Std.string(o.shipData) : null,
 			upgrades : field("upgrades", function() return strs(o.upgrades)),
 			upgradeLevels : field("upgradeLevels", function() return readLevels(o.upgradeLevels)),
@@ -561,7 +563,7 @@ class SaveData {
 	/** una fila de la lista desde meta.json (SaveArchive.meta) */
 	static function fromMeta( m : Dynamic, id : String ) : SaveInfo {
 		return {
-			version : VERSION, id : id, name : Std.string(m.name), seed : int(m.seed), biome : SaveNames.biome(Std.string(m.biome)), sizeChunks : int(m.sizeChunks),
+			version : VERSION, id : id, name : Std.string(m.name), seed : int(m.seed), biome : SaveNames.biome(Std.string(m.biome)), sizeChunks : chunks(m.sizeChunks),
 			created : num(m.created), saved : num(m.saved), createdWith : m.createdWith, savedWith : m.savedWith,
 			playSeconds : num(m.playSeconds), px : -1, py : -1, pz : -1, yaw : 0, pitch : 0, fly : false,
 			creative : m.creative == true, survival : m.survival == true ? true : null, dropOnDeath : m.dropOnDeath != false,
@@ -721,7 +723,13 @@ class SaveData {
 		for( p in [archivePath(id), archivePath(id) + ".tmp", archivePath(id) + ".bak", jsonPath(id), thumbPath(id)] )
 			try if( sys.FileSystem.exists(p) ) sys.FileSystem.deleteFile(p) catch( e : Dynamic ) {}
 		// y su servidor (se creo una partida multijugador con ella): sin la partida no se puede volver a el y se quedaba en la
-		// carpeta. Solo la carpeta de esa partida (un id sin separadores)
+		// carpeta
+		deleteServer(id);
+	}
+
+	/** la carpeta del servidor de la partida id, sin la partida (GalaxyApp.hostSave: un servidor que no llego a empezar). Solo la
+	    carpeta de esa partida (un id sin separadores) */
+	public static function deleteServer( id : String ) {
 		if( id != "" && !~/[\/\\:]/.match(id) ) try deleteTree(serverDir(id)) catch( e : Dynamic ) {}
 	}
 

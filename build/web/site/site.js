@@ -7,8 +7,16 @@
 			"nav.about": "Présentation",
 			"nav.play": "Jouer",
 			"nav.discord": "Discord",
-			"nav.login": "Se connecter",
-			"account.as": "Connecté : ",
+			"nav.kubes": "Kubes",
+			"bar.games": "Jeux Eternaltwin",
+			"bar.login": "Connexion",
+			"bar.menu": "Menu du compte",
+			"bar.close": "Fermer",
+			"bar.account": "Mon compte",
+			"bar.news": "Nouveautés",
+			"bar.staff": "Modération",
+			"bar.version": "Version {v}",
+			"bar.unread": "Nouveautés non lues : {n}",
 			"account.logout": "Déconnexion",
 			"home.playnow": "Jouer maintenant !",
 			"home.follow": "Suivre :",
@@ -72,11 +80,22 @@
 			"play.fullscreen": "[+] Plein écran",
 			"play.loading": "Chargement…",
 			"play.loadingdata": "Chargement des sauvegardes…",
+			"play.othertab": "Galaxy55 est déjà ouvert dans un autre onglet",
+			"play.here": "Jouer ici",
 			"play.saving": "Sauvegarde…",
+			"play.conflict": "Cette partie a été jouée ailleurs",
+			"play.conflict.settings": "Vos réglages ont été modifiés ailleurs",
+			"play.reload": "Recharger",
+			"play.refused.409": "Partie non sauvegardée : trop de parties sur votre compte",
+			"play.refused.507": "Sauvegarde impossible : votre compte est plein",
+			"play.refused.413": "Partie non sauvegardée : elle est trop grosse",
+			"play.continue": "Continuer",
 			"login.denied": "Connexion refusée sur Eternaltwin.",
 			"login.expired": "La connexion a expiré, merci de réessayer.",
 			"login.error": "La connexion à Eternaltwin a échoué. Merci de réessayer plus tard.",
 			"login.disabled": "La connexion n'est pas disponible pour le moment.",
+			"play.unreachable": "Le serveur ne répond pas pour le moment",
+			"play.retry": "Réessayer",
 			"error": "Erreur : ",
 			"controls.title": "Commandes",
 			"c.move": "se déplacer",
@@ -105,14 +124,45 @@
 			"tips.title": "Bon à savoir",
 			"tips.3": "Les parties, en ligne comme en solitaire, sont enregistrées sur le compte Eternaltwin.",
 			"tips.4": "Les kubes de l'éditeur sont enregistrés dans le navigateur. Le bouton Télécharger de l'éditeur permet d'en garder une copie.",
-			"tips.5": "Le jeu demande un navigateur récent avec WebGL 2 (Firefox, Chrome, Edge, Safari)."
+			"tips.5": "Le jeu demande un navigateur récent avec WebGL 2 (Firefox, Chrome, Edge, Safari).",
+			"kubes.title": "Les kubes des joueurs",
+			"kubes.intro": "Créés dans l'éditeur de kubes du jeu et validés par l'équipe. Pour proposer les vôtres (10 par jour au maximum) : bouton « Proposer à la galerie » de l'éditeur.",
+			"kubes.latest": "Derniers",
+			"kubes.random": "Au hasard",
+			"kubes.popular": "Populaires",
+			"kubes.search": "Kube ou auteur…",
+			"kubes.nomatch": "Aucun kube trouvé.",
+			"kubes.by": "par",
+			"kubes.empty": "Aucun kube pour l'instant.",
+			"kubes.more": "Voir plus",
+			"kubes.shuffle": "Mélanger",
+			"kubes.mine": "À vous",
+			"kubes.like": "J'aime",
+			"kubes.login": "Connectez-vous avec votre compte Eternaltwin pour aimer des kubes.",
+			"kubes.loginlink": "Se connecter",
+			"kubes.error": "La galerie ne répond pas. Réessayez dans un instant.",
+			"kubes.impl.planned": "Ajout prévu",
+			"kubes.impl.declined": "Ajout non prévu",
+			"kubes.impl.done": "Implémenté",
+			"kubes.view": "Voir en 3D",
+			"kubes.tile": "Mosaïque",
+			"kubes.spin": "Rotation auto",
+			"kubes.close": "Fermer"
 		},
 		en: {
 			"nav.about": "About",
 			"nav.play": "Play",
 			"nav.discord": "Discord",
-			"nav.login": "Log in",
-			"account.as": "Logged in: ",
+			"nav.kubes": "Kubes",
+			"bar.games": "Eternaltwin games",
+			"bar.login": "Log in",
+			"bar.menu": "Account menu",
+			"bar.close": "Close",
+			"bar.account": "My account",
+			"bar.news": "What's new",
+			"bar.staff": "Moderation",
+			"bar.version": "Version {v}",
+			"bar.unread": "Unread news: {n}",
 			"account.logout": "Log out",
 			"home.playnow": "Play now!",
 			"home.follow": "Follow:",
@@ -176,11 +226,22 @@
 			"play.fullscreen": "[+] Full screen",
 			"play.loading": "Loading…",
 			"play.loadingdata": "Loading your saves…",
+			"play.othertab": "Galaxy55 is already open in another tab",
+			"play.here": "Play here",
 			"play.saving": "Saving…",
+			"play.conflict": "This game was played somewhere else",
+			"play.conflict.settings": "Your settings were changed somewhere else",
+			"play.reload": "Reload",
+			"play.refused.409": "Game not saved: too many games on your account",
+			"play.refused.507": "Can't save: your account is full",
+			"play.refused.413": "Game not saved: it is too big",
+			"play.continue": "Continue",
 			"login.denied": "Login declined on Eternaltwin.",
 			"login.expired": "The login expired, please try again.",
 			"login.error": "Logging in with Eternaltwin failed. Please try again later.",
 			"login.disabled": "Logging in is not available right now.",
+			"play.unreachable": "The server is not answering right now",
+			"play.retry": "Try again",
 			"error": "Error: ",
 			"controls.title": "Controls",
 			"c.move": "move",
@@ -209,14 +270,45 @@
 			"tips.title": "Good to know",
 			"tips.3": "Games, online and solo, are saved on the Eternaltwin account.",
 			"tips.4": "Editor kubes are stored in the browser. The editor's Download button keeps a copy.",
-			"tips.5": "The game needs a recent browser with WebGL 2 (Firefox, Chrome, Edge, Safari)."
+			"tips.5": "The game needs a recent browser with WebGL 2 (Firefox, Chrome, Edge, Safari).",
+			"kubes.title": "Players' kubes",
+			"kubes.intro": "Made in the game's kube editor and approved by the team. To share yours (up to 10 a day), use “Submit to gallery” in the editor.",
+			"kubes.latest": "Latest",
+			"kubes.random": "Random",
+			"kubes.popular": "Popular",
+			"kubes.search": "Kube or author…",
+			"kubes.nomatch": "No kube found.",
+			"kubes.by": "by",
+			"kubes.empty": "No kubes yet.",
+			"kubes.more": "Show more",
+			"kubes.shuffle": "Shuffle",
+			"kubes.mine": "Yours",
+			"kubes.like": "Like",
+			"kubes.login": "Log in with your Eternaltwin account to like kubes.",
+			"kubes.loginlink": "Log in",
+			"kubes.error": "The gallery is not answering. Try again in a moment.",
+			"kubes.impl.planned": "Planned",
+			"kubes.impl.declined": "Not planned",
+			"kubes.impl.done": "Implemented",
+			"kubes.view": "View in 3D",
+			"kubes.tile": "Tiling",
+			"kubes.spin": "Auto-rotate",
+			"kubes.close": "Close"
 		},
 		es: {
 			"nav.about": "Presentación",
 			"nav.play": "Jugar",
 			"nav.discord": "Discord",
-			"nav.login": "Conectarse",
-			"account.as": "Conectado: ",
+			"nav.kubes": "Kubes",
+			"bar.games": "Juegos de Eternaltwin",
+			"bar.login": "Conectarse",
+			"bar.menu": "Menú de la cuenta",
+			"bar.close": "Cerrar",
+			"bar.account": "Mi cuenta",
+			"bar.news": "Novedades",
+			"bar.staff": "Moderación",
+			"bar.version": "Versión {v}",
+			"bar.unread": "Novedades sin leer: {n}",
 			"account.logout": "Salir",
 			"home.playnow": "¡Jugar ahora!",
 			"home.follow": "Síguenos:",
@@ -280,11 +372,22 @@
 			"play.fullscreen": "[+] Pantalla completa",
 			"play.loading": "Cargando…",
 			"play.loadingdata": "Cargando las partidas…",
+			"play.othertab": "Galaxy55 ya está abierto en otra pestaña",
+			"play.here": "Jugar aquí",
 			"play.saving": "Guardando…",
+			"play.conflict": "Esta partida se ha jugado en otro sitio",
+			"play.conflict.settings": "Tus ajustes se han cambiado en otro sitio",
+			"play.reload": "Recargar",
+			"play.refused.409": "Partida no guardada: demasiadas partidas en tu cuenta",
+			"play.refused.507": "No se puede guardar: tu cuenta está llena",
+			"play.refused.413": "Partida no guardada: es demasiado grande",
+			"play.continue": "Continuar",
 			"login.denied": "Conexión rechazada en Eternaltwin.",
 			"login.expired": "La conexión ha caducado, hay que volver a intentarlo.",
 			"login.error": "La conexión con Eternaltwin ha fallado. Hay que intentarlo más tarde.",
 			"login.disabled": "La conexión no está disponible por ahora.",
+			"play.unreachable": "El servidor no responde por ahora",
+			"play.retry": "Reintentar",
 			"error": "Error: ",
 			"controls.title": "Controles",
 			"c.move": "moverse",
@@ -313,7 +416,30 @@
 			"tips.title": "Conviene saber",
 			"tips.3": "Las partidas, en línea y en solitario, se guardan en la cuenta de Eternaltwin.",
 			"tips.4": "Los kubes del editor se guardan en el navegador. El botón Descargar del editor permite conservar una copia.",
-			"tips.5": "El juego necesita un navegador reciente con WebGL 2 (Firefox, Chrome, Edge, Safari)."
+			"tips.5": "El juego necesita un navegador reciente con WebGL 2 (Firefox, Chrome, Edge, Safari).",
+			"kubes.title": "Los kubes de los jugadores",
+			"kubes.intro": "Hechos en el editor de kubes del juego y validados por el equipo. Para proponer los tuyos (hasta 10 al día): botón «Proponer a la galería» del editor.",
+			"kubes.latest": "Últimos",
+			"kubes.random": "Al azar",
+			"kubes.popular": "Populares",
+			"kubes.search": "Kube o autor…",
+			"kubes.nomatch": "No se ha encontrado ningún kube.",
+			"kubes.by": "de",
+			"kubes.empty": "Todavía no hay kubes.",
+			"kubes.more": "Ver más",
+			"kubes.shuffle": "Mezclar",
+			"kubes.mine": "Tuyo",
+			"kubes.like": "Me gusta",
+			"kubes.login": "Conéctate con tu cuenta de Eternaltwin para darle me gusta a los kubes.",
+			"kubes.loginlink": "Conectarse",
+			"kubes.error": "La galería no responde. Vuelve a intentarlo en un momento.",
+			"kubes.impl.planned": "Previsto",
+			"kubes.impl.declined": "No previsto",
+			"kubes.impl.done": "Implementado",
+			"kubes.view": "Ver en 3D",
+			"kubes.tile": "Mosaico",
+			"kubes.spin": "Girar solo",
+			"kubes.close": "Cerrar"
 		}
 	};
 
@@ -332,6 +458,11 @@
 		document.documentElement.lang = lang;
 		var els = document.querySelectorAll("[data-t]");
 		for( var i = 0; i < els.length; i++ ) els[i].textContent = t(els[i].getAttribute("data-t"));
+		// los textos que no se ven: la burbuja (data-t-title) y el nombre para los lectores de pantalla (data-t-label)
+		var tips = document.querySelectorAll("[data-t-title]");
+		for( var k = 0; k < tips.length; k++ ) tips[k].title = t(tips[k].getAttribute("data-t-title"));
+		var labels = document.querySelectorAll("[data-t-label]");
+		for( var m = 0; m < labels.length; m++ ) labels[m].setAttribute("aria-label", t(labels[m].getAttribute("data-t-label")));
 		var langs = document.querySelectorAll("[data-lang]");
 		for( var j = 0; j < langs.length; j++ ) langs[j].classList.toggle("on", langs[j].getAttribute("data-lang") === lang);
 	}
@@ -344,24 +475,11 @@
 		if( window.G55.onLang ) window.G55.onLang(l);
 	}
 
-	// la session de Eternaltwin (GET /api/session): el menu ensena Se connecter o la cuenta con Deconnexion
-	var session = null;
+	// la session de Eternaltwin (GET /api/session): la cuenta y la Deconnexion estan en la barra Eternaltwin (bar.js)
 	var sessionReady = fetch("/api/session", { credentials: "same-origin", cache: "no-store" }).then(function( r ) {
 		if( !r.ok ) return null;
 		return r.json();
-	}).catch(function() { return null; }).then(function( o ) {
-		session = o;
-		var user = o && o.user;
-		var login = document.getElementById("nav-login");
-		var acc = document.getElementById("account");
-		if( login ) login.style.display = user ? "none" : "";
-		if( login && o && o.login ) login.href = o.login + "?next=" + encodeURIComponent("/play");
-		if( acc ) {
-			acc.style.display = user ? "" : "none";
-			if( user ) document.getElementById("account-name").textContent = user.name;
-		}
-		return o;
-	});
+	}).catch(function() { return null; });
 
 	// Deconnexion: d'abord ce que le jeu a encore a envoyer sur le compte (avec la session), au plus 8 s, puis la sortie
 	function logout() {

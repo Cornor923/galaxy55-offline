@@ -93,7 +93,7 @@ class CheatTrack {
 
 	public function new() {}
 
-	/** deja de contar (otro planeta, el hangar, la nave nodriza, el creativo): recuerda donde estaba en el planeta */
+	/** deja de contar (otro planeta, una cometa, el creativo): recuerda donde estaba en el planeta */
 	public function forget() {
 		if( has && !ship ) {
 			anchorX = x;
@@ -334,8 +334,12 @@ class ServerAnticheat {
 	/** tras un paso de mas de esto, no se mira si ve el bloque que rompe (no se sabe bien desde donde) */
 	static inline var SIGHT_STEP = 0.8;
 	static inline var MINE_MARGIN = 0.7;
-	/** segundos de minado que se pueden juntar (y un bloque entero, si tarda mas) */
-	static inline var MINE_BURST = 2.5;
+	/**
+	 * segundos de minado que se pueden juntar (y un bloque entero, si tarda mas). Lo minado durante un corte de la red llega de
+	 * golpe: con 2.5, a partir de ~3.6 s a su ritmo (2.5 / MINE_MARGIN) se rechazaban bloques que el juego ya habia quitado; con 4,
+	 * hasta ~5.7 s
+	 */
+	static inline var MINE_BURST = 4.;
 	/** una correccion que el juego no aplica se vuelve a mandar cada RESEND s; llega al estar a BACK bloques de alli */
 	static inline var RESEND = 1.5;
 	static inline var BACK = 3.;
@@ -354,8 +358,8 @@ class ServerAnticheat {
 	public static inline var WARN = 5.;
 	static inline var DECAY = 1.;
 
-	/** la hora (s); las pruebas la llevan ellas (NetTest.anticheatTest: minutos de juego en un momento) */
-	public static var clock : Void -> Float = haxe.Timer.stamp;
+	/** la hora (s, MonoClock: no salta con la del sistema); las pruebas la llevan ellas (NetTest.anticheatTest: minutos de juego en un momento) */
+	public static var clock : Void -> Float = MonoClock.now;
 
 	public var enabled = false;
 	var server : GameServer;
@@ -568,13 +572,14 @@ class ServerAnticheat {
 
 	/**
 	 * un estado nuevo (CState): el que vale. p si es posible; si no, el de donde se le devuelve (los demas le ven alli); null si
-	 * no cuenta (lo que manda antes de aplicar una correccion)
+	 * no cuenta (lo que manda antes de aplicar una correccion). Del hangar y de la nave nodriza no llega ninguno (ServerWorlds.away):
+	 * no se olvida donde estaba, y al volver se sigue desde alli
 	 */
 	public function onState( s : Session, p : NetState ) : NetState {
 		if( !enabled ) return p;
 		var tr = track(s);
 		var inst = s.instance;
-		if( !watched(s) || inst == null || !inst.ready() || CometRules.isComet(inst.row.biome) || s.clientPlace != WNone ) {
+		if( !watched(s) || inst == null || !inst.ready() || CometRules.isComet(inst.row.biome) ) {
 			tr.forget();
 			if( s.creative ) tr.fromCreative = true;
 			return p;
@@ -991,32 +996,6 @@ class ServerAnticheat {
 		return false;
 	}
 
-	/**
-	 * la partida que manda (CSaveRecord), antes de tomar su sitio: en el planeta, el que ha visto el servidor (no uno inventado
-	 * para aparecer alli al volver; lo de un momento antes se deja, la partida sale con unas decimas de retraso); en el espacio o
-	 * en el hangar, el de antes. Empezar en su nave (-1) o estar en ella vale siempre (se aparece dentro)
-	 */
-	public function recordPlace( s : Session, info : SaveData.SaveInfo, old : SaveData.SaveInfo ) {
-		info.fly = false;
-		if( !watched(s) || info.px < 0 || info.pz >= WorldData.SHIP_Z - 1 ) return;
-		var tr = s.cheat;
-		if( s.instance == null || s.clientPlace != WNone ) {
-			info.px = old.px;
-			info.py = old.py;
-			info.pz = old.pz;
-			return;
-		}
-		var p = s.pos;
-		if( tr == null || !tr.has || tr.ship || p == null ) return;
-		var off = dist(info.px, info.py, p.x, p.y, s.instance.world.size);
-		if( off <= 4 && Math.abs(info.pz - p.z) <= 4 ) return;
-		// lejos de verdad (no unas decimas de retraso deprisa): inventado
-		if( off > TELEPORT * 2 ) flag(s, CheatChecks.SAVE, 1, off, 0);
-		info.px = p.x;
-		info.py = p.y;
-		info.pz = p.z;
-	}
-
 	// ---------------------------------------------------------------- cada tick
 
 	public function tick() {
@@ -1140,7 +1119,6 @@ class ServerAnticheat {
 		if( check == CheatChecks.SIGHT ) return "a hidden block " + na + " blocks away";
 		if( check == CheatChecks.FASTMINE ) return "a block in " + na + " ms (at least " + nb + ")";
 		if( check == CheatChecks.SHIP ) return "the ship jumps " + na + " blocks";
-		if( check == CheatChecks.SAVE ) return "saved place " + na + " blocks away";
 		return na + " " + nb;
 	}
 

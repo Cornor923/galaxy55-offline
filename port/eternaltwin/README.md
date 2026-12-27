@@ -40,7 +40,15 @@ The repository is laid out for Katal's automatic deployment of Node applications
   `.env` written by Katal (`SELF_URL`, `ETERNALTWIN_URL`, `ETERNALTWIN_CLIENT_ID`, `ETERNALTWIN_CLIENT_SECRET`, `DATABASE_URL` and
   the channel `environment`).
 - nginx sends `/api` and `/oauth` to `main_port`, and `/ws` (with `Upgrade`) to `wss_port`: both are the same port, the HTTP
-  port of the server. It listens on `::` (nginx uses `[::1]`).
+  port of the server. It listens on `::` (nginx uses `[::1]`): every interface, so the firewall must keep that port closed from
+  outside. `GALAXY55_HTTP_HOST=::1` closes it in the server itself, once the address nginx uses is checked (an address that is
+  not nginx's leaves the game without its server).
+- The limits by address of the game (connections not logged in yet, handshakes) need the player's address in `X-Real-IP`
+  (`proxy_set_header X-Real-IP $remote_addr;` on `/ws`, which also replaces one sent by the browser). The server only reads it
+  on connections from the machine itself. Without it, the log says so once and those limits count each Eternaltwin account
+  apart.
+- `GALAXY55_PORT` and `GALAXY55_REQUIRE_ETWIN=0` are for tests only and must not be in the environment of the channel: the log
+  says `WARNING` at start when they are.
 - Account files go up to 2 MiB (`PUT /api/files/...`): nginx refuses bodies over `client_max_body_size` (1 MiB by default)
   with a 413, so the generated configuration needs `client_max_body_size 3m;` at least for `/api`. To check on the first
   deployment.
@@ -105,7 +113,7 @@ They can also be in a `.env` file in the working directory (`KEY=value` lines); 
 | Variable | Default | |
 | --- | --- | --- |
 | `PORT` | `8080` | HTTP port (Katal's `main_port` and `wss_port`): `/oauth` (Eternaltwin login), `/api` (session, status, account files) and `/ws` (the game) |
-| `GALAXY55_HTTP_HOST` | `::` | where the HTTP server listens (IPv6 and IPv4; `0.0.0.0` if the system has no IPv6) |
+| `GALAXY55_HTTP_HOST` | `::` | where the HTTP server listens (IPv6 and IPv4; `0.0.0.0` if the system has no IPv6). Every interface: behind a proxy on the same machine, close the port with the firewall or give the loopback the proxy uses |
 | `SELF_URL` | | public address of the game (written by Katal). The WebSocket only accepts pages of this origin |
 | `ETERNALTWIN_URL`, `ETERNALTWIN_CLIENT_ID`, `ETERNALTWIN_CLIENT_SECRET` | | Eternaltwin and its OAuth client (written by Katal). Without them, nobody can log in |
 | `GALAXY55_DATABASE_URL` | `DATABASE_URL` | `postgres://user:password@host:port/database`. Without either, the usual `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` |
@@ -115,25 +123,38 @@ They can also be in a `.env` file in the working directory (`KEY=value` lines); 
 | `GALAXY55_FIRST_PLAYER_OWNER` | | `1`: the first player to join becomes the owner |
 | `GALAXY55_OPERATORS` | | Eternaltwin account ids (separated by commas or spaces) of the operators, see "Administration" |
 | `GALAXY55_WEB_DIR` | | development: folder of the web game served by the server itself (in production nginx serves `public/`) |
-| `GALAXY55_PORT`, `GALAXY55_HOST` | | tests only: also open the TCP port of the PC game (for `remote_test`), on `GALAXY55_HOST` (`0.0.0.0`) |
-| `GALAXY55_REQUIRE_ETWIN` | `1` | tests only: `0` lets TCP players in without an Eternaltwin account |
+| `GALAXY55_PORT`, `GALAXY55_HOST` | | tests only, never in production (`WARNING` in the log): also open the TCP port of the PC game (for `remote_test`), on `GALAXY55_HOST` (`0.0.0.0`) |
+| `GALAXY55_REQUIRE_ETWIN` | `1` | tests only, never in production (`WARNING` in the log): `0` lets TCP players in without an Eternaltwin account |
 | `GALAXY55_ANTICHEAT` | `1` | `0` turns the anti-cheat off (see "Anti-cheat") |
 
 Commands: `node build/server.js --db-sync` (create the missing tables and exit), `--help`.
 
 ## Database
 
-Tables: `players`, `identities`, `planets`, `planet_edits`, `planet_chests`, `planet_loot`, `meta`, `server_files` and `kubes`
+Tables: `players`, `identities`, `planets`, `planet_edits`, `planet_chests`, `planet_loot`, `planet_signs`, `meta`, `server_files` and `kubes`
 (not read: official blocks only); for the accounts, `web_sessions` (Eternaltwin sessions: the SHA-256 of the cookie, never the
 cookie itself; 30 days) and `web_files` (lonely worlds, settings and identity of each account, with the previous version of each
 file; 2 MiB per file, 50 MiB and three worlds per account). These two are not read into memory: each HTTP request queries them.
+The server opens at most 4 connections to PostgreSQL, and the web pages (accounts, files, kube gallery) use at most 2 of them at
+once: the others wait their turn (64 at most, 10 s each, then a 503), so the game always keeps its own.
+
+HTTP limits (429 with `Retry-After`): `/api` gives 300 requests at once to an IP, then 300 a minute (`/api/status` is not
+limited; an IPv6 address counts for its /64); an account with a session, 120 at once then 120 a minute; what writes to the
+account (files, kubes sent to the gallery), 20 at once then 10 a minute. Operators have no limit per account. `/oauth/login`
+gives 20 logins to an IP, then 4 a minute. A normal player stays far below: 76 requests in their busiest minute (the gallery and
+its images), the game saves every 2 minutes.
 
 At start the server reads the rest into memory and then never waits for the database: each step of the game is written after,
 in order, as one transaction. If PostgreSQL is unreachable, the transactions are kept in memory and written when it comes back
 (the log says so). Memory use grows with the terrain the players change.
 
 A player of the Eternaltwin world is an `identities` row of kind `etwin` (the id of the Eternaltwin account): their name in the
-game is their Eternaltwin name (`Name#2` if another account already has it), and bans hold to the account.
+game is their Eternaltwin name (`Name#2` if another account already has it), and bans hold to the account: a banned account
+also gets a 403 from `/api` (account files, kube gallery).
+
+Logging out deletes the session and closes its game at once. A session deleted in `web_sessions` (to log an account out
+everywhere: `DELETE FROM web_sessions WHERE etwin_id = '...'`) or expired closes its game within a minute. `PUT`, `POST` and
+`DELETE` requests need the `Origin` of `SELF_URL` (browsers always send it).
 
 `server_files` holds what the release server keeps in its folder, by file name: `serveur.json` (options), `cle_serveur.g55` (the
 server key: never give it away), `gestionnaires.txt` (owner and managers), `bannis.txt` (banned players) and `droits.txt`. The

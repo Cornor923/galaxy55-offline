@@ -22,7 +22,8 @@ typedef IdleTrack = {
  * - cualquier accion (romper, poner, activar, abrir una cantina, el chat, la tienda, la nave, los menus que van al servidor...);
  * - CActive: su juego dice que ha tocado el teclado, el raton o la pantalla, tambien en lo que el servidor no ve (el hangar, el
  *   mapa, el inventario).
- * No cuentan el ping, la partida que el juego manda solo (CSaveRecord), recoger lo que tiene al lado (CPick, automatico) ni morir.
+ * No cuentan el ping, lo que el juego dice solo (el mapa, la vida, el paso del tutorial, la Base de datos: CMap, CLife, CTuto, CKub),
+ * recoger lo que tiene al lado (CPick, automatico) ni morir.
  * Una pestana del navegador escondida o parada no manda nada: inactivo. El jugador del anfitrion nunca sale (pararia su servidor).
  */
 class ServerIdle {
@@ -40,7 +41,7 @@ class ServerIdle {
 
 	var server : GameServer;
 	/** el reloj de la inactividad (s); NetTest pone uno falso para no esperar los minutos */
-	public var clock : Void -> Float = haxe.Timer.stamp;
+	public var clock : Void -> Float = MonoClock.now;
 	/** pruebas: GALAXY55_IDLE_SECONDS=N en vez de la opcion del servidor (un ensayo corto con dos juegos) */
 	public var testSeconds : Null<Float>;
 
@@ -95,7 +96,7 @@ class ServerIdle {
 			CGetAccess(_), CThrow(_, _, _), CInvLayout(_, _), CCreative(_, _, _, _), CChestOpen(_, _, _), CChestMove(_, _, _, _, _, _),
 			CChestClose, CActivate(_, _, _), CEcon(_, _, _, _), CShipSet(_, _, _, _, _, _, _), CShipCraft(_, _, _), CStorage(_, _, _),
 			CSaveShip(_, _, _), CShipMove(_, _), CLeaveAccess(_, _), CWhere(_), CStaffJoin(_), CHide(_), CGiftSend(_, _, _), CGiftClaim(_),
-			CJoinByName(_):
+			CJoinByName(_), CSignSet(_, _, _, _, _, _):
 			true;
 		// Mayus+K (morir a mano) si; morir de algo, no
 		case CDeath(manual): manual;
