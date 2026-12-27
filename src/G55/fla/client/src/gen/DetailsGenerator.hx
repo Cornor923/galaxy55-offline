@@ -1185,8 +1185,8 @@ class DetailsGenerator extends BiomeGenerator {
 			if( get(x + dx, y + dy, sh - 1) == ROCK ) set(x + dx, y + dy, sh - 1, sulfur);
 		}
 
-		// el botin, en la cima del islote: 7 u 8 Champiteintes rojas (30 %), 2 o 3 cristales grandes de hexalita juntos (30 %), un
-		// Coffret antique (20 %), una bomba (10 %) o una carga rosa (10 %)
+		// el botin, en la cima del islote: 7 u 8 Champiteintes rojas (30 %), 3 cristales grandes de hexalita en triangulo (30 %),
+		// un Coffret antique (20 %), una bomba (10 %) o una carga rosa (10 %)
 		function put( dx : Int, dy : Int, b : Int ) {
 			if( get(x + dx, y + dy, itop + 1) != EMPTY ) return false;
 			set(x + dx, y + dy, itop + 1, b);
@@ -1202,11 +1202,17 @@ class DetailsGenerator extends BiomeGenerator {
 				if( put(c[0], c[1], stain) ) n--;
 			}
 		} else if( r < 6 ) {
-			var hexa = alloc(BBonusLarge), side = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-			put(0, 0, hexa);
-			for( i in 0...1 + rnd.random(2) ) {
-				var c = side.splice(rnd.random(side.length), 1)[0];
-				put(c[0], c[1], hexa);
+			// las tres puntas de un triangulo centrado en la cima, tan abierto como deja el islote (a 2, 4 o 6 bloques unas de
+			// otras), girado al azar un cuarto de vuelta
+			var hexa = alloc(BBonusLarge), w = ri - 2, turn = rnd.random(4);
+			for( c in [[-w, -((w + 1) >> 1)], [w, -((w + 1) >> 1)], [0, w]] ) {
+				var dx = c[0], dy = c[1];
+				for( i in 0...turn ) {
+					var t = dx;
+					dx = -dy;
+					dy = t;
+				}
+				put(dx, dy, hexa);
 			}
 		} else
 			put(0, 0, alloc(r < 8 ? BAlienTreasure : (r == 8 ? BArtiBomb : BPinkCharge)));
