@@ -7,5 +7,7 @@
 -cp port/shim
 --macro allowPackage('flash')
 -D haxe3
+-lib format
+-cp src/G55/fla/client/src
 -main NameTest
 -hl port/out/name_test.hl

@@ -228,72 +228,33 @@ class KubeData {
 	}
 
 	/** forma del editor que corresponde a un bloque del juego */
-	public static function shapeOf( b : Block ) : KubeCore.KubeShape {
-		if( b.wall >= 0 ) return shapeById("painting");
-		// antes que BTReduced: una escalera salia como una caja entera (su BFSize no existe, ocupa la celda)
-		if( b.stair >= 0 ) return shapeById("stairs");
-		return shapeById(switch( b.type ) {
-			case BTExtended: "cube6";
-			case BTReduced: b.toggle != null && b.toggle.model != null ? "door" : "box";
-			case BTModel, BTModel2Side, BTModelMultiTex, BTSprite:
-				switch( b.model != null ? b.model : MCross ) {
-					case MCross: "cross";
-					case MCrossSquare: "crosssquare";
-					case MPlanX, MPlanY, MPlanZ: "plane";
-					case MCrossPyramid: "pyramid";
-					case MColumn: "column";
-					case MBigColumn: "bigcolumn";
-					case MMiniTop: "hanging";
-					case MPipeX, MPipeY: "pipe";
-					case MCrossBox: "cage";
-					case MHalf, MMini: "box";
-					case MDoorOpenX, MDoorOpenY: "door";
-				}
-			default: "cube";
-		});
-	}
+	public static function shapeOf( b : Block ) : KubeCore.KubeShape return KubeCore.shapeOfBlock(b);
 
 	/** kube con la forma, las opciones y las casillas (del atlas ya parcheado, Atlas.pixels) de un bloque del juego */
 	public static function fromBlock( b : Block ) : KubeData {
 		var k = new KubeData(blockName(b));
 		k.base = Type.enumConstructor(b.k);
 		k.shape = shapeOf(b);
-		var tiles = [for( _ in FACES ) -1];
-		tiles[SIDE] = b.tlr;
-		tiles[UP] = b.tu;
-		tiles[DOWN] = b.td;
+		var tiles = KubeCore.blockTiles(b);
 		inline function setBox( s : { x1 : Float, y1 : Float, z1 : Float, x2 : Float, y2 : Float, z2 : Float } ) {
 			if( s != null ) k.box = [for( v in [s.x1, s.y1, s.z1, s.x2, s.y2, s.z2] ) Math.round(v * SIZE)];
 		}
 		switch( b.type ) {
 		case BTFull, BTTransp, BTAlpha, BTWater, BTInvisible:
 			k.render = b.type == BTAlpha || b.type == BTWater ? 2 : b.type == BTTransp ? 1 : 0;
-		case BTExtended:
-			tiles[FRONT] = b.tlr >> 12;
-			tiles[BACK] = b.tlr & 0xFFF;
-			tiles[LEFT] = b.tu >> 12;
-			tiles[UP] = b.tu & 0xFFF;
-			tiles[RIGHT] = b.td >> 12;
-			tiles[DOWN] = b.td & 0xFFF;
 		case BTReduced:
 			setBox(b.size);
-			if( k.shape.id == "door" ) tiles[OPEN] = b.toggle.tlr;
 		case BTModel, BTModel2Side, BTModelMultiTex, BTSprite:
 			switch( b.model != null ? b.model : MCross ) {
 			case MHalf: k.box = BOXES.get("slab").copy();
 			case MMini: k.box = BOXES.get("small").copy();
 			case MDoorOpenX, MDoorOpenY:
-				// la puerta abierta: su caja y sus caras cerradas son las del bloque con el que alterna
-				tiles[OPEN] = b.tlr;
-				if( b.toggle != null ) {
-					tiles[SIDE] = b.toggle.tlr;
-					tiles[UP] = b.toggle.tu;
-					tiles[DOWN] = b.toggle.td;
-					setBox(b.toggle.size);
-				} else
-					k.box = BOXES.get("door").copy();
+				// la puerta abierta: su caja es la del bloque con el que alterna
+				if( b.toggle != null ) setBox(b.toggle.size);
+				else k.box = BOXES.get("door").copy();
 			default:
 			}
+		default:
 		}
 		for( f in b.flags )
 			switch( f ) {
@@ -360,8 +321,10 @@ class KubeData {
 	public function save( thumb : hxd.Pixels, flips : Array<Bool> ) : String {
 		var path = targetPath();
 		var files = new List<haxe.zip.Entry>();
+		// la misma fecha en cada entrada: el mismo kube da el mismo archivo, y la galeria no ve cambios donde no los hay
+		var time = new Date(2020, 0, 1, 0, 0, 0);
 		function add( n : String, data : haxe.io.Bytes ) {
-			files.add({ fileName : n, fileSize : data.length, fileTime : Date.now(), compressed : false, dataSize : data.length, data : data, crc32 : haxe.crypto.Crc32.make(data) });
+			files.add({ fileName : n, fileSize : data.length, fileTime : time, compressed : false, dataSize : data.length, data : data, crc32 : haxe.crypto.Crc32.make(data) });
 		}
 		add("kube.json", haxe.io.Bytes.ofString(toJson()));
 		for( f in shape.faces ) add(FACES[f] + ".png", facePixels(faces[f], flips[f]).toPNG());
@@ -369,7 +332,8 @@ class KubeData {
 		add("datagen.txt", haxe.io.Bytes.ofString(dataGen()));
 		var out = new haxe.io.BytesOutput();
 		new haxe.zip.Writer(out).write(files);
-		sys.io.File.saveBytes(path, out.getBytes());
+		// sin perder el de antes si se corta a mitad
+		AtomicFile.write(path, out.getBytes());
 		file = path;
 		return path;
 	}
@@ -397,19 +361,19 @@ class KubeData {
 		return haxe.Json.stringify(o, null, "\t");
 	}
 
+	/**
+	 * kube.json, el png de cada cara y la miniatura de un .kube, con los topes del servidor (KubeCore.kubeFiles): un .kube importado
+	 * (WebPage.pickFile) o copiado a mano puede ser cualquier cosa, y uno de unos Ko que daba gigas al descomprimirlo dejaba el juego
+	 * (la pestana) sin memoria. Carpetas dentro del zip (si el .kube se volvio a comprimir a mano): cuenta el nombre del archivo
+	 */
 	static function readZip( path : String ) : Map<String, haxe.io.Bytes> {
-		var m = new Map();
-		var input = new haxe.io.BytesInput(sys.io.File.getBytes(path));
-		for( e in haxe.zip.Reader.readZip(input) ) {
-			// carpetas dentro del zip (si el .kube se volvio a comprimir a mano): cuenta el nombre del archivo
-			var n = e.fileName.split("/").pop().split("\\").pop().toLowerCase();
-			if( n != "" ) m.set(n, haxe.zip.Reader.unzip(e));
-		}
-		return m;
+		return KubeCore.kubeFiles(sys.io.File.getBytes(path), ["apercu.png"]);
 	}
 
+	/** un png del .kube, de lado KubeCore.PNG_SIDE como mucho y descomprimido con tope (KubeCore.readPng); lanza si no se puede */
 	static function decodePng( bytes : haxe.io.Bytes ) : hxd.Pixels {
-		return hxd.res.Any.fromBytes("kube.png", bytes).toImage().getPixels();
+		var p = KubeCore.readPng(bytes, 1, KubeCore.PNG_SIDE);
+		return new hxd.Pixels(p.width, p.height, p.pixels, BGRA);
 	}
 
 	/** lee un .kube; null si no se puede (archivo roto o que no es un kube) */
@@ -462,8 +426,10 @@ class KubeData {
 			// sin miniatura (un .kube hecho a mano): su cara de los lados
 			var png = files.get("apercu.png");
 			if( png == null ) png = files.get("side.png");
+			// una miniatura que no se lee (retocada a mano, demasiado grande) no quita el kube de la lista
+			var thumb = png == null ? null : try decodePng(png) catch( e : Dynamic ) null;
 			return { name : j.name != null ? "" + j.name : new haxe.io.Path(path).file, names : KubeCore.namesFromJson(j.names, NAME_MAX),
-				recipe : j.craftable == true ? KubeCore.recipeFromJson(j.recipe) : null, thumb : png == null ? null : decodePng(png) };
+				recipe : j.craftable == true ? KubeCore.recipeFromJson(j.recipe) : null, thumb : thumb };
 		} catch( e : Dynamic ) {
 			return null;
 		}
@@ -472,6 +438,11 @@ class KubeData {
 	/** los .kube de la carpeta, el ultimo cambiado primero */
 	public static function list() : Array<String> {
 		var d = dir();
+		// uno que se guardaba cuando se corto (AtomicFile) vuelve a su sitio
+		for( f in sys.FileSystem.readDirectory(d) ) {
+			var l = f.toLowerCase();
+			if( StringTools.endsWith(l, ".kube.tmp") || StringTools.endsWith(l, ".kube.bak") ) AtomicFile.restore(d + "/" + f.substr(0, f.length - 4));
+		}
 		var out = [for( f in sys.FileSystem.readDirectory(d) ) if( StringTools.endsWith(f.toLowerCase(), ".kube") ) d + "/" + f];
 		out.sort(function(a, b) return Reflect.compare(sys.FileSystem.stat(b).mtime.getTime(), sys.FileSystem.stat(a).mtime.getTime()));
 		return out;

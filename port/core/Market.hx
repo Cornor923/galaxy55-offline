@@ -102,6 +102,8 @@ class Market {
 		// escaleras: como los muros, se fabrican con su material
 		"BWoodStairs", "BRockStairs", "BHardRockStairs", "BShipHullStairs", "BWinterStairs", "BAcidStairs", "BMarsStairs",
 		"BGrayHavenStairs", "BHollowsStairs",
+		// el panneau en bois: se fabrica con 2 bois
+		"BWoodSign",
 		// nave y aparatos
 		"BShipPlate", "BShipWire", "BShipTubes", "BShipGlass2", "BShipGlassBlack", "BShipLight", "BShipHull", "BShipGlass", "BShipDoor",
 		// las vitres de gema: la gema sale del Cofre de Kube, que el robot no vende

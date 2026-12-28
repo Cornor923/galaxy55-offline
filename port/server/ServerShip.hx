@@ -10,7 +10,7 @@ import GameServer.Session;
  * (poner y quitar), y se mueven cosas entre el inventario, las cantinas y el stockage: todo pasa por aqui con las mismas
  * cuentas que en el planeta, asi que nada se crea ni se pierde. Coordenadas: las de la nave (como ShipData), z sin SHIP_Z.
  * Los sueltos de a bordo no tienen fisica aqui: los mueve el cliente (es su nave) y el servidor solo lleva lo que hay; como
- * en solo, se pierden al despegar o aterrizar (GameView se rehace).
+ * en solo, se pierden al despegar o aterrizar (GameView se rehace). Al desconectarse pasan al inventario (keepLoot).
  */
 class ServerShip {
 
@@ -82,14 +82,17 @@ class ServerShip {
 				var get = cur.getDrop();
 				if( get != null && !s.creative ) for( i in 0...get.count ) spawn(get.b, 1, x + 0.5, y + 0.5, z + 0.5);
 				if( cur.hasProp(PContainer) ) spillChest(x, y, z);
+				worlds.kub.broke(s, cur);
 				ok = true;
 			} else if( gi > 0 && cur == null ) {
 				var b = Block.all[gi];
+				// ni agua ni panneau en bois (su texto es del planeta: Hangar.forbidden, GameView.place)
 				// una cantina mas, solo si cabe a bordo (ShipChests.max)
 				var room = !b.hasProp(PContainer) || ShipChests.canAdd(s.record, ShipChests.aboard(world, planChests, crafts), s.creative);
-				if( b.type != BTWater && room && worlds.items.consumeForPlace(s, slot, gi) ) {
+				if( b.type != BTWater && b.sign < 0 && room && worlds.items.consumeForPlace(s, slot, gi) ) {
 					world.setBlock(x, y, z, b);
 					c.engine.add(b, x - c.x, y - c.y, z - c.z);
+					worlds.kub.placed(s, b);
 					ok = true;
 				}
 			}
@@ -151,11 +154,7 @@ class ServerShip {
 	public function pick( id : Int ) {
 		var l = loot.get(id);
 		if( l == null ) return;
-		var i = new Inv(s.record.inv);
-		var got = 0;
-		if( l.b.charge != null ) got = i.addCharge(l.b.charge, l.n);
-		else if( l.n <= 1 ) got = i.addBlock(l.b) >= 0 ? 1 : 0;
-		else got = i.addBlocks(l.b, l.n);
+		var got = give(new Inv(s.record.inv), l);
 		if( got > 0 ) worlds.markRecord(s);
 		l.n -= got;
 		if( l.n <= 0 ) {
@@ -174,14 +173,40 @@ class ServerShip {
 		var lx = (p.x - s.shipDX) % size, ly = (p.y - s.shipDY) % size;
 		if( lx < 0 ) lx += size;
 		if( ly < 0 ) ly += size;
+		// dentro del volumen de la nave: con un estado mas alto (Msg.readState deja hasta 10000) el suelto salia mas alla de lo que
+		// lee el juego (Msg.readLoot) y el que lo tiraba perdia la conexion
+		var z = Math.min(p.z, WorldData.SHIP_Z + WorldData.HEIGHT) + 1.2;
 		var id = nextId++;
 		loot.set(id, { b : b, n : n });
-		s.send(SAddLoot({ id : id, x : lx + Math.cos(p.yaw), y : ly + Math.sin(p.yaw), z : p.z + 1.2, vx : Math.cos(p.yaw) * 0.3, vy : Math.sin(p.yaw) * 0.3,
+		s.send(SAddLoot({ id : id, x : lx + Math.cos(p.yaw), y : ly + Math.sin(p.yaw), z : z, vx : Math.cos(p.yaw) * 0.3, vy : Math.sin(p.yaw) * 0.3,
 			vz : 0., gi : b.index, n : n, delay : 0., container : false }));
 	}
 
 	/** al despegar o aterrizar el juego se rehace y los sueltos de a bordo se pierden, como en solo */
 	public function clearLoot() loot = new Map();
+
+	/**
+	 * se desconecta (ServerWorlds.onLeave, tambien al parar el servidor): lo que sigue suelto a bordo pasa a su inventario, lo que
+	 * quepa, como si lo recogiera. Los sueltos solo estan aqui, no en la partida: lo fabricado por el sintetizador (con la receta
+	 * ya gastada y guardada), lo que sale de una zona o de una cantina y lo tirado se perdian al cerrar el juego antes de recogerlo
+	 */
+	public function keepLoot() {
+		var i = new Inv(s.record.inv);
+		var got = 0;
+		for( l in loot ) got += give(i, l);
+		loot = new Map();
+		if( got > 0 ) {
+			worlds.markRecord(s);
+			worlds.kub.inventory(s);
+		}
+	}
+
+	/** al inventario i lo que quepa del suelto l (pick); cuanto */
+	static function give( i : Inv, l : { b : Block, n : Int } ) : Int {
+		if( l.b.charge != null ) return i.addCharge(l.b.charge, l.n);
+		if( l.n <= 1 ) return i.addBlock(l.b) >= 0 ? 1 : 0;
+		return i.addBlocks(l.b, l.n);
+	}
 
 	// ---------------------------------------------------------------- cantinas de a bordo
 
@@ -302,6 +327,8 @@ class ServerShip {
 			for( i in 0...cur.t.length ) cur.t[i] = ni.t[i] == null ? null : { k : ni.t[i].k, n : ni.t[i].n };
 			s.ship = null;
 			worlds.markRecord(s);
+			// Base de datos ESCorp: los kubes de la nave nueva se conocen (en el juego, al volver del hangar)
+			worlds.kub.shipChanged(s);
 			worlds.server.files.log(s.display + " stores a new ship in the hangar");
 		} else {
 			worlds.server.files.log("hangar ship refused from " + s.display + ": " + why);

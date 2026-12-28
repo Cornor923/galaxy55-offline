@@ -17,19 +17,36 @@ typedef NodeHttpConfig = {
 	var status : Void -> { name : String, version : String, online : Int };
 	/** la cuenta ya tiene partida en el mundo de Eternaltwin (GET /api/session: played, el boton Jouer o Continuer del juego) */
 	var played : Null<String -> Null<Bool>>;
+	/** la cuenta es del staff (GALAXY55_OPERATORS): la moderacion de la galeria de kubes */
+	var isOperator : Null<String -> Bool>;
+	/** la cuenta esta prohibida en el servidor (bannis.txt; nunca un operador): /api le contesta 403 */
+	var banned : Null<String -> Bool>;
+	/** una sesion se ha cerrado (POST /api/logout): el sha-256 de su token en hexadecimal (NodeServer corta su WebSocket) */
+	var sessionEnded : Null<String -> Void>;
+	/** la galeria de kubes (KubeGalleryHttp, /api/kubes); null: sin galeria */
+	var gallery : Null<KubeGalleryStore>;
+	/** los kubes del servidor (la galeria no acepta sus nombres de un jugador); null: ninguno */
+	var serverKubes : Null<Void -> Array<KubeCore.NetKube>>;
 	var log : String -> Void;
 }
 
 /**
  * El servidor HTTP del juego web (anadido del port, lote 3), en el puerto principal del despliegue (PORT, el main_port de Katal;
  * nginx le pasa /api y /oauth):
- * - GET /oauth/login: a Eternaltwin (/oauth/authorize), con un state en una cookie corta; GET /oauth/callback: el code por un
- *   token (/oauth/token, client_id y secreto en Basic) y el token por la cuenta (/api/v1/auth/self); se abre la sesion: un token
- *   de 32 bytes al azar en la cookie g55_session, su sha-256 en web_sessions, 30 dias.
- * - GET /api/session, POST /api/logout, GET /api/status (nombre, version, jugadores conectados).
+ * - GET /oauth/login: a Eternaltwin (/oauth/authorize), con un state en una cookie corta y apuntado aqui (de un solo uso, 10
+ *   minutos); GET /oauth/callback: solo con ese state, el code por un token (/oauth/token, client_id y secreto en Basic) y el
+ *   token por la cuenta (/api/v1/auth/self); se abre la sesion: un token de 32 bytes al azar en la cookie g55_session, su
+ *   sha-256 en web_sessions, 30 dias. /oauth/login da AUTH_BURST state por IP y despues AUTH_PER_MINUTE por minuto.
+ * - GET /api/session, POST /api/logout (borra la sesion; su WebSocket se cierra), GET /api/status (nombre, version, jugadores
+ *   conectados). Lo que pide sesion contesta 403 a una cuenta prohibida en el servidor (bannis.txt).
+ * - Lo que no es GET ni HEAD solo desde la pagina del juego: con Origin, y el de SELF_URL.
  * - /api/files: los archivos de la cuenta (WebStore): GET lista; GET, PUT y DELETE /api/files/<ruta>, con la version en ETag y
  *   If-Match (dos pestanas no se pisan), If-None-Match: * para crear; GET ...?previous: la version anterior.
+ * - /api/kubes: la galeria de kubes (KubeGalleryHttp).
  * - Con GALAXY55_WEB_DIR, el resto se sirve de esa carpeta (desarrollo).
+ * - Limites de /api (429 con Retry-After): por IP (IP_BURST, IP_PER_MINUTE), por cuenta con sesion (ACCOUNT_BURST,
+ *   ACCOUNT_PER_MINUTE) y para lo que escribe en la cuenta (WRITE_BURST, WRITE_PER_MINUTE); la base, como mucho 2 de sus 4
+ *   conexiones para las paginas (PgGate: 503 si esta ocupada).
  * sessionOf: la sesion de una peticion por su cookie (la usara tambien el WebSocket del juego).
  */
 class NodeHttp {
@@ -39,6 +56,29 @@ class NodeHttp {
 	public static inline var SESSION_COOKIE = "g55_session";
 	static inline var STATE_COOKIE = "g55_oauth";
 	static inline var STATE_SECONDS = 600;
+	/** state esperando su vuelta como mucho: con mas, se olvida el mas antiguo (memoria acotada aunque lleguen muchas IP) */
+	static inline var STATES_MAX = 20000;
+	/**
+	 * state de /oauth/login por IP: 20 seguidos y despues 4 por minuto (una casa o una clase detras de la misma IP entra 20 veces
+	 * seguidas). /oauth/callback solo llama a Eternaltwin con uno de ellos, una vez: como mucho lo mismo por IP. Un callback con
+	 * otro state gasta tambien del cubo de su IP (429 si esta vacio), sin llamar a nadie
+	 */
+	static inline var AUTH_BURST = 20;
+	static inline var AUTH_PER_MINUTE = 4;
+	/**
+	 * Limites de /api, medidos con un jugador normal (entrar, la galeria en sus tres vistas con busqueda, vista 3D y tres "Voir
+	 * plus", el juego y su WebSocket): 76 peticiones en el peor minuto, 28 en el peor segundo (las imagenes de una pagina de la
+	 * galeria). Por IP, todo /api salvo /api/status (no toca la base) y el WebSocket /ws: 300 seguidas y 300 por minuto (unos 4
+	 * jugadores asi detras de la misma IP). Por cuenta, lo que pide sesion: 120 seguidas y 120 por minuto. Lo que escribe en la
+	 * cuenta (archivos de hasta 2 MiB, kubes mandados a la galeria): 20 seguidas y 10 por minuto (el juego guarda cada 2 minutos;
+	 * la galeria acepta 10 kubes al dia). El staff (GALAXY55_OPERATORS) no tiene limite por cuenta
+	 */
+	static inline var IP_BURST = 300;
+	static inline var IP_PER_MINUTE = 300;
+	static inline var ACCOUNT_BURST = 120;
+	static inline var ACCOUNT_PER_MINUTE = 120;
+	static inline var WRITE_BURST = 20;
+	static inline var WRITE_PER_MINUTE = 10;
 	static inline var FETCH_MS = 15000;
 	/** purga de las sesiones caducadas: cada hora */
 	static inline var PURGE_MS = 3600 * 1000;
@@ -58,6 +98,16 @@ class NodeHttp {
 	var webRoot : String;
 	var purgeTimer : js.node.Timers.Timeout;
 	var closed = false;
+	var gallery : KubeGalleryHttp;
+	/** los state dados por /oauth/login que esperan su /oauth/callback -> cuando caducan (ms); en orden de llegada */
+	var states = new js.lib.Map<String, Float>();
+	var authLimit = new RateLimit(AUTH_BURST, AUTH_PER_MINUTE);
+	var ipLimit = new RateLimit(IP_BURST, IP_PER_MINUTE);
+	var accountLimit = new RateLimit(ACCOUNT_BURST, ACCOUNT_PER_MINUTE);
+	var writeLimit = new RateLimit(WRITE_BURST, WRITE_PER_MINUTE);
+	/** peticiones rechazadas porque la base estaba ocupada (503), para el registro: una linea por minuto como mucho */
+	var busyCount = 0;
+	var busyLogged = -1e9;
 
 	function new( store : WebStore, config : NodeHttpConfig ) {
 		this.store = store;
@@ -80,6 +130,12 @@ class NodeHttp {
 			}
 		}
 		if( config.webDir != null ) webRoot = js.node.Path.resolve(config.webDir);
+		if( config.gallery != null ) gallery = new KubeGalleryHttp(this, config.gallery, isOperator, config.serverKubes != null ? config.serverKubes : () -> []);
+	}
+
+	/** la cuenta es del staff (GALAXY55_OPERATORS) */
+	function isOperator( etwinId : String ) : Bool {
+		return config.isOperator != null && config.isOperator(etwinId);
 	}
 
 	static function trimSlash( s : Null<String> ) : Null<String> {
@@ -148,10 +204,29 @@ class NodeHttp {
 		return t != null && TOKEN.match(t) ? t : null;
 	}
 
+	/** la sesion de la peticion como la guarda la base (sha-256 del token en hexadecimal); null sin cookie */
+	public function sessionKey( req : IncomingMessage ) : Null<String> {
+		var t = sessionToken(req);
+		return t == null ? null : WebStore.hashToken(t).toString("hex");
+	}
+
 	/** la sesion de la peticion (cookie g55_session); null sin cookie, caducada o desconocida */
 	public function sessionOf( req : IncomingMessage ) : Promise<Null<WebSession>> {
 		var t = sessionToken(req);
 		return t == null ? Promise.resolve(null) : store.findSession(t);
+	}
+
+	/**
+	 * la sesion de una conexion al WebSocket del juego (/ws), con el limite por IP de /api: null sin sesion, por encima del limite
+	 * o con la base ocupada (401)
+	 */
+	public function socketSession( req : IncomingMessage ) : Promise<Null<WebSession>> {
+		if( ipLimit.take(RateLimit.ipKey(clientIp(req))) > 0 ) return Promise.resolve(null);
+		return sessionOf(req).catchError(function( e : Dynamic ) : Null<WebSession> {
+			if( !PgGate.isBusy(e) ) throw e;
+			noteBusy();
+			return null;
+		});
 	}
 
 	function cookie( name : String, value : String, path : String, maxAge : Int ) : String {
@@ -183,8 +258,19 @@ class NodeHttp {
 			sendError(res, 403, "origin", "cross-origin request refused");
 			return;
 		}
+		// por IP, antes de leer la sesion; /api/status no toca la base
+		if( StringTools.startsWith(path, "/api/") && path != "/api/status" && !within(res, ipLimit, RateLimit.ipKey(clientIp(req))) ) return;
 		var p : Promise<Dynamic> = try route(req, res, method, path, query) catch( e : Dynamic ) Promise.reject(e);
 		if( p != null ) p.then(null, function( e : Dynamic ) {
+			if( PgGate.isBusy(e) ) {
+				noteBusy();
+				if( res.headersSent ) res.destroy();
+				else {
+					res.setHeader("Retry-After", "5");
+					sendError(res, 503, "busy", "the server is busy: try again in a few seconds");
+				}
+				return null;
+			}
 			log("web: error on " + method + " " + rawPath + ": " + errorText(e));
 			if( !res.headersSent ) sendError(res, 500, "internal", "internal error");
 			else res.destroy();
@@ -192,9 +278,22 @@ class NodeHttp {
 		});
 	}
 
+	function noteBusy() {
+		busyCount++;
+		var now = haxe.Timer.stamp();
+		if( now - busyLogged < 60 ) return;
+		log("web: database busy, " + busyCount + " web request(s) refused (the game keeps its own connections)");
+		busyCount = 0;
+		busyLogged = now;
+	}
+
+	/**
+	 * la peticion viene de la pagina del juego. Sin Origin no: los navegadores lo mandan siempre con PUT, POST y DELETE (fetch, aun
+	 * con keepalive), y lo que no es un navegador no tiene por que escribir en una cuenta. Sin SELF_URL (desarrollo), todo vale
+	 */
 	function sameOrigin( req : IncomingMessage ) : Bool {
+		if( selfOrigin == null ) return true;
 		var origin : String = req.headers.get("origin");
-		if( origin == null || selfOrigin == null ) return true;
 		return origin == selfOrigin;
 	}
 
@@ -203,7 +302,7 @@ class NodeHttp {
 		switch( path ) {
 			case "/oauth/login":
 				if( !allow(res, method, ["GET"]) ) return null;
-				login(res, queryParams(query));
+				login(req, res, queryParams(query));
 				return null;
 			case "/oauth/callback":
 				if( !allow(res, method, ["GET"]) ) return null;
@@ -211,8 +310,10 @@ class NodeHttp {
 			case "/api/session":
 				if( !allow(res, method, ["GET"]) ) return null;
 				return sessionOf(req).then(function( s : WebSession ) {
-					var o : Dynamic = s == null ? { user : null, login : loginEnabled ? "/oauth/login" : null }
-						: { user : { id : s.etwinId, name : accountName(s.name) }, expires : s.expires, played : config.played == null ? null : config.played(s.etwinId) };
+					// portal: el Eternaltwin del servidor (ETERNALTWIN_URL), para los enlaces de la barra Eternaltwin (port/web/site/bar.js)
+					var o : Dynamic = s == null ? { user : null, login : loginEnabled ? "/oauth/login" : null, portal : etwinUrl }
+						: { user : { id : s.etwinId, name : accountName(s.name) }, expires : s.expires, played : config.played == null ? null : config.played(s.etwinId),
+							staff : isOperator(s.etwinId), portal : etwinUrl };
 					sendJson(res, 200, o);
 					return null;
 				});
@@ -221,6 +322,8 @@ class NodeHttp {
 				var t = sessionToken(req);
 				var p : Promise<Dynamic> = t == null ? Promise.resolve(null) : store.deleteSession(t);
 				return p.then(function(_) {
+					// y su WebSocket, si el juego sigue abierto en otra pestana
+					if( t != null && config.sessionEnded != null ) config.sessionEnded(WebStore.hashToken(t).toString("hex"));
 					res.setHeader("Set-Cookie", cookie(sessionName, "", "/", 0));
 					res.statusCode = 204;
 					noStore(res);
@@ -243,6 +346,7 @@ class NodeHttp {
 			default:
 		}
 		if( StringTools.startsWith(path, "/api/files/") ) return files(req, res, method, path.substr("/api/files/".length), query);
+		if( gallery != null && (path == "/api/kubes" || StringTools.startsWith(path, "/api/kubes/")) ) return gallery.route(req, res, method, path.substr("/api/kubes".length), query);
 		if( StringTools.startsWith(path, "/api/") || path == "/api" || StringTools.startsWith(path, "/oauth/") ) {
 			sendError(res, 404, "not_found", "unknown endpoint");
 			return null;
@@ -288,12 +392,20 @@ class NodeHttp {
 		return out;
 	}
 
-	function withSession( req : IncomingMessage, res : ServerResponse, f : WebSession -> Promise<Dynamic> ) : Promise<Dynamic> {
+	/** f con la sesion de la peticion (401 sin ella), dentro de los limites de la cuenta; write: escribe en la cuenta */
+	function withSession( req : IncomingMessage, res : ServerResponse, f : WebSession -> Promise<Dynamic>, write = false ) : Promise<Dynamic> {
 		return sessionOf(req).then(function( s : WebSession ) : Promise<Dynamic> {
 			if( s == null ) {
 				sendError(res, 401, "no_session", "not logged in");
 				return Promise.resolve(null);
 			}
+			// prohibida en el servidor: ni sus archivos ni la galeria (el juego ya la rechaza al entrar)
+			if( config.banned != null && config.banned(s.etwinId) ) {
+				sendError(res, 403, "banned", "this account is banned from the server");
+				return Promise.resolve(null);
+			}
+			if( !isOperator(s.etwinId) && (!within(res, accountLimit, s.etwinId) || (write && !within(res, writeLimit, s.etwinId))) )
+				return Promise.resolve(null);
 			return f(s);
 		});
 	}
@@ -312,6 +424,15 @@ class NodeHttp {
 		res.setHeader("Content-Type", "application/json; charset=utf-8");
 		res.setHeader("Content-Length", Std.string(body.length));
 		res.end(body);
+	}
+
+	/** la peticion pasa el limite de key; si no, 429 con Retry-After (los segundos que faltan) */
+	function within( res : ServerResponse, limit : RateLimit, key : String ) : Bool {
+		var wait = limit.take(key);
+		if( wait == 0 ) return true;
+		res.setHeader("Retry-After", Std.string(wait));
+		sendError(res, 429, "rate_limited", "too many requests: try again in " + wait + " s", { retryAfter : wait });
+		return false;
 	}
 
 	static function sendError( res : ServerResponse, code : Int, error : String, message : String, ?extra : Dynamic ) {
@@ -352,13 +473,21 @@ class NodeHttp {
 	}
 
 	/** GET /oauth/login[?next=/ruta]: a la pagina de autorizacion de Eternaltwin */
-	function login( res : ServerResponse, params : Map<String, String> ) {
+	function login( req : IncomingMessage, res : ServerResponse, params : Map<String, String> ) {
 		if( !loginEnabled ) {
 			sendError(res, 503, "login_disabled", "Eternaltwin login is not configured on this server");
 			return;
 		}
-		var state = randomToken(24);
 		var next = localPath(params.get("next"));
+		var wait = authLimit.take(RateLimit.ipKey(clientIp(req)));
+		if( wait > 0 ) {
+			// es una navegacion: de vuelta a la pagina, que dice que se intente mas tarde (login=error)
+			res.setHeader("Retry-After", Std.string(wait));
+			redirect(res, withParam(next, "login", "error"));
+			return;
+		}
+		var state = randomToken(24);
+		keepState(state);
 		var url = etwinUrl + "/oauth/authorize?response_type=code"
 			+ "&client_id=" + StringTools.urlEncode(config.clientId)
 			+ "&redirect_uri=" + StringTools.urlEncode(selfUrl + "/oauth/callback")
@@ -366,6 +495,27 @@ class NodeHttp {
 			+ "&state=" + StringTools.urlEncode(state);
 		var value = state + "." + Buffer.from(next).toString("base64url");
 		redirect(res, url, [cookie(stateName, value, "/", STATE_SECONDS)]);
+	}
+
+	/** apunta un state dado por /oauth/login; antes olvida los caducados (los primeros: todos duran lo mismo) */
+	function keepState( state : String ) {
+		var now = Date.now().getTime();
+		var it = states.entries();
+		while( true ) {
+			var r = it.next();
+			if( r.done || (r.value.value > now && states.size < STATES_MAX) ) break;
+			states.delete(r.value.key);
+		}
+		states.set(state, now + STATE_SECONDS * 1000);
+	}
+
+	/** el state lo ha dado /oauth/login y no ha caducado; se gasta (de un solo uso, salga bien o no lo que sigue) */
+	function useState( state : Null<String> ) : Bool {
+		if( state == null ) return false;
+		var expires = states.get(state);
+		if( expires == null ) return false;
+		states.delete(state);
+		return expires > Date.now().getTime();
 	}
 
 	static function sameText( a : String, b : String ) : Bool {
@@ -385,9 +535,15 @@ class NodeHttp {
 			redirect(res, withParam(next, "login", "disabled"), [clear]);
 			return null;
 		}
+		var ip = clientIp(req);
 		var state = params.get("state");
-		if( dot < 0 || !sameText(saved.substr(0, dot), state) ) {
-			// sin la cookie (caducada, otro navegador) o una respuesta que no es la de este navegador
+		// el state lo ha dado este servidor (useState: de un solo uso, STATE_SECONDS) y a este navegador (la cookie). Si no, ni se
+		// llama a Eternaltwin: cualquiera podia mandar aqui un state con su cookie y un code inventado, y cada vez se pedia un token
+		var known = useState(state);
+		if( dot < 0 || !sameText(saved.substr(0, dot), state) || !known ) {
+			// uno que no viene de /oauth/login gasta del cubo de la IP (el de /oauth/login ya lo ha pagado)
+			if( !known && !within(res, authLimit, RateLimit.ipKey(ip)) ) return null;
+			// sin la cookie (caducada, otro navegador), una respuesta que no es la de este navegador o un state ya usado o caducado
 			redirect(res, withParam(next, "login", "expired"), [clear]);
 			return null;
 		}
@@ -397,7 +553,6 @@ class NodeHttp {
 			redirect(res, withParam(next, "login", error == "access_denied" ? "denied" : "error"), [clear]);
 			return null;
 		}
-		var ip = clientIp(req);
 		return etwinUser(code).then(function( u : { id : String, name : String } ) {
 			var token = randomToken(32);
 			return store.createSession(token, u.id, u.name).then(function( s : WebSession ) {
@@ -545,7 +700,7 @@ class NodeHttp {
 						}
 						return null;
 					});
-				}));
+				}), true);
 			case "DELETE":
 				var cond = condition(req);
 				return withSession(req, res, s -> store.deleteFile(s.etwinId, path, cond).then(function( r : WebDeleteResult ) {
@@ -564,7 +719,7 @@ class NodeHttp {
 							sendError(res, 428, "version_required", "send If-Match with the version to delete (or *)", { version : current });
 					}
 					return null;
-				}));
+				}), true);
 			default:
 				return null;
 		}

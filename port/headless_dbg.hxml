@@ -9,6 +9,7 @@
 -cp stubs
 -cp port/shim
 -D haxe3
+-lib format
 -main GenMain
 -hl port/out/gen_dbg.hl
 -D genDebug

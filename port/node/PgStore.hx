@@ -18,7 +18,8 @@ private typedef PlayerFull = { row : PlayerRow, pub : String };
  * Tambien guarda lo que el servidor de HashLink tiene en su carpeta (ServerFiles: opciones, clave del servidor, gestionnaires,
  * prohibidos, derechos, numeros de los kubes) en la tabla server_files, y los .kube del editor en la tabla kubes. server_files se
  * vuelve a leer cada 2 s: se puede editar a mano (UPDATE) como los archivos de la carpeta del servidor dedicado.
- * Crea tambien las tablas del juego web (WebStore: sesiones y archivos de las cuentas), que no se leen a memoria.
+ * Crea tambien las tablas del juego web (WebStore: sesiones y archivos de las cuentas; KubeGalleryStore: la galeria de kubes), que
+ * no se leen a memoria.
  */
 class PgStore implements ServerStore {
 
@@ -34,11 +35,12 @@ class PgStore implements ServerStore {
 		"CREATE TABLE IF NOT EXISTS planet_edits (gkey TEXT NOT NULL, chunk INTEGER NOT NULL, data BYTEA NOT NULL, PRIMARY KEY (gkey, chunk))",
 		"CREATE TABLE IF NOT EXISTS planet_chests (gkey TEXT NOT NULL, ckey TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (gkey, ckey))",
 		"CREATE TABLE IF NOT EXISTS planet_loot (gkey TEXT NOT NULL, id INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (gkey, id))",
+		"CREATE TABLE IF NOT EXISTS planet_signs (gkey TEXT NOT NULL, skey TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (gkey, skey))",
 		"CREATE TABLE IF NOT EXISTS server_files (name TEXT PRIMARY KEY, content TEXT NOT NULL)",
 		"CREATE TABLE IF NOT EXISTS kubes (id TEXT PRIMARY KEY, data BYTEA NOT NULL)",
 	];
 	/** las tablas e indices que crea SCHEMA */
-	static var OBJECTS = ["meta", "players", "identities", "identities_uid", "planets", "planet_edits", "planet_chests", "planet_loot", "server_files", "kubes"];
+	static var OBJECTS = ["meta", "players", "identities", "identities_uid", "planets", "planet_edits", "planet_chests", "planet_loot", "planet_signs", "server_files", "kubes"];
 
 	/** el grupo de conexiones (WebStore consulta con el sus tablas, sin pasar por la memoria) */
 	public var pool(default, null) : PgPool;
@@ -54,6 +56,7 @@ class PgStore implements ServerStore {
 	var edits = new Map<String, Map<Int, Bytes>>();
 	var chests = new Map<String, Map<String, String>>();
 	var loot = new Map<String, Map<Int, String>>();
+	var signs = new Map<String, Map<String, String>>();
 	var files = new Map<String, String>();
 	/** los .kube de la tabla kubes (id = nombre sin .kube), por orden de nombre */
 	public var kubes(default, null) = new Array<{ id : String, data : Bytes }>();
@@ -124,12 +127,12 @@ class PgStore implements ServerStore {
 			var found = new Map<String, Bool>();
 			for( o in r.rows ) if( o.relname != null ) found.set(o.relname, true);
 			schemaMissing = r.rows.length == 0;
-			missing = [for( n in OBJECTS.concat(WebStore.OBJECTS) ) if( !found.exists(n) ) n];
+			missing = [for( n in OBJECTS.concat(WebStore.OBJECTS).concat(KubeGalleryStore.OBJECTS) ) if( !found.exists(n) ) n];
 			if( missing.length == 0 ) return Promise.resolve(null);
 			log("database: creating " + (schemaMissing && schema != null ? "the schema " + schema + ", " : "") + missing.join(", "));
 			var p : Promise<Dynamic> = Promise.resolve(null);
 			if( schemaMissing && schema != null ) p = p.then(_ -> pool.query("CREATE SCHEMA IF NOT EXISTS " + schema));
-			for( sql in SCHEMA.concat(WebStore.SCHEMA) ) p = p.then(_ -> pool.query(sql));
+			for( sql in SCHEMA.concat(WebStore.SCHEMA).concat(KubeGalleryStore.SCHEMA) ) p = p.then(_ -> pool.query(sql));
 			return p;
 		}).then(_ -> missing.length > 0, function( e : Dynamic ) : Promise<Bool> {
 			// 42501: sin derecho a crear (el rol main de Katal)
@@ -171,6 +174,9 @@ class PgStore implements ServerStore {
 			return pool.query("SELECT gkey, id, data FROM planet_loot");
 		}).then(function(r) {
 			for( o in r.rows ) lootOf(o.gkey).set(o.id, o.data);
+			return pool.query("SELECT gkey, skey, data FROM planet_signs");
+		}).then(function(r) {
+			for( o in r.rows ) signsOf(o.gkey).set(o.skey, o.data);
 			return pool.query("SELECT name, content FROM server_files");
 		}).then(function(r) {
 			for( o in r.rows ) files.set(o.name, o.content);
@@ -206,6 +212,16 @@ class PgStore implements ServerStore {
 			m = new Map();
 			chests.set(gkey, m);
 			if( undo != null ) undo.push(() -> chests.remove(gkey));
+		}
+		return m;
+	}
+
+	function signsOf( gkey : String ) : Map<String, String> {
+		var m = signs.get(gkey);
+		if( m == null ) {
+			m = new Map();
+			signs.set(gkey, m);
+			if( undo != null ) undo.push(() -> signs.remove(gkey));
 		}
 		return m;
 	}
@@ -540,10 +556,12 @@ class PgStore implements ServerStore {
 		moveLast(planetOrder, gkey, false);
 		setIn(edits, gkey, null);
 		setIn(chests, gkey, null);
+		setIn(signs, gkey, null);
 		setIn(loot, gkey, null);
 		op("DELETE FROM planets WHERE gkey = $1", [gkey]);
 		op("DELETE FROM planet_edits WHERE gkey = $1", [gkey]);
 		op("DELETE FROM planet_chests WHERE gkey = $1", [gkey]);
+		op("DELETE FROM planet_signs WHERE gkey = $1", [gkey]);
 		op("DELETE FROM planet_loot WHERE gkey = $1", [gkey]);
 	}
 
@@ -589,6 +607,19 @@ class PgStore implements ServerStore {
 	}
 
 	public function chestPlanets() : Array<String> return [for( g => m in chests ) if( m.keys().hasNext() ) g];
+
+	public function loadSigns( gkey : String ) : Map<String, String> {
+		var out = new Map<String, String>();
+		var m = signs.get(gkey);
+		if( m != null ) for( k => v in m ) out.set(k, v);
+		return out;
+	}
+
+	public function saveSign( gkey : String, skey : String, data : Null<String> ) {
+		setIn(signsOf(gkey), skey, data);
+		if( data == null ) op("DELETE FROM planet_signs WHERE gkey = $1 AND skey = $2", [gkey, skey]);
+		else op("INSERT INTO planet_signs (gkey, skey, data) VALUES ($1, $2, $3) ON CONFLICT (gkey, skey) DO UPDATE SET data = EXCLUDED.data", [gkey, skey, data]);
+	}
 
 	public function loadLoot( gkey : String ) : Map<Int, String> {
 		var out = new Map<Int, String>();

@@ -58,6 +58,8 @@ class Hangar {
 	public static function forbidden( b : Block ) : String {
 		if( b.hasProp(PLiquid) || b.hasProp(PLava) || b.propagate != null ) return "no_liquid";
 		if( b.k == BArtiBomb ) return "no_bomb";
+		// el panneau en bois: su texto es del planeta (SaveInfo.signs, ServerSigns), no viaja con la nave
+		if( b.sign >= 0 ) return "no_sign";
 		// EditorKubes.isEditor (aqui sin el juego: el servidor tambien lo mira)
 		if( b.k == BKubeEditor ) return "no_editor_kube";
 		return null;
@@ -205,6 +207,18 @@ class Hangar {
 		h.blockAt = function(x, y, z) return x < 0 || y < 0 || z < 0 ? null : cells.get((x << 16) | (y << 8) | z);
 		h.check();
 		return h.speed;
+	}
+
+	/**
+	 * Velocidad de una nave en el mapa de estrellas (Explorer: ExpEntity.speed), la del original: Const.shipSpeed con todos sus
+	 * motores y todas sus celdas, sin mirar si vuela (speedOf). null: la de serie. El servidor la usa para lo que puede recorrer
+	 * (ServerMap)
+	 */
+	public static function mapSpeed( ship : haxe.io.Bytes ) : Float {
+		var data = ShipData.load(ship != null ? ship : Const.DEFAULT_SHIP);
+		var engines = 0;
+		for( c in data.cells ) if( c.id == Type.enumIndex(BlockKind.BShipEngine) ) engines++;
+		return Const.shipSpeed(engines, data.cells.length);
 	}
 
 	// ---------------------------------------------------------------- multijugador (anadido del port): el servidor

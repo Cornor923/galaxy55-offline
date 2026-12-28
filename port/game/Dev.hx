@@ -119,12 +119,16 @@ import EscorpUpgrades;
  *   buoys N                 deja N bouees de sauvetage (upgrade buoy N); print buoys: las de la partida y las de la barra
  *   savegame                guardar la partida (como F5, sin aviso)
  *   autosave                la guardada automatica de cada 2 minutos, en la vuelta siguiente (print toast: su aviso)
+ *   ctxlost                 solo en el navegador: pierde de verdad el contexto WebGL (extension WEBGL_lose_context, loseContext) y
+ *                           lo devuelve 2 s despues (restoreContext): la pagina guarda la partida y ensena su aviso de recargar
  *   genversion N            el planeta actual pasa a ser de la version N del generador (SaveInfo.genVersion; se nota al volver a
  *                           el); print gen: la del mundo cargado, la actual, la de la partida y las de los planetas visitados,
  *                           los eventos del calendario de hoy, del mundo cargado y de la partida (CalendarEvents) y la zona en la
  *                           que nieva sobre una anomalia (GalaxyApp.snowArea)
  *   events E1,E2|off        el planeta actual pasa a tener esos eventos del calendario de su primera generacion (SaveInfo.events;
  *                           off = ninguno; se nota al volver a el, como genversion)
+ *   shipat DX DY            el punto de aterrizaje de la partida (SaveInfo.shipAt) DX DY mas alla de la nave, como si el
+ *                           propietario del planeta la hubiera movido pilotando sin el jugador; se nota al volver (savegame, reload)
  *   date AAAA-MM-DD|MM-DD|off otro dia para los eventos del calendario desde ahora (como --date; off = el del reloj): el mundo
  *                           cargado no cambia, ni los planetas ya visitados (SaveInfo.events); lo que mira la fecha cada vez
  *                           si (la nieve sobre el Sapin de Noel) y los planetas que se pisan por primera vez
@@ -190,6 +194,10 @@ import EscorpUpgrades;
  *                           anterior (vale al abrir el juego la proxima vez); print wheelwrap: la opcion y lo que dice settings.json
  *   mouse X Y [click|down|up] llevar el raton a ese punto de la zona 1280x720 (y hacer clic, o solo apretar o soltar: arrastrar)
  *   print menu|saves        pantalla de menu abierta y su foco / partidas guardadas (waitfor menu: el menu y su fondo listos)
+ *   mp fakeplayers N        multijugador: N jugadores inventados en la lista del cliente (Tab) para probar listas largas
+ *   mp fakecontracts ID N   multijugador, solo el anfitrion: su servidor le pone al jugador ID N contratos en curso y se los manda
+ *   mp loose ID Bloque N    multijugador, solo el anfitrion: su servidor suelta N sueltos de uno a los pies del jugador ID
+ *                           (SPatch "contracts"), como un servidor roto u hostil; el juego toma como mucho los de un tablero
  *   print players           multijugador: la lista de jugadores (Tab), donde esta cada uno y el codigo del servidor
  *   print join              multijugador, Rejoindre: derechos en el planeta, donde sale la nave al despegar y planeta de la partida
  *   print mouse             donde cree el juego que esta el puntero (pixeles de la ventana, zona 1280x720) y el cursor del sistema
@@ -921,6 +929,7 @@ class Dev {
 			case "delete": K.DELETE;
 			case "alt": K.ALT;
 			case "f2": K.F2;
+			case "f11": K.F11;
 			case "f5": K.F5;
 			case "up": K.UP;
 			case "down": K.DOWN;
@@ -1217,6 +1226,25 @@ class Dev {
 					if( n > 0 ) cs.push({ c : ck, n : n });
 					g.inv.display();
 				case "hand": g.setSlot(bk(a[1])); // hand Bloque: lo pone en la casilla elegida, como la paleta creativa
+				case "signtext":
+					// signtext X Y Z linea1|linea2|linea3: el texto del panneau de esa celda, como al cerrar su ventana (GameView.setSignText)
+					var rest = unescape(l.split(" ").slice(4).join(" "));
+					g.setSignText(Std.parseInt(a[1]), Std.parseInt(a[2]), Std.parseInt(a[3]), rest.split("|"));
+				case "signall":
+					// signall R linea1|linea2|linea3: ese texto en todos los panneaux a menos de R bloques del jugador (pruebas de rendimiento:
+					// %i% es el numero de cada uno, para que no compartan textura)
+					var r = Std.parseInt(a[1]), rest = unescape(l.split(" ").slice(2).join(" ")), n = 0;
+					var cx = Std.int(g.px), cy = Std.int(g.py), cz = Std.int(g.pz);
+					for( dx in -r...r + 1 ) for( dy in -r...r + 1 ) for( dz in -r...r + 1 ) {
+						var x = cx + dx, y = cy + dy, z = cz + dz;
+						if( z < 1 || z >= World.SHIP_Z ) continue;
+						if( !Sign.isSign(w.block(x, y, z)) ) continue;
+						g.setSignText(x, y, z, rest.split("%i%").join("" + (++n)).split("|"));
+					}
+					Sys.println("signall: " + n + " panneaux");
+				case "signlost":
+					// signlost: las texturas de los panneaux, perdidas como con el contexto del navegador (se repintan: print signs)
+					g.signs.devLose();
 				case "find":
 					if( !findPlace(w, g, a) ) findBlock(w, g, a[1], a.length > 2 ? Std.parseInt(a[2]) : 64);
 				case "bench":
@@ -1878,7 +1906,11 @@ class Dev {
 				case "shopclose": if( app.shop != null ) @:privateAccess app.closeShop();
 				case "contracts":
 					switch( a[1] ) {
-					case null: app.openContracts();
+					case null:
+						// lo que tarda en abrirse (una linea por contrato en curso: mp fakecontracts)
+						var t0 = haxe.Timer.stamp();
+						app.openContracts();
+						Sys.println("contratos: panel abierto en " + Std.int((haxe.Timer.stamp() - t0) * 1000) + " ms, " + Contracts.active(g.info).length + " en curso");
 					case "close": app.closeContracts();
 					case "slot":
 						var s = Std.parseInt(a[2]);
@@ -1982,8 +2014,26 @@ class Dev {
 					}
 				case "savegame": @:privateAccess app.saveGame(false); // guardar la partida como F5 (sin aviso)
 				case "autosave": @:privateAccess app.autosaveTimer = 120; // la guardada automatica, ya
+				case "ctxlost":
+					#if web
+					// el camino de verdad: el navegador quita el contexto (webglcontextlost, que WebMain trata) y lo devuelve a los 2 s
+					// (webglcontextrestored): la pagina no se recarga sola ni vuelve a dibujar
+					var gl : Dynamic = @:privateAccess (cast app.engine.driver : h3d.impl.GlDriver).gl;
+					var lose : Dynamic = gl.getExtension("WEBGL_lose_context");
+					if( lose == null ) Sys.println("ctxlost: este navegador no tiene WEBGL_lose_context");
+					else {
+						lose.loseContext();
+						haxe.Timer.delay(function() lose.restoreContext(), 2000);
+						Sys.println("ctxlost: contexto WebGL perdido (vuelve a los 2 s)");
+					}
+					#else
+					Sys.println("ctxlost: solo existe en la version web");
+					#end
 				case "genversion": app.curInfo().genVersion = Std.parseInt(a[1]);
 				case "events": app.curInfo().events = a[1] == null || a[1] == "off" ? null : a[1].split(",");
+				case "shipat":
+					var gv = @:privateAccess app.game;
+					if( gv != null && gv.ship != null ) app.curInfo().shipAt = { x : Std.int(gv.ship.x) + Std.parseInt(a[1]), y : Std.int(gv.ship.y) + Std.parseInt(a[2]) };
 				case "date": CalendarEvents.forcedDay = a[1] == "off" ? null : CalendarEvents.parseDay(a[1]);
 				case "snowtime": @:privateAccess app.snow.devTime = a[1] == "off" ? null : f(a[1]);
 				case "deliver":
@@ -2155,8 +2205,10 @@ class Dev {
 	 * (invisible para los demas; con la paleta abierta, hidebutton pulsa su boton), mp giftsend (Envoyer en la pantalla de un
 	 * regalo, abierta con rowact N gift y llenada con slots drag 1:I 0:J; luego button 0), mp creative CASILLA Bloque N (CCreative
 	 * a mano, como un cliente trucado), mp serverinv ID (anfitrion: inventario y modo del jugador ID en su servidor), mp
-	 * servership ID (anfitrion: celdas del plano de la nave del jugador ID en su servidor; print shipsig, lo de este juego), mp lag
-	 * MS (anfitrion: cada mensaje con su servidor tarda MS en cada sentido, como un servidor de verdad)
+	 * servermap ID, serverlife ID y servertuto ID (anfitrion: el mapa de estrellas, la vida y el paso del tutorial del jugador ID en
+	 * su servidor), mp serverplace ID (anfitrion: el sitio del jugador ID en su partida del servidor, dentro de la nodriza tambien,
+	 * y si esta escrito en su base), mp servership ID (anfitrion: celdas del plano de la nave del jugador ID en su servidor; print shipsig, lo de este
+	 * juego), mp lag MS (anfitrion: cada mensaje con su servidor tarda MS en cada sentido, como un servidor de verdad)
 	 */
 	function mpCommand( a : Array<String>, app : GalaxyApp ) {
 		var rest = a.slice(2).join(" ");
@@ -2201,11 +2253,37 @@ class Dev {
 			var s = app.mp.server == null ? null : app.mp.server.sessionById(Std.parseInt(a[2]));
 			if( s == null ) Sys.println("mp give: no hospeda o no hay jugador " + a[2]);
 			else app.mp.server.worlds.items.devGive(s, bk(a[3]), a.length > 4 ? Std.parseInt(a[4]) : 50);
+		case "loose":
+			// mp loose ID Bloque N: solo el anfitrion, su servidor suelta N sueltos de uno a los pies del jugador ID, como al romper
+			// grandes cristales de hexalita (25 cada uno). Un monton igual sea cual sea el terreno (port/dev/mp_recogida_monton_*)
+			var s = app.mp.server == null ? null : app.mp.server.sessionById(Std.parseInt(a[2]));
+			if( s == null || s.instance == null || s.pos == null ) Sys.println("mp loose: no hospeda o el jugador " + a[2] + " no esta en un planeta");
+			else for( i in 0...Std.parseInt(a[4]) ) app.mp.server.worlds.items.spawn(s.instance, s.pos.x, s.pos.y, s.pos.z + 0.5, bk(a[3]));
 		case "landforeign":
 			app.devLandForeign();
 		case "adminopen":
 			// mp adminopen PANTALLA: una pantalla de la Administracion pidiendo lo suyo al servidor (adminrights, adminstats...)
 			@:privateAccess app.openAdmin(a[2]);
+		case "fakecontracts":
+			// mp fakecontracts ID N: el servidor del anfitrion le pone al jugador ID N contratos en curso del periodo actual y se los
+			// manda, como uno roto u hostil (si caben en un SPatch, Msg.PATCH_MAX; si no, solo en su partida: llegan al volver a entrar)
+			var s = app.mp.server == null ? null : app.mp.server.sessionById(Std.parseInt(a[2]));
+			if( s == null ) Sys.println("mp fakecontracts: no hospeda o no hay jugador " + a[2]);
+			else {
+				var slot = Contracts.slot();
+				s.record.contracts = { slot : slot, done : [], abandoned : [],
+					active : [for( i in 0...Std.parseInt(a[3]) ) { block : "BRock", n : 50, reward : 20, given : 1, slot : slot, index : i % 3 }] };
+				var json = haxe.Json.stringify(s.record.contracts);
+				if( json.length <= Msg.PATCH_MAX ) s.send(SPatch("contracts", json));
+				Sys.println("mp fakecontracts: " + s.record.contracts.active.length + " en curso" + (json.length <= Msg.PATCH_MAX ? ", mandados" : ", solo en la partida"));
+			}
+		case "fakeplayers":
+			// mp fakeplayers N: N jugadores inventados en la lista del cliente (Tab, Acceso...) para probar listas largas; ya no se
+			// quitan hasta salir de la sesion (solo los ve este cliente)
+			for( i in 0...Std.parseInt(a[2]) ) app.mp.players.set(9000 + i, { id : 9000 + i, name : "Jugador" + (i + 1), role : 0, grants : 0, bonus : 0, place : "" });
+		case "chatfill":
+			// mp chatfill N: N lineas locales en el chat (el servidor no deja mandar tantas seguidas) para probar el historial
+			for( i in 0...Std.parseInt(a[2]) ) @:privateAccess app.chatBox.local("Linea " + (i + 1) + " del historial");
 		case "fakestats":
 			// mp fakestats: Statistiques con lo que puede mandar el servidor de mas largo (diez mejores jugadores de pseudo largo, un
 			// tipo de planeta de cada, cifras grandes), sin pedirlo
@@ -2239,6 +2317,46 @@ class Dev {
 			if( s == null ) Sys.println("mp serverinv: no hospeda o no hay jugador " + a[2]);
 			else Sys.println("servidor, jugador " + a[2] + ": " + (s.creative ? "creativo" : "supervivencia") + " inv: "
 				+ [for( x in s.record.inv.t ) x == null ? "-" : Block.all[x.k].k + "x" + x.n].join(" ") + " creditos: " + s.record.credits);
+		case "servermap":
+			// mp servermap ID: solo el anfitrion, el mapa de estrellas del jugador ID como lo tiene su servidor (CMap) y si esta escrito en
+			// su base (sin escribir: aun en ServerWorlds.lazyRecord)
+			var s = app.mp.server == null ? null : app.mp.server.sessionById(Std.parseInt(a[2]));
+			if( s == null || s.record == null || s.record.uni == null ) Sys.println("mp servermap: no hospeda o no hay jugador " + a[2]);
+			else {
+				var u = s.record.uni;
+				var lazy = @:privateAccess app.mp.server.worlds.lazyRecords.exists(s.uid);
+				Sys.println("servidor, mapa del jugador " + a[2] + ": pos " + u.pos + (u.ship != null ? " nave " + Std.int(u.ship.x) + "," + Std.int(u.ship.y)
+					+ (u.ship.sys != null ? " en el sistema " + u.ship.sys : "") : " sin nave") + (u.robot != null ? " robot " + Std.int(u.robot.x) + ","
+					+ Std.int(u.robot.y) : " sin robot") + " recorrido " + Std.int(u.traveled == null ? 0 : u.traveled) + (lazy ? " (sin escribir)" : ""));
+			}
+		case "serverlife":
+			// mp serverlife ID: solo el anfitrion, la vida del jugador ID como la tiene su servidor (CLife) y si esta escrita en su base
+			var s = app.mp.server == null ? null : app.mp.server.sessionById(Std.parseInt(a[2]));
+			if( s == null || s.record == null ) Sys.println("mp serverlife: no hospeda o no hay jugador " + a[2]);
+			else Sys.println("servidor, vida del jugador " + a[2] + ": " + s.record.life
+				+ (@:privateAccess app.mp.server.worlds.lazyRecords.exists(s.uid) ? " (sin escribir)" : ""));
+		case "serverplace":
+			// mp serverplace ID: solo el anfitrion, el sitio del jugador ID en su partida como la tiene su servidor (ServerWorlds.keepPlace,
+			// backAboard; en su nave: -1), donde esta (espacio, planeta, hangar o nodriza: CWhere), el sitio dentro de la nodriza (inMother,
+			// CMap) y si falta escribirlo en su base (lazyRecord, o la partida marcada). Con "estado", su ultimo estado (CState): el sitio
+			// que keepPlace pone en su partida cada vez que la escribe, al ir al hangar o a la nodriza y al salir
+			var s = app.mp.server == null ? null : app.mp.server.sessionById(Std.parseInt(a[2]));
+			if( s == null || s.record == null ) Sys.println("mp serverplace: no hospeda o no hay jugador " + a[2]);
+			else {
+				var r = s.record, m = r.inMother, q = s.pos;
+				var where = s.clientPlace == WHangar ? "hangar" : s.clientPlace == WMother ? "nodriza" : r.uni != null && r.uni.space == true ? "espacio" : "planeta";
+				var unsaved = @:privateAccess (app.mp.server.worlds.lazyRecords.exists(s.uid) || app.mp.server.worlds.dirtyRecords.exists(s.uid));
+				Sys.println("servidor, sitio del jugador " + a[2] + ": " + where + " " + Math.round(r.px * 10) / 10 + "," + Math.round(r.py * 10) / 10 + ","
+					+ Math.round(r.pz * 10) / 10 + (s.toShip ? " (volviendo a su nave)" : "")
+					+ (q == null ? "" : " estado " + Math.round(q.x * 10) / 10 + "," + Math.round(q.y * 10) / 10 + "," + Math.round(q.z * 10) / 10)
+					+ (m == null ? "" : " nodriza " + Math.round(m.x * 10) / 10 + "," + Math.round(m.y * 10) / 10 + "," + Math.round(m.z * 10) / 10)
+					+ (unsaved ? " (sin escribir)" : ""));
+			}
+		case "servertuto":
+			// mp servertuto ID: solo el anfitrion, el paso del tutorial del jugador ID como lo tiene su servidor (CTuto)
+			var s = app.mp.server == null ? null : app.mp.server.sessionById(Std.parseInt(a[2]));
+			if( s == null || s.record == null ) Sys.println("mp servertuto: no hospeda o no hay jugador " + a[2]);
+			else Sys.println("servidor, tutorial del jugador " + a[2] + ": " + (s.record.tuto == null ? "no" : "paso " + s.record.tuto.step));
 		case "sync":
 			// mp sync ID: solo el anfitrion jugando con el jugador ID (el suyo, 1): el inventario (casillas y cargas) y los creditos del
 			// juego son los de su servidor? "mp sync: coinciden" o "mp sync: NO coinciden" con los dos
@@ -2508,7 +2626,8 @@ class Dev {
 		if( g == null ) {
 			// en el mapa de estrellas
 			var u = app.curInfo().uni;
-			Sys.println("pos: espacio " + u.pos + (u.ship != null ? " nave " + Std.int(u.ship.x) + "," + Std.int(u.ship.y) + (u.ship.sys != null ? " en el sistema " + u.ship.sys : "") : "") + " recorrido " + Std.int(u.traveled));
+			Sys.println("pos: espacio " + u.pos + (u.ship != null ? " nave " + Std.int(u.ship.x) + "," + Std.int(u.ship.y) + (u.ship.sys != null ? " en el sistema " + u.ship.sys : "") : "")
+				+ (u.robot != null ? " robot " + Std.int(u.robot.x) + "," + Std.int(u.robot.y) : "") + " recorrido " + Std.int(u.traveled));
 			return;
 		}
 		var w = g.world;
@@ -2867,6 +2986,11 @@ class Dev {
 			var wait = link == null ? "" : "  espera: servidor " + (link.serverMs < 0 ? "-" : Std.int(link.serverMs) + " ms") + ", al soltar " + (link.showMs < 0 ? "-" : Std.int(link.showMs) + " ms");
 			Sys.println("cantina: " + (c == null ? "cerrada" : "abierta [" + items(c.box) + "]" + (c.waiting ? " (en espera)" : "")) + "  guardadas: " + (g.info.chests == null ? "" : [for( e in g.info.chests ) e.key + " [" + items(e.t) + "]"].join(", ")) + wait);
 		case "deathdrops": Sys.println("dejado: " + DeathDropsPlay.devInfo(g));
+		case "signs":
+			// panneaux en bois: los textos del mundo (SignTexts), los de la partida (solo) y la ventana
+			var e = app.signEdit;
+			Sys.println("panneaux: " + g.signs.devInfo() + "  ventana: " + (e == null ? "cerrada" : e.devInfo()) + "  guardados: "
+				+ (g.info.signs == null ? "" : [for( s in g.info.signs ) s.key + " [" + s.l.join("|") + "]"].join(", ")));
 		case "shake":
 			// temblor, subida de la camara y del HUD (en pixeles de la ventana) de este fotograma, y segundos de juego
 			inline function r( v : Float ) return Math.round(v * 1000) / 1000;
