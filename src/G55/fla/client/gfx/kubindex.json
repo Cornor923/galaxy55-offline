@@ -1085,7 +1085,8 @@
    "a:ruins",
    "a:artifact",
    "a:cavesphere",
-   "a:caveruins"
+   "a:caveruins",
+   "a:skyisland"
   ],
   "BHardRockWall": [
    "a:ruins",
@@ -1149,7 +1150,8 @@
    "a:artifact",
    "a:cavesphere",
    "a:caveruins",
-   "a:cavebonus"
+   "a:cavebonus",
+   "a:skyisland"
   ],
   "BBlackLight": [
    "a:ruins",
@@ -1249,7 +1251,8 @@
    "a:ruins",
    "a:artifact",
    "a:cavesphere",
-   "a:caveruins"
+   "a:caveruins",
+   "a:skyisland"
   ],
   "BKubeInvisible": [
    "a:invisible"
@@ -1434,7 +1437,8 @@
    "BIAzure"
   ],
   "BStainBlue": [
-   "BIAzure"
+   "BIAzure",
+   "a:skyisland"
   ],
   "BAzureSoilCover": [
    "BIAzure",

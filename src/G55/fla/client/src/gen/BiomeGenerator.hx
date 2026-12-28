@@ -3145,16 +3145,19 @@ class BiomeGenerator extends Generator {
 	/**
 	 * Las nubes solidas, por todo el planeta: un banco por cada AZ_CLOUD columnas, con el centro entre 88 y 112. Cada banco son de
 	 * 3 a 8 bolas aplanadas que se solapan (radio de 4 a 10, casi siempre pequeno; 3 a 6 de grueso: azCloudBalls), puestas en el aire (no tapan
-	 * nada). Todos llevan Corazones de nube en el centro de su bola mayor, de 2 a 12 segun su tamano (azCloudBank). Los bancos que
-	 * tocan las columnas de una anomalia del aire (air) se tiran en otro sitio
+	 * nada). Todos llevan un nucleo de Corazones de nube en el centro de su bola mayor: del 1,4 al 2,4 % de sus celdas, 8 al menos
+	 * (azCloudBank). Los bancos que
+	 * tocan las columnas de una anomalia del aire (air), o cuyo centro cae en una cima o en otra nube, se tiran en otro sitio
 	 */
 	function azClouds( air : haxe.io.Bytes ) {
+		azCores = [];
 		var cloud = alloc(BAzureCloud), heart = alloc(BAzureCloudHeart);
 		var n = Math.round(size * size / AZ_CLOUD), tries = n * 20;
 		while( n > 0 && tries-- > 0 ) {
 			var balls = azCloudBalls(rnd.random(size), rnd.random(size), 88 + rnd.random(25), 3 + rnd.random(6), 4., 6.);
-			if( air != null && azCloudsTouch(balls, air) ) continue;
-			azCloudBank(balls, cloud, heart, 2 * (1 + rnd.random(6)));
+			if( air != null && azCloudsTouch(balls, air) || !azCoreFree(balls) ) continue;
+			var put = azCloudBank(balls, cloud, heart, 8, 0.014 + 0.001 * rnd.random(11));
+			if( azCores != null ) azCores.push(put);
 			n--;
 		}
 	}
@@ -3209,45 +3212,86 @@ class BiomeGenerator extends Generator {
 		return false;
 	}
 
+	/** el bonus de cada Islote celeste (DetailsGenerator.azIslandBonus), para azCloudStats */
+	var azIslands : Array<String> = [];
+
+	/** la bola mayor de un banco: la que lleva los Corazones de nube */
+	function azBiggest( balls : Array<AzCloudBall> ) : AzCloudBall {
+		var big = balls[0];
+		for( b in balls ) if( b.r > big.r ) big = b;
+		return big;
+	}
+
+	/** el centro del banco (3 celdas alrededor del de la bola mayor) en el aire: caben sus corazones */
+	function azCoreFree( balls : Array<AzCloudBall> ) {
+		var big = azBiggest(balls);
+		for( dz in -2...4 )
+			for( dy in -3...4 )
+				for( dx in -3...4 )
+					if( get(big.x + dx, big.y + dy, big.z + dz) != EMPTY ) return false;
+		return true;
+	}
+
+	/** corazones de cada banco de azClouds (azCloudStats) */
+	var azCores : Array<Int>;
+
 	/**
-	 * Un banco, de dentro a fuera. Primero hasta hearts Corazones de nube juntos en el centro de la bola mayor (como mucho 2, y 2 mas
-	 * por cada bloque de radio por encima de 4), solo en su capa del medio, del centro hacia fuera; despues la nube a su alrededor:
-	 * una capa en las 6 caras de cada corazon y las bolas, que solo llenan el aire. Asi un corazon nunca queda en la piel de la nube.
-	 * Donde no cabe la nube (pegado a la roca de una cima) no se pone corazon. Devuelve los corazones puestos
+	 * Un banco, de dentro a fuera. Primero el nucleo: Corazones de nube juntos en el centro de la bola mayor, por capas, del centro
+	 * hacia fuera, tantos como share por las celdas del banco y least al menos; despues la nube a su alrededor, las bolas, que solo
+	 * llenan el aire. Solo hay corazones en las celdas con las 6 vecinas dentro del banco: siempre queda nube por encima, por debajo
+	 * y a los lados (la bola mayor tiene al menos 4 capas, para que quepan). Donde no cabe la nube (pegado a la roca de una cima) no
+	 * se pone corazon. Devuelve los corazones puestos
 	 */
-	function azCloudBank( balls : Array<AzCloudBall>, cloud : Int, heart : Int, hearts : Int ) {
-		var big : AzCloudBall = null;
-		for( b in balls ) if( big == null || b.r > big.r ) big = b;
-		if( big == null ) return 0;
-		var most = 2 * (1 + Std.int(big.r - 4));
-		if( hearts > most ) hearts = most;
-		var cells = [], z = big.z;
-		circle(Math.max(1.5, big.r * 0.6), Math.max(1.5, big.ry * 0.6), function(dx, dy) cells.push([dx, dy, dx * dx + dy * dy]));
-		// a la misma distancia, por y y por x: el mismo orden en todas las plataformas
-		cells.sort(function(a, b) return a[2] != b[2] ? a[2] - b[2] : (a[1] != b[1] ? a[1] - b[1] : a[0] - b[0]));
-		var around = [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-		var core = [];
+	function azCloudBank( balls : Array<AzCloudBall>, cloud : Int, heart : Int, least : Int, share : Float ) {
+		var big = azBiggest(balls), half = size >> 1;
+		if( big.rz < 2.6 ) big.rz = 2.6;
+		if( big.rd < 1.6 ) big.rd = 1.6;
+		// las celdas del banco, en torno al centro de la bola mayor
+		inline function key( dx : Int, dy : Int, z : Int ) return ((dx + 64) << 14) | ((dy + 64) << 7) | z;
+		inline function delta( d : Int ) return d > half ? d - size : (d < -half ? d + size : d);
+		var bank = new Map<Int, Bool>(), all = [];
+		for( b in balls ) {
+			var ox = delta(b.x - big.x), oy = delta(b.y - big.y);
+			azCloudBall(b, function(dx, dy, dz) {
+				var k = key(ox + dx, oy + dy, b.z + dz);
+				if( bank.exists(k) ) return;
+				bank.set(k, true);
+				all.push([ox + dx, oy + dy, b.z + dz]);
+			});
+		}
+		var around = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+		var cells = [];
+		for( c in all ) {
+			var inside = true;
+			for( d in around ) if( !bank.exists(key(c[0] + d[0], c[1] + d[1], c[2] + d[2])) ) inside = false;
+			// la bola sube el doble de lo que baja: su centro esta entre las capas 0 y 1
+			var dz = c[2] - big.z;
+			if( inside ) cells.push([c[0], c[1], dz, c[0] * c[0] + c[1] * c[1] + 3 * dz * (dz - 1)]);
+		}
+		// a la misma distancia, por capa, por y y por x: el mismo orden en todas las plataformas
+		cells.sort(function(a, b) return a[3] != b[3] ? a[3] - b[3] : (a[2] != b[2] ? a[2] - b[2] : (a[1] != b[1] ? a[1] - b[1] : a[0] - b[0])));
+		var hearts = Math.round(all.length * share), put = 0;
+		if( hearts < least ) hearts = least;
 		for( c in cells ) {
-			if( core.length >= hearts ) break;
-			var x = big.x + c[0], y = big.y + c[1], room = true;
+			if( put >= hearts ) break;
+			var x = big.x + c[0], y = big.y + c[1], z = big.z + c[2];
+			var here = get(x, y, z), free = here == EMPTY || here == cloud;
 			for( d in around ) {
 				var b = get(x + d[0], y + d[1], z + d[2]);
-				if( b != EMPTY && b != cloud && b != heart ) room = false;
+				if( b != EMPTY && b != cloud && b != heart ) free = false;
 			}
-			if( !room ) continue;
+			if( !free ) continue;
 			set(x, y, z, heart);
-			core.push([x, y]);
+			put++;
 		}
-		for( c in core )
-			for( d in around ) oset(c[0] + d[0], c[1] + d[1], z + d[2], cloud);
-		for( b in balls )
-			azCloudBall(b, function(dx, dy, dz) oset(b.x + dx, b.y + dy, b.z + dz, cloud));
-		return core.length;
+		for( c in all ) oset(big.x + c[0], big.y + c[1], c[2], cloud);
+		return put;
 	}
 
 	/**
 	 * Para GenMain (la linea "nubes="): los macizos y sus picos, el cielo cubierto de nubes (columnas con alguna nube, en %), los
-	 * Corazones de nube (y los que tocan otra cosa que nube o corazon: tienen que ser 0) y los lagos de las cimas (celdas de agua por
+	 * Corazones de nube (los que tocan otra cosa que nube o corazon, que tienen que ser 0; el minimo, la mediana y el maximo por
+	 * banco) y los lagos de las cimas (celdas de agua por
 	 * encima del mar)
 	 */
 	public function azCloudStats() : String {
@@ -3276,8 +3320,13 @@ class BiomeGenerator extends Generator {
 			}
 			if( any ) covered++;
 		}
+		var cores = "-";
+		if( azCores != null && azCores.length > 0 ) {
+			azCores.sort(function(a, b) return a - b);
+			cores = azCores[0] + "/" + azCores[azCores.length >> 1] + "/" + azCores[azCores.length - 1];
+		}
 		var massifs = 0;
 		if( azPeaks != null ) for( k in azPeaks ) if( k.m + 1 > massifs ) massifs = k.m + 1;
-		return 'macizos=$massifs picos=${azPeaks == null ? 0 : azPeaks.length} cielo=${Math.round(covered * 1000 / (size * size)) / 10}% nubes=$clouds corazones=$hearts (al aire $bare) lago=$lake';
+		return 'macizos=$massifs picos=${azPeaks == null ? 0 : azPeaks.length} cielo=${Math.round(covered * 1000 / (size * size)) / 10}% nubes=$clouds corazones=$hearts (al aire $bare) por banco=$cores lago=$lake islotes=${azIslands.join(",")}';
 	}
 }

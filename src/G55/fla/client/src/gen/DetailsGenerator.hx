@@ -465,9 +465,9 @@ class DetailsGenerator extends BiomeGenerator {
 
 	/**
 	 * Anadido del port: el Islote celeste de los Montes Azules. Un banco de nubes de 4 a 6 bolas (radio de 7 a 9) de 12 a 20 por
-	 * encima de lo mas alto de debajo y alrededor (entre 92 y 106). De dentro a fuera: 6 a 12 Corazones de nube, la nube a su
-	 * alrededor (azCloudBank) y, posada en su lomo sin quitarle nada, una isla de tierra azul de radio 4 a 6 (de 3 de grueso en el
-	 * centro a 1 en el borde) con un arbol de algodon y algo de herbe bleue.
+	 * encima de lo mas alto de debajo y alrededor (entre 92 y 106). De dentro a fuera: un gran nucleo de 40 a 70 Corazones de
+	 * nube, la nube a su alrededor (azCloudBank) y, posada en su lomo sin quitarle nada, una isla de tierra azul de radio 6 o 7 (de 3 de grueso en el
+	 * centro a 1 en el borde) con un arbol de algodon, algo de herbe bleue y un bonus (azIslandBonus).
 	 * Su origen (poseOrigin) es el centro, al pie: se identifica al pasar por debajo o a su lado, como la Invisible
 	 */
 	function detSkyIsland( x : Int, y : Int ) : Bool {
@@ -485,14 +485,18 @@ class DetailsGenerator extends BiomeGenerator {
 		var cloud = alloc(BAzureCloud), heart = alloc(BAzureCloudHeart), soil = alloc(BAzureSoil);
 		var balls = azCloudBalls(x, y, zc, 4 + rnd.random(3), 7., 2.);
 		// la bola mayor, con sus corazones, en el centro: la isla queda justo encima
-		var mid = balls[0], big = mid;
-		for( b in balls ) if( b.r > big.r ) big = b;
+		var mid = balls[0], big = azBiggest(balls);
 		if( big != mid ) {
 			var r = mid.r, ry = mid.ry, rz = mid.rz, rd = mid.rd;
 			mid.r = big.r; mid.ry = big.ry; mid.rz = big.rz; mid.rd = big.rd;
 			big.r = r; big.ry = ry; big.rz = rz; big.rd = rd;
 		}
-		azCloudBank(balls, cloud, heart, 2 * (3 + rnd.random(4)));
+		// mas gruesa que las de las demas nubes, para que quepan todos con nube alrededor
+		if( mid.r < 9 ) mid.r = 9;
+		if( mid.ry < 8.5 ) mid.ry = 8.5;
+		if( mid.rz < 4.2 ) mid.rz = 4.2;
+		if( mid.rd < 3.2 ) mid.rd = 3.2;
+		azCloudBank(balls, cloud, heart, 40 + rnd.random(31), 0.);
 		// la isla: en cada columna, sobre la celda de nube mas alta
 		inline function cloudTop( px : Int, py : Int ) {
 			var z = HEIGHT - 2;
@@ -500,7 +504,7 @@ class DetailsGenerator extends BiomeGenerator {
 				z--;
 			return z;
 		}
-		var r = 4 + rnd.random(3), ground = [];
+		var r = 6 + rnd.random(2), ground = [];
 		circle(r, r, function(dx, dy) {
 			if( dx * dx + dy * dy >= r * r ) return; // sin las puntas sueltas del borde
 			var z = cloudTop(x + dx, y + dy);
@@ -516,10 +520,49 @@ class DetailsGenerator extends BiomeGenerator {
 		var grass = alloc(BAzureGrass);
 		for( g in ground )
 			if( rnd.random(100) < 30 ) oset(x + g[0], y + g[1], g[2] + 1, grass);
+		azIslandBonus(x, y, ground);
 		poseOrigin = [real(x), real(y), top + 1];
 		// la caja baja hasta el suelo: alli ya se identifica (GameView.updateAnomalies)
 		trackPoint(realDist(real(x) - trackX), realDist(real(y) - trackY), top + 1, top + 1);
 		return true;
+	}
+
+	/**
+	 * El bonus de un Islote celeste, encima de su tierra (ground: dx, dy y altura de cada columna; la 0, 0 es el arbol): 20 % 7 u 8
+	 * champiteintes azules, 40 % tres Gros cristaux d'hexalite en triangulo alrededor del arbol, 30 % un Coffret antique y 10 % una
+	 * carga rosa
+	 */
+	function azIslandBonus( x : Int, y : Int, ground : Array<Array<Int>> ) {
+		var spots = ground.filter(function(g) return g[0] != 0 || g[1] != 0);
+		function put( list : Array<Array<Int>>, b : Int ) {
+			if( list.length == 0 ) return;
+			var g = list[rnd.random(list.length)];
+			spots.remove(g);
+			set(x + g[0], y + g[1], g[2] + 1, b);
+		}
+		var near = spots.filter(function(g) {
+			var d = g[0] * g[0] + g[1] * g[1];
+			return d >= 4 && d <= 16;
+		});
+		var k = rnd.random(100);
+		if( k < 20 ) {
+			var stain = alloc(BStainBlue);
+			for( i in 0...7 + rnd.random(2) ) put(spots, stain);
+			azIslands.push("champiteintes");
+		} else if( k < 60 ) {
+			var large = alloc(BBonusLarge), a = rnd.rand() * Math.PI * 2;
+			for( i in 0...3 ) {
+				var dx = Math.round(3.6 * Math.cos(a + i * Math.PI * 2 / 3)), dy = Math.round(3.6 * Math.sin(a + i * Math.PI * 2 / 3));
+				put(spots.filter(function(g) return g[0] == dx && g[1] == dy), large);
+			}
+			azIslands.push("hexalita");
+		} else if( k < 90 ) {
+			put(near, alloc(BAlienTreasure));
+			azIslands.push("cofre");
+		} else {
+			put(near, alloc(BPinkCharge));
+			azIslands.push("carga");
+		}
 	}
 
 	function detStrangePilars(x, y, z) {

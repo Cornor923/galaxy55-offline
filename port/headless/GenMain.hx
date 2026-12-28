@@ -7,7 +7,7 @@ import Common;
 	pequenos, asi que da el mismo valor en ambos targets.
 	En HashLink (haxe port/headless.hxml):
 	  hl port/out/gen.hl                                los casos de CASES, con el resumen de cada uno
-	  hl port/out/gen.hl SEMILLA BIOMA TAMANO [VERSION] [--events E1,E2]
+	  hl port/out/gen.hl SEMILLA BIOMA TAMANO [VERSION] [--events E1,E2] [--force ANOMALIA]
 	                                                    un solo caso (por defecto con Generator.VERSION y sin eventos) y su linea ref=
 	  hl port/out/gen.hl --check port/headless/gen_ref.txt
 	                                                    genera cada caso del fichero con su version (y sus eventos) y lo compara
@@ -104,6 +104,9 @@ class GenMain {
 
 	static function isComet( biome : String ) return StringTools.startsWith(biome, "BIComet");
 
+	/** la anomalia de --force (null: las de siempre) */
+	static var force : String = null;
+
 	/** el generador de un caso, como World: bloques reservados del bioma y startGenerate */
 	static function makeGen( seed : Int, biomeName : String, sizeChunks : Int, version : Int ) : gen.DetailsGenerator {
 		var biome : BiomeKind = Type.createEnum(BiomeKind, biomeName);
@@ -114,6 +117,7 @@ class GenMain {
 		#end
 		gen.version = version;
 		gen.events = events;
+		gen.forceStructure = force;
 		gen.reserveBlocks(biome);
 		gen.startGenerate(biome);
 		return gen;
@@ -1036,6 +1040,9 @@ class GenMain {
 					events = args[at + 1].split(",");
 					args.splice(at, 2);
 				}
+				// --force ANOMALIA: solo esa, en cada region donde quepa
+				var at = args.indexOf("--force");
+				if( at >= 3 && at + 1 < args.length ) force = args.splice(at, 2)[1];
 				if( args.length >= 3 )
 					runAll([{ seed : Std.parseInt(args[0]), biome : args[1], size : Std.parseInt(args[2]), version : args.length >= 4 ? Std.parseInt(args[3]) : null }]);
 				else
