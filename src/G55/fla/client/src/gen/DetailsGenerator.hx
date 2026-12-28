@@ -1148,25 +1148,44 @@ class DetailsGenerator extends BiomeGenerator {
 				setHeight(cx, cy, top + 1);
 			}
 
-		// 4 o 5 pozos de lava en el lago, separados: un hueco en la Croute con una sola fuente en medio, que lo llena al extenderse
-		// (addPropagate; a 2 pasos como mucho: no llega a salir, la rodea la Croute, la orilla o el islote)
-		var pits = 4 + rnd.random(2), tries = 300, done = [];
+		// 4 o 5 pozos de lava en el lago, separados: un hueco en la Croute, redondo e irregular (2 de radio, a veces con un lobulo de
+		// 1 a un lado, y recortado junto al islote o la orilla), con una sola fuente en medio, que lo llena al extenderse
+		// (addPropagate; ninguna celda a mas de 3 pasos de ella)
+		var pits = 4 + rnd.random(2), tries = 400, done = [];
 		while( pits > 0 && tries-- > 0 ) {
 			var a = rnd.rand() * Math.PI * 2, rr = ri + 2 + rnd.rand() * Math.max(0, R * 1.1 - wall - shore - ri - 3);
-			var px = x + Math.round(Math.cos(a) * rr), py = y + Math.round(Math.sin(a) * rr), pr = tries < 150 ? 1 : 1 + rnd.random(2);
-			var ok = true;
-			for( o in done ) if( (px - o[0]) * (px - o[0]) + (py - o[1]) * (py - o[1]) < (pr + o[2] + 2) * (pr + o[2] + 2) ) ok = false;
-			for( dy in -pr...pr + 1 )
-				for( dx in -pr...pr + 1 )
-					if( dx * dx + dy * dy <= pr * pr && get(px + dx, py + dy, floor) != magma ) ok = false;
-			if( !ok ) continue;
-			for( dy in -pr...pr + 1 )
-				for( dx in -pr...pr + 1 )
-					if( dx * dx + dy * dy <= pr * pr ) {
-						set(px + dx, py + dy, floor - 1, ROCK);
-						set(px + dx, py + dy, floor, dx == 0 && dy == 0 ? lava : EMPTY);
+			var px = x + Math.round(Math.cos(a) * rr), py = y + Math.round(Math.sin(a) * rr);
+			// repartidos: 8 entre dos fuentes, menos si no caben
+			var gap = 5 + Std.int(tries / 100);
+			if( Lambda.exists(done, o -> (px - o[0]) * (px - o[0]) + (py - o[1]) * (py - o[1]) < gap * gap) ) continue;
+			var lobe = rnd.random(2) == 0 ? [[1, 1], [1, -1], [-1, 1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]][rnd.random(8)] : null;
+			// primero, a un bloque de la orilla y del islote; si el lago es estrecho, hasta tocarlos
+			var loose = tries < 200, cells = [];
+			for( dy in -3...4 )
+				for( dx in -3...4 ) {
+					if( dx * dx + dy * dy > 4 && (lobe == null || (dx - lobe[0]) * (dx - lobe[0]) + (dy - lobe[1]) * (dy - lobe[1]) > 1) ) continue;
+					var ok = get(px + dx, py + dy, floor) == magma;
+					for( o in [[1, 0], [-1, 0], [0, 1], [0, -1]] ) {
+						var b = get(px + dx + o[0], py + dy + o[1], floor);
+						if( b == lava || b == EMPTY || (!loose && b != magma) ) ok = false;
 					}
-			done.push([px, py, pr]);
+					if( ok ) cells.push([dx, dy]);
+				}
+			// lo que la fuente alcanza en 3 pasos: el resto se queda en Croute
+			var hole = [[0, 0]], i = 0;
+			while( i < hole.length ) {
+				var c = hole[i++];
+				if( c.length > 2 && c[2] == 3 ) continue;
+				for( e in cells )
+					if( Math.abs(e[0] - c[0]) + Math.abs(e[1] - c[1]) == 1 && !Lambda.exists(hole, h -> h[0] == e[0] && h[1] == e[1]) )
+						hole.push([e[0], e[1], (c.length > 2 ? c[2] : 0) + 1]);
+			}
+			if( hole.length < 8 || !Lambda.exists(cells, e -> e[0] == 0 && e[1] == 0) ) continue;
+			for( c in hole ) {
+				set(px + c[0], py + c[1], floor - 1, ROCK);
+				set(px + c[0], py + c[1], floor, c[0] == 0 && c[1] == 0 ? lava : EMPTY);
+			}
+			done.push([px, py]);
 			pits--;
 		}
 

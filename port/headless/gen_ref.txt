@@ -200,4 +200,4 @@
 808 BIEmber 3 6 EC133877 cavelava,cavegarden,cavelava,cavelava,cavegarden,pyramid,volcano,ruins,volcano,meadow
 7 BIEmber 1 6 2C2F503B cavelava
 2 BIEmber 2 6 01932970 caveveins,cavelava,cavelava
-13 BIEmber 2 6 7DEEF07C caveveins,cavecharges,lavafall,burned,caldera
+13 BIEmber 2 6 7F3BB1F0 caveveins,cavecharges,lavafall,burned,caldera
