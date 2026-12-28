@@ -3210,38 +3210,39 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Pone las bolas de nube en el aire y hasta hearts Corazones de nube en el centro de la mayor (como mucho 2, y 2 mas por cada
-	 * bloque de radio por encima de 4): solo en su capa del medio, en las celdas con nube encima, debajo y a los 4 lados (nunca en la
-	 * piel de la nube: dentro, aunque se extiendan), a menos de 0,6 de su radio, de la mas cercana al centro a la mas lejana. Devuelve
-	 * los corazones puestos
+	 * Un banco, de dentro a fuera. Primero hasta hearts Corazones de nube juntos en el centro de la bola mayor (como mucho 2, y 2 mas
+	 * por cada bloque de radio por encima de 4), solo en su capa del medio, del centro hacia fuera; despues la nube a su alrededor:
+	 * una capa en las 6 caras de cada corazon y las bolas, que solo llenan el aire. Asi un corazon nunca queda en la piel de la nube.
+	 * Donde no cabe la nube (pegado a la roca de una cima) no se pone corazon. Devuelve los corazones puestos
 	 */
 	function azCloudBank( balls : Array<AzCloudBall>, cloud : Int, heart : Int, hearts : Int ) {
-		for( b in balls )
-			azCloudBall(b, function(dx, dy, dz) oset(b.x + dx, b.y + dy, b.z + dz, cloud));
-		return azCloudHearts(balls, cloud, heart, hearts);
-	}
-
-	/** los Corazones de nube de un banco ya puesto (azCloudBank; el Islote celeste los pone despues de su tierra) */
-	function azCloudHearts( balls : Array<AzCloudBall>, cloud : Int, heart : Int, hearts : Int ) {
 		var big : AzCloudBall = null;
 		for( b in balls ) if( big == null || b.r > big.r ) big = b;
-		if( big == null || hearts <= 0 ) return 0;
+		if( big == null ) return 0;
 		var most = 2 * (1 + Std.int(big.r - 4));
 		if( hearts > most ) hearts = most;
 		var cells = [], z = big.z;
-		inline function inside( x : Int, y : Int )
-			return get(x, y, z) == cloud && get(x, y, z + 1) == cloud && get(x, y, z - 1) == cloud && get(x - 1, y, z) == cloud
-				&& get(x + 1, y, z) == cloud && get(x, y - 1, z) == cloud && get(x, y + 1, z) == cloud;
-		circle(Math.max(1.5, big.r * 0.6), Math.max(1.5, big.ry * 0.6), function(dx, dy)
-			if( inside(big.x + dx, big.y + dy) ) cells.push([dx, dy, dx * dx + dy * dy]));
-		cells.sort(function(a, b) return a[2] - b[2]);
-		var put = 0;
+		circle(Math.max(1.5, big.r * 0.6), Math.max(1.5, big.ry * 0.6), function(dx, dy) cells.push([dx, dy, dx * dx + dy * dy]));
+		// a la misma distancia, por y y por x: el mismo orden en todas las plataformas
+		cells.sort(function(a, b) return a[2] != b[2] ? a[2] - b[2] : (a[1] != b[1] ? a[1] - b[1] : a[0] - b[0]));
+		var around = [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+		var core = [];
 		for( c in cells ) {
-			if( put >= hearts ) break;
-			set(big.x + c[0], big.y + c[1], z, heart);
-			put++;
+			if( core.length >= hearts ) break;
+			var x = big.x + c[0], y = big.y + c[1], room = true;
+			for( d in around ) {
+				var b = get(x + d[0], y + d[1], z + d[2]);
+				if( b != EMPTY && b != cloud && b != heart ) room = false;
+			}
+			if( !room ) continue;
+			set(x, y, z, heart);
+			core.push([x, y]);
 		}
-		return put;
+		for( c in core )
+			for( d in around ) oset(c[0] + d[0], c[1] + d[1], z + d[2], cloud);
+		for( b in balls )
+			azCloudBall(b, function(dx, dy, dz) oset(b.x + dx, b.y + dy, b.z + dz, cloud));
+		return core.length;
 	}
 
 	/**

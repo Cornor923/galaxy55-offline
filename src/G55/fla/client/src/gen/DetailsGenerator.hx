@@ -465,8 +465,9 @@ class DetailsGenerator extends BiomeGenerator {
 
 	/**
 	 * Anadido del port: el Islote celeste de los Montes Azules. Un banco de nubes de 4 a 6 bolas (radio de 7 a 9) de 12 a 20 por
-	 * encima de lo mas alto de debajo y alrededor (entre 92 y 106), con 3 a 6 Corazones de nube en el centro de la mayor; encima,
-	 * una isla de tierra azul (una lente de radio 4 a 6, 3 de grueso en el centro) con un arbol de algodon y algo de herbe bleue.
+	 * encima de lo mas alto de debajo y alrededor (entre 92 y 106). De dentro a fuera: 6 a 12 Corazones de nube, la nube a su
+	 * alrededor (azCloudBank) y, posada en su lomo sin quitarle nada, una isla de tierra azul de radio 4 a 6 (de 3 de grueso en el
+	 * centro a 1 en el borde) con un arbol de algodon y algo de herbe bleue.
 	 * Su origen (poseOrigin) es el centro, al pie: se identifica al pasar por debajo o a su lado, como la Invisible
 	 */
 	function detSkyIsland( x : Int, y : Int ) : Bool {
@@ -483,26 +484,38 @@ class DetailsGenerator extends BiomeGenerator {
 		if( zc > 106 ) return false;
 		var cloud = alloc(BAzureCloud), heart = alloc(BAzureCloudHeart), soil = alloc(BAzureSoil);
 		var balls = azCloudBalls(x, y, zc, 4 + rnd.random(3), 7., 2.);
-		var hearts = 2 * (3 + rnd.random(4));
-		azCloudBank(balls, cloud, heart, 0);
-		var base = zc;
-		while( get(x, y, base + 1) == cloud )
-			base++;
-		base++;
-		var r = 4 + rnd.random(3);
+		// la bola mayor, con sus corazones, en el centro: la isla queda justo encima
+		var mid = balls[0], big = mid;
+		for( b in balls ) if( b.r > big.r ) big = b;
+		if( big != mid ) {
+			var r = mid.r, ry = mid.ry, rz = mid.rz, rd = mid.rd;
+			mid.r = big.r; mid.ry = big.ry; mid.rz = big.rz; mid.rd = big.rd;
+			big.r = r; big.ry = ry; big.rz = rz; big.rd = rd;
+		}
+		azCloudBank(balls, cloud, heart, 2 * (3 + rnd.random(4)));
+		// la isla: en cada columna, sobre la celda de nube mas alta
+		inline function cloudTop( px : Int, py : Int ) {
+			var z = HEIGHT - 2;
+			while( z > top && get(px, py, z) != cloud )
+				z--;
+			return z;
+		}
+		var r = 4 + rnd.random(3), ground = [];
 		circle(r, r, function(dx, dy) {
+			if( dx * dx + dy * dy >= r * r ) return; // sin las puntas sueltas del borde
+			var z = cloudTop(x + dx, y + dy);
+			if( z <= top ) return;
 			var d = Math.sqrt(dx * dx + dy * dy) / r;
-			var depth = Math.round(3 * Math.sqrt(1 - d * d));
-			for( dz in -depth...1 )
-				set(x + dx, y + dy, base + dz, soil);
+			var thick = 1 + Math.round(2 * Math.sqrt(Math.max(0, 1 - d * d)));
+			for( dz in 1...thick + 1 )
+				oset(x + dx, y + dy, z + dz, soil);
+			ground.push([dx, dy, z + thick]);
 		});
-		// los corazones despues de la tierra: dentro de la nube, nunca pegados a ella
-		azCloudHearts(balls, cloud, heart, hearts);
-		azCottonTree(x, y, base + 1, alloc(BAzureTrunk), alloc(BAzureCottonLeaves));
+		for( g in ground )
+			if( g[0] == 0 && g[1] == 0 ) azCottonTree(x, y, g[2] + 1, alloc(BAzureTrunk), alloc(BAzureCottonLeaves));
 		var grass = alloc(BAzureGrass);
-		circle(r - 1, r - 1, function(dx, dy) {
-			if( rnd.random(100) < 30 && get(x + dx, y + dy, base) == soil ) oset(x + dx, y + dy, base + 1, grass);
-		});
+		for( g in ground )
+			if( rnd.random(100) < 30 ) oset(x + g[0], y + g[1], g[2] + 1, grass);
 		poseOrigin = [real(x), real(y), top + 1];
 		// la caja baja hasta el suelo: alli ya se identifica (GameView.updateAnomalies)
 		trackPoint(realDist(real(x) - trackX), realDist(real(y) - trackY), top + 1, top + 1);
