@@ -1059,9 +1059,9 @@ class DetailsGenerator extends BiomeGenerator {
 	 * 8). Una cuenca hundida de 15 a 25 de radio en un llano (sin mar, cono ni desnivel de mas de 12 hasta 6 mas alla del borde: si
 	 * no cabe, el radio baja hasta 15), con una cresta de Tuf alrededor y paredes de Tuf casi verticales, una repisa a media
 	 * altura, estratos de Scories y vetas de Obsidienne. El fondo, de 6 a 10 por debajo del punto mas bajo del borde, es un lago de
-	 * Croute de magma con algunos pozos de lava, una orilla de Tuf al pie de la pared con Fumerolles y Soufre, y en el centro un
-	 * islote de Obsidienne con el botin: Champiteintes rojas, cristales grandes de hexalita, un Coffret antique, una bomba o una
-	 * carga rosa. Las alturas siguen a los bloques (los cristales de hexalita y el decor caen en su sitio)
+	 * Croute de magma con 4 o 5 pozos de lava (una fuente cada uno), una orilla de Tuf al pie de la pared con Fumerolles y Soufre, y
+	 * en el centro un islote de Obsidienne con el botin: Champiteintes rojas, cristales grandes de hexalita, un Coffret antique, una
+	 * bomba o una carga rosa. Las alturas siguen a los bloques (los cristales de hexalita y el decor caen en su sitio)
 	 */
 	function detCaldera( x : Int, y : Int, z : Int ) {
 		if( emConeOf == null || z <= waterLevel + 3 ) return false;
@@ -1148,20 +1148,26 @@ class DetailsGenerator extends BiomeGenerator {
 				setHeight(cx, cy, top + 1);
 			}
 
-		// pozos de lava en el lago: hundidos en la Croute (sus vecinos al mismo nivel son Croute o lava: no corren)
-		for( n in 0...2 + rnd.random(3) ) {
-			var a = rnd.rand() * Math.PI * 2, rr = ri + 3 + rnd.rand() * Math.max(0, R * 0.9 - wall - shore - ri - 5);
-			var px = x + Math.round(Math.cos(a) * rr), py = y + Math.round(Math.sin(a) * rr), pr = 1 + rnd.random(2);
+		// 4 o 5 pozos de lava en el lago, separados: un hueco en la Croute con una sola fuente en medio, que lo llena al extenderse
+		// (addPropagate; a 2 pasos como mucho: no llega a salir, la rodea la Croute, la orilla o el islote)
+		var pits = 4 + rnd.random(2), tries = 300, done = [];
+		while( pits > 0 && tries-- > 0 ) {
+			var a = rnd.rand() * Math.PI * 2, rr = ri + 2 + rnd.rand() * Math.max(0, R * 1.1 - wall - shore - ri - 3);
+			var px = x + Math.round(Math.cos(a) * rr), py = y + Math.round(Math.sin(a) * rr), pr = tries < 150 ? 1 : 1 + rnd.random(2);
+			var ok = true;
+			for( o in done ) if( (px - o[0]) * (px - o[0]) + (py - o[1]) * (py - o[1]) < (pr + o[2] + 2) * (pr + o[2] + 2) ) ok = false;
 			for( dy in -pr...pr + 1 )
-				for( dx in -pr...pr + 1 ) {
-					if( dx * dx + dy * dy > pr * pr ) continue;
-					var ok = get(px + dx, py + dy, floor) == magma;
-					for( o in [[1, 0], [-1, 0], [0, 1], [0, -1]] ) {
-						var b = get(px + dx + o[0], py + dy + o[1], floor);
-						if( b != magma && b != lava ) ok = false;
+				for( dx in -pr...pr + 1 )
+					if( dx * dx + dy * dy <= pr * pr && get(px + dx, py + dy, floor) != magma ) ok = false;
+			if( !ok ) continue;
+			for( dy in -pr...pr + 1 )
+				for( dx in -pr...pr + 1 )
+					if( dx * dx + dy * dy <= pr * pr ) {
+						set(px + dx, py + dy, floor - 1, ROCK);
+						set(px + dx, py + dy, floor, dx == 0 && dy == 0 ? lava : EMPTY);
 					}
-					if( ok ) set(px + dx, py + dy, floor, lava);
-				}
+			done.push([px, py, pr]);
+			pits--;
 		}
 
 		// fumarolas en la orilla, con costras de azufre en la orilla y en la repisa

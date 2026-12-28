@@ -2860,7 +2860,8 @@ class BiomeGenerator extends Generator {
 	/**
 	 * Los bloques de los conos: Tuf al aire (sin ceniza, salvo al pie), rayas de Scories que bajan por los flancos, vetas de
 	 * Obsidienne junto al borde, el fondo del crater de Croute de magma con Fumerolles y Soufre alrededor, y un cono de cada dos
-	 * atravesado por un tunel vacio (paredes de Obsidienne y Croute de magma, sin lava) del crater al flanco
+	 * atravesado por un tunel vacio (paredes de Tuf con alguna mancha de Obsidienne y de Croute de magma, sin lava) del crater al
+	 * flanco
 	 */
 	function emConeRock() {
 		var scoria = alloc(BEmberScoria), obsidian = alloc(BEmberObsidian), magma = alloc(BEmberMagma);
@@ -2924,7 +2925,10 @@ class BiomeGenerator extends Generator {
 		}
 	}
 
-	/** el tunel de un cono: del fondo del crater, bajando, hasta salir por el flanco; 3 a 5 de ancho, vacio */
+	/**
+	 * El tunel de un cono: del fondo del crater, bajando, hasta salir por el flanco; 3 a 5 de ancho, vacio. Las paredes son las del
+	 * cono (Tuf), con una mancha pequena de Obsidienne cada ~8 bloques de largo y algo de Croute de magma que alumbra
+	 */
 	function emTunnel( c : { x : Int, y : Int, r : Float, top : Int, cr : Float, floor : Int, tunnel : Bool, ang : Float, k : Int, ph : Float }, obsidian : Int, magma : Int ) {
 		var w = 1.5 + rnd.rand();
 		var cosA = Math.cos(c.ang), sinA = Math.sin(c.ang);
@@ -2936,26 +2940,42 @@ class BiomeGenerator extends Generator {
 		var x0 = c.x + cosA * c.cr * 0.3, y0 = c.y + sinA * c.cr * 0.3, z0 = c.floor + 1.;
 		var len = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0));
 		var steps = Std.int(len * 2) + 1;
-		var wall = Math.ceil(w) + 1;
+		var iw = Math.ceil(w);
 		for( s in 0...steps + 1 ) {
 			var t = s / steps;
-			var x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, z = z0 + (z1 - z0) * t;
-			var ix = Math.round(x), iy = Math.round(y), iz = Math.round(z);
-			elipse(wall, wall, wall, function(dx, dy, dz) {
-				var cx = ix + dx, cy = iy + dy, cz = iz + dz;
-				if( cz <= 1 ) return;
-				var dd = Math.sqrt(dx * dx + dy * dy + dz * dz);
-				var b = get(cx, cy, cz);
-				if( dd <= w ) {
-					if( b != EMPTY && b != WATER ) set(cx, cy, cz, EMPTY);
-				} else if( b == ROCK || b == SOIL ) {
-					// las paredes: obsidiana y costra de magma (nunca en el suelo del tunel: quemaria al andar)
-					var r = rnd.random(100);
-					if( r < 55 ) set(cx, cy, cz, obsidian);
-					else if( r < 70 && dz >= 0 ) set(cx, cy, cz, magma);
-				}
+			var ix = Math.round(x0 + (x1 - x0) * t), iy = Math.round(y0 + (y1 - y0) * t), iz = Math.round(z0 + (z1 - z0) * t);
+			elipse(iw, iw, iw, function(dx, dy, dz) {
+				if( iz + dz <= 1 || Math.sqrt(dx * dx + dy * dy + dz * dz) > w ) return;
+				var b = get(ix + dx, iy + dy, iz + dz);
+				if( b != EMPTY && b != WATER ) set(ix + dx, iy + dy, iz + dz, EMPTY);
 			});
 		}
+		// una mancha en la pared: desde el eje, en una direccion al azar, hasta dar con ella; la costra de magma nunca en el suelo
+		// del tunel (quemaria al andar)
+		function spot( b : Int, r : Float, up : Bool ) {
+			var t = 0.08 + rnd.rand() * 0.84;
+			var a = rnd.rand() * Math.PI * 2, dz = up ? rnd.rand() * 0.9 : rnd.rand() * 1.6 - 0.8;
+			var x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, z = z0 + (z1 - z0) * t;
+			for( k in 0...8 ) {
+				var cx = Math.round(x), cy = Math.round(y), cz = Math.round(z);
+				var c = get(cx, cy, cz);
+				if( c != EMPTY ) {
+					elipse(r, r, r, function(ex, ey, ez) {
+						var o = get(cx + ex, cy + ey, cz + ez);
+						if( o == ROCK || o == SOIL ) {
+							if( up && get(cx + ex, cy + ey, cz + ez + 1) == EMPTY ) return;
+							set(cx + ex, cy + ey, cz + ez, b);
+						}
+					});
+					return;
+				}
+				x += Math.cos(a);
+				y += Math.sin(a);
+				z += dz;
+			}
+		}
+		for( i in 0...Math.round(len / 8) ) spot(obsidian, 1 + rnd.rand() * 0.6, false);
+		for( i in 0...Math.round(len / 6) ) spot(magma, 1, true);
 	}
 
 	/** columna de suelo libre en la superficie: Terre cendree arriba, aire encima, fuera de las anomalias */
@@ -3031,24 +3051,26 @@ class BiomeGenerator extends Generator {
 		}
 	}
 
-	/** escorias sueltas en los llanos: una pila de 1 a 3 bloques cada ~150 columnas */
+	/** escorias sueltas en los llanos de ceniza: de vez en cuando un bloque solo, nunca dos juntos ni pegado a un campo de escorias */
 	function emDebris() {
 		var scoria = alloc(BEmberScoria);
-		for( i in 0...Math.round(size * size / 150) ) {
+		for( i in 0...Math.round(size * size / 400) ) {
 			var x = rnd.random(size), y = rnd.random(size);
 			var p = x + y * size, h = hval(p);
-			var b = fget((p << HBITS) + h - 1);
-			if( h <= waterLevel || (b != SOIL && b != scoria) || fget((p << HBITS) + h) != EMPTY || (emBlocked != null && emBlocked.get(p) != 0) ) continue;
-			var n = 1 + (rnd.random(3) == 0 ? rnd.random(3) : 0);
-			oset(x, y, h, scoria);
-			if( n >= 2 ) oset(x + rnd.random(2) * 2 - 1, y, height(x + 1, y) == h ? h : h + 1, scoria);
-			if( n >= 3 ) oset(x, y, h + 1, scoria);
+			if( !emGround2(p, h) ) continue;
+			var alone = true;
+			for( dy in -2...3 )
+				for( dx in -2...3 ) {
+					var nh = height(x + dx, y + dy);
+					if( get(x + dx, y + dy, nh - 1) == scoria || get(x + dx, y + dy, nh) == scoria ) alone = false;
+				}
+			if( alone ) oset(x, y, h, scoria);
 		}
 	}
 
 	/**
-	 * Arboles, menos que en los otros planetas: troncos de Bois calcine muertos (de 3 a 6, torcidos, con un munon de rama), uno
-	 * cada ~600 columnas, y de vez en cuando uno vivo con una copa redonda de Feuilles de braise
+	 * Arboles, menos que en los otros planetas: troncos de Bois calcine muertos (una sola columna de 3 a 6, sin ramas), uno cada
+	 * ~600 columnas y lejos de los otros, y de vez en cuando uno vivo con una copa redonda de Feuilles de braise
 	 */
 	function emTrees() {
 		var wood = alloc(BEmberWood), leaves = alloc(BEmberLeaves);
@@ -3060,6 +3082,10 @@ class BiomeGenerator extends Generator {
 			var n = alive ? 5 + rnd.random(3) : 3 + rnd.random(4);
 			var ok = true;
 			for( z in h...h + n + 3 ) if( get(x, y, z) != EMPTY ) ok = false;
+			// aislado: ningun otro tronco a menos de 4
+			for( dy in -3...4 )
+				for( dx in -3...4 )
+					if( get(x + dx, y + dy, height(x + dx, y + dy)) == wood ) ok = false;
 			if( !ok ) continue;
 			for( z in h...h + n ) set(x, y, z, wood);
 			if( alive ) {
@@ -3068,24 +3094,6 @@ class BiomeGenerator extends Generator {
 					if( dx == 0 && dy == 0 && dz < 1 ) return;
 					oset(x + dx, y + dy, cz + dz, leaves);
 				});
-			} else {
-				// tronco muerto torcido: se dobla hacia un lado una o dos veces (un escalon de dos bloques) y lleva un munon de rama
-				var d = [[1, 0], [-1, 0], [0, 1], [0, -1]][rnd.random(4)];
-				var tx = x, ty = y, bends = 0, at = [];
-				for( z in h...h + n ) {
-					oset(tx, ty, z, wood);
-					if( z >= h + 2 && z < h + n - 1 && bends < 2 && rnd.random(3) == 0 ) {
-						tx += d[0];
-						ty += d[1];
-						oset(tx, ty, z, wood);
-						bends++;
-					}
-					at.push(tx);
-					at.push(ty);
-				}
-				var k = 1 + rnd.random(n - 2);
-				var e = rnd.random(2) == 0 ? [d[1], d[0]] : [-d[1], -d[0]];
-				oset(at[k * 2] + e[0], at[k * 2 + 1] + e[1], h + k, wood);
 			}
 		}
 	}
