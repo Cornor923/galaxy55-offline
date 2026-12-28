@@ -1062,7 +1062,8 @@
    "a:abysswreck"
   ],
   "BShipEngine": [
-   "a:capsule"
+   "a:capsule",
+   "a:abysswreck"
   ],
   "BShipWire": [
    "a:capsule",
@@ -1419,6 +1420,12 @@
   "BAbyssEtherium": [
    "BIAbyss"
   ],
+  "BAbyssChimney": [
+   "BIAbyss"
+  ],
+  "BAbyssSmoker": [
+   "BIAbyss"
+  ],
   "BAbyssMoss": [
    "BIAbyss"
   ],
@@ -1444,6 +1451,12 @@
    "BIAbyss"
   ],
   "BAbyssCitronoxAnemone": [
+   "BIAbyss"
+  ],
+  "BAbyssRubyCoral": [
+   "BIAbyss"
+  ],
+  "BAbyssTubeWorms": [
    "BIAbyss"
   ],
   "BAbyssStarfish": [

@@ -153,14 +153,16 @@ class Parts {
 		add(sx, sy, sz, b, bx, by, bz, 1., bx + 0.5, by + 0.5);
 	}
 
-	/** fuentes de aire (BAbyssVent) alrededor del jugador: x, y, z seguidos; se buscan cada medio segundo */
+	/** fuentes de aire (BAbyssVent) y fumarolas negras (BAbyssSmoker) alrededor del jugador: x, y, z y 1 si humea, seguidos; se buscan
+	    cada medio segundo */
 	var vents : Array<Int> = [];
 	var ventScan = 0.;
 	static inline var VENT_SCAN = 12;
 
 	/**
 	 * Anadido del port (los Abismos): las burbujas que suben de las fuentes de aire de alrededor del jugador, por el agua, hasta
-	 * WorldData.VENT_HEIGHT bloques o hasta el primer bloque que no es agua. dt en tmod, como update
+	 * WorldData.VENT_HEIGHT bloques o hasta el primer bloque que no es agua, y el humo de las fumarolas negras de las fosas, que sube
+	 * igual. dt en tmod, como update
 	 */
 	public function bubbles( dt : Float, px : Float, py : Float, pz : Float ) {
 		var ix = Math.floor(px), iy = Math.floor(py), iz = Math.floor(pz);
@@ -174,20 +176,21 @@ class Parts {
 				for( y in iy - VENT_SCAN...iy + VENT_SCAN + 1 )
 					for( x in ix - VENT_SCAN...ix + VENT_SCAN + 1 ) {
 						var b = world.block(x, y, z);
-						if( b != null && b.k == BAbyssVent ) {
+						if( b != null && (b.k == BAbyssVent || b.k == BAbyssSmoker) ) {
 							vents.push(x);
 							vents.push(y);
 							vents.push(z);
+							vents.push(b.k == BAbyssSmoker ? 1 : 0);
 						}
 					}
 			}
 		}
 		var i = 0;
 		while( i < vents.length ) {
-			var vx = vents[i], vy = vents[i + 1], vz = vents[i + 2];
-			i += 3;
-			// unas 3 burbujas por segundo (tmod: 30 por segundo)
-			if( Math.random() > 0.1 * dt || list.length >= MAX ) continue;
+			var vx = vents[i], vy = vents[i + 1], vz = vents[i + 2], smoke = vents[i + 3] == 1;
+			i += 4;
+			// unas 3 burbujas por segundo (tmod: 30 por segundo), el doble de bocanadas de humo
+			if( Math.random() > (smoke ? 0.2 : 0.1) * dt || list.length >= MAX ) continue;
 			var top = vz + 1;
 			while( top <= vz + WorldData.VENT_HEIGHT ) {
 				var w = world.liquidBlock(vx, vy, top);
@@ -205,9 +208,10 @@ class Parts {
 			p.vz = 0.035 + Math.random() * 0.02;
 			p.life = Math.random() * 6;
 			p.light = Math.min(1.3, lightAt(p.x, p.y, p.z) / World.LBASE);
-			// el triangulo (16,2) (1,30) (31,30) de la casilla [26,49], con la bulle (centro (16,21), radio 7 pixeles) en el punto
-			var k = (0.07 + Math.random() * 0.07) / 7;
-			inline function u( t : Float ) return (26 + t / 32) / 64;
+			// el triangulo (16,2) (1,30) (31,30) de la casilla [26,49] (la bulle) o [38,49] (la bocanada de humo, mas grande), con el
+			// dibujo (centro (16,21), radio 7 pixeles) en el punto
+			var k = (smoke ? 0.2 + Math.random() * 0.25 : 0.07 + Math.random() * 0.07) / 7, col = smoke ? 38 : 26;
+			inline function u( t : Float ) return (col + t / 32) / 64;
 			inline function v( t : Float ) return (49 + t / 32) / 64;
 			p.v = [0, 19 * k, u(16), v(2), -15 * k, -9 * k, u(1), v(30), 15 * k, -9 * k, u(31), v(30)];
 			list.push(p);
@@ -368,8 +372,10 @@ class Parts {
 		var nx = -fwd.x, ny = -fwd.y, nz = -fwd.z;
 		for( p in list ) {
 			var x = shownX(p, eyeX), y = shownY(p, eyeY);
+			// las burbujas y el humo, redondos; los trozos, estirados a lo ancho como en el original
+			var w = p.top > 0 ? ty : tx;
 			for( k in 0...3 ) {
-				var ox = p.v[k * 4] * tx, oy = p.v[k * 4 + 1] * ty;
+				var ox = p.v[k * 4] * w, oy = p.v[k * 4 + 1] * ty;
 				var vx = x + right.x * ox + up.x * oy, vy = y + right.y * ox + up.y * oy, vz = p.z + right.z * ox + up.z * oy;
 				d[o] = vx;
 				d[o + 1] = vy;

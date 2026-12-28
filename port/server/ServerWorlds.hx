@@ -1261,9 +1261,9 @@ class ServerWorlds {
 			var key = ((x + y * w.size) << WorldData.ZBITS) | z;
 			var inside = x < w.size && y < w.size && z >= 1 && z < WorldData.HEIGHT - 1;
 			var cur = inside ? w.blockAtKey(key) : null;
-			// una planta sumergida (BFUnderwater) solo en el agua, sobre algo solido o sobre otra igual (WorldProcess.underwaterFits)
+			// una planta sumergida (BFUnderwater) solo en el agua, sobre algo solido (WorldProcess.underwaterFits)
 			if( b == null || !inside || (cur != null && !cur.canOverride() && cur.type != BTWater) || !near(s, inst, x, y, z)
-				|| (b.underwater() && !WorldProcess.underwaterFits(w, x, y, z, b)) ) {
+				|| (b.underwater() && !WorldProcess.underwaterFits(w, x, y, z)) ) {
 				s.send(SSetResult(seq, false, inside ? w.valueAt(key) : 0));
 				return;
 			}

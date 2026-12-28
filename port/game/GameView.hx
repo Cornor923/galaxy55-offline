@@ -2209,8 +2209,8 @@ class GameView {
 		if( here != null && !overridable(here) ) return false;
 		if( inShip ) return true; // select.ignoreMagnets del original
 		if( heatRefused(x, y, z, put) ) return false;
-		// planta sumergida (BFUnderwater): solo en el agua, sobre un bloque solido o sobre otra igual
-		if( put.underwater() ) return WorldProcess.underwaterFits(world, x, y, z, put);
+		// planta sumergida (BFUnderwater): solo en el agua, sobre un bloque solido
+		if( put.underwater() ) return WorldProcess.underwaterFits(world, x, y, z);
 		var tmp : Block;
 		if( put.wall >= 0 ) return (tmp = world.block(s.x, s.y, s.z)) != null && tmp.hasMagnet(LeftRight);
 		if( hand.canPut(Up) && (tmp = world.block(x, y, z + 1)) != null && tmp.hasMagnet(Down) ) return true;

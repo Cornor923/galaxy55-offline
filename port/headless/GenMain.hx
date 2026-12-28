@@ -35,6 +35,8 @@ import Common;
 	  hl port/out/gen.hl --registry                     tipos de las estructuras (Structures) frente a las anomalias de kubindex.json
 	  hl port/out/gen.hl --mer [CASOS]                  el agua del mar que toca el aire por debajo o de lado (correria): 0 en
 	                                                    cada planeta (los Treefonds: las grutas nunca abiertas bajo el mar)
+	  hl port/out/gen.hl --abysses [CASOS]              los Abismos: plantas una sobre otra o sin suelo, corales sin apoyo y hojas de
+	                                                    palmera sueltas (0 en cada planeta), y cuanto hay de cada cosa (1-10, 2)
 	  hl port/out/gen.hl --chiffrage [CASOS] [--parte I/N] [--salida F]
 	                                                    lo que da cada planeta (hexalita, cargas brutas y del sintetizador,
 	                                                    minerales, agua, lava, grutas, anomalias...): una linea JSON por planeta
@@ -637,6 +639,58 @@ class GenMain {
 	}
 
 	/**
+	 * --abysses [CASOS] (anadido del port): lo que no puede salir en los Abismos (una planta sumergida sobre otra o sobre algo no
+	 * solido, un coral con agua debajo, una hoja de palmera que no llega a un tronco de cara en cara) y lo que hay
+	 */
+	static function abyss( args : Array<String> ) {
+		var bad = 0, cases = parseCases(args, "1-10", "2");
+		for( c in cases ) {
+			if( c.biome != "BIAbyss" ) continue;
+			var g = generate(c), bytes = g.getBytes().b, size = g.size, n = new Map<String, Int>();
+			var kinds = [for( i in 0...256 ) (i & 127) < g.blocks.length ? g.blocks[i & 127] : null];
+			inline function addr( x : Int, y : Int, z : Int ) return ((((x + size) % size) + ((y + size) % size) * size) << Const.ZBITS) | z;
+			inline function inc( k : String ) n.set(k, (n.exists(k) ? n.get(k) : 0) + 1);
+			var stacked = 0, floating = 0, coral = 0, leaves = [], linked = new Map<Int, Bool>(), todo = [];
+			for( y in 0...size )
+				for( x in 0...size )
+					for( z in 1...Const.ZSIZE - 1 ) {
+						var b = kinds[bytes.get(addr(x, y, z))];
+						if( b == null ) continue;
+						switch( b.k ) {
+						case BCoral1, BCoral2, BAbyssRubyCoral, BAbyssChimney, BAbyssSmoker, BAbyssTubeWorms, BAbyssSeagrass, BShipEngine, BShedLight, BAbyssPalmLeaves, BAbyssPalmTrunk:
+							inc(Type.enumConstructor(b.k).substr(1));
+						default:
+						}
+						var under = kinds[bytes.get(addr(x, y, z - 1))];
+						if( b.underwater() ) {
+							if( under.underwater() ) stacked++ else if( !under.collide || under.type == BTWater ) floating++;
+						}
+						if( (b.k == BCoral1 || b.k == BCoral2 || b.k == BAbyssRubyCoral) && under.type == BTWater ) coral++;
+						if( b.k == BAbyssPalmLeaves ) leaves.push([x, y, z]);
+						if( b.k == BAbyssPalmTrunk ) todo.push([x, y, z]);
+					}
+			while( todo.length > 0 ) {
+				var p = todo.pop();
+				for( d in [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] ) {
+					var a = addr(p[0] + d[0], p[1] + d[1], p[2] + d[2]), b = kinds[bytes.get(a)];
+					if( b == null || b.k != BAbyssPalmLeaves || linked.exists(a) ) continue;
+					linked.set(a, true);
+					todo.push([(p[0] + d[0] + size) % size, (p[1] + d[1] + size) % size, p[2] + d[2]]);
+				}
+			}
+			var loose = 0;
+			for( l in leaves ) if( !linked.exists(addr(l[0], l[1], l[2])) ) loose++;
+			var ok = stacked + floating + coral + loose == 0;
+			if( !ok ) bad++;
+			var keys = [for( k in n.keys() ) k];
+			keys.sort((a, b) -> a < b ? -1 : 1);
+			out((ok ? "OK     " : "FALLA  ") + caseName(c) + (ok ? "" : ": plantas apiladas " + stacked + ", sin suelo " + floating + ", corales sin apoyo " + coral + ", hojas sueltas " + loose)
+				+ " " + [for( k in keys ) k + ":" + n.get(k)].join(" "));
+		}
+		out(bad == 0 ? "ABYSSES OK" : 'ABYSSES FALLA ($bad planetas)');
+	}
+
+	/**
 	 * --anomalyblocks ID [CASOS] (anadido del port): la anomalia ID forzada en cada region (forceStructure, como --allstructures,
 	 * asi salen muchas en pocos planetas), y en la caja de cada una cuantos bloques hay de cada tipo: la media por anomalia, el
 	 * minimo y el maximo. La caja lleva tambien lo de alrededor (agua, arena, plantas): lo que es de la anomalia, a ojo
@@ -1078,6 +1132,7 @@ class GenMain {
 			case "--liquidos": liquids(args);
 			case "--bosquet": grove(args);
 			case "--mer": sea(args);
+			case "--abysses": abyss(args);
 			case "--chutes": falls(args);
 			case "--chiffrage": Chiffrage.medirCasos(args);
 			case "--chiffrage-informe": Chiffrage.informe(args);

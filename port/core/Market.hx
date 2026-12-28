@@ -84,7 +84,7 @@ class Market {
 		"BGrayHavenBasicPlant", "BGrayHavenBasicPlantFlowering", "BGrayHavenTallPlant", "BGrayHavenTallPlantFlowering", "BGrayHavenLandCoral",
 		"BHollowsRoots", "BHollowsRootsGlow", "BHollowsBells", "BHollowsFern", "BHollowsStalactite", "BHollowsStalactite2",
 		"BHollowsStalagmite", "BHollowsStalagmite2", "BAbyssSeagrass", "BAbyssFlameCoral", "BAbyssSeaFan", "BAbyssAnemone",
-		"BAbyssCitronoxAnemone", "BAbyssStarfish",
+		"BAbyssCitronoxAnemone", "BAbyssStarfish", "BAbyssRubyCoral", "BAbyssChimney", "BAbyssSmoker", "BAbyssTubeWorms",
 		// tintes en bruto y minerales
 		"BRawRed", "BRawPurple", "BRawWhite", "BRawOrange", "BRawGreen", "BRawBrown", "BRawPink", "BCoalHot",
 		"BMinIron", "BMinAluminium", "BYellowCrystalDense", "BBlueCrystalDense", "BLava",

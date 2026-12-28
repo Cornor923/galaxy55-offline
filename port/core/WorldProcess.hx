@@ -20,7 +20,7 @@ import Block;
  *   entrar mientras siga puesta; el agua de encima se queda donde esta. Al quitarla, el agua de alrededor vuelve a fluir.
  * - plantas sumergidas (BFUnderwater, anadido del port: los Abismos): su celda es agua; el mar no las rompe ni las llena, el agua
  *   puesta no cae ni se extiende en ellas, la braise las rompe con el agua de su esfera y, por encima del nivel del mar, sin agua
- *   al lado (el agua puesta que se va) se rompen (checkBroken). Se ponen en el agua, sobre algo solido o sobre otra igual (underwaterFits);
+ *   al lado (el agua puesta que se va) se rompen (checkBroken). Se ponen en el agua, sobre algo solido, nunca una sobre otra (underwaterFits);
  * - campana de aire (BFTrack TAirSupply, anadido del port): con el jugador en su radio, su aire no baja bajo el agua (airSupply).
  * En el hangar (EditShip) no hay transformaciones (allowTransforms) y los liquidos no se mueven (allowFlow).
  * No se porta lo del servidor: camara compartida.
@@ -586,13 +586,13 @@ class WorldProcess {
 
 	/**
 	 * anadido del port: una planta sumergida (BFUnderwater) se pone en el agua (el mar o la puesta), sobre un bloque con el que se
-	 * choca o sobre otra igual. Lo miran GameView.canPlace y el servidor (ServerWorlds, CPlace)
+	 * choca, nunca sobre otra planta (dos seguidas parecian una flotando). Lo miran GameView.canPlace y el servidor (ServerWorlds, CPlace)
 	 */
-	public static function underwaterFits( world : WorldData, x : Int, y : Int, z : Int, b : Block ) : Bool {
+	public static function underwaterFits( world : WorldData, x : Int, y : Int, z : Int ) : Bool {
 		var here = world.block(x, y, z);
 		if( here == null || here.type != BTWater ) return false;
 		var under = world.block(x, y, z - 1);
-		return under != null && (under == b || (under.collide && under.type != BTWater));
+		return under != null && under.collide && under.type != BTWater;
 	}
 
 	function updatePropagate() {

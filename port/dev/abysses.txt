@@ -87,6 +87,17 @@ tp fx+0.5 fy+3.5 fz
 lookat fx+0.5 fy+0.5 fz+0.5
 wait 40
 shot abysses_etherium
+# las chimeneas del fondo de una fosa (planeta pequeno 1), con su humo y sus gusanos de tubo
+newgame 1 izq t1
+waitfor planet 6000
+wait 30
+tp 110.3 91.2 53.1
+lookat 115.5 87.5 51
+wait 40
+tp 110.3 91.2 53.1
+lookat 115.5 87.5 51
+wait 3
+shot abysses_chimeneas
 # el templo marino (planeta normal 9) y la epave engloutie (planeta normal 123): otras dos partidas
 newgame 9 izq t2
 waitfor planet 6000

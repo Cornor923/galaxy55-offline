@@ -2883,7 +2883,7 @@ class BiomeGenerator extends Generator {
 	/**
 	 * Epave engloutie: la capsula estrellada de los Abismos (muy rara), un casco de nave de 11 a 15 de largo tumbado en el fondo
 	 * a 8 o mas de hondo, medio hundido y un poco inclinado, roto por arriba y abierto por detras, con la arena que ha entrado.
-	 * Solo bloques llenos y vitres (checkWater rellena de tierra lo transparente junto al agua): sus luces, al final (abDecor)
+	 * Solo bloques llenos y vitres (checkWater rellena de tierra lo transparente junto al agua): su motor, al final (abDecor)
 	 */
 	function abWreck( x : Int, y : Int, z : Int ) : Bool {
 		if( get(x, y, z) != WATER || z > waterLevel - 8 || !abFlat(x, y, z, 6) ) return false;
@@ -2898,7 +2898,8 @@ class BiomeGenerator extends Generator {
 					if( d > r + 0.5 ) continue;
 					var cx = along ? x + u : x + a, cy = along ? y + a : y + u, cell = cz + b;
 					if( d > r - 0.7 || i == 0 ) {
-						if( (b > 0 && rnd.random(100) < 25) || (i == len - 1 && rnd.random(2) == 0) ) {
+						// el lomo de en medio, entero: ahi va el motor (abSiteDetails)
+						if( (b > 0 && rnd.random(100) < 25 && !(a == 0 && b > 1 && u >= -1 && u <= 1)) || (i == len - 1 && rnd.random(2) == 0) ) {
 							if( get(cx, cy, cell) == EMPTY ) set(cx, cy, cell, WATER);
 							continue;
 						}
@@ -2940,8 +2941,8 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Lo que los Abismos ponen al final (stageDecor), fuera de las cajas de las anomalias: palmeras, arrecifes, plantas del fondo,
-	 * fuentes de aire, las cargas (eterium y anemonas de citronox) y los detalles de las anomalias (luces del pecio, cofre del templo)
+	 * Lo que los Abismos ponen al final (stageDecor), fuera de las cajas de las anomalias: palmeras, arrecifes, chimeneas de las fosas, plantas,
+	 * fuentes de aire, las cargas (eterium y anemonas de citronox) y los detalles de las anomalias (motor del pecio, cofre del templo)
 	 */
 	function abDecor( blocked : haxe.io.Bytes ) {
 		ghBlocked = blocked;
@@ -2950,6 +2951,8 @@ class BiomeGenerator extends Generator {
 		abPalms();
 		rnd = stream(biomeName + "/decor/reefs");
 		abReefs();
+		rnd = stream(biomeName + "/decor/smokers");
+		abSmokers();
 		rnd = stream(biomeName + "/decor/plants");
 		abPlants();
 		rnd = stream(biomeName + "/decor/vents");
@@ -2966,8 +2969,7 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Palmeras en las islas: tronco de 5 a 8 que se inclina hacia un lado (un paso cada 2 o 3 bloques) y, arriba, de 6 a 8 palmas
-	 * de 3 o 4 que caen hacia fuera, alrededor de un penacho
+	 * Palmeras en las islas: tronco de 5 a 8 que se inclina hacia un lado (un paso cada 2 o 3 bloques) y una copa tupida (abCrown)
 	 */
 	function abPalms() {
 		var trunk = alloc(BAbyssPalmTrunk), leaves = alloc(BAbyssPalmLeaves), sand = SOIL;
@@ -2978,11 +2980,11 @@ class BiomeGenerator extends Generator {
 				if( h <= waterLevel + 1 || get(x, y, h) != EMPTY || get(x, y, h - 1) != sand || !abFree(x, y) ) continue;
 				if( rnd.rand() >= 0.03 ) continue;
 				var near = false;
-				for( dy in -3...4 ) for( dx in -3...4 ) if( taken.get(real(x + dx) + real(y + dy) * size) != 0 ) near = true;
+				for( dy in -4...5 ) for( dx in -4...5 ) if( taken.get(real(x + dx) + real(y + dy) * size) != 0 ) near = true;
 				if( near ) continue;
 				taken.set(x + y * size, 1);
 				var d = [[1, 0], [-1, 0], [0, 1], [0, -1]][rnd.random(4)];
-				var tx = x, ty = y, th = 5 + rnd.random(4), step = 2 + rnd.random(2);
+				var tx = x, ty = y, th = 5 + rnd.random(4), step = 2 + rnd.random(2), n = 0;
 				for( i in 0...th ) {
 					if( i > 1 && i % step == 0 ) {
 						tx += d[0];
@@ -2990,17 +2992,36 @@ class BiomeGenerator extends Generator {
 					}
 					if( get(tx, ty, h + i) != EMPTY ) break;
 					set(tx, ty, h + i, trunk);
+					n++;
 				}
-				var top = h + th;
-				oset(tx, ty, top, leaves);
-				for( k in 0...8 ) {
-					if( k >= 6 && rnd.random(2) == 0 ) continue;
-					var ax = [1, -1, 0, 0, 1, -1, 1, -1][k], ay = [0, 0, 1, -1, 1, 1, -1, -1][k];
-					var l = 3 + rnd.random(2);
-					for( j in 1...l + 1 )
-						oset(tx + ax * j, ty + ay * j, top - (j > 1 ? Std.int((j - 1) / 2) + 1 : 0), leaves);
-				}
+				if( n == th ) abCrown(tx, ty, h + th, leaves);
 			}
+	}
+
+	/**
+	 * La copa de una palmera, encima del tronco (z): un redondel tupido de 5 x 5 sin esquinas con su penacho, y 8 palmas que salen de
+	 * el y caen hacia fuera. Cada hoja toca a otra por una cara: ninguna suelta en el aire ni unida solo por una esquina
+	 */
+	function abCrown( x : Int, y : Int, z : Int, leaves : Int ) {
+		for( dy in -2...3 )
+			for( dx in -2...3 )
+				if( dx * dx + dy * dy < 8 ) oset(x + dx, y + dy, z, leaves);
+		oset(x, y, z + 1, leaves);
+		for( d in [[1, 0], [-1, 0], [0, 1], [0, -1]] ) {
+			if( rnd.random(3) > 0 ) oset(x + d[0], y + d[1], z + 1, leaves);
+			if( rnd.random(2) == 0 ) oset(x + d[0], y + d[1], z - 1, leaves);
+			// palma recta: 1 o 2 mas alla del redondel
+			var l = [[3, 0], [3, -1], [4, -1], [4, -2]];
+			for( k in 0...2 + rnd.random(3) ) oset(x + d[0] * l[k][0], y + d[1] * l[k][0], z + l[k][1], leaves);
+		}
+		for( d in [[1, 1], [1, -1], [-1, 1], [-1, -1]] ) {
+			// palma en diagonal, en escalera
+			var l = [[2, 2, 0], [2, 2, -1], [3, 2, -1], [3, 3, -1], [3, 3, -2]], swap = rnd.random(2) == 0;
+			for( k in 0...2 + rnd.random(4) ) {
+				var a = l[k][swap ? 1 : 0], b = l[k][swap ? 0 : 1];
+				oset(x + d[0] * a, y + d[1] * b, z + l[k][2], leaves);
+			}
+		}
 	}
 
 	/** algo solido bajo la celda de agua (x, y, z): ahi se pone una planta sumergida */
@@ -3009,25 +3030,37 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Arrecifes en el agua de 4 a 18 de hondo: montones de corail-or y corail-jade (bloques del juego) de 2 a 4 de radio y 1 a 3
-	 * de alto, con corales-llama y abanicos encima y alrededor
+	 * Arrecifes en el agua de 4 a 18 de hondo: montoncitos de 5 a 9 bloques de corail-or y corail-jade (uno de los dos manda), cada
+	 * uno apoyado en el fondo o en otro, 3 de alto como mucho, con dos de corail-rubis y corales-llama y abanicos alrededor. Entre dos
+	 * montones, 10 bloques al menos
 	 */
 	function abReefs() {
-		var gold = alloc(BCoral1), jade = alloc(BCoral2), flame = alloc(BAbyssFlameCoral), fan = alloc(BAbyssSeaFan);
+		var gold = alloc(BCoral1), jade = alloc(BCoral2), ruby = alloc(BAbyssRubyCoral);
+		var flame = alloc(BAbyssFlameCoral), fan = alloc(BAbyssSeaFan), taken = [];
 		for( y in 0...size )
 			for( x in 0...size ) {
-				if( rnd.rand() >= 0.0012 || !abFree(x, y) ) continue;
+				if( rnd.rand() >= 0.0022 || !abFree(x, y) ) continue;
 				var f = abFloor(x, y);
 				if( f < 0 || f > waterLevel - 4 || f < waterLevel - 18 ) continue;
-				var rx = 2 + rnd.rand() * 2, ry = 2 + rnd.rand() * 2, rz = 1 + rnd.random(3);
-				elipse(rx, ry, rz, function(dx, dy, dz) {
-					if( dz < 0 || !abFree(x + dx, y + dy) ) return;
-					var cz = abFloor(x + dx, y + dy);
-					if( cz < 0 || cz > f + 1 ) return;
-					if( get(x + dx, y + dy, cz + dz) == WATER && rnd.random(100) < 70 )
-						set(x + dx, y + dy, cz + dz, rnd.random(3) == 0 ? jade : gold);
-				});
-				for( i in 0...12 + rnd.random(12) ) {
+				var near = false;
+				for( t in taken ) if( Math.abs(realDist(t[0] - x)) < 10 && Math.abs(realDist(t[1] - y)) < 10 ) near = true;
+				if( near ) continue;
+				taken.push([x, y]);
+				var main = rnd.random(5) < 3 ? gold : jade, other = main == gold ? jade : gold;
+				var n = 5 + rnd.random(5), rubies = 2;
+				for( k in 0...80 ) {
+					if( n + rubies == 0 ) break;
+					var px = x + rnd.random(3) + rnd.random(3) - 2, py = y + rnd.random(3) + rnd.random(3) - 2, cz = abFloor(px, py);
+					if( cz < f - 1 || cz > f + 2 || !abFree(px, py) || !abOnFloor(px, py, cz) ) continue;
+					if( n > 0 ) {
+						set(px, py, cz, rnd.random(4) == 0 ? other : main);
+						n--;
+					} else {
+						set(px, py, cz, ruby);
+						rubies--;
+					}
+				}
+				for( i in 0...6 + rnd.random(7) ) {
 					var px = x + rnd.random(9) - 4, py = y + rnd.random(9) - 4;
 					var cz = abFloor(px, py);
 					if( cz > 0 && abFree(px, py) && abOnFloor(px, py, cz) ) set(px, py, cz, rnd.random(2) == 0 ? flame : fan);
@@ -3036,7 +3069,53 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Plantas del fondo, por hondo: praderas de herbier (manchas, alguna de 2 de alto) de 3 a 20; corales-llama y abanicos sueltos;
+	 * El fondo de las fosas: campos de chimeneas hidrotermales. En cada uno, 2 a 4 chimeneas de roca mineral (la mas alta de 4 a 8,
+	 * las otras de 2 a 4), con un pie mas ancho y su boca encendida que humea arriba (BAbyssSmoker), el suelo cubierto de costra y
+	 * matas de gusanos de tubo a su alrededor
+	 */
+	function abSmokers() {
+		var rock = alloc(BAbyssChimney), mouth = alloc(BAbyssSmoker), worms = alloc(BAbyssTubeWorms);
+		var deep = waterLevel - 28, taken = [];
+		for( y in 0...size )
+			for( x in 0...size ) {
+				if( rnd.rand() >= 0.02 || !abFree(x, y) ) continue;
+				var f = abFloor(x, y);
+				if( f < 0 || f >= deep || !abOnFloor(x, y, f) ) continue;
+				var near = false;
+				for( t in taken ) if( Math.abs(realDist(t[0] - x)) < 11 && Math.abs(realDist(t[1] - y)) < 11 ) near = true;
+				if( near ) continue;
+				taken.push([x, y]);
+				for( dy in -4...5 )
+					for( dx in -4...5 ) {
+						var cz = abFloor(x + dx, y + dy), d = Math.sqrt(dx * dx + dy * dy);
+						if( cz < 0 || cz >= deep || cz > f + 2 || !abFree(x + dx, y + dy) || !abOnFloor(x + dx, y + dy, cz) ) continue;
+						if( rnd.rand() < 0.95 - d * 0.2 ) set(x + dx, y + dy, cz - 1, rock);
+					}
+				for( c in 0...2 + rnd.random(3) ) {
+					var px = c == 0 ? x : x + rnd.random(7) - 3, py = c == 0 ? y : y + rnd.random(7) - 3, cz = abFloor(px, py);
+					if( cz < 0 || cz >= deep || cz > f + 2 || !abFree(px, py) || !abOnFloor(px, py, cz) ) continue;
+					// no encima ni al lado de otra chimenea
+					var free = true;
+					for( d in [[1, 0], [-1, 0], [0, 1], [0, -1]] ) if( get(px + d[0], py + d[1], cz) == rock || get(px + d[0], py + d[1], cz) == mouth ) free = false;
+					if( !free || get(px, py, cz - 1) == mouth ) continue;
+					var h = c == 0 ? 4 + rnd.random(5) : 2 + rnd.random(3);
+					for( k in 0...h ) set(px, py, cz + k, k == h - 1 ? mouth : rock);
+					if( c == 0 )
+						for( d in [[1, 0], [-1, 0], [0, 1], [0, -1]] ) {
+							var bz = abFloor(px + d[0], py + d[1]);
+							if( rnd.random(3) == 0 || bz < cz - 1 || bz > cz + 1 || !abFree(px + d[0], py + d[1]) ) continue;
+							for( k in 0...1 + rnd.random(2) ) set(px + d[0], py + d[1], bz + k, rock);
+						}
+				}
+				for( i in 0...16 ) {
+					var px = x + rnd.random(9) - 4, py = y + rnd.random(9) - 4, cz = abFloor(px, py);
+					if( cz > 0 && cz <= f + 3 && cz < deep && abFree(px, py) && abOnFloor(px, py, cz) && get(px, py, cz - 1) != mouth ) set(px, py, cz, worms);
+				}
+			}
+	}
+
+	/**
+	 * Plantas del fondo, por hondo: praderas de herbier (manchas) de 3 a 20; corales-llama y abanicos sueltos;
 	 * anemonas sobre todo en las fosas (por debajo de 52), un tercio de ellas de citronox; estrellas de mar y benitiers en la arena
 	 * y la roca
 	 */
@@ -3057,10 +3136,8 @@ class BiomeGenerator extends Generator {
 					if( r < 0.03 ) set(x, y, f, r < 0.01 ? citro : anemone);
 					continue;
 				}
-				if( depth >= 3 && depth <= 20 && r < (meadow ? 0.3 : 0.01) ) {
-					set(x, y, f, grass);
-					if( rnd.random(5) == 0 && get(x, y, f + 1) == WATER ) set(x, y, f + 1, grass);
-				} else if( r < 0.004 ) set(x, y, f, rnd.random(2) == 0 ? flame : fan);
+				if( depth >= 3 && depth <= 20 && r < (meadow ? 0.3 : 0.01) ) set(x, y, f, grass);
+				else if( r < 0.004 ) set(x, y, f, rnd.random(2) == 0 ? flame : fan);
 				else if( r < 0.007 ) set(x, y, f, star);
 				else if( r < 0.012 && depth >= 4 ) set(x, y, f, clam);
 				else if( r < 0.013 ) set(x, y, f, anemone);
@@ -3151,9 +3228,9 @@ class BiomeGenerator extends Generator {
 			}
 	}
 
-	/** las luces del pecio (en el suelo de dentro) y, en el altar del templo, el cofre antiguo con anemonas alrededor */
+	/** el motor del pecio, en lo alto del casco entre dos tubos, y, en el altar del templo, el cofre antiguo con anemonas alrededor */
 	function abSiteDetails() {
-		var light = alloc(BShedLight), chest = alloc(BAlienTreasure), anemone = alloc(BAbyssAnemone);
+		var engine = alloc(BShipEngine), tubes = alloc(BShipTubes), chest = alloc(BAlienTreasure), anemone = alloc(BAbyssAnemone);
 		for( s in abSites ) {
 			if( s.temple ) {
 				if( get(s.x, s.y, s.z + 2) == WATER ) set(s.x, s.y, s.z + 2, chest);
@@ -3164,12 +3241,9 @@ class BiomeGenerator extends Generator {
 				}
 				continue;
 			}
-			for( k in [-3, 2] ) {
-				var px = s.along ? s.x + k : s.x, py = s.along ? s.y : s.y + k;
-				var z = s.z;
-				while( z < s.z + 4 && get(px, py, z) != WATER ) z++;
-				if( abOnFloor(px, py, z) ) set(px, py, z, light);
-			}
+			// abWreck: el casco va centrado en z + 1 y su lomo llega a z + 4
+			set(s.x, s.y, s.z + 5, engine);
+			for( k in [-1, 1] ) set(s.along ? s.x + k : s.x, s.along ? s.y : s.y + k, s.z + 5, tubes);
 		}
 	}
 
