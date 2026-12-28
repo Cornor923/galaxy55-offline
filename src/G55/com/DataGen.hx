@@ -561,6 +561,8 @@ temporal de gravedad", basePrice : 50, blockFamily : FDevice },
 		{ id : BEmberFlower, type : BTModel2Side, texture : [19,50], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MCross),BFNoCollide,BFAnchor(Down),BFMagnet(None),BFLight(5.0,2.0),BFNoShade,BFDropChance(50)], matter : BHighHerb1, name : "Fleur de braise", nameEn : "Ember Flower", nameEs : "Flor de brasa", basePrice : 8, blockFamily : FHerb },
 		{ id : BGlassBoxEmberGrass, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : null, weight : null, flags : [BFInBox(BEmberGrass)], matter : BGlass, name : "Herbe de cendre sous verre", nameEn : "Ash Grass in Glass", nameEs : "Hierba de ceniza en urna", basePrice : 16, blockFamily : FGlass },
 		{ id : BGlassBoxEmberFlower, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : null, weight : null, flags : [BFInBox(BEmberFlower),BFLight(5.0,2.0)], matter : BGlass, name : "Fleur de braise sous verre", nameEn : "Ember Flower in Glass", nameEs : "Flor de brasa en urna", basePrice : 16, blockFamily : FGlass },
+		{ id : BEmberObsidianWall, type : BTFull, texture : [23,50], texUp : [24,50], texDown : [24,50], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BHardRock, name : "Mur d'obsidienne", nameEn : "Obsidian Wall", nameEs : "Muro de obsidiana", basePrice : 15, blockFamily : FHardRockCut },
+		{ id : BEmberObsidianWallSquare, type : BTFull, texture : [25,50], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BHardRock, name : "Carrelage en obsidienne", nameEn : "Obsidian Tiles", nameEs : "Zócalo de obsidiana", basePrice : 15, blockFamily : FHardRockCut },
 	];
 
 	public static var BIOMES : Array<BiomeData> = [
@@ -768,7 +770,9 @@ temporal de gravedad", basePrice : 50, blockFamily : FDevice },
 		{ id : 138, schema : [CSSingle(BEmberWood)], out : BWoodPlank, count : 4 },
 		{ id : 139, schema : [CSSingle(BGlass),CSSingle(BEmberGrass)], out : BGlassBoxEmberGrass, count : null },
 		{ id : 140, schema : [CSSingle(BGlass),CSSingle(BEmberFlower)], out : BGlassBoxEmberFlower, count : null },
-		{ id : 141, schema : [CSBase(BEmberSoil,2),CSBase(BEmberSoil,2)], out : BRaw, count : 2 }
+		{ id : 141, schema : [CSBase(BEmberSoil,2),CSBase(BEmberSoil,2)], out : BRaw, count : 2 },
+		{ id : 142, schema : [CSLine(BEmberObsidian,2),CSLine(BEmberObsidian,2)], out : BEmberObsidianWall, count : 2 },
+		{ id : 143, schema : [CSBase(BEmberObsidian,2),CSBase(BEmberObsidian,2)], out : BEmberObsidianWallSquare, count : 2 }
 	];
 
 }

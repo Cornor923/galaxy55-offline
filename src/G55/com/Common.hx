@@ -526,6 +526,8 @@ enum BlockKind {
 	BEmberFlower;
 	BGlassBoxEmberGrass;
 	BGlassBoxEmberFlower;
+	BEmberObsidianWall;
+	BEmberObsidianWallSquare;
 }
 
 enum BlockModel {
