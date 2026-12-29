@@ -4622,7 +4622,7 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Plantas del fondo, por hondo: praderas de herbier (manchas) de 3 a 20; corales-llama y abanicos sueltos;
-	 * anemonas sobre todo en las fosas (por debajo de 52), un tercio de ellas de citronox; estrellas de mar y palourdes geantes en la arena
+	 * anemonas sobre todo en las fosas (por debajo de 52), un tercio de ellas de citronox, y unas pocas de cada por el fondo; estrellas de mar y palourdes geantes en la arena
 	 * y la roca
 	 */
 	function abPlants() {
@@ -4647,6 +4647,7 @@ class BiomeGenerator extends Generator {
 				else if( r < 0.0082 ) set(x, y, f, star);
 				else if( r < 0.0124 && depth >= 4 ) set(x, y, f, clam);
 				else if( r < 0.0134 ) set(x, y, f, anemone);
+				else if( r < 0.0141 ) set(x, y, f, citro);
 			}
 	}
 
@@ -4821,25 +4822,36 @@ class BiomeGenerator extends Generator {
 			}
 	}
 
+	/** la roca (x, y, z) se ve desde el mar abierto (el fondo mismo o la pared de una fosa), no desde una gruta */
+	function abOpenRock( x : Int, y : Int, z : Int ) : Bool {
+		if( get(x, y, z + 1) == WATER && z + 1 >= abFloor(x, y) ) return true;
+		for( d in [[1, 0], [-1, 0], [0, 1], [0, -1]] )
+			if( get(x + d[0], y + d[1], z) == WATER && z >= abFloor(x + d[0], y + d[1]) ) return true;
+		return false;
+	}
+
 	/**
-	 * Las cargas de los Abismos, todas bajo el agua (con el chiffrage: como los Treefonds, por debajo de los Sables arides): vetas
-	 * de eterium (de 3 o 4 bloques, a 10 o mas una de otra) en la roca que toca el agua a 20 o mas de hondo (paredes de fosas y grutas, fondo rocoso); matas
-	 * de anemonas de citronox (de 2 a 5) en el suelo de las grutas, ademas de las de las fosas (abPlants)
+	 * Las cargas de los Abismos, todas bajo el agua. Eterium: una veta de 3 o 4 bloques en cada cuadro de unos 28 x 28, a 10 o mas una
+	 * de otra, en la roca que toca el agua; en un cuadro de cada dos se ve desde el mar (paredes de fosas, fondo rocoso a 14 o mas de
+	 * hondo) y en el otro esta en una gruta (a 20 o mas), si se puede. Asi hay en todo el planeta y nunca un monton en el mismo sitio (al azar, sin
+	 * cuadros, eran 36 vetas y media planeta podia quedarse casi sin nada). Citronox: matas de anemonas (de 2 a 5) en el suelo de
+	 * las grutas, ademas de las de las fosas y del fondo (abPlants)
 	 */
 	function abCharges() {
 		var eth = alloc(BAbyssEtherium), citro = alloc(BAbyssCitronoxAnemone);
-		var deep = waterLevel - 20;
+		var cells = Math.round(size / 28), side = size / cells;
 		var cand = [], veins = [];
-		for( i in 0...Math.round(size * size / 1800) ) {
-			var ntry = 50;
+		for( i in 0...cells * cells ) {
+			var cx = i % cells, cy = Std.int(i / cells), open = (cx + cy) & 1 == 0, deep = waterLevel - (open ? 14 : 20), ntry = 90;
 			while( ntry-- > 0 ) {
-				var x = rnd.random(size), y = rnd.random(size);
+				var x = Std.int((cx + rnd.rand()) * side), y = Std.int((cy + rnd.rand()) * side);
 				if( !abFree(x, y) ) continue;
 				cand.resize(0);
 				var zmax = height(x, y);
 				if( zmax > deep ) zmax = deep;
+				// los ultimos intentos, donde se pueda
 				for( z in 6...zmax + 1 )
-					if( get(x, y, z) == ROCK && abWet(x, y, z) ) cand.push(z);
+					if( get(x, y, z) == ROCK && abWet(x, y, z) && (ntry < 30 || abOpenRock(x, y, z) == open) ) cand.push(z);
 				if( cand.length == 0 ) continue;
 				var z = cand[rnd.random(cand.length)], near = false;
 				for( v in veins ) if( Math.abs(realDist(v[0] - x)) < 10 && Math.abs(realDist(v[1] - y)) < 10 && Math.abs(v[2] - z) < 10 ) near = true;
@@ -4920,12 +4932,12 @@ class BiomeGenerator extends Generator {
 	}
 
 	/** paquetes de hexalita en las salas de las grutas y grupos de 1 a 3 cristales en el fondo del mar, por tamano de planeta (abHexalite) */
-	static var AB_HEXALITE = [{ rooms : 6, sea : 33 }, { rooms : 16, sea : 42 }, { rooms : 20, sea : 47 }];
+	static var AB_HEXALITE = [{ rooms : 7, sea : 46 }, { rooms : 19, sea : 52 }, { rooms : 24, sea : 60 }];
 
 	/**
 	 * Hexalita bajo el agua, casi toda la del planeta (en las islas hay poca: BONUS_RECIPE): el agua de los Abismos no rompe sus
-	 * cristales (BFWaterproof), que lucen en ella. En total, un 20 % mas que en los otros planetas: paquetes de 3 a 5 cristales en el
-	 * suelo de unas salas (abCaveRoom) y grupos de 1 a 3 en el fondo del mar
+	 * cristales (BFWaterproof), que lucen en ella. En total, tantas como en los Treefonds, el planeta que mas tiene: paquetes de 3 a 5
+	 * cristales en el suelo de unas salas (abCaveRoom) y grupos de 1 a 3 en el fondo del mar, a 14 o mas unos de otros
 	 */
 	function abHexalite() {
 		var small = alloc(BBonusSmall), medium = alloc(BBonusMedium);
@@ -4950,10 +4962,13 @@ class BiomeGenerator extends Generator {
 			set(x, y, f, crystal());
 			return true;
 		}
+		var groups = [];
 		for( i in 0...n.sea )
-			for( k in 0...50 ) {
-				var x = rnd.random(size), y = rnd.random(size);
-				if( !onSea(x, y) ) continue;
+			for( k in 0...80 ) {
+				var x = rnd.random(size), y = rnd.random(size), near = false;
+				if( k < 60 ) for( g in groups ) if( Math.abs(realDist(g[0] - x)) < 14 && Math.abs(realDist(g[1] - y)) < 14 ) near = true;
+				if( near || !onSea(x, y) ) continue;
+				groups.push([x, y]);
 				for( q in 0...rnd.random(3) ) onSea(x + rnd.random(5) - 2, y + rnd.random(5) - 2);
 				break;
 			}

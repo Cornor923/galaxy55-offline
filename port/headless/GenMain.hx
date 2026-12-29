@@ -658,7 +658,7 @@ class GenMain {
 			var kinds = [for( i in 0...256 ) (i & 127) < g.blocks.length ? g.blocks[i & 127] : null];
 			inline function addr( x : Int, y : Int, z : Int ) return ((((x + size) % size) + ((y + size) % size) * size) << Const.ZBITS) | z;
 			inline function inc( k : String ) n.set(k, (n.exists(k) ? n.get(k) : 0) + 1);
-			var stacked = 0, floating = 0, coral = 0, vents = [], leaves = [], linked = new Map<Int, Bool>(), todo = [];
+			var stacked = 0, floating = 0, coral = 0, vents = [], eth = [], leaves = [], linked = new Map<Int, Bool>(), todo = [];
 			for( y in 0...size )
 				for( x in 0...size )
 					for( z in 1...Const.ZSIZE - 1 ) {
@@ -667,6 +667,10 @@ class GenMain {
 						switch( b.k ) {
 						case BCoral1, BCoral2, BAbyssRubyCoral, BAbyssChimney, BAbyssSmoker, BAbyssTubeWorms, BAbyssSeagrass, BAbyssFishFossil, BAbyssFishBones, BAbyssBone, BAbyssVent, BAbyssThreads, BAbyssNacre, BAbyssClam, BShipEngine, BAbyssPalmLeaves, BAbyssPalmTrunk:
 							inc(Type.enumConstructor(b.k).substr(1));
+						case BAbyssEtherium:
+							eth.push([x, y, z]);
+						case BAbyssCitronoxAnemone:
+							inc("citronox");
 						case BBonusSmall, BBonusMedium:
 							var k = z > @:privateAccess g.waterLevel ? "hexaTierra" : "hexaMar";
 							n.set(k, (n.exists(k) ? n.get(k) : 0) + (b.k == BBonusSmall ? 1 : 5));
@@ -707,6 +711,24 @@ class GenMain {
 				if( near.get(p) != 0 ) air++;
 			}
 			n.set("aire%", sea == 0 ? 100 : Math.round(air * 100 / sea));
+			// el eterium: los bloques, los que se ven desde el mar, el monton mas grande (a 6 o menos de uno) y los cuadros de 64 x 64 sin nada
+			var seen = 0, pile = 0, sectors = new Map<Int, Bool>();
+			for( a in eth ) {
+				var near = 0, open = false;
+				for( b in eth ) if( Math.abs(wrap(a[0] - b[0], size)) <= 6 && Math.abs(wrap(a[1] - b[1], size)) <= 6 && Math.abs(a[2] - b[2]) <= 6 ) near++;
+				if( near > pile ) pile = near;
+				for( d in [[0, 0, 1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]] ) {
+					var top = a[2] + d[2];
+					while( top < Const.ZSIZE && kinds[bytes.get(addr(a[0] + d[0], a[1] + d[1], top))] != null && kinds[bytes.get(addr(a[0] + d[0], a[1] + d[1], top))].type == BTWater ) top++;
+					if( top >= @:privateAccess g.waterLevel - 1 ) open = true;
+				}
+				if( open ) seen++;
+				sectors.set((a[0] >> 6) + (a[1] >> 6) * 16, true);
+			}
+			n.set("eterium", eth.length);
+			n.set("eteriumMar", seen);
+			n.set("eteriumMonton", pile);
+			n.set("eteriumSinNada", (size >> 6) * (size >> 6) - Lambda.count(sectors));
 			var loose = 0;
 			for( l in leaves ) if( !linked.exists(addr(l[0], l[1], l[2])) ) loose++;
 			var rooms = @:privateAccess g.abRooms, badRooms = 0, threads = 0;
