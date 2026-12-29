@@ -131,7 +131,8 @@ class DetailsGenerator extends BiomeGenerator {
 
 	/**
 	 * Las estructuras de una etapa: en cada region, la primera (de la mas rara a la mas comun: Structures.active) que sale con su
-	 * azar de la region (stream(id + "/pick", rx, ry): 1 de p * 4, con la p del bioma: Structures.pOf), y se pone con el suyo (pose)
+	 * azar de la region (stream(id + "/pick", rx, ry): 1 de p * 4, con la p del bioma: Structures.pOf), y se pone con el suyo (pose).
+	 * Si en ese bioma solo guarda su turno (Structures.BLANK_IN), la region se queda vacia
 	 */
 	function placeStage( stage : StructureStage ) {
 		if( !hasStructures() ) return;
@@ -146,7 +147,7 @@ class DetailsGenerator extends BiomeGenerator {
 						found = e;
 						break;
 					}
-				if( found != null ) pose(found, rx, ry, rs);
+				if( found != null && !Structures.isBlank(found, biomeName) ) pose(found, rx, ry, rs);
 			}
 	}
 

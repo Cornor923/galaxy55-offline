@@ -89,6 +89,15 @@ class Structures {
 		"BIEmber" => ["volcano" => 7.5, "burned" => 2.5, "crater" => 6],
 	];
 
+	/**
+	 * anadido del port: lo que no sale en un bioma pero guarda su turno: si le toca la region, se queda vacia. Con notIn, su sitio
+	 * pasaria a las demas (una sola por region, las mas raras primero) y saldrian todas mas a menudo. La Fournaise: nada verde ni
+	 * florido (jardines y gruta de citronox, arboles, bosquets, praderas, calendulas)
+	 */
+	static var BLANK_IN : haxe.ds.Map<String, Array<String>> = [
+		"BIEmber" => ["cavefield", "caveceilplant", "cavetoxic", "caveheal", "caveceilcharges", "tree", "grove", "meadow", "heal"],
+	];
+
 	public static var ALL : Array<StructureDef> = [
 		// relieves (p de addHeightDetails)
 		def("hole", null, Relief, 50, (g, x, y, z) -> g.hdetHole(x, y)),
@@ -170,7 +179,7 @@ class Structures {
 		var out = [];
 		for( e in ALL ) {
 			if( e.stage != stage || (only != null && e.id != only) || e.event != null ) continue;
-			if( !fits(e, biome, version) ) continue;
+			if( !fits(e, biome, version) || (only != null && isBlank(e, biome)) ) continue;
 			out.push(e);
 		}
 		out.sort(function(a, b) {
@@ -178,6 +187,12 @@ class Structures {
 			return pa != pb ? (pb > pa ? 1 : -1) : (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0));
 		});
 		return out;
+	}
+
+	/** su turno en ese bioma deja la region vacia (BLANK_IN) */
+	public static function isBlank( e : StructureDef, biome : String ) : Bool {
+		var l = BLANK_IN.get(biome);
+		return l != null && l.indexOf(e.id) >= 0;
 	}
 
 	/** la p de una estructura en un bioma (P_IN o la suya) */

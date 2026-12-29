@@ -195,10 +195,10 @@
 # planeta volcanico, conos con crater de costra de magma, mar hirviente, campos de fumaderos. 808 grande con dos volcanes (la
 # anomalia, el doble de frecuente alli); 7 pequeno: el de port/dev/fournaise.txt; 13 normal con la caldera, su anomalia propia
 # (port/dev/caldeira.txt); 54 normal con tierra quemada (el doble de frecuente alli) y un crater grande.
-1234 BIEmber 2 6 DEA6DA0D caveveins,cavegarden,cavelava,cavecharges
+1234 BIEmber 2 6 9E0B386F caveveins,cavelava
 5 BIEmber 1 6 0BF037A7 -
-808 BIEmber 3 6 EC133877 cavelava,cavegarden,cavelava,cavelava,cavegarden,pyramid,volcano,ruins,volcano,meadow
+808 BIEmber 3 6 BBE34A62 cavelava,cavelava,cavelava,pyramid,volcano,ruins,volcano
 7 BIEmber 1 6 2C2F503B cavelava
 2 BIEmber 2 6 01932970 caveveins,cavelava,cavelava
-13 BIEmber 2 6 50214A39 caveveins,cavecharges,lavafall,caldera
-54 BIEmber 2 6 1F5CF09C cavegarden,burned,bigcrater,tree
+13 BIEmber 2 6 3421429D caveveins,lavafall,caldera
+54 BIEmber 2 6 BD57EF7F burned,bigcrater

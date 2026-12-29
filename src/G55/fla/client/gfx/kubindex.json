@@ -110,7 +110,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -201,7 +202,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -231,7 +233,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -255,7 +258,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -339,8 +343,7 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows",
-    "BIEmber"
+    "BIHollows"
    ]
   },
   {
@@ -355,8 +358,7 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows",
-    "BIEmber"
+    "BIHollows"
    ]
   },
   {
