@@ -1269,7 +1269,7 @@ class World extends WorldData {
 		var step = 0;
 		if( fam == 1 ) {
 			var v = waterLvl.get(cellKey(x, y, z));
-			step = v == null || v >= 8 ? 0 : v;
+			step = v == null || v == WorldProcess.PLACED ? 0 : (v > WorldProcess.RUN ? (v > WorldProcess.RUN + 4 ? 4 : v - WorldProcess.RUN) : v);
 		} else {
 			var b = gen.blocks[voxel(x, y, z)];
 			step = switch( b.k ) { case BCascadeFall: 1; case BCascadeFall2: 2; case BCascadeFall3: 3; case BCascadeFall4: 4; default: 0; };

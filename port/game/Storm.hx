@@ -86,7 +86,7 @@ private typedef Spark = { x : Float, y : Float, z : Float, size : Float, rot : F
  * segundo) y al acabar cada vuelta se rehacen las columnas de lluvia. Si se quita la nube o el corazon, o si se tapa la lluvia con
  * un bloque, se para sola; con una nube y un corazon puestos por el jugador, llueve igual.
  *
- * Una columna de lluvia va de la nube de tormenta mas baja a la altura del corazon o por debajo, si tiene aire justo debajo,
+ * Una columna de lluvia (en una de cada dos) va de la nube de tormenta mas baja a la altura del corazon o por debajo, si tiene aire justo debajo,
  * hasta lo primero que la para (un bloque, el agua). Se dibuja con un cuadro en diagonal de la celda y una textura de trazos que
  * corre hacia abajo. Solo la vista: ni moja ni apaga.
  */
@@ -102,8 +102,10 @@ class Storm {
 	static inline var COLUMNS = 600;
 	/** alto en bloques de una repeticion de la textura, y lo que baja por tick */
 	static inline var TILE_H = 6.;
-	static inline var FALL = 0.75;
-	static inline var RAIN_ALPHA = 0.8;
+	static inline var FALL = 0.35;
+	static inline var RAIN_ALPHA = 0.7;
+	/** trazos de lluvia por repeticion de la textura */
+	static inline var DROPS = 5;
 	/** casilla del atlas de la chispa (fila 48) */
 	static inline var TILE_SPARK = 28;
 	static inline var INSET = 0.5 / 2048;
@@ -142,7 +144,7 @@ class Storm {
 		var px = hxd.Pixels.alloc(w, h, RGBA);
 		px.clear(0x00B4CAF6);
 		var r = new hxd.Rand(55);
-		for( i in 0...11 ) {
+		for( i in 0...DROPS ) {
 			var x = r.random(w), y = r.random(h), len = 12 + r.random(16), pow = 110 + r.random(120);
 			for( k in 0...len ) {
 				// se apaga hacia arriba: la cola del trazo
@@ -194,12 +196,13 @@ class Storm {
 		if( end > side * side ) end = side * side;
 		for( i in scanAt...end ) {
 			var x = scanX + i % side, y = scanY + Std.int(i / side);
-			for( z in 1...World.HEIGHT )
-				if( world.voxel(x, y, z) == heart ) {
-					found.push(x);
-					found.push(y);
-					found.push(z);
-				}
+			// el mas alto de la columna: los de debajo no cambian la lluvia
+			var z = World.HEIGHT - 1, col = @:privateAccess (world.wrapC(x) + world.wrapC(y) * world.size) << WorldData.ZBITS;
+			while( z > 0 && @:privateAccess world.cell(col | z) != heart ) z--;
+			if( z == 0 ) continue;
+			found.push(x);
+			found.push(y);
+			found.push(z);
 		}
 		scanAt = end;
 		if( end < side * side ) return;
@@ -215,29 +218,40 @@ class Storm {
 		var cloud = world.paletteId(BAzureStormCloud);
 		var out = [];
 		if( cloud >= 0 && hearts.length > 0 ) {
-			// por columna, el corazon mas alto que le llega
-			var top = new Map<Int, Int>();
-			var i = 0;
+			// por columna, el corazon mas alto que le llega (0: ninguno), en una tabla alrededor de los corazones
+			var x0 = hearts[0], x1 = x0, y0 = hearts[1], y1 = y0, i = 0;
+			while( i < hearts.length ) {
+				if( hearts[i] < x0 ) x0 = hearts[i] else if( hearts[i] > x1 ) x1 = hearts[i];
+				if( hearts[i + 1] < y0 ) y0 = hearts[i + 1] else if( hearts[i + 1] > y1 ) y1 = hearts[i + 1];
+				i += 3;
+			}
+			x0 -= REACH;
+			y0 -= REACH;
+			var wide = x1 + REACH + 1 - x0, tall = y1 + REACH + 1 - y0;
+			var top = new haxe.ds.Vector<Int>(wide * tall);
+			for( k in 0...top.length ) top[k] = 0;
+			i = 0;
 			while( i < hearts.length ) {
 				var hx = hearts[i], hy = hearts[i + 1], hz = hearts[i + 2];
 				i += 3;
 				for( dy in -REACH...REACH + 1 )
 					for( dx in -REACH...REACH + 1 ) {
 						if( dx * dx + dy * dy > REACH * REACH ) continue;
-						var key = (hx + dx + 0x4000) << 15 | (hy + dy + 0x4000);
-						var old = top.get(key);
-						if( old == null || old < hz ) top.set(key, hz);
+						var key = hx + dx - x0 + (hy + dy - y0) * wide;
+						if( top[key] < hz ) top[key] = hz;
 					}
 			}
-			var keys = [for( k in top.keys() ) k];
-			keys.sort((a, b) -> a - b);
-			for( key in keys ) {
-				var x = (key >> 15) - 0x4000, y = (key & 0x7FFF) - 0x4000, hz = top.get(key);
+			for( key in 0...top.length ) {
+				var hz = top[key];
+				if( hz == 0 ) continue;
+				var x = x0 + key % wide, y = y0 + Std.int(key / wide);
 				// la nube de tormenta mas baja, del corazon para abajo
 				var z = -1;
 				for( dz in 0...DEPTH + 1 )
 					if( hz - dz > 0 && world.voxel(x, y, hz - dz) == cloud ) z = hz - dz;
 				if( z <= 1 || world.voxel(x, y, z - 1) != 0 ) continue;
+				// una columna de cada dos: una lluvia ligera
+				if( hash(x, y) >> 12 & 1 == 0 ) continue;
 				var low = z - 1;
 				while( low > 0 && !stops(x, y, low - 1) ) low--;
 				out.push(x);

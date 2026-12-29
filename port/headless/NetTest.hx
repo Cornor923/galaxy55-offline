@@ -672,26 +672,24 @@ class NetTest {
 		check("mundo: braise quitada", until(() -> w.has(m -> m.match(SSetResult(8, true, _)))) && inst.world.block(bx, by, bz + 3) == null);
 		w.client.send(CPlace(9, bx, by, bz + 2, src.index, 0, 1));
 		check("mundo: braise quitada: el agua se vuelve a poner", until(() -> w.has(m -> m.match(SSetResult(9, true, _)))) && inst.world.block(bx, by, bz + 2) == src);
-		// agua del mar por encima de su nivel (un lago de cima de los Montes Azules): al quitar la roca de al lado no corre (ni de
-		// lado ni hacia abajo) ni cuenta para bajar el mar; solo vuelve a llenar donde la puso el generador (WorldProcess.flood)
+		// agua del mar por encima de su nivel (un lago de cima de los Montes Azules): al quitar la roca de al lado corre como un arroyo
+		// (WorldProcess.updateRunoff), sin gastar el lago ni bajar el mar, y se seca al quitar la fuente
 		var sea = inst.world.seaBlock, lx = (bx + 5) % local.size, lz = (bz > inst.world.waterLevel() ? bz : inst.world.waterLevel()) + 12;
 		if( sea != null ) {
-			// el contador del mar no sirve aqui: el mar vuelve a llenar la esfera de la braise de arriba mientras tanto
-			var wx = (lx + 1) % local.size;
-			var around = [[lx, by, lz], [(wx + 1) % local.size, by, lz], [wx, (by + 1) % local.size, lz], [wx, (by + local.size - 1) % local.size, lz], [wx, by, lz - 1]];
+			var wx = (lx + 1) % local.size, wl = inst.world.waterLevel();
+			var runs = () -> Lambda.count(inst.world.waterLvl, v -> v > WorldProcess.RUN);
 			inst.world.setBlock(lx, by, lz, rock);
 			inst.world.setWater(wx, by, lz, sea, 0);
-			var before = [for( c in around ) inst.world.block(c[0], c[1], c[2])];
-			before[0] = null;
 			inst.world.setBlock(lx, by, lz, null);
 			inst.process.onSet(lx, by, lz, rock, null);
-			until(() -> false, 2);
-			var after = [for( c in around ) inst.world.block(c[0], c[1], c[2])];
-			var same = true;
-			for( i in 0...around.length ) if( after[i] != before[i] ) same = false;
-			check("mundo: agua sobre el nivel del mar: no corre al hueco de al lado ni cae", same && inst.world.block(wx, by, lz) == sea,
-				before + " -> " + after);
-			inst.world.setBlock((lx + 1) % local.size, by, lz, null);
+			check("mundo: agua de un lago de cima: corre por el hueco y cae, el lago y el mar se quedan", until(() -> runs() > 3
+				&& inst.world.waterLevelAt(lx, by, lz) == WorldProcess.RUN + 1 && inst.world.waterLevelAt(lx, by, lz - 1) == WorldProcess.RUN + 1, 5)
+				&& inst.world.block(wx, by, lz) == sea && inst.world.waterLevelAt(wx, by, lz) == 0 && inst.world.waterLevel() == wl, runs() + " celdas");
+			until(() -> false, 3);
+			var most = runs();
+			inst.world.setBlock(wx, by, lz, null);
+			inst.process.onSet(wx, by, lz, sea, null);
+			check("mundo: agua de un lago de cima: sin la fuente se seca entera", until(() -> runs() == 0, 20), most + " celdas -> " + runs());
 		}
 		// lo que cuelga cae entero, como en solo (PlanetInstance: lo que rompe el proceso pasa tambien por onSet): una liana de tres
 		// celdas colgada de una hoja; antes solo caia la primera
@@ -2611,11 +2609,11 @@ class NetTest {
 		ls.cheat.hurt = 0;
 		for( _ in 0...400 ) play(ls, col.x - 0.5, gy, gz);
 		var afar = ls.cheat.hurt;
-		check("electricidad: el alcance, 2 bloques a traves de la roca", StaticField.at(w, col.x + 0.5, gy, gz) == 0.5
-			&& StaticField.at(w, col.x - 0.5, gy, gz) == 0 && StaticField.at(w, col.x + 1.5, gy, gz + 1) == 0.5);
+		check("electricidad: el alcance, 2 bloques a traves de la roca", StaticField.at(w, col.x + 0.5, gy, gz) == stormB.shock
+			&& StaticField.at(w, col.x - 0.5, gy, gz) == 0 && StaticField.at(w, col.x + 1.5, gy, gz + 1) == stormB.shock);
 		w.setBlock(col.x + 1, col.y, top, null);
 		w.setBlock(col.x + 2, col.y, top, null);
-		check("anticheat: 20 s junto a un Corazon de tormenta: de 10 a 20 de dano, 0 un bloque mas lejos, nada contado", shocked > 10 && shocked < 20
+		check("anticheat: 20 s junto a un Corazon de tormenta: de 20 a 40 de dano, 0 un bloque mas lejos, nada contado", shocked > 20 && shocked < 40
 			&& afar == 0 && total() == 0 && fixed == 0, countsText() + " dano " + shocked + " y " + afar);
 		wait(12);
 		check("anticheat: nadie ha perdido puntos", cheat.score(ls.uid) == 0 && server.cheatLog.size() == 0);

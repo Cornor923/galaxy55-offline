@@ -639,7 +639,8 @@ class WorldData {
 			var b = (gi & 0xFFFF) == 0 ? null : Block.all[gi & 0xFFFF];
 			// anadido del port: el mar no sube por encima de su nivel (WorldProcess.updateFlood); uno guardado alli es el de una capa ya
 			// bajada que el servidor no volvia a guardar (seaEditCleared) y que volvia una capa por encima del mar: aire
-			if( lvl == 0 && b != null && b == seaBlock && (key & (HEIGHT - 1)) > seaLevel ) {
+			// (por encima del nivel del generador no es el mar: el agua de un lago de cima, que se queda)
+			if( lvl == 0 && b != null && b == seaBlock && (key & (HEIGHT - 1)) > seaLevel && (key & (HEIGHT - 1)) <= gen.getWaterInfos().level ) {
 				b = null;
 				gi = 0;
 			}
@@ -794,7 +795,7 @@ class WorldData {
 		return ((wrapC(x) + wrapC(y) * size) << ZBITS) | z;
 	}
 
-	/** nivel del agua de la celda: 0 = fuente (llena), 1..7 = fluye (cada vez mas baja), 8 = cae */
+	/** nivel del agua de la celda: 0 = fuente (llena), 1..4 = fluye (cada vez mas baja), 9 = puesta, 11..18 = arroyo (WorldProcess) */
 	public function waterLevelAt( x : Int, y : Int, z : Int ) : Int {
 		if( z < 1 || z >= HEIGHT ) return 0;
 		var v = waterLvl.get(cellKey(x, y, z));

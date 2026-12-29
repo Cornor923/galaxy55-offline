@@ -5,7 +5,9 @@ import Block;
  * Process.hx del original: lo que pasa en el mundo despues de poner o quitar un bloque.
  * - el agua del mar (BTWater) inunda los huecos que se abren a su lado, hacia los lados y hacia abajo, y hacia arriba solo
  *   por debajo del nivel del mar (updateFlood, cada 0,4 s): llena todo, sin capas, como el original;
- *   cambio del port: la que esta por encima del nivel del mar (un lago en una cima) solo vuelve a llenar su sitio (flood);
+ *   cambio del port: la que esta por encima del nivel del mar (un lago en una cima) solo vuelve a llenar su sitio (flood) y,
+ *   por un hueco abierto en su orilla o en su fondo, corre ladera abajo como un arroyo que se seca al cerrarlo (updateRunoff):
+ *   ni el lago ni el mar se vacian;
  * - el agua puesta por el jugador (anadido del port) se extiende como la cascada: cae y da 4 pasos a los lados, cada uno
  *   mas bajo (nivel en World.waterLvl: sin entrada = mar, 9 = puesta, 1..4 = pasos), y se seca sin fuente;
  * - los liquidos con BFPropagate (cascada, lava) caen y se extienden con su bloque de "flujo"; si pierden la fuente,
@@ -58,7 +60,8 @@ class WorldProcess {
 		x = real(x);
 		y = real(y);
 		world.setBlock(x, y, z, b);
-		if( b != null && b == world.seaBlock && z < WorldData.SHIP_Z ) world.addFlood();
+		// el agua de un lago de cima que vuelve a su sitio no cuenta para bajar el mar
+		if( b != null && b == world.seaBlock && z <= world.waterLevel() ) world.addFlood();
 		onSet(x, y, z, old, b);
 	}
 
@@ -113,6 +116,12 @@ class WorldProcess {
 	/** nivel del agua puesta por el jugador (World.waterLvl) */
 	public static inline var PLACED = 9;
 	static inline var STEPS = 4;
+	/**
+	 * el agua que corre desde un lago de cima (updateRunoff): RUN + 1..RUN_STEPS, el paso como el del agua puesta. Al caer vuelve a
+	 * RUN + 1: baja la ladera hasta el mar
+	 */
+	public static inline var RUN = 10;
+	static inline var RUN_STEPS = 8;
 
 	inline function isWater( b : Block ) return b != null && b.type == BTWater;
 
@@ -136,6 +145,7 @@ class WorldProcess {
 			this.flood(real(x + 1), y, z, b);
 			this.flood(x, real(y - 1), z, b);
 			this.flood(x, real(y + 1), z, b);
+			if( z > wlevel ) pushPlaced(x, y, z, b); // un lago de cima: updateRunoff
 			if( z < wlevel ) this.flood(x, y, z + 1, b);
 			while( z > 1 && this.flood(x, y, --z, b) ) {
 			}
@@ -145,7 +155,7 @@ class WorldProcess {
 	function flood( x : Int, y : Int, z : Int, b : Block ) {
 		if( z < 1 || z >= WorldData.HEIGHT - 1 ) return false;
 		// cambio del port: por encima del nivel del mar (los lagos de las cimas de los Montes Azules) el agua solo vuelve a llenar las
-		// celdas donde la puso el generador: abrirle un hueco al lado o debajo no la hace correr por la montana ni baja el mar
+		// celdas donde la puso el generador; por un hueco abierto al lado o debajo corre un arroyo (updateRunoff), sin bajar el mar
 		if( z > world.waterLevel() && !world.generatedHas(real(x), real(y), z, b) ) return false;
 		// la esfera de una braise solidificada: como una pared (el mar no la llena ni baja por llenarla)
 		if( heated(x, y, z) ) return false;
@@ -184,11 +194,84 @@ class WorldProcess {
 	function placedStep( x : Int, y : Int, z : Int, b : Block ) : Int {
 		if( get(x, y, z) != b ) return -1;
 		var l = world.waterLevelAt(x, y, z);
-		return l == PLACED ? 0 : l;
+		return l == PLACED ? 0 : (l > RUN ? -1 : l);
+	}
+
+	/** paso del arroyo de un lago de cima: el agua del lago (la del generador por encima del mar) es la fuente (0); -1 si no lo es */
+	function runStep( x : Int, y : Int, z : Int, b : Block ) : Int {
+		if( get(x, y, z) != b ) return -1;
+		var l = world.waterLevelAt(real(x), real(y), z);
+		if( l == 0 ) return z > world.waterLevel() && z < WorldData.SHIP_Z ? 0 : -1;
+		return l > RUN ? l - RUN : -1;
+	}
+
+	/** una celda en la que entra el arroyo: aire o lo que rompe el agua, fuera de la esfera de una braise */
+	function runFree( x : Int, y : Int, z : Int, b : Block ) : Bool {
+		if( z < 1 ) return false;
+		var t = get(x, y, z);
+		return !isWater(t) && canPropagate(b, t) && !heated(x, y, z);
+	}
+
+	/**
+	 * El arroyo de un lago de cima. Como el agua puesta (updatePlaced), con dos cambios para que baje la montana sin cubrirla: al
+	 * caer empieza de nuevo (paso 1) y en el suelo va solo por un lado, hacia el hueco mas cercano para caer (runDir): un hilo de agua
+	 * por hueco abierto. Donde no hay por donde bajar, un charco (los pasos de STEPS). Sin fuente, se seca
+	 */
+	function updateRunoff( x : Int, y : Int, z : Int, b : Block, st : Int ) {
+		if( st > 0 ) {
+			var keep = runStep(x, y, z + 1, b) >= 0;
+			for( d in DIRS ) if( !keep && runStep(x + d[0], y + d[1], z, b) == st - 1 ) keep = true;
+			if( !keep ) {
+				set(x, y, z, b, null);
+				return;
+			}
+		}
+		if( runFree(x, y, z - 1, b) ) {
+			setWater(x, y, z - 1, b, RUN + 1);
+			if( st > 0 ) return;
+		} else if( st > 0 && isWater(get(x, y, z - 1)) ) return;
+		var next = st + 1, way = st == 0 ? null : runDir(x, y, z, b, st);
+		if( way == null && next > STEPS ) return;
+		for( d in DIRS ) {
+			if( way != null && d != way ) continue;
+			var tx = x + d[0], ty = y + d[1];
+			if( runFree(tx, ty, z, b) || runStep(tx, ty, z, b) > next ) setWater(tx, ty, z, b, RUN + next);
+		}
+	}
+
+	/** por donde sigue en el suelo: el lado que lleva al hueco mas cercano para caer, a RUN_STEPS pasos como mucho; null si no hay */
+	function runDir( x : Int, y : Int, z : Int, b : Block, st : Int ) : Array<Int> {
+		var seen = new Map<Int, Bool>();
+		inline function key( cx : Int, cy : Int ) return (cx - x + 32) * 64 + cy - y + 32;
+		seen.set(key(x, y), true);
+		// en anchura: la celda y el lado por el que se ha salido
+		var cells = [for( d in DIRS ) { x : x + d[0], y : y + d[1], d : d }];
+		for( dist in st...RUN_STEPS ) {
+			var found = [], next = [];
+			for( c in cells ) {
+				var k = key(c.x, c.y);
+				if( seen.exists(k) ) continue;
+				seen.set(k, true);
+				if( !runFree(c.x, c.y, z, b) && runStep(c.x, c.y, z, b) <= 0 ) continue;
+				if( runFree(c.x, c.y, z - 1, b) || runStep(c.x, c.y, z - 1, b) >= 0 ) {
+					if( found.indexOf(c.d) < 0 ) found.push(c.d);
+				}
+				for( d in DIRS ) next.push({ x : c.x + d[0], y : c.y + d[1], d : c.d });
+			}
+			// a la misma distancia, uno u otro segun el sitio
+			if( found.length > 0 ) return found[(real(x) * 7 + real(y) * 13 + z * 5) % found.length];
+			cells = next;
+		}
+		return null;
 	}
 
 	/** updatePropagate del original aplicado al agua puesta: Fall..Fall4 son los pasos 1..4 (con BFFallCopy al caer) */
 	function updatePlaced( x : Int, y : Int, z : Int, b : Block ) {
+		var run = runStep(x, y, z, b);
+		if( run >= 0 ) {
+			updateRunoff(x, y, z, b, run);
+			return;
+		}
 		var st = placedStep(x, y, z, b);
 		if( st < 0 ) return;
 		if( st > 0 ) {

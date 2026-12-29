@@ -44,6 +44,7 @@ import EscorpUpgrades;
  *   hidebutton              pulsar Devenir invisible / Redevenir visible de la paleta abierta (administrador en multijugador)
  *   set x y z Bloque|none   poner o quitar un bloque (como si el jugador lo hubiera hecho); setl = locales de la nave
  *   breakp x y z            romper un bloque como al jugar (suelta lo suyo); breakl = locales de la nave
+ *   breaka x1 y1 x2 y2 z1 z2   romper asi todos los de una zona (filla ... none no avisa a Process: el agua no corre)
  *   activate x y z          activar el bloque de esa celda (puertas, ordenadores); activatel = local; si abre un menu, el guion sigue en el
  *   synth N                 usar el ordenador del sintetizador N
  *   jet 1|0                 mantener Espacio (salto y jetpack)
@@ -1266,6 +1267,17 @@ class Dev {
 					var b = a[4] == "none" ? null : bk(a[4]);
 					w.setBlock(x, y, z, b);
 					if( z >= sz ) g.ship.craft(x, y, z, b, g);
+				case "breaka":
+					var n = 0;
+					for( z in -Std.parseInt(a[6])...1 - Std.parseInt(a[5]) )
+						for( x in Std.parseInt(a[1])...Std.parseInt(a[3]) + 1 )
+							for( y in Std.parseInt(a[2])...Std.parseInt(a[4]) + 1 ) {
+								var b = w.block(x, y, -z);
+								if( b == null || b.type == BTWater ) continue;
+								g.breakBlock(x, y, -z, b);
+								n++;
+							}
+					Sys.println("breaka: " + n + " bloques");
 				case "setp", "breakp", "breakl":
 					// setp X Y Z BLOQUE / breakp X Y Z: como al jugar (avisa a Process: agua, lava, hierba, anclas); breakl = locales de la nave
 					var l = a[0] == "breakl";
@@ -2774,7 +2786,7 @@ class Dev {
 			var wl = w.waterLevel(), cnt = [0, 0, 0];
 			for( y in 0...w.size ) for( x in 0...w.size ) for( i in 0...3 )
 				if( w.block(x, y, wl + 1 - i) == w.seaBlock ) cnt[i]++;
-			Sys.println("mar: nivel " + wl + " (generador " + @:privateAccess w.gen.getWaterInfos().level + ") inundacion " + w.waterFlood + "/" + w.floodThreshold()
+			Sys.println("mar: nivel " + wl + " (generador " + @:privateAccess w.gen.getWaterInfos().level + ") arroyo " + Lambda.count(w.waterLvl, v -> v > WorldProcess.RUN) + " inundacion " + w.waterFlood + "/" + w.floodThreshold()
 				+ " total " + w.waterTotal + " agua z" + (wl + 1) + "=" + cnt[0] + " z" + wl + "=" + cnt[1] + " z" + (wl - 1) + "=" + cnt[2]
 				+ " trozos pendientes " + @:privateAccess w.seaChunks.length + (@:privateAccess w.seaJob != null ? " (luz a medias)" : ""));
 		case "lightcheck":

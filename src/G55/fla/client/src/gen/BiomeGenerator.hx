@@ -327,6 +327,7 @@ class BiomeGenerator extends Generator {
 				azCitronox();
 				addSand(BAzureSand);
 				addCaveCrystals(1.0, BBlueCrystalLight, BBlueCrystalDense, BBrokenRock);
+				azNoRosh();
 				// minerales como en los Sables arides (no mas): con 1, como los Terres Rouges, el doble de hierro y de bauxita
 				addMineralsRocks(0.45);
 			});
@@ -3351,6 +3352,13 @@ class BiomeGenerator extends Generator {
 		}
 	}
 
+	/** la rosh rota de las grutas (addCaves y addCaveCrystals la necesitan para poner el eterium) pasa a Roche azur: aqui no hay rosh */
+	function azNoRosh() {
+		var broken = alloc(BBrokenRock);
+		for( p in 0...size * size << HBITS )
+			if( fget(p) == broken ) fset(p, ROCK);
+	}
+
 	/** grupos de citronox viejos en las cimas de un planeta normal (azCitronox) */
 	static inline var AZ_CITRONOX = 16;
 	/** un arbol de cada AZ_TREE_CITRONOX lleva citronox colgados de su copa (azTreeCitronox) */
@@ -3573,8 +3581,7 @@ class BiomeGenerator extends Generator {
 	/**
 	 * Las nubes solidas, por todo el planeta: un banco por cada AZ_CLOUD columnas, con el centro entre 88 y 112. Cada banco son de
 	 * 3 a 8 bolas aplanadas que se solapan (radio de 4 a 10, casi siempre pequeno; 3 a 6 de grueso: azCloudBalls), puestas en el aire (no tapan
-	 * nada). Todos llevan un nucleo de Corazones de nube en el centro de su bola mayor: del 1,4 al 2,4 % de sus celdas, 8 al menos
-	 * (azCloudBank). Los bancos que tocan las columnas de una anomalia del aire o de las ruinas de una cima (air), o cuyo centro cae
+	 * nada). Todos llevan un nucleo de Corazones de nube extendido por su centro: del 15 al 20 % de sus celdas (azCloudBank). Los bancos que tocan las columnas de una anomalia del aire o de las ruinas de una cima (air), o cuyo centro cae
 	 * en una cima o en otra nube, se tiran en otro sitio. Uno de cada AZ_STORM es de tormenta, algo mayor: Nubes de tormenta con
 	 * Corazones de tormenta (los mismos que una nube blanca), puestos primero; las nubes blancas no pasan por sus columnas (debajo llueve: Storm)
 	 */
@@ -3589,7 +3596,7 @@ class BiomeGenerator extends Generator {
 		while( n > 0 && tries-- > 0 ) {
 			var balls = azCloudBalls(rnd.random(size), rnd.random(size), 90 + rnd.random(20), 5 + rnd.random(4), 5., 6.);
 			if( azCloudsTouch(balls, mask) || !azCoreFree(balls) ) continue;
-			azCloudBank(balls, dark, storm, 8, 0.014 + 0.001 * rnd.random(11));
+			azCloudBank(balls, dark, storm);
 			for( b in balls ) azCloudBall(b, function(dx, dy, dz) mask.set(real(b.x + dx) + real(b.y + dy) * size, 1));
 			n--;
 		}
@@ -3598,7 +3605,7 @@ class BiomeGenerator extends Generator {
 		while( n > 0 && tries-- > 0 ) {
 			var balls = azCloudBalls(rnd.random(size), rnd.random(size), 88 + rnd.random(25), 3 + rnd.random(6), 4., 6.);
 			if( azCloudsTouch(balls, mask) || !azCoreFree(balls) ) continue;
-			var put = azCloudBank(balls, cloud, heart, 8, 0.014 + 0.001 * rnd.random(11));
+			var put = azCloudBank(balls, cloud, heart);
 			if( azCores != null ) azCores.push(put);
 			n--;
 		}
@@ -3682,7 +3689,7 @@ class BiomeGenerator extends Generator {
 	/** el bonus de cada ruina de cima (para GenMain) */
 	var azRuins : Array<String> = [];
 
-	/** la bola mayor de un banco: la que lleva los Corazones de nube */
+	/** la bola mayor de un banco */
 	function azBiggest( balls : Array<AzCloudBall> ) : AzCloudBall {
 		var big = balls[0];
 		for( b in balls ) if( b.r > big.r ) big = b;
@@ -3703,13 +3710,13 @@ class BiomeGenerator extends Generator {
 	var azCores : Array<Int>;
 
 	/**
-	 * Un banco, de dentro a fuera. Primero el nucleo: Corazones de nube juntos en el centro de la bola mayor, por capas, del centro
-	 * hacia fuera, tantos como share por las celdas del banco y least al menos; despues la nube a su alrededor, las bolas, que solo
-	 * llenan el aire. Solo hay corazones en las celdas con las 6 vecinas dentro del banco: siempre queda nube por encima, por debajo
-	 * y a los lados (la bola mayor tiene al menos 4 capas, para que quepan). Donde no cabe la nube (pegado a la roca de una cima) no
-	 * se pone corazon. Devuelve los corazones puestos
+	 * Un banco, de dentro a fuera. Primero el nucleo: del 15 al 20 % de sus celdas, Corazones de nube juntos en el centro de TODO el
+	 * banco y con su misma forma en pequeno (se reparten por la distancia al centro medida en desviaciones tipicas del banco: alargado
+	 * si el banco es alargado, llano como el). Despues la nube a su alrededor, las bolas, que solo llenan el aire. Solo hay corazones
+	 * en las celdas con las 6 vecinas dentro del banco: siempre queda nube por encima, por debajo y a los lados (la bola mayor tiene al
+	 * menos 4 capas, para que quepan). Donde no cabe la nube (pegado a la roca de una cima) no se pone corazon. Devuelve los puestos
 	 */
-	function azCloudBank( balls : Array<AzCloudBall>, cloud : Int, heart : Int, least : Int, share : Float ) {
+	function azCloudBank( balls : Array<AzCloudBall>, cloud : Int, heart : Int ) {
 		var big = azBiggest(balls), half = size >> 1;
 		if( big.rz < 2.6 ) big.rz = 2.6;
 		if( big.rd < 1.6 ) big.rd = 1.6;
@@ -3727,18 +3734,41 @@ class BiomeGenerator extends Generator {
 			});
 		}
 		var around = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+		// el centro del banco y su extension en cada direccion (medias y varianzas)
+		var n = all.length, mx = 0., my = 0., mz = 0.;
+		for( c in all ) {
+			mx += c[0];
+			my += c[1];
+			mz += c[2];
+		}
+		mx /= n;
+		my /= n;
+		mz /= n;
+		var vxx = 0., vyy = 0., vxy = 0., vzz = 0.;
+		for( c in all ) {
+			var dx = c[0] - mx, dy = c[1] - my, dz = c[2] - mz;
+			vxx += dx * dx;
+			vyy += dy * dy;
+			vxy += dx * dy;
+			vzz += dz * dz;
+		}
+		vxx /= n;
+		vyy /= n;
+		vxy /= n;
+		vzz /= n;
+		var det = vxx * vyy - vxy * vxy;
 		var cells = [];
 		for( c in all ) {
 			var inside = true;
 			for( d in around ) if( !bank.exists(key(c[0] + d[0], c[1] + d[1], c[2] + d[2])) ) inside = false;
-			// la bola sube el doble de lo que baja: su centro esta entre las capas 0 y 1
-			var dz = c[2] - big.z;
-			if( inside ) cells.push([c[0], c[1], dz, c[0] * c[0] + c[1] * c[1] + 3 * dz * (dz - 1)]);
+			if( !inside ) continue;
+			var dx = c[0] - mx, dy = c[1] - my, dz = c[2] - mz;
+			var far = (vyy * dx * dx - 2 * vxy * dx * dy + vxx * dy * dy) / det + dz * dz / vzz;
+			// en milesimas: a la misma distancia, por capa, por y y por x, el mismo orden en todas las plataformas
+			cells.push([c[0], c[1], c[2] - big.z, Math.round(far * 1000)]);
 		}
-		// a la misma distancia, por capa, por y y por x: el mismo orden en todas las plataformas
 		cells.sort(function(a, b) return a[3] != b[3] ? a[3] - b[3] : (a[2] != b[2] ? a[2] - b[2] : (a[1] != b[1] ? a[1] - b[1] : a[0] - b[0])));
-		var hearts = Math.round(all.length * share), put = 0;
-		if( hearts < least ) hearts = least;
+		var hearts = Math.round(all.length * (0.15 + 0.01 * rnd.random(6))), put = 0;
 		for( c in cells ) {
 			if( put >= hearts ) break;
 			var x = big.x + c[0], y = big.y + c[1], z = big.z + c[2];

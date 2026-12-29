@@ -465,7 +465,7 @@ class DetailsGenerator extends BiomeGenerator {
 
 	/**
 	 * Anadido del port: el Islote celeste de los Montes Azules. Un banco de nubes de 4 a 6 bolas (radio de 7 a 9) de 12 a 20 por
-	 * encima de lo mas alto de debajo y alrededor (entre 92 y 106). De dentro a fuera: un gran nucleo de 40 a 70 Corazones de
+	 * encima de lo mas alto de debajo y alrededor (entre 92 y 106). De dentro a fuera: un gran nucleo de Corazones de
 	 * nube, la nube a su alrededor (azCloudBank) y, posada en su lomo sin quitarle nada, una isla de tierra azul de radio 6 o 7 (de 3 de grueso en el
 	 * centro a 1 en el borde) con un arbol de algodon, algo de herbe bleue y de 3 a 5 cristales de hexalita (el botin raro esta en las ruinas: detSummitRuins).
 	 * Su origen (poseOrigin) es el centro, al pie: se identifica al pasar por debajo o a su lado, como la Invisible
@@ -496,7 +496,7 @@ class DetailsGenerator extends BiomeGenerator {
 		if( mid.ry < 8.5 ) mid.ry = 8.5;
 		if( mid.rz < 4.2 ) mid.rz = 4.2;
 		if( mid.rd < 3.2 ) mid.rd = 3.2;
-		azCloudBank(balls, cloud, heart, 40 + rnd.random(31), 0.);
+		azCloudBank(balls, cloud, heart);
 		// la isla: en cada columna, sobre la celda de nube mas alta
 		inline function cloudTop( px : Int, py : Int ) {
 			var z = HEIGHT - 2;
@@ -540,7 +540,7 @@ class DetailsGenerator extends BiomeGenerator {
 	 * Anadido del port: las ruinas de una cima de los Montes Azules, en un pico sin lago. Una terraza redonda (radio de 8 o 9), 6
 	 * por debajo de lo alto del pico: Carrelage azur en las cuatro alamedas y alrededor de la tarima, Mur azur a ras de suelo entre
 	 * ellas, con losas que faltan. Por dentro y por debajo, Roche azur; el borde, de 2 a 4 hiladas de Mur azur. Cuatro puertas de
-	 * dos columnas, unas enteras con su dintel y un Corazon de nube encima, otras rotas; de cada una, un rellano y una escalera
+	 * dos columnas, unas enteras con su dintel, otras rotas; de cada una, un rellano y una escalera
 	 * azur pegada a la terraza, hasta la ladera. Entre ellas, restos de muro, una columna caida, y en el centro una tarima con el
 	 * bonus (azRuinsBonus). Las alturas siguen a los bloques
 	 */
@@ -576,7 +576,7 @@ class DetailsGenerator extends BiomeGenerator {
 			var h = height(cx + Math.round(Math.cos(a) * R), cy + Math.round(Math.sin(a) * R));
 			if( floor - h > 10 || h - floor > 7 ) return false;
 		}
-		var wall = alloc(BAzureWall), tile = alloc(BAzureWallSquare), rock = alloc(BAzureRock), heart = alloc(BAzureCloudHeart);
+		var wall = alloc(BAzureWall), tile = alloc(BAzureWallSquare), rock = alloc(BAzureRock);
 		var soil = alloc(BAzureSoil), grass = alloc(BAzureGrass);
 		var stairs = [alloc(BAzureStairs), alloc(BAzureStairsTurn1), alloc(BAzureStairsTurn2), alloc(BAzureStairsTurn3)];
 		/** una columna de la obra: b en su z, por debajo rows de muro y roca hasta la ladera, aire por encima */
@@ -623,7 +623,6 @@ class DetailsGenerator extends BiomeGenerator {
 			}
 			if( full ) {
 				for( side in -2...3 ) set(cx + ax * gate + bx * side, cy + ay * gate + by * side, floor + 6, wall);
-				set(cx + ax * gate, cy + ay * gate, floor + 7, heart);
 			}
 			// un rellano delante de la puerta y la escalera pegada a la terraza, hacia el lado en que antes llega a la ladera (la
 			// ladera baja tan deprisa como una escalera: recta, no la alcanzaba nunca)
@@ -2276,7 +2275,10 @@ class DetailsGenerator extends BiomeGenerator {
 		
 
 	function detCaveMaterial(x,y,z) {
-		var r2 = randomBlock([BRock, BMoonRock, BMarsRock, BAcidRock, BWinterRock, BFrozenRock, BCoal]);
+		// anadido del port: sin rosh en los Montes Azules (azNoRosh)
+		var rocks = [BRock, BMoonRock, BMarsRock, BAcidRock, BWinterRock, BFrozenRock, BCoal];
+		if( azPeaks != null ) rocks.shift();
+		var r2 = randomBlock(rocks);
 		elipse(32,32,8, function(dx,dy,dz) {
 			if( rnd.random(100)<95 && get(x+dx, y+dy, z+dz)==ROCK )
 				set(x+dx, y+dy, z+dz, r2);

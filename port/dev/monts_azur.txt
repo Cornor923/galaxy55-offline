@@ -57,11 +57,11 @@ wait 20
 lookat fx fy fz
 wait 10
 shot azur_lago
-# una zanja del fondo del lago hasta fuera del borde: el agua vuelve a llenar el lago y no sale de el, la arena quitada se queda
-# vacia y el mar no baja (WorldProcess.flood)
+# una zanja desde el lago hasta fuera de su borde: el agua corre ladera abajo como un arroyo (un hilo por hueco), el lago sigue
+# lleno y el mar no baja (WorldProcess.updateRunoff; print sea: arroyo = sus celdas)
 print sea
-filla fx fy fx+16 fy fz fz+10 none
-wait 80
+breaka fx fy fx+16 fy fz+1 fz+10
+wait 400
 tp fx+6.5 fy+6.5 fz+13
 wait 10
 lookat fx fy fz
