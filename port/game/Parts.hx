@@ -193,8 +193,9 @@ class Parts {
 			if( Math.random() > 0.2 * dt || list.length >= MAX ) continue;
 			var top = vz + 1;
 			while( top <= vz + WorldData.VENT_HEIGHT ) {
-				var w = world.liquidBlock(vx, vy, top);
-				if( w == null || !w.hasProp(PLiquid) ) break;
+				// paran en el primer bloque con el que se choca, aunque su celda este llena de agua (WorldData.inBubbles)
+				var w = world.liquidBlock(vx, vy, top), b = world.block(vx, vy, top);
+				if( w == null || !w.hasProp(PLiquid) || b.collide ) break;
 				top++;
 			}
 			if( top == vz + 1 ) continue;

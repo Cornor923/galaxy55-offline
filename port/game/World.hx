@@ -66,7 +66,7 @@ class WaterGrazing extends hxsl.Shader {
 			pixelColor *= mix(vec4(1.0), m / max(t, vec4(1.0 / 255.0)), k);
 			var n = normalize(transformedNormal + vec3(fogDelta.xy * (2.0 * curve * transformedNormal.z), 0.0));
 			var g = abs(dot(normalize(fogDelta), n));
-			pixelColor.a = mix(max(pixelColor.a, full), pixelColor.a, smoothstep(0.0, 0.2, g));
+			pixelColor.a = mix(max(pixelColor.a, full), pixelColor.a, smoothstep(0.0, 0.4, g));
 		}
 	};
 }
@@ -437,7 +437,7 @@ class World extends WorldData {
 	var lineUnder = new WaterLine(1);
 	var lineOver = new WaterLine(-1);
 	/** opacidad del agua a ras de su superficie (WaterGrazing); de cara, 0.6 */
-	static inline var WATER_FULL = 0.85;
+	static inline var WATER_FULL = 0.9;
 	/** el agua de refilon con el color medio de su casilla (emitMesh); uno para todos los trozos */
 	var waterGrazing : WaterGrazing;
 	/** altura de las olas: animWater.scale * 0.5 */

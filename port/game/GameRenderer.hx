@@ -40,10 +40,18 @@ class GameRenderer extends h3d.scene.fwd.Renderer {
 	function farToNear( passes : h3d.pass.PassList ) {
 		var cam = ctx.camera.m;
 		for( p in passes ) {
-			var m = Std.downcast(p.obj, ChunkMesh);
-			var t = p.obj.getAbsPos();
-			// la profundidad de vista de los demas objetos, en bloques, como la distancia de los trozos. La clave: la capa y, dentro, lo lejano antes
-			p.depth = layerOf(p, m) * CUTOUT - (m != null ? m.key : Math.abs(t._41 * cam._14 + t._42 * cam._24 + t._43 * cam._34 + cam._44));
+			var m = Std.downcast(p.obj, ChunkMesh), d : Float;
+			if( m != null ) d = m.key;
+			else {
+				// los demas objetos, que nunca comparten capa con los trozos: la misma cuenta que Heaps (z / w, y al reves si su centro queda
+				// detras de la camara), para que salgan en el orden de siempre
+				var t = p.obj.getAbsPos();
+				var z = t._41 * cam._13 + t._42 * cam._23 + t._43 * cam._33 + cam._43;
+				var w = t._41 * cam._14 + t._42 * cam._24 + t._43 * cam._34 + cam._44;
+				d = Math.max(w > 0 ? z / w : -z / w, -CUTOUT / 4);
+			}
+			// la clave: la capa y, dentro, lo lejano antes
+			p.depth = layerOf(p, m) * CUTOUT - d;
 		}
 		passes.sort(function( a, b ) return a.depth < b.depth ? -1 : (a.depth > b.depth ? 1 : 0));
 	}

@@ -420,8 +420,8 @@ class GameView {
 	/** Hero.inWater: isRealWater = solo agua (BTWater), no cascadas ni arena movediza */
 	function inWater( ?dz : Float, isRealWater = false ) : Bool {
 		if( dz == null ) dz = viewZ;
-		// la celda de una planta sumergida (BFUnderwater) es agua: liquidBlock da la del mar
-		var b = world.liquidBlock(Math.floor(px), Math.floor(py), Std.int(pz + dz));
+		// la celda de una planta o de una dalle metidas en el agua es agua (WorldData.soakedId)
+		var b = wetAt(pz + dz);
 		return b != null && b.hasFlag(BFLiquid) && (!isRealWater || b.type == BTWater);
 	}
 
@@ -957,6 +957,9 @@ class GameView {
 			var maxHit = damageOf(standingBlock, 0.);
 			maxHit = damageOf(at(pz + 0.1), maxHit);
 			maxHit = damageOf(at(pz + viewZ + 0.15), maxHit);
+			// y el agua que llena la celda de una dalle, una planta... (WorldData.soakedId): el agua acida quema tambien ahi
+			maxHit = damageOf(wetAt(pz + 0.1), maxHit);
+			maxHit = damageOf(wetAt(pz + viewZ + 0.15), maxHit);
 			for( b in side ) maxHit = damageOf(b, maxHit);
 			if( maxHit > 0 ) {
 				hit(maxHit, damageCause(maxHit, side));
@@ -989,6 +992,11 @@ class GameView {
 		}
 	}
 
+	/** el bloque de la columna del jugador a esa altura, o el agua que llena su celda */
+	inline function wetAt( z : Float ) : Block {
+		return world.liquidBlock(Math.floor(px), Math.floor(py), Std.int(z));
+	}
+
 	/** el mayor de max y del dano de b (BFDamage), para updateLife */
 	static function damageOf( b : Block, max : Float ) : Float {
 		if( b != null )
@@ -1004,7 +1012,7 @@ class GameView {
 	function damageCause( dmg : Float, side : Array<Block> ) : DeathCause {
 		var feet = world.block(Math.floor(px), Math.floor(py), Std.int(pz + 0.1));
 		var head = world.block(Math.floor(px), Math.floor(py), Std.int(pz + viewZ + 0.15));
-		for( b in [standingBlock, feet, head] ) if( damageOf(b, 0.) == dmg ) return blockCause(b);
+		for( b in [standingBlock, feet, head, wetAt(pz + 0.1), wetAt(pz + viewZ + 0.15)] ) if( damageOf(b, 0.) == dmg ) return blockCause(b);
 		for( b in side ) if( damageOf(b, 0.) == dmg ) return blockCause(b);
 		return DOther;
 	}
