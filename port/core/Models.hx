@@ -22,10 +22,27 @@ class Models {
 	static inline var STRIDE = 6;
 	static var cache = new Map<Int, ModelData>();
 
-	/** la malla de un bloque dibujado como modelo: la de su BFModel (MCross si no tiene), o la de su placa si es un tableau */
+	/** la malla de un bloque dibujado como modelo: la de su BFModel (MCross si no tiene), o la de su placa si es un tableau; un
+	    bloque reducido sin modelo, dentro de un cubo de cristal (la estrella de mar: BFInBox), tumbado */
 	public static function of( b : Block ) : ModelData {
 		if( b.wall >= 0 && b.size != null ) return Painting.model(b);
+		if( b.type == BTReduced && b.model == null && b.size != null ) return lying(b);
 		return get(b.model != null ? b.model : MCross);
+	}
+
+	static var lyings = new Map<Int, ModelData>();
+
+	/** la cara de arriba (tile tu) de un bloque reducido plano, a su altura */
+	static function lying( b : Block ) : ModelData {
+		var d = lyings.get(b.index);
+		if( d == null ) {
+			var s = b.size, v = new Array<Float>();
+			for( p in [[s.x1, s.y1], [s.x2, s.y1], [s.x1, s.y2], [s.x2, s.y2]] )
+				for( f in [p[0], p[1], s.z2, p[0] * TE / 64 + 1, (1 - p[1]) * TE / 64, 1.] ) v.push(f);
+			d = { v : v, multi : true, box : s };
+			lyings.set(b.index, d);
+		}
+		return d;
 	}
 
 	public static function get( m : BlockModel ) : ModelData {

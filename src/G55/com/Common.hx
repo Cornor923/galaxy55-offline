@@ -541,6 +541,16 @@ enum BlockKind {
 	BAbyssBone;
 	// fils-lucioles: cuelgan del techo de las grutas inundadas y alumbran
 	BAbyssThreads;
+	// las plantas sumergidas, la estrella de mar y la palourde geante en cubo de cristal, como las de los demas planetas (la anemona de
+	// citronox no se recoge: da sus cargas al romperla)
+	BGlassBoxAbyssSeagrass;
+	BGlassBoxAbyssSeaFan;
+	BGlassBoxAbyssFlameCoral;
+	BGlassBoxAbyssAnemone;
+	BGlassBoxAbyssTubeWorms;
+	BGlassBoxAbyssThreads;
+	BGlassBoxAbyssStarfish;
+	BGlassBoxAbyssClam;
 	// anadido del port: el tableau del creador (un caballero en pixel art sobre fondo azul noche), como los de CroqueMotel: 4 bloques,
 	// el de la paleta y sus giros (Turn1..3). En el marco dorado de los suyos (paintXl), una columna mas ancho (30x32) para que el
 	// caballero (20x25) quepa entero. Textura en la casilla [16,43] del atlas; su .kube en port/kubes

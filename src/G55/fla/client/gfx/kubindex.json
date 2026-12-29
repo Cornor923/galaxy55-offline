@@ -664,7 +664,15 @@
     "BGlassBoxHollowsStalactite",
     "BGlassBoxHollowsStalagmite",
     "BGlassBoxHollowsBells",
-    "BGlassBoxHollowsFern"
+    "BGlassBoxHollowsFern",
+    "BGlassBoxAbyssSeagrass",
+    "BGlassBoxAbyssSeaFan",
+    "BGlassBoxAbyssFlameCoral",
+    "BGlassBoxAbyssAnemone",
+    "BGlassBoxAbyssTubeWorms",
+    "BGlassBoxAbyssThreads",
+    "BGlassBoxAbyssStarfish",
+    "BGlassBoxAbyssClam"
    ]
   },
   {
