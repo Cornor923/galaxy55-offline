@@ -742,7 +742,8 @@ class GenMain {
 
 	/**
 	 * --registry: los tipos (group) de las estructuras del registro estan en las anomalias de kubindex.json (Base de datos
-	 * ESCorp), y que anomalias no tiene ninguna estructura (bonus y cavebonus: los cristales de hexalita, no son estructuras)
+	 * ESCorp), salvo los de las que ya no salen (Structures.isGone), y que anomalias no tiene ninguna estructura (bonus y
+	 * cavebonus: los cristales de hexalita, no son estructuras)
 	 */
 	static function registry() {
 		var o : Dynamic = haxe.Json.parse(sys.io.File.getContent("src/G55/fla/client/gfx/kubindex.json"));
@@ -754,7 +755,7 @@ class GenMain {
 			// biomes y notIn: solo planetas de verdad (el hangar, el bioma de prueba y las cometas no tienen estructuras)
 			for( b in (e.biomes == null ? [] : e.biomes).concat(e.notIn == null ? [] : e.notIn) )
 				if( !gen.Structures.isPlanet(b) ) missing.push(e.id + " en " + b + " (no es un planeta)");
-			if( e.group == null ) continue;
+			if( e.group == null || gen.Structures.isGone(e) ) continue;
 			for( g in (e.lavaGroup == null ? [e.group] : [e.group, e.lavaGroup]) ) {
 				groups.set(g, true);
 				if( ids.indexOf(g) < 0 && missing.indexOf(g) < 0 ) missing.push(g);

@@ -101,7 +101,7 @@ class Structures {
 	/**
 	 * anadido del port: lo que ya no sale en ningun planeta desde esa version del generador, guardando su turno como BLANK_IN: las
 	 * demas salen igual de a menudo, y los planetas de antes no cambian. Las vetas (Filons): una mancha de otra roca en la pared
-	 * de las grutas, sin interes. Su anomalia sigue en kubindex.json ("old") para los planetas que las tienen
+	 * de las grutas, sin interes. En kubindex.json solo queda su nombre (goneNames), para la tecla F en un planeta de antes
 	 */
 	static var BLANK_SINCE : haxe.ds.Map<String, Int> = [
 		"cavematerial" => 6,
@@ -205,6 +205,9 @@ class Structures {
 		var l = BLANK_IN.get(biome);
 		return l != null && l.indexOf(e.id) >= 0;
 	}
+
+	/** ya no sale en los planetas nuevos (BLANK_SINCE): su tipo no esta en la Base de datos ESCorp */
+	public static function isGone( e : StructureDef ) : Bool return BLANK_SINCE.exists(e.id);
 
 	/** la p de una estructura en un bioma (P_IN o la suya) */
 	public static function pOf( e : StructureDef, biome : String ) : Float {
