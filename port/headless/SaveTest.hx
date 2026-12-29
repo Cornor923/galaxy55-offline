@@ -47,7 +47,8 @@ class SaveTest {
 		for( f in [{ n : "tablas", f : tables }, { n : "ida y vuelta", f : roundTrip }, { n : "desconocidos", f : unknownNames },
 			{ n : "migracion", f : migration }, { n : "recuperacion", f : recovery }, { n : "mejoras", f : upgrades },
 			{ n : "eventos", f : calendarEvents }, { n : "remplazo en el terreno", f : replacementCells }, { n : "bioma desconocido", f : unknownBiome },
-			{ n : "servidor", f : serverRecord }] ) {
+			{ n : "servidor", f : serverRecord }, { n : "mapa de otros jugadores", f : foreignMapIds }, { n : "mapa ajeno hostil", f : foreignHostile },
+			{ n : "ajustes", f : settingsBounds }] ) {
 			var t = haxe.Timer.stamp();
 			try f.f() catch( e : Dynamic ) check(f.n + ": sin excepciones", false, Std.string(e) + haxe.CallStack.toString(haxe.CallStack.exceptionStack()));
 			times.push(f.n + " " + Std.int((haxe.Timer.stamp() - t) * 1000));
@@ -549,6 +550,27 @@ class SaveTest {
 		var e2 = w.editsFlat();
 		check("remplazo puesto otra vez: se guarda el suyo", editAt(e2, cell(12, 10, 100)) == r.index && editAt(e2, cell(13, 10, 100)) == idx(BKubeMystery),
 			editAt(e2, cell(12, 10, 100)) + " " + editAt(e2, cell(13, 10, 100)));
+		savedEditsOutside();
+	}
+
+	/**
+	 * Cambios guardados fuera del mundo (una partida rota o hecha a mano): no se ponen, como los del servidor (NetSanitize.netEdits),
+	 * y los de dentro si. Antes una clave de mas de size * size columnas escribia fuera de WorldData.cells (el juego se cerraba al
+	 * cargar la partida)
+	 */
+	static function savedEditsOutside() {
+		var size = Const.SIZE, lamp = idx(BLamp), far = 0xFFFE;
+		var w = try generate(new WorldData(5, "BIAutumn", 1, [cell(10, 10, 100), lamp, size * size << World.ZBITS, lamp, (size * size + 7) << World.ZBITS | 3, lamp,
+			0x7FFFFFF0, lamp, cell(11, 10, 100), far, cell(12, 10, 100), lamp | (3 << 16), -1, 40], null, gen.Generator.VERSION)) catch( e : Dynamic ) {
+			check("cambios guardados fuera del mundo: sin excepciones", false, Std.string(e));
+			null;
+		}
+		if( w == null ) return;
+		var e = w.editsFlat();
+		var outside = [for( i in 0...e.length >> 1 ) if( e[i * 2] >= 0 && e[i * 2] >> World.ZBITS >= size * size ) e[i * 2]];
+		check("cambios guardados fuera del mundo: no se ponen", outside.length == 0, outside.join(","));
+		check("cambios guardados fuera del mundo: los de dentro si", w.block(10, 10, 100) == Block.get(BLamp) && editAt(e, cell(12, 10, 100)) == lamp | (3 << 16));
+		check("cambios guardados con un bloque que no existe: aire", w.block(11, 10, 100) == null && editAt(e, cell(11, 10, 100)) != far);
 	}
 
 	// ---------------------------------------------------------------- recuperacion
@@ -585,9 +607,247 @@ class SaveTest {
 			check(what + ": se vuelve a leer igual", SaveData.read(id) != null && SaveData.read(id).name == want);
 		}
 		SaveData.delete(id);
+		zipSizes();
+	}
+
+	/**
+	 * Un .g55 con tamanos falsos en su directorio central (SaveArchive.sizeMax): se ve como ilegible en la lista y no se lee, sin
+	 * reservar lo que dice. Antes, con 2 GiB en meta.json, el juego se quedaba sin memoria al abrir la lista de partidas
+	 */
+	static function zipSizes() {
+		var id = "savetest_tamanos", path = SaveData.archivePath(id);
+		var x = rich("Tamanos");
+		x.id = id;
+		var good = SaveArchive.encode(x, THUMB);
+		// las entradas del directorio central y, con patched, una copia con value en at (20: csize, 24: usize) en las de names
+		function entries( b : haxe.io.Bytes, f : String -> Int -> Void ) {
+			var e = b.length - 22;
+			while( b.getInt32(e) != 0x06054B50 ) e--;
+			var p = b.getInt32(e + 16);
+			for( _ in 0...b.getUInt16(e + 10) ) {
+				var nl = b.getUInt16(p + 28);
+				f(b.getString(p + 46, nl), p);
+				p += 46 + nl + b.getUInt16(p + 30) + b.getUInt16(p + 32);
+			}
+		}
+		function patched( names : Array<String>, at : Int, value : Int ) : haxe.io.Bytes {
+			var b = good.sub(0, good.length);
+			entries(b, function( n, p ) if( names.indexOf(n) >= 0 ) b.setInt32(p + at, value));
+			return b;
+		}
+		var bigOnes = [];
+		entries(good, function( n, _ ) if( n != "meta.json" && n != "thumb.png" ) bigOnes.push(n));
+		var cases = [
+			{ what : "meta.json de 2 GiB", b : patched(["meta.json"], 24, 0x7FFFFFF0) },
+			{ what : "meta.json de tamano negativo", b : patched(["meta.json"], 24, -5) },
+			{ what : "meta.json de 2 MiB", b : patched(["meta.json"], 24, 2 << 20) },
+			{ what : "miniatura de 2 MiB", b : patched(["thumb.png"], 24, 2 << 20) },
+			{ what : "game.json de 2 GiB", b : patched(["game.json"], 24, 0x7FFFFFF0) },
+			{ what : "planets/current.bin de 100 MiB", b : patched(["planets/current.bin"], 24, 100 << 20) },
+			{ what : "meta.json comprimido de 2 GiB", b : patched(["meta.json"], 20, 0x7FFFFFF0) },
+			{ what : bigOnes.length + " entradas de 64 MiB", b : patched(bigOnes, 24, 64 << 20) },
+		];
+		check("zip: " + bigOnes.length + " entradas aparte de meta.json y la miniatura (mas de 256 MiB con 64 MiB cada una)", bigOnes.length >= 4, bigOnes.join(","));
+		for( c in cases ) {
+			SaveData.delete(id);
+			sys.io.File.saveBytes(path, c.b);
+			var l = try [for( s in SaveData.list() ) if( s.id == id ) s] catch( e : Dynamic ) null;
+			check("zip con " + c.what + ": ilegible en la lista", l != null && l.length == 1 && l[0].unreadable != null, l == null ? "excepcion" : l.length == 1 ? l[0].name : "" + l.length);
+			check("zip con " + c.what + ": no se lee", SaveData.read(id) == null && !SaveArchive.check(c.b));
+			if( c.what.indexOf("miniatura") >= 0 ) check("zip con " + c.what + ": sin miniatura", (try SaveData.thumb(id) catch( e : Dynamic ) null) == null);
+		}
+		SaveData.delete(id);
+		sys.io.File.saveBytes(path, good);
+		var l = [for( s in SaveData.list() ) if( s.id == id ) s];
+		var r = SaveData.read(id);
+		check("zip normal: en la lista y se lee", l.length == 1 && l[0].unreadable == null && r != null && r.name == "Tamanos" && SaveData.thumb(id) != null);
+		SaveData.delete(id);
+	}
+
+	// ---------------------------------------------------------------- ajustes
+
+	/**
+	 * settings.json roto o editado a mano (Settings.load): sensibilidad, volumen y limite de FPS de los que dejan Opciones, campo de
+	 * vision de 30 a 120; lo que no es un numero deja el de antes
+	 */
+	static function settingsBounds() {
+		var path = Settings.dir() + "/settings.json";
+		var before = exists(path) ? sys.io.File.getContent(path) : null;
+		function load( json : String ) : String {
+			sys.io.File.saveContent(path, json);
+			Settings.fov = 70;
+			Settings.mouseSens = 1;
+			Settings.volume = 80;
+			Settings.maxFps = 0;
+			Settings.load();
+			return "fov=" + Settings.fov + " sens=" + Settings.mouseSens + " vol=" + Settings.volume + " fps=" + Settings.maxFps;
+		}
+		var got = load('{"fov":100000,"mouseSens":-50,"volume":1e9,"maxFps":-5}');
+		check("ajustes muy grandes o negativos: dentro de lo que dejan Opciones", Settings.fov == Settings.FOV_MAX && Settings.mouseSens == Settings.SENS_MIN
+			&& Settings.volume == 100 && Settings.maxFps == 0, got);
+		got = load('{"fov":-3,"mouseSens":1e300,"volume":-20,"maxFps":7}');
+		check("ajustes muy pequenos: dentro de lo que dejan Opciones", Settings.fov == Settings.FOV_MIN && Settings.mouseSens == Settings.SENS_MAX
+			&& Settings.volume == 0 && Settings.maxFps == 0, got);
+		got = load('{"fov":"x","mouseSens":true,"volume":[1],"maxFps":"60"}');
+		check("ajustes que no son numeros: los de antes", Settings.fov == 70 && Settings.mouseSens == 1 && Settings.volume == 80 && Settings.maxFps == 0, got);
+		got = load('{"fov":90,"mouseSens":1.7,"volume":35,"maxFps":144}');
+		check("ajustes de Opciones: tal cual", Settings.fov == 90 && Settings.mouseSens == 1.7 && Settings.volume == 35 && Settings.maxFps == 144, got);
+		if( before == null ) sys.FileSystem.deleteFile(path) else sys.io.File.saveContent(path, before);
 	}
 
 	// ---------------------------------------------------------------- multijugador
+
+	/**
+	 * Multijugador: los ids en el mapa de los sistemas de otros jugadores (ForeignMap) son los mismos con cualquier orden de la
+	 * lista del servidor (SForeign: cambia al reiniciar y con cada planeta guardado) y con una galaxia mas o menos. La nave guardada
+	 * junto a uno de sus planetas (uni.pos) aparecia junto al sistema de otro jugador
+	 */
+	static function foreignMapIds() {
+		function galaxy( pub : String, owner : String, seed : Int ) : Msg.NetForeign {
+			var d = ExpData.ExpOffline.make(seed);
+			var p = d.systems[0].planets[0];
+			return { pub : pub, owner : owner, seed : seed, startSeed : 0, startBiome : "", startSize : 0, gone : [],
+				planets : [{ pid : p.id, status : Type.enumIndex(ExpData.ExpPlanetStatus.PVisit), guest : false }] };
+		}
+		var a = galaxy("a1b2c3d4e5f60718", "Geodude", 111), b = galaxy("ffee000011112222", "Switool", 222);
+		var c = galaxy("0000aaaa0000bbbb", "Autre", 333);
+		var pa = a.planets[0].pid;
+		var id1 = ForeignMap.mapIdOf([a, b], a.pub, pa);
+		var id2 = ForeignMap.mapIdOf([b, a], a.pub, pa);
+		var id3 = ForeignMap.mapIdOf([c, b, a], a.pub, pa);
+		check("mapa ajeno: el planeta de otro jugador tiene el mismo id con la lista en otro orden y con otra galaxia",
+			id1 >= 0 && id1 == id2 && id1 == id3, id1 + " " + id2 + " " + id3);
+		// la nave guardada junto a el: con la lista en otro orden, junto al de esa galaxia
+		var d = ExpData.ExpOffline.make(1, null, null, [2, id1]);
+		ForeignMap.inject(d, [c, b, a]);
+		var at = switch( d.shipPos ) { case PPlanet(id): ForeignMap.target(id); default: null; };
+		var sys = null;
+		for( s in d.systems ) for( p in s.planets ) if( p.id == id1 ) sys = s;
+		check("mapa ajeno: la nave guardada junto a un planeta de otro jugador sigue junto a el con la lista en otro orden",
+			at != null && at.pub == a.pub && at.pid == pa && sys != null && sys.name.indexOf("Geodude") >= 0, at == null ? "-" : at.pub + " " + (sys == null ? "-" : sys.name));
+		// los ids de antes (BASE + el orden de la lista) que guardan unas partidas no caen en ningun sistema de ahora
+		var low = true;
+		for( s in d.systems ) if( ForeignMap.isForeign(s.id) && s.id < ForeignMap.BASE + 1000 ) low = false;
+		check("mapa ajeno: los ids nuevos no se cruzan con los de antes", low);
+		lanReplies();
+	}
+
+	/**
+	 * Multijugador: el mapa de otros jugadores con lo que manda un servidor roto u hostil. NetSanitize.foreign deja igual la lista
+	 * de un servidor de verdad y quita lo que no manda ninguno: la misma galaxia dos veces, mas planetas de los que tiene y
+	 * galaxias mas alla de FOREIGN_SYSTEMS (2000 galaxias de 1000 sistemas desaparecidos caben en una trama y el mapa tardaba
+	 * minutos). ForeignMap.inject da los huecos de siempre, sin mirar cada vez todos los ocupados, y acaba con todos ocupados
+	 * (antes buscaba un hueco libre sin fin)
+	 */
+	static function foreignHostile() {
+		var visit = Type.enumIndex(ExpData.ExpPlanetStatus.PVisit);
+		function galaxy( pub : String, seed : Int, gone : Int, planets : Int ) : Msg.NetForeign {
+			return { pub : pub, owner : "P" + seed, seed : seed, startSeed : 0, startBiome : "", startSize : 0,
+				gone : [for( i in 0...gone ) i == 0 ? 0 : ExpData.ExpOffline.SYSTEMS + i - 1],
+				planets : [for( i in 0...planets ) { pid : (i >> 2) * 10 + (i & 3), status : visit, guest : false }] };
+		}
+		function pubs( l : Array<Msg.NetForeign> ) return [for( f in l ) f.pub].join(",");
+		var real = [galaxy("ffee000011112222", 2, 3, 12), galaxy("a1b2c3d4e5f60718", 1, 0, NetSanitize.FOREIGN_PLANETS), galaxy("0000aaaa0000bbbb", 3, 0, 4)];
+		var out = NetSanitize.foreign(real);
+		check("mapa ajeno hostil: la lista de un servidor de verdad queda igual", out.length == 3 && out[0] == real[0] && out[1] == real[1] && out[2] == real[2], pubs(out));
+		out = NetSanitize.foreign([real[1], galaxy(real[1].pub, 9, 0, 4), galaxy("bbbb", 4, 0, 1024)]);
+		check("mapa ajeno hostil: cada galaxia una vez (la primera) y con " + NetSanitize.FOREIGN_PLANETS + " planetas como mucho",
+			out.length == 2 && out[0] == real[1] && out[1].pub == "bbbb" && out[1].planets.length == NetSanitize.FOREIGN_PLANETS, pubs(out));
+		var nulls = galaxy("dddd", 6, 0, 1);
+		nulls.planets = null;
+		check("mapa ajeno hostil: sin mas desaparecidos de los que caben en Msg ni listas nulas",
+			NetSanitize.foreign([galaxy("cccc", 5, NetSanitize.GONE_MAX + 1, 1), nulls, null]).length == 0 && NetSanitize.foreign(null).length == 0);
+		var big = [for( i in 0...Msg.PLAYERS_MAX ) galaxy(StringTools.hex(i, 16), i, 0, 4)];
+		check("mapa ajeno hostil: la lista mas larga sin desaparecidos que cabe en Msg, entera", NetSanitize.foreign(big).length == big.length);
+		// 2000 galaxias de 1000 desaparecidos, en otro orden (7919 es primo): las que caben, por orden de id publico
+		var heavy = [for( i in 0...2000 ) galaxy(StringTools.hex((i * 7919) % 2000, 16), i, 1000, 4)];
+		var kept = NetSanitize.foreign(heavy);
+		heavy.reverse();
+		var kept2 = NetSanitize.foreign(heavy);
+		var total = 0;
+		for( f in kept ) total += ExpData.ExpOffline.SYSTEMS + f.gone.length;
+		var names = [for( f in kept ) f.pub], names2 = [for( f in kept2 ) f.pub];
+		names.sort(Reflect.compare);
+		names2.sort(Reflect.compare);
+		var fit = Std.int(NetSanitize.FOREIGN_SYSTEMS / (ExpData.ExpOffline.SYSTEMS + 1000));
+		check("mapa ajeno hostil: con muchos desaparecidos, las galaxias que caben en " + NetSanitize.FOREIGN_SYSTEMS + " sistemas, las mismas en cualquier orden",
+			kept.length == fit && total <= NetSanitize.FOREIGN_SYSTEMS && names.join(",") == names2.join(",")
+			&& names.join(",") == [for( i in 0...fit ) StringTools.hex(i, 16)].join(","), kept.length + " " + total + " " + names.slice(0, 3));
+		@:privateAccess {
+			// la misma galaxia muchas veces (inject no la quita, solo acaba), con sus huecos al final: los que da mirarlos uno tras otro
+			var pub = null, k = 0;
+			while( pub == null ) {
+				var p = StringTools.hex(k++, 16);
+				if( ForeignMap.slotOf(p, 0) >= ForeignMap.SLOTS - 25 ) pub = p;
+			}
+			var g = galaxy(pub, 77, 0, NetSanitize.FOREIGN_PLANETS), copies = 300;
+			var d = ExpData.ExpOffline.make(1);
+			ForeignMap.inject(d, [for( _ in 0...copies ) g]);
+			var used = new Map<Int, Bool>(), want = [];
+			var fd = ExpData.ExpOffline.make(g.seed);
+			for( _ in 0...copies ) for( s in fd.systems ) {
+				var slot = ForeignMap.slotOf(pub, s.id);
+				while( used.exists(slot) ) slot = (slot + 1) % ForeignMap.SLOTS;
+				used.set(slot, true);
+				want.push(ForeignMap.FIRST + slot);
+			}
+			var got = [for( s in d.systems ) if( ForeignMap.isForeign(s.id) ) s.id];
+			check("mapa ajeno hostil: la misma galaxia " + copies + " veces, los huecos de siempre (dando la vuelta al final)",
+				got.length == want.length && got.join(",") == want.join(","), got.length + " / " + want.length);
+			// mas sistemas que huecos: todos ocupados y el resto fuera
+			d = ExpData.ExpOffline.make(1);
+			ForeignMap.inject(d, [for( _ in 0...Std.int(ForeignMap.SLOTS / ExpData.ExpOffline.SYSTEMS) + 1 ) g]);
+			var n = 0;
+			for( s in d.systems ) if( ForeignMap.isForeign(s.id) ) n++;
+			check("mapa ajeno hostil: con mas sistemas que huecos, inject acaba con todos ocupados", n == ForeignMap.SLOTS, "" + n);
+		}
+	}
+
+	/**
+	 * Respuestas a la sonda de la red local (ServerProbe.pump) de alguien que contesta lo que quiere: un puerto en el que no se puede
+	 * entrar no cuenta, como mucho LAN_MAX partidas (las que ya no contestan dejan su sitio) y el nombre sin invisibles ni cambios
+	 * de sentido (SafeText.clean). Antes cada puerto era una partida mas, sin limite
+	 */
+	static function lanReplies() {
+		var fake = new sys.net.UdpSocket();
+		fake.bind(new sys.net.Host("127.0.0.1"), 0);
+		fake.setBlocking(false);
+		var probe = new MultiServers.ServerProbe();
+		probe.probe("127.0.0.1", fake.host().port);
+		var from = new sys.net.Address(), buf = haxe.io.Bytes.alloc(64), n = -1, t0 = haxe.Timer.stamp();
+		while( n < 0 && haxe.Timer.stamp() - t0 < 3 ) {
+			n = try fake.readFrom(buf, 0, buf.length, from) catch( e : Dynamic ) -1;
+			if( n < 0 ) Sys.sleep(0.01);
+		}
+		check("red local: la sonda llega", n == 4 && buf.getString(0, 4) == "G55?");
+		function reply( port : Int, name : String ) {
+			var b = haxe.io.Bytes.ofString("G55!" + haxe.Json.stringify({ port : port, name : name, version : GameVersion.VERSION, players : 1 }));
+			fake.sendTo(b, 0, b.length, from);
+		}
+		function pump() for( _ in 0...30 ) {
+			probe.pump();
+			Sys.sleep(0.005);
+		}
+		for( p in [0, -1, 65536, 100000] ) reply(p, "Puerto " + p);
+		reply(39999, "‮etirepmi​ Partida⁦");
+		for( i in 0...60 ) reply(40000 + i, "Partida " + i);
+		pump();
+		var keys = [for( k in probe.lan.keys() ) k];
+		var bad = [for( k in keys ) { var p = Std.parseInt(k.substr(k.lastIndexOf(":") + 1)); if( p < 1 || p > 65535 ) k; }].filter(k -> k != null);
+		check("red local: sin puertos en los que no se puede entrar", bad.length == 0 && probe.results.get("127.0.0.1:0") == null, bad.join(" "));
+		check("red local: como mucho " + MultiServers.ServerProbe.LAN_MAX + " partidas", keys.length == MultiServers.ServerProbe.LAN_MAX, "" + keys.length);
+		var odd = probe.results.get("127.0.0.1:39999");
+		check("red local: el nombre sin invisibles ni cambios de sentido", odd != null && odd.name.indexOf("‮") < 0 && odd.name.indexOf("​") < 0
+			&& odd.name.indexOf("⁦") < 0 && odd.name.indexOf("Partida") >= 0, odd == null ? "-" : odd.name);
+		// las que ya no contestan dejan su sitio a una nueva
+		for( k in keys ) probe.results.get(k).seen -= 60;
+		reply(41000, "Nueva");
+		pump();
+		check("red local: una nueva entra en lugar de las que ya no contestan", probe.lan.exists("127.0.0.1:41000") && Lambda.count(probe.lan) <= MultiServers.ServerProbe.LAN_MAX,
+			"" + Lambda.count(probe.lan));
+		probe.dispose();
+		fake.close();
+	}
 
 	/** la partida que manda el servidor (SRecord) con bloques y cargas que este juego no tiene: NetSanitize.sanitizeRecord */
 	// ---------------------------------------------------------------- bioma desconocido
@@ -625,6 +885,55 @@ class SaveTest {
 		check("servidor: y en la lista de planetas", all.join(",") == "g:1=" + def + ",g:2=BIMoon", all.join(","));
 		db.close();
 		sys.FileSystem.deleteFile(path);
+		planetSizes();
+	}
+
+	/**
+	 * Un tamano de planeta que no es de 1 a 8 (SaveData.CHUNKS_MAX, como en la red) en la partida, en meta.json o en el universo:
+	 * ilegible en la lista y no se abre. Antes se abria y WorldData reservaba un mundo de ese lado (sin memoria)
+	 */
+	static function planetSizes() {
+		var id = "savetest_tamano_planeta", path = SaveData.archivePath(id);
+		function put( f : SaveInfo -> Void ) : SaveInfo {
+			var x = rich("Tamano");
+			x.id = id;
+			f(x);
+			SaveData.delete(id);
+			sys.io.File.saveBytes(path, SaveArchive.encode(x, THUMB));
+			return x;
+		}
+		function listed() return [for( s in SaveData.list() ) if( s.id == id ) s];
+		for( n in [1, SaveData.CHUNKS_MAX] ) {
+			put(x -> { x.sizeChunks = n; x.uni.start.size = n; x.uni.planets[0].size = n; });
+			var l = listed(), r = SaveData.read(id);
+			check("planeta de " + n + " trozos: se lee", l.length == 1 && l[0].unreadable == null && l[0].sizeChunks == n && r != null && r.sizeChunks == n
+				&& r.uni.start.size == n && r.uni.planets[0].size == n, SaveData.lastError);
+		}
+		for( n in [0, -1, SaveData.CHUNKS_MAX + 1, 200, 0x7FFFFFFF] ) {
+			put(x -> x.sizeChunks = n);
+			var l = listed();
+			check("planeta de " + n + " trozos: ilegible en la lista", l.length == 1 && l[0].unreadable != null);
+			check("planeta de " + n + " trozos: no se abre", SaveData.read(id) == null);
+		}
+		put(x -> x.uni.start.size = 200);
+		check("planeta de salida de 200 trozos: no se abre", SaveData.read(id) == null);
+		put(x -> x.uni.planets[1].size = 200);
+		check("planeta visitado de 200 trozos: no se abre", SaveData.read(id) == null);
+		// solo meta.json (la lista no abre game.json)
+		var x = put(x -> {});
+		var b = SaveArchive.encode(x, THUMB), l = SaveArchive.items(b);
+		var meta : Dynamic = haxe.Json.parse(SaveArchive.data(b, SaveArchive.find(l, "meta.json")).toString());
+		meta.sizeChunks = 200;
+		var game = SaveArchive.data(b, SaveArchive.find(l, "game.json"));
+		var out = new haxe.io.BytesOutput(), entries = new haxe.ds.List<haxe.zip.Entry>();
+		for( e in [{ n : "meta.json", d : haxe.io.Bytes.ofString(haxe.Json.stringify(meta)) }, { n : "game.json", d : game }, { n : "planets/current.bin", d : SaveArchive.data(b, SaveArchive.find(l, "planets/current.bin")) }] )
+			entries.add({ fileName : e.n, fileSize : e.d.length, fileTime : Date.now(), compressed : false, dataSize : e.d.length, data : e.d, crc32 : haxe.crypto.Crc32.make(e.d) });
+		new haxe.zip.Writer(out).write(entries);
+		SaveData.delete(id);
+		sys.io.File.saveBytes(path, out.getBytes());
+		var lm = listed();
+		check("meta.json con un planeta de 200 trozos: ilegible en la lista", lm.length == 1 && lm[0].unreadable != null);
+		SaveData.delete(id);
 	}
 
 	static function serverRecord() {
@@ -695,6 +1004,17 @@ class SaveTest {
 		var rs = SaveData.create("Servidor", 1, "BIAutumn", 1);
 		rs.shipData = ship(2, 1, 2, [rock, rock, rock, rock]);
 		check("servidor: partida con una nave sin entrada: la de serie", NetSanitize.sanitizeRecord(rs) && rs.shipData == null);
+		// los bloques del tutorial (tuto.spots): dentro de su mundo y con bloques que existen; si no, sin ellos
+		var yellow = Block.get(BYellowCrystalLight).index, side = 1 << Const.BITS;
+		var tg = SaveData.create("Servidor", 1, "BIAutumn", 1);
+		tg.tuto = { step : 3, spots : [5, 6, 7, yellow, side - 1, 0, WorldData.HEIGHT - 1, yellow] };
+		check("servidor: tutorial con sus bloques en su mundo: igual", NetSanitize.sanitizeRecord(tg) && tg.tuto.spots.join(",") == [5, 6, 7, yellow, side - 1, 0, WorldData.HEIGHT - 1, yellow].join(","));
+		for( bad in [[100000, 0, 5, yellow], [side, 0, 5, yellow], [-1, 0, 5, yellow], [0, 0, WorldData.HEIGHT, yellow], [0, 0, 5, far], [0, 0, 5]] ) {
+			tg.tuto = { step : 3, spots : bad };
+			check("servidor: tutorial con " + bad.join(",") + ": sin sus bloques", NetSanitize.sanitizeRecord(tg) && tg.tuto.spots == null);
+		}
+		check("servidor: los sitios del tutorial que no son una lista de enteros: no", NetSanitize.tutoSpots("[1,2,3,4]", side) == null
+			&& NetSanitize.tutoSpots([1.5, 2, 3, yellow], side) == null && NetSanitize.tutoSpots({ x : 1 }, side) == null && NetSanitize.tutoSpots([], side).length == 0);
 
 		// contratos (SPatch "contracts")
 		var c = SaveData.parseContracts(haxe.Json.parse('{"slot":3,"done":[1],"active":[{"block":"BRock","n":5,"reward":20,"slot":3,"index":2},{"block":"BNoSuchBlock","n":1,"reward":1}]}'));
@@ -704,5 +1024,115 @@ class SaveTest {
 		for( j in ['{"slot":"x","done":[]}', '{"slot":1,"done":5}', '{"slot":1,"done":["a"]}', '{"slot":1,"done":[],"active":[{"block":"BRock"}]}', '7', '"texto"'] )
 			if( SaveData.parseContracts(haxe.Json.parse(j)) != null ) broken = false;
 		check("servidor: contratos mal formados: no", broken);
+		// como mucho tantos en curso como lineas tiene un tablero (NetSanitize.contracts): el panel hacia una linea por cada uno
+		var max = Contracts.config.count;
+		function contractsJson( n : Int ) return '{"slot":3,"done":[1],"abandoned":[],"active":['
+			+ [for( i in 0...n ) '{"block":"BRock","n":5,"reward":20,"given":1,"slot":3,"index":' + (i % max) + '}'].join(",") + ']}';
+		var few = NetSanitize.contracts(haxe.Json.parse(contractsJson(max))), lots = NetSanitize.contracts(haxe.Json.parse(contractsJson(12000)));
+		check("servidor: contratos en curso, los de un tablero: igual; miles: los de un tablero", few != null && few.active.length == max
+			&& haxe.Json.stringify(few) == haxe.Json.stringify(SaveData.parseContracts(haxe.Json.parse(contractsJson(max))))
+			&& lots != null && lots.active.length == max && lots.slot == 3 && lots.done.join(",") == "1");
+		check("servidor: contratos que no tienen esa forma: no", NetSanitize.contracts(haxe.Json.parse('5')) == null
+			&& NetSanitize.contracts(haxe.Json.parse('{"slot":"x","done":[]}')) == null);
+
+		// los otros campos que manda el servidor (SPatch, NetSanitize): con su forma, tal cual; si no, null (antes HashLink lanzaba al
+		// tomar un campo de un numero o un texto en vez de una lista, y el juego se cerraba)
+		var ship = ShipChests.key(1, 2, 3), mystery = Block.get(BKubeMystery).index;
+		var ch = NetSanitize.chests(haxe.Json.parse('[{"key":"' + ship + '","t":[{"k":' + rock + ',"n":2},null,{"k":' + far + ',"n":1}]},{"key":"p0:1,1,1","t":[]}]'));
+		check("servidor: cantinas de la nave (SPatch chests): las de la nave, kube misterioso por lo que no existe", ch != null && ch.length == 1 && ch[0].key == ship
+			&& ch[0].t.length == 3 && ch[0].t[0].k == rock && ch[0].t[0].n == 2 && ch[0].t[1] == null && ch[0].t[2].k == mystery && ch[0].t[2].n == 1);
+		var long = [for( _ in 0...NetSanitize.SLOTS_MAX + 1 ) "null"].join(",");
+		var bad = [];
+		for( j in ['[1]', '["x"]', '[{"key":"' + ship + '","t":[5]}]', '[{"key":"' + ship + '","t":[{"k":"x","n":1}]}]', '[{"key":5,"t":[]}]',
+			'[{"key":"' + ship + '","t":"x"}]', '[{"key":"' + ship + '","t":[' + long + ']}]'] ) {
+			var l = NetSanitize.chests(haxe.Json.parse(j));
+			if( l == null || l.length != 0 ) bad.push(j.substr(0, 60));
+		}
+		for( j in ['5', '"x"', '{"length":3}'] ) if( NetSanitize.chests(haxe.Json.parse(j)) != null ) bad.push(j);
+		check("servidor: cantinas que no tienen esa forma: no", bad.length == 0, bad.join(" "));
+		var st = NetSanitize.storage(haxe.Json.parse('{"t":[{"k":' + rock + ',"n":2},null],"charges":[{"c":1,"n":5},{"c":9,"n":1}]}'));
+		check("servidor: stockage (SPatch storage): igual, sin las cargas que no existen", st != null && st.t.length == 2 && st.t[0].k == rock && st.t[0].n == 2
+			&& st.t[1] == null && st.charges.length == 1 && st.charges[0].c == 1 && st.charges[0].n == 5);
+		var mk = NetSanitize.market(haxe.Json.parse('{"time":10,"items":[{"key":"b3","bought":1.5,"sold":0}]}'));
+		check("servidor: mercado (SPatch market): igual", mk != null && mk.time == 10 && mk.items.length == 1 && mk.items[0].key == "b3" && mk.items[0].bought == 1.5 && mk.items[0].sold == 0);
+		var sp = NetSanitize.special(haxe.Json.parse('{"given":4,"done":true}'));
+		check("servidor: contrato especial (SPatch special): igual", sp != null && sp.given == 4 && sp.done);
+		var es = NetSanitize.escorp(haxe.Json.parse('{"upgrades":["anomaly_detector"],"levels":{"storage_slots":8,"buoy":200},"off":["anomaly_detector"],"keepMain":3}'));
+		check("servidor: mejoras (SPatch escorp): igual", es != null && es.upgrades.join(",") == "anomaly_detector" && es.levels.get("storage_slots") == 8
+			&& es.levels.get("buoy") == 200 && es.off.join(",") == "anomaly_detector" && es.keepMain == 3);
+		var es0 = NetSanitize.escorp(haxe.Json.parse('{"upgrades":[],"levels":{"storage_slots":30000000,"licenses":-2,"buoy":5},"off":[],"keepMain":null}'));
+		check("servidor: mejoras con un nivel fuera de su tope: ese a 0", es0 != null && !es0.levels.exists("storage_slots") && !es0.levels.exists("licenses")
+			&& es0.levels.get("buoy") == 5 && es0.keepMain == null);
+		var mp = NetSanitize.mainPlanet(haxe.Json.parse('{"main":3,"mainTime":1000.5,"mainChanges":2}')), mp0 = NetSanitize.mainPlanet(haxe.Json.parse('{"main":null}'));
+		check("servidor: planeta principal (SPatch main): igual", mp != null && mp.main == 3 && mp.mainTime == 1000.5 && mp.mainChanges == 2
+			&& mp0 != null && mp0.main == null && mp0.mainTime == null);
+		var li = NetSanitize.licenses(haxe.Json.parse('{"licenses":[0,3],"main":0,"abandoned":[5],"gone":[2]}')), li0 = NetSanitize.licenses(haxe.Json.parse('{"licenses":[0],"main":null}'));
+		check("servidor: licencias (SPatch licenses): igual", li != null && li.licenses.join(",") == "0,3" && li.main == 0 && li.abandoned.join(",") == "5"
+			&& li.gone.join(",") == "2" && li0 != null && li0.licenses.join(",") == "0" && li0.main == null && li0.abandoned == null && li0.gone == null);
+		var gone = [for( i in 0...NetSanitize.GONE_MAX + 1 ) i].join(",");
+		bad = [];
+		for( j in ['5', '"x"', '[]', '{"t":"abc","charges":[]}', '{"t":[5],"charges":[]}', '{"t":[],"charges":[5]}', '{"t":[],"charges":{"length":2000000000}}', '{"t":[]}',
+			'{"t":[' + long + '],"charges":[]}'] )
+			if( NetSanitize.storage(haxe.Json.parse(j)) != null ) bad.push("storage " + j.substr(0, 60));
+		for( j in ['5', '"x"', '{"time":"x","items":[]}', '{"time":0,"items":"x"}', '{"time":0,"items":[5]}', '{"time":0}'] )
+			if( NetSanitize.market(haxe.Json.parse(j)) != null ) bad.push("market " + j);
+		for( j in ['5', '"x"', '{"given":"x","done":false}'] )
+			if( NetSanitize.special(haxe.Json.parse(j)) != null ) bad.push("special " + j);
+		for( j in ['5', '{"upgrades":"x"}', '{"levels":{"storage_slots":"x"}}', '{"levels":[1]}', '{"keepMain":"x"}'] )
+			if( NetSanitize.escorp(haxe.Json.parse(j)) != null ) bad.push("escorp " + j);
+		for( j in ['5', '{"main":"x"}', '{"main":0,"mainTime":"x"}', '{"main":-3}'] )
+			if( NetSanitize.mainPlanet(haxe.Json.parse(j)) != null ) bad.push("main " + j);
+		for( j in ['5', '{"licenses":"x"}', '{"licenses":["x"]}', '{"abandoned":"x"}', '{"abandoned":{"length":1000000000}}', '{"licenses":[-7]}', '{"main":-1}',
+			'{"gone":[' + gone + ']}'] )
+			if( NetSanitize.licenses(haxe.Json.parse(j)) != null ) bad.push("licenses " + j.substr(0, 60));
+		check("servidor: stockage, mercado, contrato especial, mejoras, principal y licencias que no tienen esa forma: no", bad.length == 0, bad.join(" | "));
+
+		// la partida del servidor (SRecord) con lo que no cabe en sus mensajes: sin ello. Antes la barra hacia una casilla por cada
+		// una (millones), ExpOffline.make no acababa con unos 2000 sistemas desaparecidos, Liberar una licencia negativa lanzaba, la
+		// Base de datos se recorria por cada ficha y desde muy arriba se bajaba una a una hasta la nave
+		var fine = SaveData.create("Servidor", 1, "BIAutumn", 1);
+		fine.storage = StorageData.empty();
+		fine.chests = [{ key : ship, t : [{ k : rock, n : 1 }, null, null, null] }];
+		fine.upgradeLevels = new haxe.DynamicAccess<Int>();
+		fine.upgradeLevels.set("storage_slots", 8);
+		fine.uni = { seed : 1, planetId : 3, pos : [0, 30, 30], start : { seed : 1, biome : "BIAutumn", size : 1 }, planets : [], licenses : [0, 3], main : 0,
+			abandoned : [5], gone : [2] };
+		fine.kub = Kubindex.empty();
+		fine.kub.got = ["BRock"];
+		fine.market = { time : 0, items : [] };
+		fine.contracts = { slot : 3, done : [], abandoned : [], active : [for( i in 0...max ) { block : "BRock", n : 5, reward : 20, given : 1, slot : 3, index : i }] };
+		fine.px = 10.5;
+		fine.py = 20.5;
+		fine.pz = 135.5;
+		var before = haxe.Json.stringify(fine);
+		check("servidor: partida normal: igual", NetSanitize.sanitizeRecord(fine) && haxe.Json.stringify(fine) == before);
+		var huge = SaveData.create("Servidor", 1, "BIAutumn", 1);
+		huge.inv.t = [for( _ in 0...100000 ) null];
+		huge.inv.charges = [for( _ in 0...1000 ) { c : 0, n : 1 }];
+		huge.storage = StorageData.empty();
+		huge.storage.t = [for( _ in 0...100000 ) null];
+		huge.chests = [{ key : ship, t : [for( _ in 0...1000 ) null] }];
+		huge.upgradeLevels = new haxe.DynamicAccess<Int>();
+		huge.upgradeLevels.set("storage_slots", 30000000);
+		huge.upgradeLevels.set("buoy", 7);
+		huge.uni = { seed : 1, planetId : 3, pos : [0, 30, 30], start : { seed : 1, biome : "BIAutumn", size : 1 }, planets : [], licenses : [0, -7, 3], main : -3,
+			abandoned : [-1, 4], gone : [for( i in 0...2000 ) i == 0 ? 0 : ExpData.ExpOffline.SYSTEMS + i - 1] };
+		huge.kub = Kubindex.empty();
+		huge.kub.got = [for( i in 0...100000 ) "x" + i];
+		huge.px = 10.5;
+		huge.pz = 1e9;
+		huge.contracts = { slot : 3, done : [], abandoned : [], active : [for( i in 0...5000 ) { block : "BRock", n : 5, reward : 20, given : 1, slot : 3, index : i % 3 }] };
+		check("servidor: partida con lo que no cabe en sus mensajes: sin ello", NetSanitize.sanitizeRecord(huge) && huge.inv.t.length == NetSanitize.SLOTS_MAX
+			&& huge.inv.charges.length == NetSanitize.CHARGES_MAX && huge.storage.t.length == NetSanitize.SLOTS_MAX && huge.chests[0].t.length == NetSanitize.SLOTS_MAX
+			&& !huge.upgradeLevels.exists("storage_slots") && huge.upgradeLevels.get("buoy") == 7 && huge.uni.gone.length == 0 && huge.uni.licenses.join(",") == "0,3"
+			&& huge.uni.abandoned.join(",") == "4" && huge.uni.main == null && huge.kub.got.length == 0 && huge.px == -1 && huge.py == -1 && huge.pz == -1
+			&& huge.contracts.active.length == max);
+		// Licenses.migrate: una partida sin licencias con cientos de miles de planetas (antes, con indexOf, minutos)
+		var planets = [for( i in 0...200000 ) '{"id":' + (i + 1) + ',"edits":[]}'].join(",");
+		var t0 = haxe.Timer.stamp();
+		var many = SaveData.parse(haxe.Json.parse('{"version":1,"seed":1,"biome":"BIAutumn","sizeChunks":1,"uni":{"seed":1,"planetId":0,"pos":[0,30,30],'
+			+ '"start":{"seed":1,"biome":"BIAutumn","size":1},"planets":[' + planets + ']}}'), "x");
+		check("servidor: partida con 200000 planetas sin licencias: todas, deprisa", many != null && many.uni.licenses.length == 200001 && haxe.Timer.stamp() - t0 < 5,
+			Std.int((haxe.Timer.stamp() - t0) * 1000) + " ms");
 	}
 }

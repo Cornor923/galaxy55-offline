@@ -31,9 +31,15 @@ class PlanetItems {
 	public var chests = new Map<String, BlockInventory>();
 	public var chestVer = new Map<String, Int>();
 	public var leases = new Map<String, Session>();
+	/** cuando se abrio cada cantina abierta, o se movio algo en ella por ultima vez (MonoClock.now) */
+	public var leaseAt = new Map<String, Float>();
 	public var dirtyChests = new Map<String, Bool>();
 	public var dirtyLoot = new Map<Int, Bool>();
 	public var bombs = new Array<{ x : Int, y : Int, z : Int }>();
+	/** panneaux en bois (ServerSigns): "x,y,z" -> sus lineas, los cambiados por guardar y los recien puestos que esperan su texto (de quien) */
+	public var signs = new Map<String, Array<String>>();
+	public var dirtySigns = new Map<String, Bool>();
+	public var signWait = new Map<String, Session>();
 	public var nextId = 1;
 	public function new() {}
 }
@@ -56,11 +62,18 @@ class ServerItems {
 	static inline var DEATH_DELAY = 100.;
 	static inline var USE_REACH = 10.;
 	/**
+	 * una cantina abierta deja de ser de quien la abrio si se aparta (el juego cierra la ventana a 0.5 de donde la abrio, Chest.far:
+	 * esto es USE_REACH con margen) o si otro la pide tras LEASE_IDLE s sin mover nada en ella. Antes era suya sin limite
+	 */
+	static inline var LEASE_REACH = USE_REACH + 2;
+	/** segundos; variable para las pruebas */
+	public static var LEASE_IDLE = 120.;
+	/**
 	 * segundos de un minuto de la regla del chat ChatRules.DEATH_GAP (minutos entre dos muertes contadas de un mismo jugador: died).
 	 * Variable para las pruebas
 	 */
 	public static var GAP_MINUTE = 60.;
-	/** cuando se conto la ultima muerte de cada jugador (uid: volver a entrar no lo cambia), haxe.Timer.stamp */
+	/** cuando se conto la ultima muerte de cada jugador (uid: volver a entrar no lo cambia), MonoClock.now */
 	var deathNoticed = new Map<String, Float>();
 
 	public function new( worlds : ServerWorlds, server : GameServer, db : ServerDb ) {
@@ -75,8 +88,11 @@ class ServerItems {
 		return { t : [for( s in i.t ) s == null || s.n <= 0 ? null : { k : s.k, n : s.n }], charges : [for( c in i.charges ) if( c.n > 0 ) { c : c.c, n : c.n }] };
 	}
 
+	/** el inventario de s, que acaba de cambiar (o de volver a ser el del servidor): todo cambio pasa por aqui */
 	public function sendInv( s : Session ) {
 		if( s.record == null || s.record.inv == null ) return;
+		// Base de datos ESCorp: lo que hay en el queda recuperado (en el juego, en cada cambio del inventario)
+		worlds.kub.inventory(s);
 		s.send(SInventory(s.ack, netInv(s.record.inv)));
 	}
 
@@ -213,14 +229,18 @@ class ServerItems {
 		return { id : d.id, x : d.x, y : d.y, z : d.z, vx : d.vx, vy : d.vy, vz : d.vz, gi : d.b.index, n : d.n, delay : delay, container : d.loot != null };
 	}
 
-	/** un suelto nuevo en el planeta (vx, vy null: la deriva al azar de lo que se suelta, Drop.new) */
+	/**
+	 * un suelto nuevo en el planeta (vx, vy null: la deriva al azar de lo que se suelta, Drop.new). Siempre dentro (anadido del
+	 * port): x e y en 0..size, z de la roca madre a la nave. Lejos, mirar sus celdas leia fuera del mundo (WorldData.wrapCoord) y
+	 * mas alla de 100000 ningun cliente del planeta podia leer el SAddLoot; un contenedor (loot) guarda ese sitio
+	 */
 	public function spawn( inst : PlanetInstance, x : Float, y : Float, z : Float, b : Block, n = 1, ?vx : Float, ?vy : Float, ?loot : DeathDrops.DeathDropInfo, delay = 0. ) : ServerDrop {
-		var it = inst.items;
+		var it = inst.items, w = inst.world;
 		var d = new ServerDrop();
 		d.id = it.nextId++;
-		d.x = x;
-		d.y = y;
-		d.z = z;
+		d.x = w.wrapCoord(x);
+		d.y = w.wrapCoord(y);
+		d.z = Math.isFinite(z) ? Math.max(0, Math.min(z, WorldData.SHIP_Z)) : WorldData.HEIGHT;
 		d.b = b;
 		d.n = n;
 		d.vx = vx != null ? vx : (GameRng.int(2) * 2 - 1) * GameRng.float() * 0.04;
@@ -232,6 +252,9 @@ class ServerItems {
 			d.time = Math.POSITIVE_INFINITY;
 			d.vx = d.vy = 0;
 			loot.id = d.id;
+			loot.x = d.x;
+			loot.y = d.y;
+			loot.z = d.z;
 			it.dirtyLoot.set(d.id, true);
 		}
 		it.drops.set(d.id, d);
@@ -248,6 +271,7 @@ class ServerItems {
 	/** lo que suelta un bloque roto (Game.blockBreak), y lo que tenia si era una cantina */
 	public function onBreak( inst : PlanetInstance, x : Int, y : Int, z : Int, b : Block, creative : Bool ) {
 		if( b.hasProp(PContainer) ) spillChest(inst, x, y, z);
+		if( b.sign >= 0 ) worlds.signs.removed(inst, x, y, z);
 		var get = b.getDrop();
 		if( get == null || creative ) return;
 		var chance = b.getMain().getDropChance();
@@ -371,6 +395,9 @@ class ServerItems {
 		var inst = s.instance, p = s.pos;
 		// sin sitio donde caer (en el espacio, sin posicion): no se tira nada (un juego normal no lo pide; asi nada se pierde)
 		if( !s.creative && (p == null || (p.z < WorldData.SHIP_Z && inst == null)) ) return;
+		// en el planeta, solo quien puede recoger (RPickup, como pick): un visitante, que solo mira, lo dejaba alli para el
+		// propietario; acabado el tiempo de una cometa, tampoco. A bordo (su nave) y en creativo (solo vacia la casilla), siempre
+		if( !s.creative && p.z < WorldData.SHIP_Z && (s.rights & RPickup == 0 || worlds.cometOver(s)) ) return;
 		var b = Block.all[st.k];
 		st.n -= n;
 		if( st.n <= 0 ) t[slot - 1] = null;
@@ -409,6 +436,9 @@ class ServerItems {
 	public function forceDeath( s : Session, cause : DeathCause ) {
 		death(s, false);
 		died(s, cause);
+		// vuelve a su nave con la vida llena (GameView.returnToShip), y su partida ya le tiene alli
+		worlds.life.full(s);
+		worlds.backAboard(s);
 	}
 
 	function death( s : Session, manual : Bool ) {
@@ -420,13 +450,16 @@ class ServerItems {
 			exempt : s.creative || !server.files.options.deathDrop || s.rights & RVisitor != 0,
 			// su planeta principal es de su galaxia: en el de otro jugador con el mismo numero no vale
 			planet : inst.row.galaxy == s.uid ? inst.row.pid : null,
+			// el principal de otro jugador con su sauvegarde encendida
+			shared : inst.row.galaxy != s.uid && worlds.sharedKeep(inst.row),
 		};
 		var fate = DeathDrops.decide(info, info.inv, spot);
 		if( fate != GNothing ) {
 			if( fate != GDropped ) {
 				worlds.markRecord(s);
 				server.files.log(s.display + (manual ? " goes back to the ship" : " dies") + " and keeps their gear ("
-					+ (fate == GKeptComet ? "comet backup" : fate == GKeptMain ? "main planet backup" : "life buoy, " + EscorpUpgrades.buoys(info) + " left") + ")");
+					+ (fate == GKeptComet ? "comet backup" : fate == GKeptMain ? "main planet backup"
+					: fate == GKeptShared ? "main planet backup of " + db.displayOf(inst.row.owner) : "life buoy, " + EscorpUpgrades.buoys(info) + " left") + ")");
 			} else dropAll(s, inst, p, manual);
 		}
 		sendInv(s);
@@ -442,7 +475,7 @@ class ServerItems {
 	 */
 	function died( s : Session, cause : DeathCause ) {
 		if( s.creative || server.chatLog.rule(ChatRules.DEATHS) == 0 ) return;
-		var now = haxe.Timer.stamp(), last = deathNoticed.get(s.uid);
+		var now = MonoClock.now(), last = deathNoticed.get(s.uid);
 		if( last != null && now - last < server.chatLog.rule(ChatRules.DEATH_GAP) * GAP_MINUTE ) return;
 		if( !s.chatRate.take() ) return;
 		deathNoticed.set(s.uid, now);
@@ -510,6 +543,7 @@ class ServerItems {
 		var l = inst.items.leases.get(k);
 		if( l != null ) {
 			inst.items.leases.remove(k);
+			inst.items.leaseAt.remove(k);
 			l.chest = null;
 			l.send(SChest(x, y, z, -1, [], ""));
 		}
@@ -523,8 +557,9 @@ class ServerItems {
 		if( b == null || !b.hasProp(PContainer) || dist2(inst, s.pos, x + 0.5, y + 0.5, z + 0.5) > USE_REACH * USE_REACH ) return;
 		var k = chestKey(x, y, z);
 		var l = inst.items.leases.get(k);
-		// la tiene abierta un administrador invisible (GameServer.setHidden): se le cierra y la abre este, que no sabe que esta alli
-		if( l != null && l != s && l.instance == inst && l.hidden && !s.hidden ) {
+		// se le cierra y la abre este: la tiene abierta un administrador invisible (GameServer.setHidden), que no sabe que esta alli,
+		// o alguien que ya no la usa (holds)
+		if( l != null && l != s && l.instance == inst && ((l.hidden && !s.hidden) || !holds(inst, l, k, x, y, z)) ) {
 			inst.items.leases.remove(k);
 			l.chest = null;
 			l.send(SChest(x, y, z, -1, [], ""));
@@ -536,6 +571,7 @@ class ServerItems {
 		}
 		release(s);
 		inst.items.leases.set(k, s);
+		inst.items.leaseAt.set(k, MonoClock.now());
 		s.chest = k;
 		var c = chestOf(inst, x, y, z, b);
 		var v = inst.items.chestVer.exists(k) ? inst.items.chestVer.get(k) : 0;
@@ -548,6 +584,12 @@ class ServerItems {
 		if( inst == null || s.chest != k || inst.items.leases.get(k) != s || !inWorld(inst, x, y) ) return;
 		var b = inst.world.block(x, y, z);
 		if( b == null || !b.hasProp(PContainer) ) return;
+		// lejos de ella, ya no es suya: se le cierra (el juego cierra la ventana antes, Chest.far)
+		if( s.pos == null || dist2(inst, s.pos, x + 0.5, y + 0.5, z + 0.5) > LEASE_REACH * LEASE_REACH ) {
+			release(s);
+			s.send(SChest(x, y, z, -1, [], ""));
+			return;
+		}
 		var c = chestOf(inst, x, y, z, b);
 		var v = inst.items.chestVer.exists(k) ? inst.items.chestVer.get(k) : 0;
 		var cur = s.record.inv;
@@ -567,6 +609,7 @@ class ServerItems {
 			cur.charges.splice(0, cur.charges.length);
 			for( ch in charges ) cur.charges.push(ch);
 			inst.items.chestVer.set(k, v + 1);
+			inst.items.leaseAt.set(k, MonoClock.now());
 			inst.items.dirtyChests.set(k, true);
 			worlds.markRecord(s);
 		} else server.files.log("chest refused from " + s.display + " in " + k);
@@ -577,8 +620,21 @@ class ServerItems {
 	public function release( s : Session ) {
 		var inst = s.instance;
 		if( s.chest == null ) return;
-		if( inst != null && inst.items.leases.get(s.chest) == s ) inst.items.leases.remove(s.chest);
+		if( inst != null && inst.items.leases.get(s.chest) == s ) {
+			inst.items.leases.remove(s.chest);
+			inst.items.leaseAt.remove(s.chest);
+		}
 		s.chest = null;
+	}
+
+	/**
+	 * l, que tiene abierta la cantina k de (x, y, z), la sigue usando: cerca de ella (LEASE_REACH), en el planeta (no en el hangar ni
+	 * en la nave nodriza, CWhere) y habiendo movido algo en ella hace menos de LEASE_IDLE s
+	 */
+	function holds( inst : PlanetInstance, l : Session, k : String, x : Int, y : Int, z : Int ) : Bool {
+		if( l.pos == null || l.clientPlace != WNone || dist2(inst, l.pos, x + 0.5, y + 0.5, z + 0.5) > LEASE_REACH * LEASE_REACH ) return false;
+		var at = inst.items.leaseAt.get(k);
+		return at == null || MonoClock.now() - at <= LEASE_IDLE;
 	}
 
 	// ---------------------------------------------------------------- bloques que se activan
@@ -623,6 +679,8 @@ class ServerItems {
 			if( dmg > 0 ) {
 				p.send(SHit(dmg));
 				server.cheat.onHurt(p, dmg, DBomb);
+				// lo que le quita a su vida (el juego lo dira con CLife; si se corta antes, ya esta)
+				worlds.life.hurt(p, dmg);
 			}
 		}
 		for( dx in -ray...ray )
@@ -636,6 +694,7 @@ class ServerItems {
 					var req = old.requiredPower != null ? old.requiredPower : old.matter.requiredPower;
 					if( req != null && req < 0 ) continue;
 					if( old.hasProp(PContainer) ) spillChest(inst, bx, by, bz);
+					if( old.sign >= 0 ) worlds.signs.removed(inst, bx, by, bz);
 					w.setBlock(bx, by, bz, null);
 					inst.process.onSet(bx, by, bz, old, null);
 					if( old.k == BArtiBomb && (dx != 0 || dy != 0 || dz != 0) ) inst.items.bombs.push({ x : bx, y : by, z : bz });
@@ -655,6 +714,24 @@ class ServerItems {
 	/** mensajes de objetos; true si era uno de ellos */
 	public function handle( s : Session, m : ClientMsg ) : Bool {
 		if( s.record == null ) return false;
+		// en el hangar o la nave nodriza (ServerWorlds.away) no juega en el planeta: ni recoge, ni tira, ni abre o toca sus cantinas,
+		// ni activa nada (el juego no lo manda desde alli); su inventario, el del servidor. Las cantinas de su nave (z de la nave) si:
+		// en la nodriza se abren las de la nave aparcada (ServerShip)
+		if( ServerWorlds.away(s) )
+			switch( m ) {
+			case CPick(seq, _), CThrow(seq, _, _):
+				s.ack = seq;
+				sendInv(s);
+				return true;
+			case CChestMove(_, _, z, _, _, _) if( z < WorldData.SHIP_Z ):
+				sendInv(s);
+				return true;
+			case CChestOpen(_, _, z) if( z < WorldData.SHIP_Z ):
+				return true;
+			case CActivate(_, _, _):
+				return true;
+			default:
+			}
 		switch( m ) {
 		case CCharge(_):
 			// la carga del laser la gasta el servidor al romper (CBreak, mineCharge): este aviso del juego, suelto, dejaba romper
@@ -673,11 +750,17 @@ class ServerItems {
 			layout(s, ni);
 			sendInv(s);
 		case CDeath(manual):
+			// al volver a su nave, con la vida llena, como el juego (GameView.returnToShip)
+			worlds.life.full(s);
 			// false: ya le ha matado el servidor (anti-triche), no otra vez
 			if( worlds.server.cheat.onDeath(s) ) death(s, manual);
+			// su partida, ya en su nave (despues de death, que deja el equipo donde estaba)
+			worlds.backAboard(s);
 			sendInv(s);
 		case CDied(cause):
+			worlds.life.full(s);
 			if( worlds.server.cheat.onDeath(s) ) died(s, cause);
+			worlds.backAboard(s);
 		case CCreative(seq, slot, gi, n):
 			s.ack = seq;
 			creativeSet(s, slot, gi, n);
@@ -728,6 +811,7 @@ class ServerItems {
 		var loots = DeathDrops.read([for( j in db.loadLoot(inst.key) ) try haxe.Json.parse(j) catch( e : Dynamic ) null]);
 		for( l in (loots == null ? [] : loots) ) {
 			var old = l.id;
+			// uno guardado fuera del planeta (por un servidor de antes) vuelve dentro, y asi se guarda (spawn lo marca)
 			var d = spawn(inst, l.x, l.y, l.z, DeathDrops.block(), 1, 0, 0, l);
 			// el id cambia al cargar: el viejo se borra de la base
 			if( old != d.id ) inst.items.dirtyLoot.set(old, true);

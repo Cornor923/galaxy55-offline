@@ -26,6 +26,12 @@ class NetGame {
 	var refused = 0;
 	/** pruebas (print remotes): recogidas pedidas (un suelto rechazado no se vuelve a pedir sin parar, Drops.update) */
 	var picks = 0;
+	/**
+	 * recogidas por segundo como mucho (Drops.update): el servidor acepta 60 mensajes por segundo (GameServer msgRate) y la posicion
+	 * ya manda 20 (STATE_RATE). Con 30, queda sitio para romper, poner y la nave; los sueltos de mas esperan a sus pies
+	 */
+	static inline var PICK_RATE = 30.;
+	var pickRate = new Handshake.TokenBucket(PICK_RATE, PICK_RATE);
 	/** lo que el jugador ha quitado de sus casillas sin respuesta aun (poner, tirar): se rehace sobre cada SInventory */
 	var predicted = new Array<{ seq : Int, slot : Int, n : Int }>();
 	/** sueltos del servidor en este mundo */
@@ -186,6 +192,9 @@ class NetGame {
 
 	public function sentCharge( c : ChargeKind ) mp.client.send(CCharge(Type.enumIndex(c)));
 
+	/** se puede pedir otra recogida ahora (gasta una de PICK_RATE) */
+	public function canPick() : Bool return pickRate.take();
+
 	public function sentPick( id : Int ) {
 		picks++;
 		mp.client.send(CPick(++seq, id));
@@ -222,6 +231,9 @@ class NetGame {
 	public function sentCreative( slot : Int, b : Block, n : Int ) mp.client.send(CCreative(++seq, slot, b.index, n));
 
 	public function sentActivate( x : Int, y : Int, z : Int ) mp.client.send(CActivate(x, y, z));
+
+	/** el texto del panneau en bois recien puesto (GameView.setSignText): el servidor lo acepta una vez y lo manda a todos (SSigns) */
+	public function sentSign( x : Int, y : Int, z : Int, l : Array<String> ) mp.client.send(CSignSet(x, y, z, l[0], l[1], l[2]));
 
 	/** progresion (tienda, contratos, planeta principal): ya hecha en la partida; el servidor la repite (ServerEcon) */
 	public function sentEcon( op : EconOp, a : String, n : Int ) mp.client.send(CEcon(++seq, op, a, n));
@@ -269,7 +281,8 @@ class NetGame {
 			g.world.reduceWater();
 			applying = false;
 		case SInventory(ack, inv):
-			applyInv(ack, inv);
+			// con cambios de la cantina abierta aun sin contestar es el de antes de ellos: el de la ultima respuesta llega despues
+			if( !chests.moving() ) applyInv(ack, inv);
 		case SAddLoot(l):
 			addLoot(l);
 		case SDeleteLoot(id):
@@ -307,6 +320,10 @@ class NetGame {
 			g.netCorrect(kind, x, y, z);
 		case SBomb(x, y, z):
 			g.netBomb(x, y, z);
+		case SSigns(list):
+			// textos de panneaux (ServerSigns), limpios otra vez por si el servidor es de otro; fuera del planeta, nada
+			var size = g.world.size;
+			for( n in list ) if( n.x < size && n.y < size && n.z < WorldData.SHIP_Z ) g.signs.set(n.x, n.y, n.z, Sign.clean(n.l));
 		default:
 		}
 	}

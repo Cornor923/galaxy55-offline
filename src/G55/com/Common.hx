@@ -443,6 +443,16 @@ enum BlockKind {
 	BMarsStairsTurn1;
 	BMarsStairsTurn2;
 	BMarsStairsTurn3;
+	// anadidos del port: el panneau en bois (BFSign, Sign), 8 bloques seguidos: 4 colgados de una pared (como los tableaux) y 4
+	// sobre un pie, cada uno girado un cuarto de vuelta. El inventario solo lleva el primero; los demas salen al ponerlo
+	BWoodSign;
+	BWoodSignTurn1;
+	BWoodSignTurn2;
+	BWoodSignTurn3;
+	BWoodSignPost;
+	BWoodSignPostTurn1;
+	BWoodSignPostTurn2;
+	BWoodSignPostTurn3;
 	BGrayHavenLeaves;
 	BGrayHavenRocks;
 	BGrayHavenDirt;
@@ -506,6 +516,28 @@ enum BlockKind {
 	BKubePaintingCreatorTurn1;
 	BKubePaintingCreatorTurn2;
 	BKubePaintingCreatorTurn3;
+	// anadidos del port: la Fournaise (BIEmber), planeta volcanico: mar de agua hirviente, conos de toba con crater de costra de
+	// magma, campos de escorias y fumaderos (Ember: nunca BFurnace, que se leeria como una bandera BF...)
+	BEmberWater;
+	BEmberSoil;
+	BEmberTuff;
+	BEmberScoria;
+	BEmberPumice;
+	BEmberObsidian;
+	BEmberMagma;
+	BEmberFumarole;
+	BEmberSulfur;
+	BEmberSmoker;
+	BEmberSalt;
+	BEmberSaltLamp;
+	BEmberWood;
+	BEmberLeaves;
+	BEmberGrass;
+	BEmberFlower;
+	BGlassBoxEmberGrass;
+	BGlassBoxEmberFlower;
+	BEmberObsidianWall;
+	BEmberObsidianWallSquare;
 	// anadidos del port: los Montes Azules (BIAzure), la Montana Azul de Kube: roca azur de los macizos, tierra azul de las colinas,
 	// nubes solidas por todo el cielo con su Corazon de nube (lleno pero se atraviesa: BFCushion), pinos y arboles de algodon
 	BAzureRock;
@@ -614,6 +646,9 @@ enum BlockFlag {
 	// anadido del port: escalera (Stair). Son 4 bloques seguidos; turn = cuartos de vuelta desde el primero, que tiene la parte alta
 	// (el respaldo) en +y y el escalon en -y (0: respaldo en +y, 1: en -x, 2: en -y, 3: en +x, como BFOnWall)
 	BFStair( turn : Int );
+	// anadido del port: panneau en bois (Sign). Son 8 bloques seguidos; turn = 0..3 colgado de una pared (lleva tambien BFOnWall(turn))
+	// y 4..7 sobre un pie, con la tabla de cara al lado contrario de WALL_DX/WALL_DY[turn - 4] (su espalda ahi, como la pared)
+	BFSign( turn : Int );
 	// anadido del port: como BFCoverable, pero con el bloque que lo cubre al quedar al aire (la hierba): los kubes del editor no van
 	// seguidos en BlockKind (la tierra y el suelo de Gray Haven)
 	BFCover( b : BlockKind );
@@ -671,6 +706,8 @@ enum BiomeKind {
 	BIGrayHaven;
 	// anadido del port: los Treefonds, planeta caverna (grandes cavernas con pilares, Racinieres, nada en la superficie)
 	BIHollows;
+	// anadido del port: la Fournaise, planeta volcanico (agua hirviente, conos de toba, sal y azufre)
+	BIEmber;
 	// anadido del port: los Montes Azules, la Montana Azul de Kube (colinas azul verdoso, macizos de roca azur, nubes solidas)
 	BIAzure;
 }

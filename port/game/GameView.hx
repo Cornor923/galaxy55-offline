@@ -85,6 +85,8 @@ class GameView {
 	public var drops : Drops;
 	var fx : Fx;
 	var parts : Parts;
+	/** humo de los Fumoirs y las Fumerolles (anadido del port, la Fournaise) */
+	var smoke : Smoke;
 	var hand : Hand;
 	/** Process.hx del original: agua y lava que fluyen, hierba, anclas... */
 	public var process : WorldProcess;
@@ -168,10 +170,14 @@ class GameView {
 		inv.onContent = function() Kubindex.scan(info, inv.inv);
 		Kubindex.scan(info, inv.inv);
 		drops = new Drops(world, atlas);
+		signs = new SignTexts(world);
+		signs.onStale = forgetSign;
+		loadSigns();
 		process = new WorldProcess(world, (x, y, z, b) -> breakBlock(x, y, z, b, true));
 		process.lavaBombFn = lavaBomb;
 		fx = new Fx(world, atlas);
 		parts = new Parts(world, atlas);
+		smoke = new Smoke(world, atlas);
 		hand = new Hand(world, atlas);
 		if( info.mothership == true ) {
 			// nave nodriza del robot comerciante: se aparece en la primera bahia
@@ -189,8 +195,11 @@ class GameView {
 			}
 			yaw = Math.PI / 2;
 			pitch = 0;
-			// partida guardada dentro de la nodriza: donde estaba (GalaxyApp.finishLoading)
+			// partida guardada dentro de la nodriza: donde estaba (GalaxyApp.finishLoading). Solo dentro de este mundo (un servidor roto
+			// u hostil): fuera, voxel solo da una vuelta y se leia fuera de las celdas en cada imagen (en el navegador el juego se paraba)
 			var at = info.inMother;
+			if( at != null && !(at.x >= 0 && at.x < world.size && at.y >= 0 && at.y < world.size && at.z >= 0 && at.z < WorldData.HEIGHT) )
+				at = info.inMother = null;
 			if( at != null ) {
 				px = at.x;
 				py = at.y;
@@ -233,9 +242,16 @@ class GameView {
 		} else if( info.life != null && info.life <= 0 ) {
 			// guardada con la vida a 0 (durante el fundido de la muerte): de vuelta en la nave, como hero.hit(0) en Game.init
 			gotoShip(true);
+		} else if( !Math.isFinite(info.px) || !Math.isFinite(info.py) || !Math.isFinite(info.pz) ) {
+			// anadido del port: un sitio que no es un numero: en la nave
+			gotoShip(true);
 		} else {
-			px = info.px;
-			py = info.py;
+			// anadido del port: el sitio dentro de este mundo. El planeta da la vuelta, pero voxel solo una vez: una partida del
+			// servidor en el espacio carga su planeta con el sitio de otro mas grande (el de otro jugador, antes de que el servidor
+			// dejara de guardarlo) y leia fuera de las celdas en cada imagen: la carga se quedaba parada
+			var s = world.size;
+			px = ((info.px % s) + s) % s;
+			py = ((info.py % s) + s) % s;
 			pz = info.pz;
 			// cambio del port: -PI..PI (las partidas de antes lo guardaban sin limite; en multijugador un yaw muy grande cerraba la
 			// conexion, Msg.readState)
@@ -245,7 +261,13 @@ class GameView {
 			// anadido del port: si el sitio guardado ha quedado dentro de algo solido (una partida migrada con la tabla que no era, un
 			// planeta que ahora se genera distinto), el jugador sube a la superficie
 			var ix = Math.floor(px), iy = Math.floor(py), iz = Math.floor(pz);
-			if( world.solid(ix, iy, iz) || world.solid(ix, iy, iz + 1) ) pz = world.topCollide(ix, iy) + 0.01;
+			var stuck = world.solid(ix, iy, iz) || world.solid(ix, iy, iz + 1);
+			// anadido del port: guardada dentro de la nave (en multijugador el servidor guarda el ultimo estado, tambien a bordo:
+			// ServerWorlds.keepPlace), que ya no esta alli: el propietario del planeta la ha movido pilotando, o se piloto sin guardar
+			// despues. Se vuelve a ella, encima del teletransportador, en su planeta o en el de otro; antes aparecia en el aire de su
+			// sitio viejo y caia al suelo
+			if( pz >= World.SHIP_Z - 1 && (stuck || !world.inShip(px, py, pz)) ) gotoShip(true);
+			else if( stuck ) pz = world.topCollide(ix, iy) + 0.01;
 		}
 		// el equipo dejado aqui al morir o con Mayus+K, en el planeta o la cometa y en la nave
 		DeathDropsPlay.spawnAll(this);
@@ -584,6 +606,7 @@ class GameView {
 		if( !piloting ) drops.update(this, tmod); // pilotando, los sueltos de la nave van con ella (pilotMove)
 		fx.update(this, realDt, tmod);
 		parts.update(tmod, s3d.camera, px, py);
+		smoke.update(tmod, s3d.camera, px, py, pz);
 	}
 
 	/** solo pruebas: recorre el rayo de la mira y cuenta la primera celda ocupada y por que se descarta */
@@ -634,8 +657,10 @@ class GameView {
 		if( ship != null ) ship.dispose();
 		fx.dispose();
 		parts.dispose();
+		smoke.dispose();
 		hand.dispose();
 		drops.dispose();
+		signs.dispose();
 	}
 
 	/** solo para pruebas automaticas: mantiene el jetpack pulsado */
@@ -778,8 +803,9 @@ class GameView {
 	    nave con la vida y el oxigeno llenos; los ojos bajan 0.8 al morir y suben 0.5 con Mayus+K. Sustituye a un fundido de
 	    golpe o de curacion. Como en el juego en linea (CReturnShip), el equipo se queda en el sitio (DeathDrops), salvo que una
 	    mejora de la ESCorp lo guarde (DeathDrops.fate: sauvegarde d'equipement, bouee); lose = false para la vuelta de emergencia
-	    de la cometa */
-	public function returnToShip( manual : Bool, lose = true ) {
+	    de la cometa. heal = false: llega con la vida que tenia (la nave la cura despues) y solo el oxigeno lleno: el fin del tiempo
+	    en la cometa, que no es una muerte ni un viaje que cure */
+	public function returnToShip( manual : Bool, lose = true, heal = true ) {
 		if( fadeFX != null && fadeFX.lock ) return; // hero.lock: ya se esta volviendo
 		var fate = lose ? DeathDrops.decide(info, inv.inv, DeathDropsPlay.spot(this)) : GNothing;
 		var left = null;
@@ -790,9 +816,10 @@ class GameView {
 		} else if( fate == GDropped )
 			left = DeathDropsPlay.leave(this, manual);
 		if( left != null ) onEquipmentLeft();
-		else if( fate == GKeptComet || fate == GKeptMain || fate == GKeptBuoy ) onEquipmentKept(fate);
+		else if( fate == GKeptComet || fate == GKeptMain || fate == GKeptShared || fate == GKeptBuoy ) onEquipmentKept(fate);
 		fadeFX = { t : 0., col : manual ? 0xFFFFFF : 0xFF0000, speed : 2., alpha : null, lock : true, dz : manual ? -0.5 : 0.8, done : function() {
-			life = hero.lifeMax;
+			// sin soin: la vida de ahora (siempre mas de 0: con 0 se vuelve a cargar llena, como al iniciar), nunca redondeada
+			life = heal || life <= 0 ? hero.lifeMax : Math.min(life, hero.lifeMax);
 			oxygen = hero.oxygenMax;
 			gravity = 0;
 			gotoShip(true);
@@ -890,7 +917,8 @@ class GameView {
 			cometBeamWait = COMET_OVER_TOAST;
 			onCometOver();
 		}
-		if( pz < World.SHIP_Z ) returnToShip(true, false);
+		// el tiempo se ha acabado: sin perder el equipo ni curarse (no es una muerte), solo el oxigeno lleno al llegar a bordo
+		if( pz < World.SHIP_Z ) returnToShip(true, false, false);
 	}
 
 	/** Hero.heal */
@@ -1404,6 +1432,8 @@ class GameView {
 	public var netOwner = true;
 	/** multijugador: visitante en este planeta (Rights.RVisitor): no pierde el equipo al morir aqui (DeathDropsPlay.spot) */
 	public var netVisitor = false;
+	/** multijugador: el planeta es el principal de su propietario, con su sauvegarde encendida (SSharedKeep): aqui tampoco se pierde */
+	public var netSharedKeep = false;
 
 	/** multijugador: el propietario ha llevado su nave a (x, y) (SShipMove): la nuestra va alli, y con ella quien vaya dentro */
 	/**
@@ -1637,8 +1667,15 @@ class GameView {
 			if( !ok ) return;
 			switch( b.k ) {
 			case BShipComputer: lastComputer = { x : x, y : y, z : z }; onComputer();
-			// multijugador: fabrica el servidor (ServerShip.craft); el resultado llega como sueltos de la nave
-			case BCrafterComputer: if( ship != null ) { if( net != null ) net.sentShipCraft(x, y, z) else ship.activateCraft(x, y, z, this); }
+			// multijugador: fabrica el servidor (ServerShip.craft); el resultado llega como sueltos de la nave. La Base de datos de aqui
+			// lo cuenta tambien, para verlo ya (sin lo que da una receta al azar: lo sabe el servidor, que manda la suya al volver a entrar)
+			case BCrafterComputer:
+				if( ship != null ) {
+					if( net != null ) {
+						Kubindex.crafted(info, ship.craftRule(x, y, z, this));
+						net.sentShipCraft(x, y, z);
+					} else ship.activateCraft(x, y, z, this);
+				}
 			// cambio del port: en el hangar (EditShip) y en la nave nodriza no explota, para no romper la nave
 			case BArtiBomb: if( net != null && z < World.SHIP_Z ) net.sentActivate(x, y, z) else if( hangar == null && info.mothership != true ) explodeBomb(x, y, z);
 			default:
@@ -2210,6 +2247,8 @@ class GameView {
 		if( heatRefused(x, y, z, put) ) return false;
 		var tmp : Block;
 		if( put.wall >= 0 ) return (tmp = world.block(s.x, s.y, s.z)) != null && tmp.hasMagnet(LeftRight);
+		// un panneau de pie (Sign), sobre el bloque de debajo
+		if( put.sign >= 4 ) return (tmp = world.block(x, y, z - 1)) != null && tmp.hasMagnet(Up);
 		if( hand.canPut(Up) && (tmp = world.block(x, y, z + 1)) != null && tmp.hasMagnet(Down) ) return true;
 		if( hand.canPut(Down) && (tmp = world.block(x, y, z - 1)) != null && tmp.hasMagnet(Up) ) return true;
 		if( hand.canPut(LeftRight) ) {
@@ -2233,6 +2272,14 @@ class GameView {
 	 * apuntado de lado (como un tableau) y, apuntando a un suelo, a un techo o en diagonal, del lado al que mira el jugador.
 	 */
 	public function placedBlock( s : Select, hand : Block ) : Block {
+		if( hand.sign >= 0 ) {
+			// panneau en bois (Sign): apuntando al lado de un bloque, colgado de el como un tableau; apuntando a un suelo, de pie y de
+			// cara al jugador (la espalda hacia donde mira, como el respaldo de una escalera). Ni en un techo ni en diagonal
+			var dx = Std.int(wrapDist(s.x - s.tx)), dy = Std.int(wrapDist(s.y - s.ty));
+			if( s.z == s.tz ) return hand.onWall(dx, dy);
+			if( s.tz == s.z + 1 && dx == 0 && dy == 0 ) return hand.signPost(Stair.turnFromYaw(yaw));
+			return null;
+		}
 		if( hand.stair >= 0 ) {
 			var dx = Std.int(wrapDist(s.x - s.tx)), dy = Std.int(wrapDist(s.y - s.ty));
 			var t = s.z == s.tz ? Stair.turnFor(dx, dy) : -1;
@@ -2251,8 +2298,12 @@ class GameView {
 		var why = refused != null ? Lang.t("hangar." + refused) : (hangar != null && hangarRule != null ? hangarRule(true, s.tx, s.ty, s.tz, hand) : null);
 		// tutorial: en la zona del sintetizador, solo la bauxita y el aluminio (Tutorial.synthRule)
 		if( why == null && hangar == null && s.tz >= World.SHIP_Z && ship.inCraft(s.tx, s.ty, s.tz) ) why = Tutorial.synthRule(info, hand);
+		// las cantinas de a bordo, como mucho ShipChests.max: en el hangar, las de la zona construible; en vuelo, las de la nave
+		if( why == null && hand.hasProp(PContainer) && !ShipChests.canAdd(info, chestsAboard(s), creative) ) why = ShipChests.fullText(info);
 		// el agua (y la fuente de cascada) no se pone en la esfera de una braise solidificada: se queda en la mano
 		if( why == null && heatRefused(s.tx, s.ty, s.tz, hand) ) why = Lang.t("place.heat_water");
+		// el panneau en bois solo en un planeta: su texto no viaja con la nave (en el hangar lo dice Hangar.forbidden)
+		if( why == null && hand.sign >= 0 && (s.tz >= World.SHIP_Z || info.mothership == true) ) why = Lang.t("hangar.no_sign");
 		if( why != null ) {
 			if( !placedHold ) {
 				hangarRefused = why;
@@ -2273,9 +2324,11 @@ class GameView {
 		// si era el ultimo bloque, hay que soltar el boton antes de seguir (evita excavar sin querer)
 		if( inv.getCurrentBlock() == null ) actionWait = true;
 		if( Dev.trace ) Sys.println("place en " + x + "," + y + "," + z + " sobre " + s.b.k + "@" + s.x + "," + s.y + "," + s.z + " antes=" + world.block(x, y, z));
-		// la hierba alta pisada (BFPlaceOver) se rompe antes y suelta lo suyo; las hierbas de Block.canOverride desaparecen
+		// la hierba alta pisada (BFPlaceOver) se rompe antes y suelta lo suyo; las hierbas de Block.canOverride desaparecen.
+		// Cuenta como rota en la Base de datos, como en el servidor (CBreak)
 		if( here != null && !here.canOverride() ) {
 			breakBlock(x, y, z, here);
+			Kubindex.broke(info, here);
 			here = null;
 		}
 		// el agua puesta por el jugador se extiende como la cascada (si no, inundaria como el mar)
@@ -2293,7 +2346,25 @@ class GameView {
 		}
 		Kubindex.placed(info, put);
 		select = null;
+		// panneau en bois: la ventana para escribir su texto (GalaxyApp), una sola vez
+		if( put.sign >= 0 && !inShip && hangar == null && onSign != null ) onSign(wrapI(x), wrapI(y), z);
 	}
+
+	/**
+	 * cuantas cantinas cuentan para poner una en la celda elegida (ShipChests.max): en el hangar, las de la zona construible (la
+	 * nave nueva); en la nave en vuelo, las de a bordo. 0 en un planeta o fuera de la zona: alli no hay limite
+	 */
+	function chestsAboard( s : Select ) : Int {
+		if( hangar != null ) return Hangar.inZone(s.tx, s.ty, s.tz) ? Hangar.chests(world) : 0;
+		if( s.tz < World.SHIP_Z || ship == null || !ship.inCraft(s.tx, s.ty, s.tz) ) return 0;
+		// place se llama en cada imagen con el boton pulsado: el plano se lee una vez por nave
+		if( planChests == null || planChests.ship != info.shipData )
+			planChests = { ship : info.shipData, keys : ShipChests.containers(ShipData.load(Hangar.currentShip(info))) };
+		return ShipChests.aboard(ship.world, planChests.keys, ship.crafts);
+	}
+
+	/** las cantinas del plano de la nave (ShipChests.containers) y la nave de la partida de la que son (SaveInfo.shipData) */
+	var planChests : { ship : String, keys : Map<String, Bool> };
 
 	/** Game.blockBreak: suelta lo que corresponda (con su probabilidad) y quita el bloque. */
 	/** clave de una cantina: en la nave, coordenadas de la nave (se mueve de planeta en planeta); si no, planeta y celda */
@@ -2404,6 +2475,66 @@ class GameView {
 	public var onChest : Protocol.BlockInventory -> Void;
 	public var onChestBreak : Protocol.BlockInventory -> Void;
 
+	// ---------------------------------------------------------------- panneaux en bois (Sign)
+
+	/** el texto de los panneaux del mundo (SignTexts): en solo, los de SaveInfo.signs; en multijugador, los del servidor (NetGame) */
+	public var signs(default, null) : SignTexts;
+	/** se acaba de poner un panneau en (x, y, z): la ventana para escribir su texto (GalaxyApp.openSign) */
+	public var onSign : Int -> Int -> Int -> Void;
+
+	/** clave de un panneau en SaveInfo.signs: planeta y celda, como la de una cantina (chestKey) */
+	function signKey( x : Int, y : Int, z : Int ) : String {
+		return "p" + (info.uni != null ? info.uni.planetId : 0) + ":" + Sign.cellKey(wrapI(x), wrapI(y), z);
+	}
+
+	/** solo: los panneaux con texto de este planeta (los de la partida); ni en el hangar ni en la nave nodriza */
+	function loadSigns() {
+		if( info.signs == null || hangar != null || info.mothership == true || info.hangar == true ) return;
+		var prefix = "p" + (info.uni != null ? info.uni.planetId : 0) + ":";
+		for( e in info.signs ) {
+			if( !StringTools.startsWith(e.key, prefix) ) continue;
+			var c = e.key.substr(prefix.length).split(",");
+			var x = Std.parseInt(c[0]), y = Std.parseInt(c[1]), z = Std.parseInt(c[2]);
+			if( c.length != 3 || x == null || y == null || z == null || x < 0 || y < 0 || x >= world.size || y >= world.size || z < 0 || z >= World.SHIP_Z ) continue;
+			signs.set(x, y, z, e.l);
+		}
+	}
+
+	/** el panneau de (x, y, z) ya no esta (roto, explotado): su texto se va con el; en solo, tambien de la partida */
+	function forgetSign( x : Int, y : Int, z : Int ) {
+		signs.remove(x, y, z);
+		if( net != null || info.signs == null ) return;
+		var k = signKey(x, y, z);
+		for( e in info.signs ) if( e.key == k ) {
+			info.signs.remove(e);
+			break;
+		}
+	}
+
+	/**
+	 * el texto del panneau recien puesto en (x, y, z), al cerrar su ventana (vacio: Esc). En multijugador lo guarda el servidor, que
+	 * lo manda a todos, tambien a este juego (ServerSigns: una sola vez, del que lo puso; si lo rechaza, no se ve), y se le manda
+	 * tambien vacio (ya no espera texto). En solo, a la partida si sigue alli
+	 */
+	public function setSignText( x : Int, y : Int, z : Int, lines : Array<String> ) {
+		lines = Sign.clean(lines);
+		x = wrapI(x);
+		y = wrapI(y);
+		if( net != null ) {
+			net.sentSign(x, y, z, lines);
+			return;
+		}
+		if( !Sign.isSign(world.block(x, y, z)) || Sign.isBlank(lines) ) return;
+		if( info.signs == null ) info.signs = [];
+		var k = signKey(x, y, z);
+		for( e in info.signs ) if( e.key == k ) {
+			info.signs.remove(e);
+			break;
+		}
+		info.signs.push({ key : k, l : lines });
+		signs.set(x, y, z, lines);
+	}
+
 	/** zona de sintetizador de la nave o hangar: alli se excava x4 y sin cargas (mine) y lo que se rompe se recupera siempre */
 	function inCraftZone( x : Int, y : Int, z : Int ) : Bool {
 		return hangar != null || (z >= World.SHIP_Z && ship.inCraft(x, y, z));
@@ -2412,6 +2543,7 @@ class GameView {
 	public function breakBlock( x : Int, y : Int, z : Int, b : Block, isProcess = false ) {
 		shake += 0.05 * Math.random(); // temblor (Game.blockBreak)
 		if( b.hasProp(PContainer) && net == null ) breakChest(x, y, z);
+		if( b.sign >= 0 ) forgetSign(wrapI(x), wrapI(y), z);
 		var get = b.getDrop();
 		// multijugador: lo que se suelta lo crea el servidor (en el planeta, ServerItems; en la nave, ServerShip)
 		if( get != null && !creative && net == null ) {
@@ -2582,6 +2714,7 @@ class GameView {
 		world.updateWrap(px, py);
 		// la mano va pegada a la camara de este fotograma (antes usaba la del anterior y temblaba al andar)
 		hand.update(handBlock(), c, bobX, bobY);
+		signs.update(c.pos.x, c.pos.y, c.pos.z);
 	}
 
 	/** camara de pilotar (anadido del port): fuera de la nave, detras y arriba, mirando a su centro; el raton la gira.
@@ -2603,5 +2736,6 @@ class GameView {
 		for( r in robots ) r.update(1 / 60, px, py, pz);
 		world.updateWrap(px, py);
 		hand.update(null, c, 0, 0);
+		signs.update(c.pos.x, c.pos.y, c.pos.z);
 	}
 }

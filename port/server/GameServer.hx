@@ -22,12 +22,15 @@ class Session {
 	/** sus derechos (Grant), los de GameServer.grantsOf al entrar y al cambiar droits.txt o gestionnaires.txt */
 	public var grants = 0;
 	public var creative = false;
-	public var lastSeen = haxe.Timer.stamp();
+	public var lastSeen = MonoClock.now();
 	/** cuando se conecto: la que no entra a tiempo se cierra (GameServer.loginTimeout) */
-	public var created = haxe.Timer.stamp();
+	public var created = MonoClock.now();
 	/** el jugador del anfitrion (en memoria): sin limites de ritmo ni de tiempo; echarle pararia su servidor para todos */
 	public var local(default, null) : Bool;
-	/** IP de la conexion TCP ("" en memoria), para los limites por direccion */
+	/**
+	 * de donde viene ("" en memoria), para los limites por direccion (GameServer.addressKey): la IP, una IPv6 por su /64; del
+	 * WebSocket detras del proxy sin X-Real-IP, la cuenta de Eternaltwin (NodeWsListener.realIp)
+	 */
 	public var ip(default, null) : String;
 	public var chatRate = new TokenBucket(2, 5);
 	public var msgRate = new TokenBucket(60, 120);
@@ -36,16 +39,30 @@ class Session {
 	public var floodAt = 0.;
 	/** lo que cuesta al servidor (aterrizar, despegar, cambiar los accesos): si va mas deprisa, espera su turno (held) */
 	public var heavyRate = new TokenBucket(2, 8);
-	/** CSaveRecord: una cada 2 s como mucho; la que llega antes espera en pendingRecord y la siguiente la sustituye */
-	public var recordRate = new TokenBucket(0.5, 4);
-	public var pendingRecord : Bytes;
+	/**
+	 * CKub (Base de datos ESCorp, ServerKub): el juego manda como mucho MultiSession.KUB_RATE por segundo, y al salir del hangar lo
+	 * puesto y roto alli de una vez (una por ficha). Los de mas se ignoran. Lejos de msgRate
+	 */
+	public var kubRate = new TokenBucket(5, 64);
+	/** la ultima vez que se miraron las anomalias cerca de el para su Base de datos (ServerKub.near, MonoClock) */
+	public var kubNearAt = -1e9;
+	/** CTuto: unos pocos por segundo como mucho; los de mas se ignoran (ServerWorlds.tutoStep), no esperan */
+	public var tutoRate = new TokenBucket(4, 8);
+	/** CSignSet (ServerSigns): un texto de panneau cada 2 s, 4 seguidos como mucho; el chat (chatRate) no lo cubre */
+	public var signRate = new TokenBucket(0.5, 4);
 	/** mensaje ya leido que espera su turno (GameServer.admit): lo que llega detras espera con el, en orden */
 	public var held : ClientMsg;
 	/** un mensaje que no se ha podido mandar (mas grande que su limite): GameServer corta la conexion */
 	public var failed : String;
 	/** lo mandado de verdad la ultima vez que avanzo y desde cuando no avanza (GameServer.checkOutput) */
 	public var sentMark = 0;
-	public var stallSince = haxe.Timer.stamp();
+	public var stallSince = MonoClock.now();
+	/**
+	 * el ultimo terreno mandado (SPlanetData): donde acaba en lo mandado (Channel.bytesOut) y lo que ocupa. Mientras sale no cuenta
+	 * en el limite de lo que espera (GameServer.OUT_MAX): un planeta muy cambiado puede pasar de el (Msg.PLANET_FRAME)
+	 */
+	public var planetEnd = 0;
+	public var planetBytes = 0;
 	/** donde esta (clave de planeta, "" en el espacio) */
 	public var where = "";
 	/** lo que juega en su cliente (CWhere): el hangar o la nave nodriza, para la lista de jugadores */
@@ -56,6 +73,11 @@ class Session {
 	public var instance : PlanetInstance;
 	/** su ultima posicion (CState) */
 	public var pos : NetState;
+	/**
+	 * ha muerto o vuelve a su nave (ServerWorlds.backAboard) y aun no ha llegado a ella: su partida le tiene a bordo y sus estados de
+	 * donde estaba (el fundido de la muerte) no cuentan para su sitio (ServerWorlds.keepPlace) hasta el primero desde su nave
+	 */
+	public var toShip = false;
 	/** derechos en el planeta donde esta (Rights) */
 	public var rights = 0;
 	/** el planeta (clave) al que ha ido con Rejoindre (CStaffJoin), mientras sigue en el: alli tiene los derechos del equipo
@@ -80,13 +102,17 @@ class Session {
 	public var cheat : ServerAnticheat.CheatTrack;
 	/** cuando hizo algo por ultima vez (ServerIdle: los inactivos salen) */
 	public var idle : ServerIdle.IdleTrack;
+	/** su mapa de estrellas en esta conexion (ServerMap): lo que ha dicho de lo recorrido y lo que aun puede recorrer */
+	public var map : ServerMap.MapTrack;
+	/** CLife: unas pocas por segundo como mucho (el juego manda 2); las de mas se ignoran (ServerLife.said) */
+	public var lifeRate = new TokenBucket(4, 8);
 
 	public function new( id : Int, t : Transport ) {
 		this.id = id;
 		channel = new Channel(t);
 		local = Std.isOfType(t, LocalTransport);
 		var p = t.peerName(), i = p.lastIndexOf(":");
-		ip = local ? "" : i > 0 ? p.substr(0, i) : p;
+		ip = local ? "" : GameServer.addressKey(i > 0 ? p.substr(0, i) : p);
 	}
 
 	/** nunca lanza (cambio del port): lo que no se puede mandar queda en failed y GameServer corta la conexion */
@@ -97,8 +123,13 @@ class Session {
 			null;
 		}
 		// el terreno de un planeta muy cambiado puede pasar del limite de siempre (Msg.PLANET_FRAME, el mismo en el cliente)
-		if( b != null && !channel.send(b, Type.enumConstructor(m) == "SPlanetData" ? Msg.PLANET_FRAME : Channel.MAX_FRAME) )
+		var planet = Type.enumConstructor(m) == "SPlanetData", before = channel.bytesOut;
+		if( b != null && !channel.send(b, planet ? Msg.PLANET_FRAME : Channel.MAX_FRAME) )
 			failed = Type.enumConstructor(m) + " too large (" + b.length + " bytes)";
+		else if( b != null && planet ) {
+			planetEnd = channel.bytesOut;
+			planetBytes = channel.bytesOut - before;
+		}
 	}
 
 	public inline function isManager() return role == Manager || role == Owner;
@@ -192,9 +223,14 @@ class GameServer {
 	static inline var TIMEOUT = 30.;
 
 	// limites contra quien quiera parar el servidor (anadido del port): conexiones a medias, saludos, mensajes y lo que no se lee
-	/** conexiones que aun no han entrado (saludo, CLogin), en total y por IP (este PC sin limite): las de mas reciben RFull */
+	/**
+	 * conexiones que aun no han entrado (saludo, CLogin), en total, por IP (este PC sin limite) y por cuenta de Eternaltwin (las del
+	 * WebSocket llegan con ella, Transport.account: una cuenta llenaba las 64 desde varias IP): las de mas reciben RFull. Un jugador
+	 * tiene una a medias, dos si recarga la pagina mientras la anterior aun entra
+	 */
 	public var maxPending = 64;
 	public var maxPendingPerIp = 8;
+	public var maxPendingPerAccount = 2;
 	/** tiempo para entrar desde que se conecta (s) */
 	public var loginTimeout = 15.;
 	/**
@@ -202,6 +238,8 @@ class GameServer {
 	 * da los tiempos): en total, por IP y en cada vuelta; los de mas esperan su turno
 	 */
 	var helloRate = new TokenBucket(3, 10);
+	/** comprobar una contrasena (ServerFiles.checkPassword) cuesta ~0,1 s en este hilo: una por segundo para todos */
+	var passwordRate = new TokenBucket(1, 2);
 	var helloByIp = new Map<String, TokenBucket>();
 	var helloIps = 0;
 	var hellos = 0;
@@ -212,10 +250,25 @@ class GameServer {
 	/** mensajes de mas tirados que se olvidan por segundo, y cuantos sin olvidar echan (RFlood): solo un exceso que dura */
 	static inline var FLOOD_DECAY = 20.;
 	static inline var FLOOD_KICK = 300.;
-	/** un cliente que no lee: con mas de STALL_BYTES por mandar y STALL_TIME s sin avanzar, o mas de MAX_OUT, fuera */
+	/**
+	 * un cliente que no lee (checkOutput): con mas de STALL_BYTES por mandar y stallTime s sin que salgan STALL_PROGRESS (unos
+	 * 4 KB/s: menos que eso no deja jugar), fuera; con mas de OUT_MAX esperando (sin contar el terreno que se le esta mandando), fuera
+	 * ya. Medido (anadido del port): lo mas que se manda de golpe sin terreno es la entrada con 128 kubes del editor (SKubeDef de
+	 * 33 KB cada uno: 4,2 MB); un terreno de verdad comprimido, 260 KB el mas cambiado de las partidas guardadas. Antes, 160 MiB por
+	 * conexion antes de cortar, y quien leia un byte de vez en cuando no se cortaba nunca
+	 */
 	static inline var STALL_BYTES = 4 << 20;
-	static inline var STALL_TIME = 15.;
-	static inline var MAX_OUT = 160 << 20;
+	static inline var STALL_PROGRESS = 64 << 10;
+	public var stallTime = 15.;
+	static inline var OUT_MAX = 16 << 20;
+	/**
+	 * lo que se descifra de un jugador por segundo (Channel.inRate), con una rafaga de la trama mas grande (la nave del hangar,
+	 * CSaveShip: Msg.CLIENT_FRAME): lo demas espera sin descifrar. Medido (anadido del port): un jugador en un planeta manda 400
+	 * bytes por segundo de media y 1 KB en el peor segundo (CState hasta 20 veces por segundo). Antes, sus tramas de 1 MiB (la
+	 * partida que mandaba el juego) se descifraban todas (200 por vuelta) antes de que msgRate tirara las de mas
+	 */
+	static inline var IN_RATE = 64 << 10;
+	static inline var IN_BURST = Msg.CLIENT_FRAME + Nacl.TAG;
 	/** descubrimiento: respuestas a direcciones de fuera de la red local (udpAllowed) */
 	var udpRate = new TokenBucket(10, 20);
 	var udpLast = new Map<String, Float>();
@@ -390,6 +443,8 @@ class GameServer {
 		// un servidor sin loadKubes (pruebas): sin kubes del editor, antes de leer nada de la base
 		if( db.names == null ) syncNames();
 		var s = new Session(nextId++, t);
+		// el jugador del anfitrion (en memoria) sin limite, como en todo
+		if( !s.local ) s.channel.inRate = new TokenBucket(IN_RATE, IN_BURST);
 		sessions.push(s);
 		return s;
 	}
@@ -431,7 +486,8 @@ class GameServer {
 		hellos = 0;
 		try accept() catch( e : Dynamic ) error("accept", e);
 		try pumpUdp() catch( e : Dynamic ) error("LAN discovery", e);
-		var now = haxe.Timer.stamp();
+		// los tiempos del servidor (conexiones, ritmo, inactividad): un reloj que no salta con la hora del sistema (MonoClock)
+		var now = MonoClock.now();
 		for( s in sessions.copy() ) {
 			if( s.state == SClosed ) continue;
 			try pumpSession(s, now) catch( e : Dynamic ) fault(s, null, e);
@@ -512,17 +568,20 @@ class GameServer {
 			// hasta entrar lee poco cada vez (sus tramas son de Channel.HELLO_FRAME como mucho)
 			t.setReadMax(16 << 10);
 			var s = addSession(t);
-			var pending = 0, fromIp = 0;
+			var acc = t.account();
+			var pending = 0, fromIp = 0, fromAccount = 0;
 			for( o in sessions ) if( o.state != SPlay && !o.local ) {
 				pending++;
 				if( o.ip == s.ip ) fromIp++;
+				var oa = acc == null ? null : o.channel.transport.account();
+				if( oa != null && oa.id == acc.id ) fromAccount++;
 			}
-			if( pending > maxPending || (fromIp > maxPendingPerIp && !loopback(s.ip)) ) {
+			if( pending > maxPending || (fromIp > maxPendingPerIp && !loopback(s.ip)) || fromAccount > maxPendingPerAccount ) {
 				s.send(SRefuse(RFull, ""));
 				close(s);
 				// en el registro una vez cada rato, no cada una
 				refusedFull++;
-				var now = haxe.Timer.stamp();
+				var now = MonoClock.now();
 				if( now - refusedAt > 10 ) {
 					files.log(refusedFull + " connection(s) refused: too many connections not logged in (last from " + s.ip + ")");
 					refusedFull = 0;
@@ -530,11 +589,75 @@ class GameServer {
 				}
 				return;
 			}
-			files.log("connection " + s.id + " from " + t.peerName());
+			// una linea por conexion, con un limite (ServerFiles.logConnection): un bucle de conexiones no llena el disco
+			files.logConnection("connection " + s.id + " from " + t.peerName(), s.ip);
 		}
 	}
 
-	static inline function loopback( ip : String ) return StringTools.startsWith(ip, "127.");
+	/**
+	 * esta maquina, sin limites por direccion: 127.x.x.x, ::1 y una IPv4 en IPv6 (::ffff:127.x.x.x). Cambio del port: antes solo
+	 * "127.", y el "::1" del nginx de Katal (NodeWsListener) era una IP de fuera
+	 */
+	public static function loopback( ip : String ) : Bool {
+		var a = ip.toLowerCase();
+		if( StringTools.startsWith(a, "::ffff:") && a.indexOf(".") > 0 ) a = a.substr(7);
+		if( StringTools.startsWith(a, "127.") ) return true;
+		var g = ipv6(a);
+		if( g == null ) return false;
+		for( i in 0...7 ) if( g[i] != 0 ) return false;
+		return g[7] == 1;
+	}
+
+	/**
+	 * la direccion de ip para los limites por IP (anadido del port): una IPv6 cuenta por su /64, lo que tiene cada abonado (con
+	 * una direccion por conexion, el limite no servia de nada); una IPv4, esta maquina y lo demas (la cuenta de NodeWsListener)
+	 * tal cual
+	 */
+	public static function addressKey( ip : String ) : String {
+		if( loopback(ip) ) return ip;
+		var g = ipv6(ip);
+		if( g == null ) return ip;
+		return [for( i in 0...4 ) StringTools.hex(g[i]).toLowerCase()].join(":") + "::/64";
+	}
+
+	/** los 8 grupos de 16 bits de una IPv6 ("2001:db8::1", con una IPv4 al final o "%zona"); null si no lo es */
+	static function ipv6( ip : String ) : Null<Array<Int>> {
+		var a = ip.toLowerCase();
+		var pct = a.indexOf("%");
+		if( pct >= 0 ) a = a.substr(0, pct);
+		var halves = a.split("::");
+		if( a.indexOf(":") < 0 || halves.length > 2 ) return null;
+		var parts = [for( h in halves ) h == "" ? [] : h.split(":")];
+		var groups = [for( _ in 0...2 ) new Array<Int>()];
+		for( k in 0...parts.length ) for( j in 0...parts[k].length ) {
+			var p = parts[k][j];
+			if( p.indexOf(".") >= 0 ) {
+				// una IPv4 al final: los dos ultimos grupos
+				var q = p.split(".");
+				if( k != parts.length - 1 || j != parts[k].length - 1 || q.length != 4 ) return null;
+				var v = 0;
+				for( x in q ) {
+					var n = Std.parseInt(x);
+					if( n == null || n < 0 || n > 255 || Std.string(n) != x ) return null;
+					v = (v << 8) | n;
+				}
+				groups[k].push(v >>> 16);
+				groups[k].push(v & 0xFFFF);
+				continue;
+			}
+			if( p.length == 0 || p.length > 4 ) return null;
+			var n = 0;
+			for( c in 0...p.length ) {
+				var d = "0123456789abcdef".indexOf(p.charAt(c));
+				if( d < 0 ) return null;
+				n = (n << 4) | d;
+			}
+			groups[k].push(n);
+		}
+		var missing = 8 - groups[0].length - groups[1].length;
+		if( halves.length == 1 ? missing != 0 : missing < 1 ) return null;
+		return groups[0].concat([for( _ in 0...(halves.length == 1 ? 0 : missing) ) 0]).concat(groups[1]);
+	}
 
 	/** los mensajes llegados de s, lo que espera (su partida, held) y lo que no cuadra (sin noticias, no lee lo que se le manda) */
 	function pumpSession( s : Session, now : Float ) {
@@ -570,7 +693,6 @@ class GameServer {
 			dispatch(s, m);
 			if( s.failed != null && s.state != SClosed ) sendFailed(s);
 		}
-		if( s.state == SPlay && s.pendingRecord != null && s.recordRate.take() ) applyRecord(s);
 		// sin noticias: 30 s jugando, loginTimeout desde que se conecto si aun no ha entrado. El jugador del anfitrion nunca: va en
 		// el mismo hilo, y una parada de su juego (equipo en suspension) para tambien el servidor. Un navegador con la pestana
 		// oculta no manda nada (el juego esta parado), pero su WebSocket contesta a los ping (heardAt): sigue dentro
@@ -594,6 +716,8 @@ class GameServer {
 			if( hellos >= HELLOS_PER_PUMP || !helloAllowed(s.ip) ) return false;
 			hellos++;
 			return true;
+		case CLogin(_, _, _, _, _) if( s.state == SLogin && files.hasPassword() ):
+			return passwordRate.take();
 		case CLand(_, _), CTakeoff, CNewGame(_), CAccess(_, _), CInvite(_, _), CRemoveGuest(_, _), CTransfer(_, _), CAbandon(_),
 			CLeaveAccess(_, _), CSaveShip(_, _, _):
 			return s.heavyRate.take();
@@ -631,29 +755,7 @@ class GameServer {
 	}
 
 	function dispatch( s : Session, m : ClientMsg ) {
-		switch( m ) {
-		case CSaveRecord(d) if( !s.local && s.state == SPlay ):
-			// una cada 2 s como mucho (inflarla y leerla cuesta): la que llega antes espera, y la siguiente la sustituye
-			if( !s.recordRate.take() ) {
-				s.pendingRecord = d;
-				return;
-			}
-			s.pendingRecord = null;
-		case CLand(_, _), CTakeoff, CNewGame(_), CStaffJoin(_):
-			// lo mandado antes va antes: la partida que esperaba (si no, la vieja pisaria donde esta ahora)
-			applyRecord(s);
-			if( s.state == SClosed ) return;
-		default:
-		}
 		try handle(s, m) catch( e : Dynamic ) fault(s, m, e);
-	}
-
-	/** la partida que mando s y esperaba su turno (CSaveRecord), ya */
-	function applyRecord( s : Session ) {
-		var d = s.pendingRecord;
-		if( d == null || s.state != SPlay ) return;
-		s.pendingRecord = null;
-		try handle(s, CSaveRecord(d)) catch( e : Dynamic ) fault(s, CSaveRecord(d), e);
 	}
 
 	/** mensajes de mas: se tiran, y solo si siguen llegando de mas un buen rato se le echa (antes, 50 en toda la sesion) */
@@ -663,16 +765,23 @@ class GameServer {
 		if( s.floodStrikes > FLOOD_KICK ) drop(s, RFlood, "too many messages");
 	}
 
-	/** lo que se manda a un cliente que no lee se acumula (TcpTransport) hasta llenar la memoria: parado mucho rato, fuera */
+	/**
+	 * lo que se manda a un cliente que no lee se acumula (TcpTransport) hasta llenar la memoria: con mucho esperando, si no salen
+	 * STALL_PROGRESS en stallTime s, fuera; y con mas de OUT_MAX esperando ademas del terreno que esta saliendo, fuera ya
+	 */
 	function checkOutput( s : Session, now : Float ) {
 		var p = s.channel.transport.pending();
 		var sent = s.channel.bytesOut - p;
-		if( p <= STALL_BYTES || sent != s.sentMark ) {
+		// cambio del port: antes valia cualquier avance (un byte leido de vez en cuando y la cola seguia ahi)
+		if( p <= STALL_BYTES || sent - s.sentMark >= STALL_PROGRESS ) {
 			s.sentMark = sent;
 			s.stallSince = now;
 		}
-		if( p > MAX_OUT ) drop(s, RProtocol, "too much data waiting (" + p + " bytes)");
-		else if( now - s.stallSince > STALL_TIME ) drop(s, RProtocol, "not reading (" + p + " bytes waiting)");
+		var terrain = s.planetEnd - sent;
+		if( terrain < 0 ) terrain = 0;
+		if( terrain > s.planetBytes ) terrain = s.planetBytes;
+		if( p - terrain > OUT_MAX ) drop(s, RProtocol, "too much data waiting (" + p + " bytes)");
+		else if( now - s.stallSince > stallTime ) drop(s, RProtocol, "not reading (" + p + " bytes waiting)");
 	}
 
 	/** un mensaje para s no ha salido (demasiado grande): fuera, salvo el jugador del anfitrion (se apunta y sigue) */
@@ -713,7 +822,7 @@ class GameServer {
 
 	/** apunta un error con donde ha pasado; el mismo en cada vuelta llenaria el registro: uno cada 10 s como mucho */
 	function error( where : String, e : Dynamic ) {
-		var now = haxe.Timer.stamp();
+		var now = MonoClock.now();
 		if( now - errorAt < 10 ) {
 			errorsHidden++;
 			return;
@@ -738,14 +847,14 @@ class GameServer {
 		// sin esperar y, con un cliente lento, el aviso se perdia)
 		// (en Node lo manda el propio socket despues de cerrarlo: NodeTransport.close)
 		#if !(nodejs || web)
-		var t0 = haxe.Timer.stamp();
+		var t0 = MonoClock.now();
 		while( true ) {
 			var left = false;
 			for( s in closing ) {
 				s.channel.flush();
 				if( !s.channel.transport.closed && s.channel.transport.pending() > 0 ) left = true;
 			}
-			if( !left || haxe.Timer.stamp() - t0 > 1 ) break;
+			if( !left || MonoClock.now() - t0 > 1 ) break;
 			Sys.sleep(0.01);
 		}
 		#end
@@ -770,8 +879,8 @@ class GameServer {
 			if( proto != Msg.PROTOCOL || version != GameVersion.VERSION || content != GameVersion.contentHash() ) {
 				s.send(SRefuse(RVersion, GameVersion.VERSION));
 				// lo que manda un cliente antes de entrar, sin saltos de linea (no puede escribir lineas falsas en serveur.log)
-				files.log("connection " + s.id + " refused: version " + SafeText.clean(version, 32) + " (protocol " + proto + ", content "
-					+ SafeText.clean(content, 64) + ")");
+				files.logConnection("connection " + s.id + " refused: version " + SafeText.clean(version, 32) + " (protocol " + proto + ", content "
+					+ SafeText.clean(content, 64) + ")", s.ip);
 				close(s);
 				return;
 			}
@@ -798,6 +907,8 @@ class GameServer {
 			adminQuery(s, q, arg);
 		case [SPlay, CSetMode(creative)]:
 			if( !s.has(GCreative) ) return;
+			// a supervivencia: con la vida llena, como el juego (GameView.netSetMode); si ya lo estaba, nada
+			if( s.creative && !creative ) worlds.life.full(s);
 			s.creative = creative;
 			saveMode(s);
 			s.send(SMode(creative));
@@ -809,7 +920,11 @@ class GameServer {
 			setHidden(s, on);
 		case [SPlay, CWhere(w)]:
 			if( w == s.clientPlace ) return;
+			// al hangar o a la nodriza: el sitio de su partida, el ultimo en el planeta (despues ya no llegan estados, away)
+			if( worlds.keepPlace(s) ) worlds.markRecord(s);
 			s.clientPlace = w;
+			// en la nodriza llegando del mapa: al volver, dentro (SaveInfo.inMother); al salir de ella, ya no
+			worlds.keepMother(s);
 			whereChanged(s);
 			// el hangar se juega en el cliente: sus cantinas de la nave como estan aqui (las de a bordo, que mandan), para que no
 			// deje quitar una con algo dentro (ShipChests)
@@ -845,7 +960,8 @@ class GameServer {
 			refuse(s, RBanned, "");
 			return;
 		}
-		if( !files.checkPassword(password) ) {
+		// el anfitrion en su propio juego (LocalTransport) no da contrasena (MultiSession.host): la pone el, no se le pide
+		if( !s.local && !files.checkPassword(password) ) {
 			refuse(s, RPassword, "");
 			return;
 		}
@@ -890,7 +1006,7 @@ class GameServer {
 		}
 		s.creative = loadMode(s, owner);
 		s.state = SPlay;
-		// ya dentro: sus mensajes pueden ser mayores (CSaveRecord) y se lee como siempre
+		// ya dentro: sus mensajes pueden ser mayores (la nave del hangar, CSaveShip) y se lee como siempre
 		s.channel.maxIn = Msg.CLIENT_FRAME;
 		s.channel.transport.setReadMax(1 << 22);
 		// "primera vez" = sin partida en este servidor: el cliente pregunta lo del tutorial y manda CNewGame
@@ -1135,6 +1251,10 @@ class GameServer {
 			// el mundo de Eternaltwin: el tiempo de inactividad lo cambian los administradores (los moderadores echan, prohiben y readmiten)
 			s.send(SNotice("mp.admin.adminonly", []));
 			return;
+		case APassword, AServerName, ALanVisible, ADeathDrop, AIdle if( s.role != Owner ):
+			// un servidor del PC: sus opciones solo las cambia el propietario (Owner); un moderador echa, prohibe y readmite
+			s.send(SNotice("mp.admin.adminonly", []));
+			return;
 		case AIdle:
 			var n = Std.parseInt(arg);
 			if( n == null || n < 0 || n > Msg.IDLE_MAX ) return;
@@ -1190,8 +1310,9 @@ class GameServer {
 
 	/**
 	 * Administracion: op (una AdminOp de jugador) sobre el jugador uid, conectado o no. Los administradores (Owner: el propietario y
-	 * los operadores) lo hacen todo; los moderadores (Manager) solo expulsan, prohiben y readmiten. A un administrador no lo toca
-	 * nadie (el operador desconectado se sabe porque entro como tal: ServerStats.wasOperator), ni uno mismo se toca
+	 * los operadores) lo hacen todo; de lo de un jugador, los moderadores (Manager) solo expulsan, prohiben y readmiten (las opciones
+	 * del servidor, en admin: solo los administradores). A un administrador no lo toca nadie (el operador desconectado se sabe porque
+	 * entro como tal: ServerStats.wasOperator), ni uno mismo se toca
 	 */
 	function adminUid( s : Session, op : Int, uid : String, arg : String ) {
 		if( !s.isManager() ) {
@@ -1405,7 +1526,7 @@ class GameServer {
 
 	function refuse( s : Session, r : RefuseReason, detail : String ) {
 		s.send(SRefuse(r, detail));
-		files.log("connection " + s.id + " refused (" + reasonName(r) + ")" + (detail == "" ? "" : " " + detail));
+		files.logConnection("connection " + s.id + " refused (" + reasonName(r) + ")" + (detail == "" ? "" : " " + detail), s.ip);
 		close(s);
 	}
 
@@ -1449,13 +1570,6 @@ class GameServer {
 	function leave( s : Session, why : String ) {
 		if( s.state == SClosed ) return;
 		var wasPlaying = s.state == SPlay;
-		// la ultima partida que mando y esperaba su turno (al salir guarda y se despide enseguida): no se pierde
-		var d = s.pendingRecord;
-		s.pendingRecord = null;
-		if( wasPlaying && d != null ) try worlds.handle(s, CSaveRecord(d)) catch( e : Dynamic ) {
-			db.rollback();
-			error(who(s) + " (last CSaveRecord)", e);
-		}
 		if( wasPlaying ) worlds.onLeave(s);
 		close(s);
 		if( wasPlaying ) {
@@ -1557,7 +1671,7 @@ class GameServer {
 	/** responde a las sondas "G55?" de los clientes que buscan partidas en la red local */
 	function pumpUdp() {
 		#if !(nodejs || web)
-		var now = haxe.Timer.stamp();
+		var now = MonoClock.now();
 		for( u in udps ) for( _ in 0...16 ) {
 			var n = -1;
 			try n = u.readFrom(udpBuf, 0, udpBuf.length, udpFrom) catch( e : Dynamic ) n = -1;

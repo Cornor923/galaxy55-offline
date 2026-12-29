@@ -97,7 +97,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -178,6 +179,17 @@
    ],
    "biomes": [
     "BIGrayHaven"
+   ]
+  },
+  {
+   "id": "caldera",
+   "names": [
+    "Caldera",
+    "Caldera",
+    "Caldeira"
+   ],
+   "biomes": [
+    "BIEmber"
    ]
   },
   {
@@ -291,7 +303,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -306,7 +319,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -336,7 +350,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -351,7 +366,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -366,7 +382,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -381,7 +398,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -396,7 +414,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -411,7 +430,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ],
    "byBlocks": true
   },
@@ -486,6 +506,7 @@
     "BWoodPlate",
     "BWoodStairs",
     "BWoodWindow",
+    "BWoodSign",
     "BLamp",
     "BLeavesCurtain",
     "BVineColumn"
@@ -623,6 +644,7 @@
    "BIAutumn",
    "BIMoon",
    "BIWinterPeaks",
+   "BIEmber",
    "BIAzure"
   ],
   "BBlueCrystalDense": [
@@ -633,6 +655,7 @@
    "BICometCinder",
    "BIHollows",
    "a:etheriumrift",
+   "BIEmber",
    "BIAzure"
   ],
   "BHardRock": [
@@ -643,6 +666,7 @@
    "BIMars",
    "BIGrayHaven",
    "BIHollows",
+   "BIEmber",
    "BIAzure"
   ],
   "BMinIron": [
@@ -654,6 +678,7 @@
    "BIGrayHaven",
    "a:tree",
    "BIHollows",
+   "BIEmber",
    "BIAzure"
   ],
   "BMinAluminium": [
@@ -666,6 +691,7 @@
    "a:bigcrater",
    "a:tree",
    "BIHollows",
+   "BIEmber",
    "BIAzure"
   ],
   "BWood": [
@@ -1046,7 +1072,8 @@
    "a:largepit",
    "a:volcano",
    "a:lavafall",
-   "a:cavelava"
+   "a:cavelava",
+   "a:caldera"
   ],
   "BShipHull": [
    "a:capsule",
@@ -1086,6 +1113,7 @@
    "a:artifact",
    "a:cavesphere",
    "a:caveruins",
+   "a:caldera",
    "a:skyisland"
   ],
   "BHardRockWall": [
@@ -1151,6 +1179,7 @@
    "a:cavesphere",
    "a:caveruins",
    "a:cavebonus",
+   "a:caldera",
    "a:skyisland"
   ],
   "BBlackLight": [
@@ -1219,10 +1248,12 @@
    "a:cavegarden"
   ],
   "BArtiBomb": [
-   "a:crater"
+   "a:crater",
+   "a:caldera"
   ],
   "BStainRed": [
-   "a:meadow"
+   "a:meadow",
+   "a:caldera"
   ],
   "BBonusSmall": [
    "a:bonus",
@@ -1252,6 +1283,7 @@
    "a:artifact",
    "a:cavesphere",
    "a:caveruins",
+   "a:caldera",
    "a:skyisland"
   ],
   "BKubeInvisible": [
@@ -1396,6 +1428,54 @@
   ],
   "BStainPink": [
    "BIGrayHaven"
+  ],
+  "BEmberSoil": [
+   "BIEmber"
+  ],
+  "BEmberTuff": [
+   "BIEmber",
+   "a:caldera"
+  ],
+  "BEmberScoria": [
+   "BIEmber",
+   "a:caldera"
+  ],
+  "BEmberPumice": [
+   "BIEmber"
+  ],
+  "BEmberObsidian": [
+   "BIEmber",
+   "a:caldera"
+  ],
+  "BEmberMagma": [
+   "BIEmber",
+   "a:caldera"
+  ],
+  "BEmberFumarole": [
+   "BIEmber",
+   "a:caldera"
+  ],
+  "BEmberSulfur": [
+   "BIEmber",
+   "a:caldera"
+  ],
+  "BEmberSmoker": [
+   "BIEmber"
+  ],
+  "BEmberSalt": [
+   "BIEmber"
+  ],
+  "BEmberWood": [
+   "BIEmber"
+  ],
+  "BEmberLeaves": [
+   "BIEmber"
+  ],
+  "BEmberGrass": [
+   "BIEmber"
+  ],
+  "BEmberFlower": [
+   "BIEmber"
   ],
   "BAzureRock": [
    "BIAzure"

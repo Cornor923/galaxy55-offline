@@ -55,6 +55,8 @@ class Market {
 	static var NOT_TRADED = [
 		// cristales que sueltan cargas al romperlos: se encuentran, no se comercian (el rosa: el crater de Gray Haven)
 		"BYellowCrystalLight", "BBlueCrystalLight", "BPinkCrystal", "BGrayHavenEtherium", "BGrayHavenCitronox",
+		// el azufre de la Fournaise (cargas amarillas en el sintetizador, como el citronox)
+		"BEmberSulfur",
 		// la roca y la bomba antiguas y los fosiles (carga azul), el corazon negro (carga rosa) y la luz negra que se fabrica con
 		// el: se encuentran, no se comercian
 		"BAlienRock", "BMarsRockFossil", "BMarsCactusFossil", "BArtiBomb", "BBlackIceLight", "BBlackLight",
@@ -70,6 +72,9 @@ class Market {
 	 * eterium azul), lo que se fabrica con lo que se encuentra (vidrio, lumina) y otras cosas raras que hay que ir a buscar.
 	 */
 	static var NOT_SOLD = [
+		// la Fournaise: lo que solo se encuentra alli (el agua hirviente, la costra y la obsidiana de los volcanes, las fumarolas
+		// y los fumaderos, las plantas)
+		"BEmberWater", "BEmberMagma", "BEmberObsidian", "BEmberFumarole", "BEmberSmoker", "BEmberGrass", "BEmberFlower",
 		// suelo y roca
 		"BSoilCover", "BMoonSoilCover", "BMoonBrokenRock", "BPlantSoil", "BPlantRock",
 		"BMarsHardRock", "BFrozenRock", "BLavaRock", "BAcidWater", "BCoal", "BGrayHavenSoil", "BGrayHavenFloweringSoil", "BHollowsMoss",
@@ -96,10 +101,12 @@ class Market {
 		// cuesta picarla: comprados hechos, daba dinero)
 		"BRockWall", "BHardRockWall", "BMarsWall", "BWinterWall", "BAcidWall",
 		"BRockWallSquare", "BHardRockWallSquare", "BAcidWallSquare", "BWinterWallSquare", "BGrayHavenWall", "BGrayHavenWallSquare",
-		"BHollowsWall", "BHollowsWallSquare", "BAzureWall", "BAzureWallSquare",
+		"BHollowsWall", "BHollowsWallSquare", "BEmberObsidianWall", "BEmberObsidianWallSquare", "BAzureWall", "BAzureWallSquare",
 		// escaleras: como los muros, se fabrican con su material
 		"BWoodStairs", "BRockStairs", "BHardRockStairs", "BShipHullStairs", "BWinterStairs", "BAcidStairs", "BMarsStairs",
 		"BGrayHavenStairs", "BHollowsStairs", "BAzureStairs",
+		// el panneau en bois: se fabrica con 2 bois
+		"BWoodSign",
 		// nave y aparatos
 		"BShipPlate", "BShipWire", "BShipTubes", "BShipGlass2", "BShipGlassBlack", "BShipLight", "BShipHull", "BShipGlass", "BShipDoor",
 		// las vitres de gema: la gema sale del Cofre de Kube, que el robot no vende

@@ -58,10 +58,11 @@ class Palette extends h2d.Object {
 			if( b.index > 0 && b.basePrice != null && b.charge == null && b.type != BTInvisible )
 				(KubeData.isKube(b.k) ? kubes : all).push(b);
 		for( b in kubes ) all.push(b);
-		// las escaleras (anadidas al final de los bloques) van junto a lo de su material: la dalle en bois, los muros, la dalle blindee
+		// las escaleras (anadidas al final de los bloques) van junto a lo de su material: la dalle en bois, los muros, la dalle blindee;
+		// el panneau en bois, tras los barrotes de ventana
 		for( p in [[BWoodStairs, BWoodPlate], [BRockStairs, BRockWall], [BHardRockStairs, BHardRockWall], [BShipHullStairs, BShipPlate],
 			[BWinterStairs, BWinterWall], [BAcidStairs, BAcidWall], [BMarsStairs, BMarsWall],
-			[BGrayHavenStairs, BGrayHavenWall], [BHollowsStairs, BHollowsWall], [BAzureStairs, BAzureWall]] ) {
+			[BGrayHavenStairs, BGrayHavenWall], [BHollowsStairs, BHollowsWall], [BAzureStairs, BAzureWall], [BWoodSign, BWoodWindow]] ) {
 			var b = Block.get(p[0]), after = Block.get(p[1]);
 			if( all.indexOf(after) < 0 || !all.remove(b) ) continue;
 			all.insert(all.indexOf(after) + 1, b);
@@ -80,7 +81,7 @@ class Palette extends h2d.Object {
 			if( (b.k == BAcidHerbBox || b.inBox != null) && all.remove(b) ) all.insert(at++, b);
 		// el agua de cada planeta no se vendia; en creativo se puede poner (fluye como en Minecraft). El agua acida si tiene precio en
 		// los datos y ya esta en la lista: no se repite
-		for( k in [BWater, BDarkWater, BAcidWater, BWinterWater] )
+		for( k in [BWater, BDarkWater, BAcidWater, BWinterWater, BEmberWater] )
 			if( all.indexOf(Block.get(k)) < 0 ) all.push(Block.get(k));
 		// al final, los kubes del editor de kubes (EditorKubes, solo en las partidas creativas), con una marca en la esquina
 		for( b in EditorKubes.palette() ) all.push(b);

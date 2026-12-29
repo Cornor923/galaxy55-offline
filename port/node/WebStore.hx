@@ -72,9 +72,9 @@ class WebStore {
 	static var SAVE = ~/^saves\/[A-Za-z0-9_\-]{1,64}\.g55$/;
 	static var PATHS = [~/^settings\.json$/, ~/^identite\.g55$/];
 
-	var pool : PgPool;
+	var pool : PgQueries;
 
-	public function new( pool : PgPool ) {
+	public function new( pool : PgQueries ) {
 		this.pool = pool;
 	}
 
@@ -115,6 +115,13 @@ class WebStore {
 			var o = r.rows[0];
 			return { etwinId : o.etwin_id, name : o.display, created : time(o.created), expires : time(o.expires) };
 		});
+	}
+
+	/** de esas sesiones (sha-256 de sus tokens en hexadecimal), las que siguen abiertas y sin caducar */
+	public function liveSessions( keys : Array<String> ) : Promise<Array<String>> {
+		if( keys.length == 0 ) return Promise.resolve([]);
+		return pool.query("SELECT encode(token_hash, 'hex') AS k FROM web_sessions WHERE token_hash = ANY(ARRAY(SELECT decode(k, 'hex') FROM unnest($1::text[]) AS k)) AND expires > now()",
+			[keys]).then(function( r : PgResult ) return [for( o in r.rows ) (o.k : String)]);
 	}
 
 	public function deleteSession( token : String ) : Promise<Dynamic> {

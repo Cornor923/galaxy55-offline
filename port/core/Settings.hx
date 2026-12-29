@@ -40,6 +40,15 @@ class Settings {
 	/** limite de fotogramas por segundo (0 = sin limite) */
 	public static var maxFps = 0;
 	public static var FPS_STEPS = [0, 30, 60, 120, 144, 240];
+	/**
+	 * lo que se toma de settings.json: lo que dejan elegir Opciones (sensibilidad 0,2 a 3, volumen 0 a 100, un limite de FPS_STEPS)
+	 * y un campo de vision de 30 a 120. Antes se tomaba cualquier numero: un settings.json roto o editado a mano dejaba la camara
+	 * del reves, el raton sin control o el sonido a mil veces su volumen
+	 */
+	public static inline var FOV_MIN = 30;
+	public static inline var FOV_MAX = 120;
+	public static inline var SENS_MIN = 0.2;
+	public static inline var SENS_MAX = 3.0;
 	/** pseudo del multijugador (anadido del port): por defecto "User" y 6 cifras al azar, se cambia en Multijugador > Opciones */
 	public static var pseudo : String = null;
 	/** puerto con el que se hospedo la ultima vez (Crear una partida, Pausa > Opciones del multijugador): el de la proxima */
@@ -53,6 +62,8 @@ class Settings {
 	public static var firstRun = false;
 	/** la invitacion del Discord del editor de kubes ya se ha visto (GalaxyApp.askKubeInvite): solo sale la primera vez */
 	public static var kubeInvited = false;
+	/** los consejos para mandar un kube a la galeria ya se han visto (KubeGalleryWindow, version web): solo salen solos la primera vez */
+	public static var kubeGuided = false;
 
 	/** teclas cambiadas (Keys, en el juego): las pone GalaxyApp antes de load; el servidor no tiene teclas */
 	public static var keysLoad : Dynamic -> Void;
@@ -82,8 +93,9 @@ class Settings {
 	}
 
 	public static function load() {
-		var path = dir() + "/settings.json";
-		if( !sys.FileSystem.exists(path) ) {
+		// o lo que dejo un guardado cortado (AtomicFile)
+		var path = AtomicFile.found(dir() + "/settings.json");
+		if( path == null ) {
 			firstRun = true;
 			var l = firstLang != null ? firstLang() : null;
 			if( l != null && Lang.CODES.indexOf(l) >= 0 ) {
@@ -95,9 +107,10 @@ class Settings {
 		try {
 			var o : Dynamic = haxe.Json.parse(sys.io.File.getContent(path));
 			if( o.lang != null ) lang = o.lang;
-			if( o.mouseSens != null ) mouseSens = o.mouseSens;
-			if( o.fov != null ) fov = o.fov;
-			if( o.volume != null ) volume = o.volume;
+			var sens = number(o.mouseSens, SENS_MIN, SENS_MAX), f = number(o.fov, FOV_MIN, FOV_MAX), vol = number(o.volume, 0, 100);
+			if( sens != null ) mouseSens = sens;
+			if( f != null ) fov = Std.int(f);
+			if( vol != null ) volume = Std.int(vol);
 			if( o.fullscreen != null ) fullscreen = o.fullscreen;
 			if( o.invertY != null ) invertY = o.invertY;
 			if( o.turnKeys != null ) turnKeys = o.turnKeys;
@@ -112,17 +125,27 @@ class Settings {
 			if( o.chatJoins != null ) chatJoins = o.chatJoins;
 			if( o.chatPlanet != null ) chatPlanet = o.chatPlanet;
 			if( o.vsync != null ) vsync = o.vsync;
-			if( o.maxFps != null ) maxFps = Std.int(o.maxFps);
+			// uno de los de Opciones; otro, sin limite
+			if( o.maxFps != null ) maxFps = Std.isOfType(o.maxFps, Int) && FPS_STEPS.indexOf(o.maxFps) >= 0 ? o.maxFps : 0;
 			if( Std.isOfType(o.pseudo, String) && o.pseudo != "" ) pseudo = o.pseudo;
 			if( Std.isOfType(o.hostPort, Int) && o.hostPort > 0 && o.hostPort < 65536 ) hostPort = o.hostPort;
 			if( (Std.isOfType(o.chatCleared, Float) || Std.isOfType(o.chatCleared, Int)) && Math.isFinite(o.chatCleared) ) chatCleared = o.chatCleared;
 			if( o.kubeInvited == true ) kubeInvited = true;
+			if( o.kubeGuided == true ) kubeGuided = true;
 			// teclas cambiadas en Opciones > Controles (Keys): solo las que no son las de por defecto
 			if( keysLoad != null ) keysLoad(o.keys);
 			// lo que se ha leido, como lo escribiria save (un archivo de una version anterior no se reescribe hasta un cambio)
 			stored = json();
 		} catch( e : Dynamic ) {}
 		Lang.setCode(lang);
+	}
+
+	/** un numero de settings.json llevado a min..max; null si no es un numero (se queda el de antes) */
+	static function number( v : Dynamic, min : Float, max : Float ) : Null<Float> {
+		if( !Std.isOfType(v, Float) && !Std.isOfType(v, Int) ) return null;
+		var f : Float = v;
+		if( !Math.isFinite(f) ) return null;
+		return f < min ? min : f > max ? max : f;
 	}
 
 	/** el pseudo del multijugador; la primera vez se elige "User" y 6 cifras al azar y se guarda */
@@ -135,16 +158,16 @@ class Settings {
 	}
 
 	static function json() : String {
-		var o = { lang : lang, mouseSens : mouseSens, fov : fov, volume : volume, fullscreen : fullscreen, invertY : invertY, turnKeys : turnKeys, wheelWrap : wheelWrap, helpText : showHelp, placePreview : placePreview, selectBox : selectBox, waterWaves : waterWaves, targetName : targetName, vsync : vsync, maxFps : maxFps, pseudo : pseudo, hostPort : hostPort, kubeInvited : kubeInvited, chatMyDeath : chatMyDeath, chatDeaths : chatDeaths, chatJoins : chatJoins, chatPlanet : chatPlanet, chatCleared : chatCleared, keys : keysSave != null ? keysSave() : null };
+		var o = { lang : lang, mouseSens : mouseSens, fov : fov, volume : volume, fullscreen : fullscreen, invertY : invertY, turnKeys : turnKeys, wheelWrap : wheelWrap, helpText : showHelp, placePreview : placePreview, selectBox : selectBox, waterWaves : waterWaves, targetName : targetName, vsync : vsync, maxFps : maxFps, pseudo : pseudo, hostPort : hostPort, kubeInvited : kubeInvited, kubeGuided : kubeGuided, chatMyDeath : chatMyDeath, chatDeaths : chatDeaths, chatJoins : chatJoins, chatPlanet : chatPlanet, chatCleared : chatCleared, keys : keysSave != null ? keysSave() : null };
 		return haxe.Json.stringify(o, null, "  ");
 	}
 
-	/** escribe settings.json, solo si algo ha cambiado desde que se leyo o se escribio */
+	/** escribe settings.json (sin perderlo si se corta a mitad, AtomicFile), solo si algo ha cambiado desde que se leyo o se escribio */
 	public static function save() {
 		var s = json();
 		if( s == stored ) return;
 		try {
-			sys.io.File.saveContent(dir() + "/settings.json", s);
+			AtomicFile.writeText(dir() + "/settings.json", s);
 			stored = s;
 		} catch( e : Dynamic ) {}
 	}

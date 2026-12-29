@@ -21,7 +21,9 @@ class MultiServers {
 
 	public static function load() : Array<SavedServer> {
 		var out : Array<SavedServer> = [];
-		var o : Dynamic = try haxe.Json.parse(sys.io.File.getContent(path())) catch( e : Dynamic ) null;
+		// o lo que dejo un guardado cortado (AtomicFile)
+		var p = AtomicFile.found(path());
+		var o : Dynamic = p == null ? null : try haxe.Json.parse(sys.io.File.getContent(p)) catch( e : Dynamic ) null;
 		var l : Array<Dynamic> = o == null || !Std.isOfType(o.servers, Array) ? [] : o.servers;
 		for( e in l ) {
 			if( e == null || !Std.isOfType(e.host, String) || !Std.isOfType(e.port, Int) ) continue;
@@ -35,7 +37,7 @@ class MultiServers {
 	public static function save( l : Array<SavedServer> ) {
 		try {
 			sys.FileSystem.createDirectory(Settings.dir());
-			sys.io.File.saveContent(path(), haxe.Json.stringify({ servers : l }, "\t"));
+			AtomicFile.writeText(path(), haxe.Json.stringify({ servers : l }, "\t"));
 		} catch( e : Dynamic ) Sys.stderr().writeString("multijoueur.json: " + e + "\n");
 	}
 
@@ -165,6 +167,18 @@ class ServerProbe {
 		return s != null && haxe.Timer.stamp() - s.seen < 8 ? s : null;
 	}
 
+	/** partidas de la red local que se recuerdan a la vez (lan) */
+	public static inline var LAN_MAX = 20;
+
+	/** fuera las partidas de la red local que ya no contestan */
+	function forgetStale() {
+		for( k in [for( k in lan.keys() ) k] )
+			if( fresh(k) == null ) {
+				lan.remove(k);
+				results.remove(k);
+			}
+	}
+
 	public function pump() {
 		if( udp == null ) return;
 		var from = new sys.net.Address();
@@ -179,17 +193,26 @@ class ServerProbe {
 			if( o == null ) continue;
 			var host = from.getHost().toString();
 			var port : Int = Std.isOfType(o.port, Int) ? o.port : from.port;
+			// un puerto en el que no se puede entrar: no es una partida
+			if( port < 1 || port > 65535 ) continue;
 			var k = MultiServers.key(host, port);
 			// la de un servidor guardado por su nombre va con su clave (antes no se veia su estado y salia como de la red local)
 			var named = alias.get(MultiServers.key(host, from.port));
 			if( named != null && port == from.port ) k = named;
 			var t0 = sent.exists(k) ? sent.get(k) : sent.exists("*") ? sent.get("*") : haxe.Timer.stamp();
-			if( !sent.exists(k) ) lan.set(k, true);
+			if( !sent.exists(k) && !lan.exists(k) ) {
+				// como mucho LAN_MAX de la red local: cualquiera en ella contesta lo que quiere, con tantos puertos como quiera (antes
+				// cada uno era una fila mas, sin limite). Las que ya no contestan dejan su sitio
+				if( Lambda.count(lan) >= LAN_MAX ) forgetStale();
+				if( Lambda.count(lan) >= LAN_MAX ) continue;
+				lan.set(k, true);
+			}
+			var name = Std.isOfType(o.name, String) ? SafeText.clean(o.name, 48) : "";
 			results.set(k, {
-				// por caracteres y sin medio emoji (SafeText): lo contesta cualquiera en la red local
-				name : Std.isOfType(o.name, String) ? SafeText.cut(o.name, 48) : host,
-				version : Std.isOfType(o.version, String) ? SafeText.cut(o.version, 16) : "?",
-				content : Std.isOfType(o.content, String) ? SafeText.cut(o.content, 64) : "",
+				// por caracteres, sin medio emoji, invisibles ni cambios de sentido (SafeText.clean): lo contesta cualquiera en la red local
+				name : name != "" ? name : host,
+				version : Std.isOfType(o.version, String) ? SafeText.clean(o.version, 16) : "?",
+				content : Std.isOfType(o.content, String) ? SafeText.clean(o.content, 64) : "",
 				players : Std.isOfType(o.players, Int) ? o.players : 0,
 				port : port,
 				password : o.password == true,
@@ -398,11 +421,11 @@ class ServerListScreen extends Screen {
 	public var top = 0;
 	/** filas a la vista */
 	public var VISIBLE = 4;
-	static inline var STEP = 100;
+	public static inline var STEP = 100;
 	public var listX = 130.;
 	public var listY = 130.;
 	public var onTick : Float -> Void;
-	var bar : h2d.Graphics;
+	var bar : ScrollBar;
 
 	override function setFocus( i : Int ) {
 		super.setFocus(i);
@@ -413,8 +436,11 @@ class ServerListScreen extends Screen {
 		}
 	}
 
-	public function scroll( d : Int ) {
-		var t = top + d, max = rows.length - VISIBLE;
+	public function scroll( d : Int ) scrollTo(top + d);
+
+	/** la fila de arriba (la rueda, la barra); si la fila con el foco sale de la vista, el foco pasa a la mas cercana */
+	public function scrollTo( t : Int ) {
+		var max = rows.length - VISIBLE;
 		if( t > max ) t = max;
 		if( t < 0 ) t = 0;
 		if( t == top ) return;
@@ -438,13 +464,16 @@ class ServerListScreen extends Screen {
 			r.x = listX;
 			r.y = listY + (i - top) * STEP;
 		}
-		if( bar == null ) bar = new h2d.Graphics(this);
-		bar.clear();
-		if( rows.length > VISIBLE ) {
-			var x = listX + ServerRow.W + 12, h = VISIBLE * STEP - 8;
-			var th = h * VISIBLE / rows.length;
-			Theme.rect(bar, x, listY, 6, h, 0xFFFFFF, 0.08);
-			Theme.rect(bar, x, listY + (h - th) * top / (rows.length - VISIBLE), 6, th, Theme.ACCENT, 0.8);
+		// VISIBLE se puede cambiar antes de la primera colocacion: la barra se rehace si ya no mide lo mismo
+		if( bar != null && bar.length != VISIBLE * STEP - 8 ) {
+			bar.remove();
+			bar = null;
 		}
+		if( bar == null ) {
+			bar = new ScrollBar(this, VISIBLE * STEP - 8);
+			bar.onScroll = function( p ) scrollTo(Math.round(p));
+		}
+		bar.setPosition(listX + ServerRow.W + 12, listY);
+		bar.set(rows.length, VISIBLE, top);
 	}
 }

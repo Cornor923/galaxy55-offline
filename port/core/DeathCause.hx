@@ -25,18 +25,21 @@ enum abstract DeathCause(Int) to Int from Int {
 	var DDryad = 7;
 	/** bomba antigua (GameView.explodeBomb; en multijugador SHit) */
 	var DBomb = 8;
-	public static inline var MAX = 8;
+	/** agua hirviente de la Fournaise (BEmberWater) y vapor de sus fumarolas (BEmberFumarole) */
+	var DBoil = 9;
+	public static inline var MAX = 9;
 	/** frases de cada causa, para quien muere y para los demas (Lang) */
 	public static inline var LINES = 8;
 
-	static final NAMES = ["other", "fall", "lava", "acid", "drown", "sand", "embers", "dryad", "bomb"];
+	static final NAMES = ["other", "fall", "lava", "acid", "drown", "sand", "embers", "dryad", "bomb", "boil"];
 
 	/** lo que mata un bloque que hace dano (BFDamage): GameView.updateLife y el anti-triche del servidor */
 	public static function ofBlock( b : Block ) : DeathCause {
 		if( b.hasFlag(BFIsLava) ) return DLava;
 		return switch( b.k ) {
 		case BAcidWater: DAcid;
-		case BCoalHot: DEmbers;
+		case BCoalHot, BEmberMagma: DEmbers;
+		case BEmberWater, BEmberFumarole: DBoil;
 		case BAcidHerb1, BAcidHerbCeil, BAcidHerbBox: DDryad;
 		default: DOther;
 		}
