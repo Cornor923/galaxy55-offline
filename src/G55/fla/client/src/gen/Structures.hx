@@ -92,10 +92,12 @@ class Structures {
 	/**
 	 * anadido del port: lo que no sale en un bioma pero guarda su turno: si le toca la region, se queda vacia. Con notIn, su sitio
 	 * pasaria a las demas (una sola por region, las mas raras primero) y saldrian todas mas a menudo. La Fournaise: nada verde ni
-	 * florido (jardines y gruta de citronox, arboles, bosquets, praderas, calendulas)
+	 * florido (jardines y gruta de citronox, arboles, bosquets, praderas, calendulas), y ninguna veta (cavematerial, cavewall: hojas,
+	 * roca helada o acida, ajenas a un volcan)
 	 */
 	static var BLANK_IN : haxe.ds.Map<String, Array<String>> = [
-		"BIEmber" => ["cavefield", "caveceilplant", "cavetoxic", "caveheal", "caveceilcharges", "tree", "grove", "meadow", "heal"],
+		"BIEmber" => ["cavefield", "caveceilplant", "cavetoxic", "caveheal", "caveceilcharges", "cavematerial", "cavewall", "tree", "grove",
+			"meadow", "heal"],
 	];
 
 	public static var ALL : Array<StructureDef> = [
