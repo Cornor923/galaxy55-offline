@@ -1,5 +1,5 @@
 # Los Abismos (BIAbyss): llegada a una isla, fondo (praderas, arrecife, fosa), burbujas de una fuente de aire, campana de aire,
-# cargas bajo el agua (anemona de citronox: 5 amarillas al romperla; eterium de las profundidades), templo marino y epave
+# cargas bajo el agua (anemona de citronox: 5 amarillas al romperla; eterium de las profundidades), templo marino, epave y carcasse de leviathan
 #   powershell -File port/dev/devrun.ps1 -Script port/dev/abysses.txt -Timeout 900
 # "vitals" dice el oxigeno: en la columna de burbujas sube, fuera baja y cerca de la campana de aire no baja
 wait 3
@@ -117,6 +117,13 @@ tp fx-9 fy-9 fz+9
 lookat fx+1 fy fz+1
 wait 60
 shot abysses_epave
+# la carcasse de leviathan del mismo planeta
+find anomaly leviathan
+print found
+tp fx-7 fy-4 fz+4
+lookat fx fy fz+3
+wait 60
+shot abysses_leviathan
 # un fosil de pez en la arena del fondo
 find BAbyssFishBones 200
 print found

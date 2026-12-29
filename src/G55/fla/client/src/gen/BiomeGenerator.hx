@@ -2867,8 +2867,8 @@ class BiomeGenerator extends Generator {
 		return get(x, y, z) == WATER ? z : -1;
 	}
 
-	/** las anomalias de los Abismos puestas (x, y, z del suelo, tipo; ex, ey: el motor de la epave): sus detalles se ponen al final (abDecor) */
-	var abSites : Array<{ x : Int, y : Int, z : Int, temple : Bool, ex : Int, ey : Int }> = [];
+	/** las anomalias de los Abismos puestas (x, y, z del suelo; d y side: hacia donde miran, abBuild): sus detalles, al final (abDecor) */
+	var abSites : Array<{ kind : String, x : Int, y : Int, z : Int, d : Array<Int>, side : Int }> = [];
 
 	/** fondo casi llano (2 de diferencia como mucho) en un cuadrado de radio r */
 	function abFlat( x : Int, y : Int, z : Int, r : Int ) : Bool {
@@ -2881,70 +2881,56 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Los planos de la epave engloutie, un piso por entrada (el 0, la quilla, a ras de la arena) y, en cada uno, una fila por v (de
-	 * banda a banda; v: la de la primera) con u de la popa (-2) a la proa (20). H blindaje, W blindaje estriado, T tubos, G vitre,
-	 * B vitre tintada (la carlinga), E el motor (abSiteDetails), h y w trozos sueltos caidos en el fondo, s arena, ~ agua (dentro, y
-	 * lo roto), . lo que habia. Una nave con alas en delta y derivas; la punta de un ala, arrancada, un poco mas alla, y una brecha
-	 * por la que se entra delante de esa ala
+	 * Los planos de las anomalias dibujadas a mano, un piso por entrada (el primero, sobre el fondo) y, en cada uno, una fila por v (de
+	 * banda a banda; v: la de la primera) con u a lo largo. La epave engloutie, de la popa a la proa: una nave con alas en delta y
+	 * derivas; la punta de un ala, arrancada, un poco mas alla, y una brecha por la que se entra delante de esa ala. H blindaje, W
+	 * blindaje estriado, T tubos, G vitre, E el motor (abSiteDetails), s arena, ~ agua (dentro, y lo roto), . lo que habia; en
+	 * minuscula (h, w, o), un trozo suelto caido en el fondo
 	 */
 	static var AB_WRECK : Array<{ v : Int, rows : Array<String> }> = [
-		{ v : -1, rows : [
-			"...HHHHHHHHHHHHHHHHH",
-			"...HHHHHHHHHHHHHHHHHH",
-			"...HHHHHHHHHHHHHHHHH",
+		{ v : -4, rows : [
+			"..TWWWH",
+			"",
+			"..WHHHHHHHHHHHHH",
+			"..TT~~~~~~~~~~HHH",
+			"..W~~~~~~~~~~s~HHHH",
+			"..TT~~~~~~~~ssHHH",
+			"..WHHHHHHHH~~~HH",
+			"",
+			"..TWWWH........w",
+			".............h",
+			"",
+			"",
+			".HHHHH",
+			"WWHHH",
 		] },
-		{ v : -5, rows : [
-			"..TWWWWHH",
-			"",
-			"",
-			"...WHHHHHHHHHHHHHHH",
-			"...TTW~~~~~~~~~~~~HHH",
-			"...W~~~~~~~~~~~~ss~HHHH",
-			"...TTW~~~~~~~~~ss~HHH",
-			"...WHHHHHHHHHH~~HHH",
-			"",
-			"",
-			"..TWWWWHH.......h",
-			"............h",
-			".................w",
-			"",
-			"....WH",
-			".HHHHHH",
-			"WWWHHH",
-		] },
-		{ v : -7, rows : [
-			"...WWWHHH",
-			"....HHHHHHH",
-			"....HWWWHHHH",
-			"....HHHHHHHHHH",
-			"....HHHHHHHHHHH",
-			"...WHHHHHHHHHHHHHH",
-			"...TT~~~~~~~~~~~~~HH",
-			"...W~~~~~~~~~~~~~~HHH",
-			"...TT~~~~~~~~~~~~~HH",
-			"...WHHHHHHHHHH~~~H",
-			"....HHHHHHHHHH",
-			"....HHHHHHH",
-			".....WWWHH",
-			"",
+		{ v : -6, rows : [
+			"..WWHHH",
+			"...HHHHHH",
+			"...HWWHHHH",
+			"...HHHHHHHH",
+			"..HHGHHGHHHGGG",
+			"..T~~~~~~~~~~~GH",
+			"..W~~~~~~~~~~~GHH",
+			"..T~~~~~~~~~~~GH",
+			"..HHGHHG~~H~~~",
+			"...HHHHHHH",
+			"...HWWHH",
 			"",
 			"",
 			"",
 			"",
 			"HHH",
 		] },
-		{ v : -7, rows : [
-			"...HHH",
+		{ v : -6, rows : [
+			"..HHH",
 			"",
 			"",
 			"",
 			"",
-			"...HHGHHGHHGHBBBB",
-			"...H~~~~~~~~~~~~~B",
-			"...W~~~~~~~~~~~~~BB",
-			"...H~~~~~~~~~~~~~B",
-			"...HHGHHG~~~H~~~B",
-			"",
+			"...HWHHHHHHGG",
+			"...HHHHH~HHGGG",
+			"...HWHHH~~HG~",
 			"",
 			"",
 			"",
@@ -2954,19 +2940,14 @@ class BiomeGenerator extends Generator {
 			"",
 			"HH",
 		] },
-		{ v : -7, rows : [
-			"...HH",
+		{ v : -6, rows : [
+			"..HH",
 			"",
 			"",
 			"",
 			"",
 			"",
-			"....HWHHHWHHHHBB",
-			"....HHHHHH~HHHBBB",
-			"....HWHHH~~~HHB~",
-		] },
-		{ v : 0, rows : [
-			"..HHTETHHH",
+			"..HTETHH",
 		] },
 		{ v : 0, rows : [
 			"..HHH",
@@ -2976,51 +2957,132 @@ class BiomeGenerator extends Generator {
 		] },
 	];
 
+	/** la carcasa de leviatan, de la cabeza a la cola: el craneo hueco con sus orbitas, el espinazo, 5 pares de costillas y la cola */
+	static var AB_LEVIATHAN : Array<{ v : Int, rows : Array<String> }> = [
+		{ v : -6, rows : [
+			"............ooo",
+			"",
+			"...............O............O",
+			".........O........O........OO",
+			".OOOOO...............O....OO",
+			"O.........................O",
+			"O.......................OOO",
+			"O.........................O",
+			".OOOOO...............O....OO",
+			".........O.................OO",
+			"............O..O............O",
+			"..................oo",
+		] },
+		{ v : -4, rows : [
+			"...............O",
+			".........O........O",
+			"..O..OO..............O",
+			"O....................O",
+			"......................OOO",
+			"O....................O",
+			"..O..OO..............O",
+			".........O",
+			"............O..O",
+		] },
+		{ v : -4, rows : [
+			"...............O",
+			".........O........O",
+			".OO..OO...........O",
+			"O....................O",
+			"O...................OOO",
+			"O....................O",
+			".OO..OO...........O",
+			".........O",
+			"............O..O",
+		] },
+		{ v : -4, rows : [
+			"...............O",
+			".........O..O..O",
+			"...OOO...O........O",
+			".OOOOOO...........O",
+			".OOOOOOOO........OOOO",
+			".OOOOOO...........O",
+			"...OOO...O........O",
+			".........O..O..O",
+			"............O..O",
+		] },
+		{ v : -3, rows : [
+			"............O..O",
+			".........O..O..O",
+			".........O..O..O",
+			"....OOO.OOOOOOOOOO",
+			".........O..O..O",
+			".........O..O..O",
+			"............O..O",
+		] },
+		{ v : 0, rows : [
+			"..........O..O..O",
+		] },
+	];
+
+	/** la columna a u a lo largo y v de lado de una anomalia puesta hacia d (uno de los cuatro lados), a una banda o a la otra (side) */
+	static inline function abDX( d : Array<Int>, side : Int, u : Int, v : Int ) : Int return d[0] * u - d[1] * side * v;
+	static inline function abDY( d : Array<Int>, side : Int, u : Int, v : Int ) : Int return d[1] * u + d[0] * side * v;
+
+	/** el fondo, casi llano (2 de diferencia como mucho), en un rectangulo de 2 ru + 1 de largo y 2 rv + 1 de ancho */
+	function abRoom( x : Int, y : Int, z : Int, d : Array<Int>, ru : Int, rv : Int ) : Bool {
+		for( v in -rv...rv + 1 )
+			for( u in -ru...ru + 1 ) {
+				var f = abFloor(x + abDX(d, 1, u, v), y + abDY(d, 1, u, v));
+				if( f < 0 || f - z > 2 || z - f > 2 ) return false;
+			}
+		return true;
+	}
+
 	/**
-	 * Epave engloutie: la capsula estrellada de los Abismos (muy rara): una nave de 21 de largo y 15 de ancho (AB_WRECK) posada en el
-	 * fondo llano a 9 o mas de hondo, hacia uno de los cuatro lados y con el ala rota a una banda o a la otra; donde el fondo baja,
-	 * la arena la sostiene. Solo bloques llenos y vitres (checkWater rellena de tierra lo transparente junto al agua): su motor y lo
-	 * que ha crecido encima, al final (abDecor)
+	 * Pone un plano con su columna mid en x, y y su primer piso en z. kinds: el bloque de cada letra. Donde el fondo baja, under lo
+	 * sostiene (arena bajo la epave, hueso bajo las costillas)
+	 */
+	function abBuild( plan : Array<{ v : Int, rows : Array<String> }>, mid : Int, x : Int, y : Int, z : Int, d : Array<Int>, side : Int,
+		kinds : Map<String, Int>, under : Int ) {
+		for( h in 0...plan.length )
+			for( i in 0...plan[h].rows.length ) {
+				var row = plan[h].rows[i], v = plan[h].v + i;
+				for( k in 0...row.length ) {
+					var c = row.charAt(k), b = kinds.get(c);
+					if( b == null ) continue;
+					var cx = x + abDX(d, side, k - mid, v), cy = y + abDY(d, side, k - mid, v);
+					if( c != "s" && c == c.toLowerCase() && b != WATER ) {
+						set(cx, cy, abFloor(cx, cy), b);
+						continue;
+					}
+					set(cx, cy, z + h, b);
+					if( h > 0 ) continue;
+					var low = z - 1;
+					while( get(cx, cy, low) == WATER ) set(cx, cy, low--, under);
+				}
+			}
+	}
+
+	/**
+	 * Epave engloutie: la capsula estrellada de los Abismos (muy rara): una nave de 17 de largo y 13 de ancho (AB_WRECK) posada en el
+	 * fondo llano a 9 o mas de hondo, hacia uno de los cuatro lados y con el ala rota a una banda o a la otra. Solo bloques llenos y
+	 * vitres (checkWater rellena de tierra lo transparente junto al agua): su motor y lo que ha crecido encima, al final (abDecor)
 	 */
 	function abWreck( x : Int, y : Int, z : Int ) : Bool {
 		if( get(x, y, z) != WATER || z > waterLevel - 9 ) return false;
 		var d = [[1, 0], [-1, 0], [0, 1], [0, -1]][rnd.random(4)], side = rnd.random(2) * 2 - 1;
-		inline function px( u : Int, v : Int ) return x + d[0] * (u - 9) - d[1] * side * v;
-		inline function py( u : Int, v : Int ) return y + d[1] * (u - 9) + d[0] * side * v;
-		for( v in -7...12 )
-			for( u in -2...21 ) {
-				var f = abFloor(px(u, v), py(u, v));
-				if( f < 0 || f - z > 2 || z - f > 2 ) return false;
-			}
-		var hull = alloc(BShipHull), wire = alloc(BShipWire), tubes = alloc(BShipTubes), glass = alloc(BShipGlass), dark = alloc(BShipGlassBlack);
-		for( h in 0...AB_WRECK.length ) {
-			var cz = z - 1 + h, floor = AB_WRECK[h];
-			for( i in 0...floor.rows.length )
-				for( k in 0...floor.rows[i].length ) {
-					var cx = px(k - 2, floor.v + i), cy = py(k - 2, floor.v + i);
-					var c = floor.rows[i].charAt(k);
-					if( c == "h" || c == "w" ) {
-						set(cx, cy, abFloor(cx, cy), c == "h" ? hull : wire);
-						continue;
-					}
-					var b = switch( c ) {
-					case "H": hull;
-					case "W": wire;
-					case "T": tubes;
-					case "G": glass;
-					case "B": dark;
-					case "s": abSand;
-					case "~", "E": WATER;
-					default: -1;
-					}
-					if( b < 0 ) continue;
-					set(cx, cy, cz, b);
-					if( h > 1 || b == WATER ) continue;
-					var under = cz - 1;
-					while( get(cx, cy, under) == WATER ) set(cx, cy, under--, abSand);
-				}
-		}
-		abSites.push({ x : x, y : y, z : z, temple : false, ex : px(3, 0), ey : py(3, 0) });
+		if( !abRoom(x, y, z, d, 10, 9) ) return false;
+		var hull = alloc(BShipHull), wire = alloc(BShipWire);
+		abBuild(AB_WRECK, 10, x, y, z, d, side, ["H" => hull, "h" => hull, "W" => wire, "w" => wire, "T" => alloc(BShipTubes),
+			"G" => alloc(BShipGlass), "s" => abSand, "~" => WATER, "E" => WATER], abSand);
+		abSites.push({ kind : "wreck", x : x, y : y, z : z, d : d, side : side });
+		return true;
+	}
+
+	/** Carcasse de leviathan: el esqueleto de un animal enorme, de 29 de largo, tumbado en el fondo llano a 9 o mas de hondo */
+	function abLeviathan( x : Int, y : Int, z : Int ) : Bool {
+		if( get(x, y, z) != WATER || z > waterLevel - 9 ) return false;
+		var d = [[1, 0], [-1, 0], [0, 1], [0, -1]][rnd.random(4)], side = rnd.random(2) * 2 - 1;
+		if( !abRoom(x, y, z, d, 14, 6) ) return false;
+		var bone = alloc(BAbyssBone);
+		abBuild(AB_LEVIATHAN, 14, x, y, z, d, side, ["O" => bone, "o" => bone], bone);
+		abSites.push({ kind : "leviathan", x : x, y : y, z : z, d : d, side : side });
 		return true;
 	}
 
@@ -3048,14 +3110,14 @@ class BiomeGenerator extends Generator {
 					set(x + dx, y + dy, top, nacre);
 			}
 		set(x, y, z + 1, nacre);
-		abSites.push({ x : x, y : y, z : z, temple : true, ex : 0, ey : 0 });
+		abSites.push({ kind : "temple", x : x, y : y, z : z, d : null, side : 0 });
 		return true;
 	}
 
 	/**
 	 * Lo que los Abismos ponen al final (stageDecor), fuera de las cajas de las anomalias: palmeras, arrecifes, chimeneas de las fosas, plantas,
 	 * fuentes de aire, las cargas (eterium y anemonas de citronox), los fosiles de peces y los detalles de las anomalias (motor del
-	 * pecio, cofre del templo)
+	 * pecio, cofre del templo, jardin del leviatan)
 	 */
 	function abDecor( blocked : haxe.io.Bytes ) {
 		ghBlocked = blocked;
@@ -3360,56 +3422,97 @@ class BiomeGenerator extends Generator {
 			|| get(x, y, z + 1) == WATER || get(x, y, z - 1) == WATER;
 	}
 
+	/** pone una fuente de aire en el suelo de la celda de agua (x, y, z), con al menos free de agua encima */
+	function abVent( x : Int, y : Int, z : Int, free : Int ) : Bool {
+		var b = get(x, y, z - 1);
+		if( b != abSand && b != ROCK && b != SOIL && b != alloc(BAbyssMoss) ) return false;
+		for( k in 0...free ) if( get(x, y, z + k) != WATER ) return false;
+		set(x, y, z - 1, alloc(BAbyssVent));
+		return true;
+	}
+
+	/** una fuente de aire en el fondo, a menos de r de una anomalia */
+	function abVentNear( x : Int, y : Int, r : Int ) {
+		for( i in 0...80 ) {
+			var px = x + rnd.random(r * 2 + 1) - r, py = y + rnd.random(r * 2 + 1) - r, f = abFloor(px, py);
+			if( f > 0 && abVent(px, py, f, 4) ) return;
+		}
+	}
+
 	/**
-	 * Fuentes de aire: una cada ~900 columnas de fondo, en el fondo mismo (en lugar del bloque de arriba) con al menos 4 de agua
-	 * libre encima: sus burbujas suben hasta 8 (WorldData.inBubbles)
+	 * Fuentes de aire: sus burbujas suben hasta 8 (WorldData.inBubbles). Una en cada cuadro de 16 x 16 de fondo, en el fondo mismo (en
+	 * lugar del bloque de arriba) con al menos 4 de agua libre encima, y otra en las grutas inundadas de debajo si las hay: bajo el
+	 * agua solo se ve a unos 15 bloques, asi que siempre hay una a la vista (antes, una cada ~900 columnas: no se encontraban)
 	 */
 	function abVents() {
-		var vent = alloc(BAbyssVent);
-		for( y in 0...size )
-			for( x in 0...size ) {
-				if( rnd.rand() >= 0.0011 || !abFree(x, y) ) continue;
-				var f = abFloor(x, y);
-				if( f < 0 || f > waterLevel - 5 || !isSolidAt(x, y, f - 1) ) continue;
-				var clear = true;
-				for( k in 0...4 ) if( get(x, y, f + k) != WATER ) clear = false;
-				if( clear ) set(x, y, f - 1, vent);
+		var n = Math.ceil(size / 16), cand = [];
+		for( cy in 0...n )
+			for( cx in 0...n ) {
+				for( i in 0...40 ) {
+					var x = cx * 16 + rnd.random(16), y = cy * 16 + rnd.random(16);
+					if( x >= size || y >= size || !abFree(x, y) ) continue;
+					var f = abFloor(x, y);
+					if( f > 0 && f <= waterLevel - 5 && abVent(x, y, f, 4) ) break;
+				}
+				for( i in 0...12 ) {
+					var x = cx * 16 + rnd.random(16), y = cy * 16 + rnd.random(16);
+					if( x >= size || y >= size || !abFree(x, y) ) continue;
+					cand.resize(0);
+					for( z in 6...abFloor(x, y) - 3 )
+						if( abOnFloor(x, y, z) ) cand.push(z);
+					if( cand.length > 0 && abVent(x, y, cand[rnd.random(cand.length)], 3) ) break;
+				}
 			}
 	}
 
 	/**
-	 * Los detalles de las anomalias. El motor de la epave, en su lomo entre dos tubos, y lo que ha crecido en ella y a su alrededor;
-	 * en el altar del templo, el cofre antiguo, con anemonas alrededor
+	 * Los detalles de las anomalias, con dos fuentes de aire en cada una. El motor de la epave, en su lomo entre dos tubos, y lo que ha
+	 * crecido en ella y a su alrededor; en el altar del templo, el cofre antiguo, con anemonas alrededor; entre las costillas del
+	 * leviatan, un jardin: anemonas (dos de citronox), benitiers y herbier
 	 */
 	function abSiteDetails() {
-		var engine = alloc(BShipEngine), chest = alloc(BAlienTreasure), anemone = alloc(BAbyssAnemone);
+		var engine = alloc(BShipEngine), chest = alloc(BAlienTreasure), anemone = alloc(BAbyssAnemone), clam = alloc(BAbyssClam);
 		var flame = alloc(BAbyssFlameCoral), fan = alloc(BAbyssSeaFan), grass = alloc(BAbyssSeagrass), star = alloc(BAbyssStarfish);
-		for( s in abSites ) {
-			if( s.temple ) {
+		var citro = alloc(BAbyssCitronoxAnemone);
+		// n veces b en el fondo (o encima de lo que hay), a ru a lo largo y rv de lado como mucho
+		function grow( s, n : Int, ru : Int, rv : Int, b : Int ) {
+			for( i in 0...n * 4 ) {
+				if( n <= 0 ) break;
+				var u = rnd.random(ru * 2 + 1) - ru, v = rnd.random(rv * 2 + 1) - rv;
+				var px = s.x + abDX(s.d, s.side, u, v), py = s.y + abDY(s.d, s.side, u, v), f = abFloor(px, py);
+				if( f < 0 || !abOnFloor(px, py, f) || get(px, py, f - 1) == engine ) continue;
+				set(px, py, f, b);
+				n--;
+			}
+		}
+		for( s in abSites )
+			switch( s.kind ) {
+			case "temple":
 				if( get(s.x, s.y, s.z + 2) == WATER ) set(s.x, s.y, s.z + 2, chest);
+				for( i in 0...2 ) abVentNear(s.x, s.y, 9);
 				for( i in 0...6 ) {
 					var px = s.x + rnd.random(15) - 7, py = s.y + rnd.random(15) - 7;
 					var f = abFloor(px, py);
 					if( f > 0 && abOnFloor(px, py, f) ) set(px, py, f, anemone);
 				}
-				continue;
+			case "wreck":
+				set(s.x + abDX(s.d, s.side, -6, 0), s.y + abDY(s.d, s.side, -6, 0), s.z + 3, engine);
+				// una dentro: el casco no tiene suelo, es la arena
+				abVent(s.x + abDX(s.d, s.side, -1, 0), s.y + abDY(s.d, s.side, -1, 0), s.z, 2);
+				abVentNear(s.x, s.y, 9);
+				// las anemonas alumbran un poco: en el agua honda casi no se ve
+				grow(s, 7, 8, 6, anemone);
+				for( b in [grass, flame, fan] ) grow(s, 8, 11, 10, b);
+				grow(s, 3, 11, 10, star);
+			default:
+				abVent(s.x, s.y, s.z, 4);
+				abVentNear(s.x, s.y, 9);
+				grow(s, 2, 6, 3, citro);
+				grow(s, 4, 6, 3, anemone);
+				grow(s, 4, 12, 5, clam);
+				grow(s, 12, 14, 7, grass);
+				for( b in [flame, fan] ) grow(s, 5, 14, 7, b);
 			}
-			set(s.ex, s.ey, s.z + 4, engine);
-			// unas anemonas en el casco y alrededor: alumbran un poco la epave, que en el agua honda casi no se ve
-			for( i in 0...9 ) {
-				var px = s.x + rnd.random(17) - 8, py = s.y + rnd.random(17) - 8;
-				var f = abFloor(px, py);
-				if( f > 0 && abOnFloor(px, py, f) && get(px, py, f - 1) != engine ) set(px, py, f, anemone);
-			}
-			for( i in 0...70 ) {
-				var px = s.x + rnd.random(25) - 12, py = s.y + rnd.random(25) - 12;
-				var f = abFloor(px, py);
-				if( f < 0 || !abOnFloor(px, py, f) ) continue;
-				var under = get(px, py, f - 1);
-				if( under == abSand ) set(px, py, f, [grass, grass, flame, fan, star][rnd.random(5)]);
-				else if( under != engine && rnd.random(3) == 0 ) set(px, py, f, rnd.random(2) == 0 ? flame : fan);
-			}
-		}
 	}
 
 }

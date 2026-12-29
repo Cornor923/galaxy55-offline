@@ -36,7 +36,8 @@ import Common;
 	  hl port/out/gen.hl --mer [CASOS]                  el agua del mar que toca el aire por debajo o de lado (correria): 0 en
 	                                                    cada planeta (los Treefonds: las grutas nunca abiertas bajo el mar)
 	  hl port/out/gen.hl --abysses [CASOS]              los Abismos: plantas una sobre otra o sin suelo, corales sin apoyo y hojas de
-	                                                    palmera sueltas (0 en cada planeta), y cuanto hay de cada cosa (1-10, 2)
+	                                                    palmera sueltas (0 en cada planeta), y cuanto hay de cada cosa; aire%: el mar con una
+	                                                    fuente de aire a 14 bloques o menos (1-10, 2)
 	  hl port/out/gen.hl --chiffrage [CASOS] [--parte I/N] [--salida F]
 	                                                    lo que da cada planeta (hexalita, cargas brutas y del sintetizador,
 	                                                    minerales, agua, lava, grutas, anomalias...): una linea JSON por planeta
@@ -650,14 +651,14 @@ class GenMain {
 			var kinds = [for( i in 0...256 ) (i & 127) < g.blocks.length ? g.blocks[i & 127] : null];
 			inline function addr( x : Int, y : Int, z : Int ) return ((((x + size) % size) + ((y + size) % size) * size) << Const.ZBITS) | z;
 			inline function inc( k : String ) n.set(k, (n.exists(k) ? n.get(k) : 0) + 1);
-			var stacked = 0, floating = 0, coral = 0, leaves = [], linked = new Map<Int, Bool>(), todo = [];
+			var stacked = 0, floating = 0, coral = 0, vents = [], leaves = [], linked = new Map<Int, Bool>(), todo = [];
 			for( y in 0...size )
 				for( x in 0...size )
 					for( z in 1...Const.ZSIZE - 1 ) {
 						var b = kinds[bytes.get(addr(x, y, z))];
 						if( b == null ) continue;
 						switch( b.k ) {
-						case BCoral1, BCoral2, BAbyssRubyCoral, BAbyssChimney, BAbyssSmoker, BAbyssTubeWorms, BAbyssSeagrass, BAbyssFishFossil, BAbyssFishBones, BShipEngine, BAbyssPalmLeaves, BAbyssPalmTrunk:
+						case BCoral1, BCoral2, BAbyssRubyCoral, BAbyssChimney, BAbyssSmoker, BAbyssTubeWorms, BAbyssSeagrass, BAbyssFishFossil, BAbyssFishBones, BAbyssBone, BAbyssVent, BShipEngine, BAbyssPalmLeaves, BAbyssPalmTrunk:
 							inc(Type.enumConstructor(b.k).substr(1));
 						default:
 						}
@@ -666,6 +667,12 @@ class GenMain {
 							if( under.underwater() ) stacked++ else if( !under.collide || under.type == BTWater ) floating++;
 						}
 						if( (b.k == BCoral1 || b.k == BCoral2 || b.k == BAbyssRubyCoral) && under.type == BTWater ) coral++;
+						if( b.k == BAbyssVent ) {
+							// solo las del fondo abierto, no las de las grutas
+							var top = z + 1;
+							while( top < Const.ZSIZE && kinds[bytes.get(addr(x, y, top))] != null && kinds[bytes.get(addr(x, y, top))].type == BTWater ) top++;
+							if( top >= @:privateAccess g.waterLevel - 1 ) vents.push([x, y]);
+						}
 						if( b.k == BAbyssPalmLeaves ) leaves.push([x, y, z]);
 						if( b.k == BAbyssPalmTrunk ) todo.push([x, y, z]);
 					}
@@ -678,6 +685,16 @@ class GenMain {
 					todo.push([(p[0] + d[0] + size) % size, (p[1] + d[1] + size) % size, p[2] + d[2]]);
 				}
 			}
+			// cuantas columnas de mar tienen una fuente de aire a 14 o menos (a lo largo y a lo ancho): bajo el agua se ve a unos 15
+			var near = haxe.io.Bytes.alloc(size * size), sea = 0, air = 0;
+			for( a in vents ) for( dy in -14...15 ) for( dx in -14...15 ) near.set(((a[0] + dx + size) % size) + ((a[1] + dy + size) % size) * size, 1);
+			for( p in 0...size * size ) {
+				var top = kinds[bytes.get((p << Const.ZBITS) | (@:privateAccess g.waterLevel - 5))];
+				if( top == null || top.type != BTWater ) continue;
+				sea++;
+				if( near.get(p) != 0 ) air++;
+			}
+			n.set("aire%", sea == 0 ? 100 : Math.round(air * 100 / sea));
 			var loose = 0;
 			for( l in leaves ) if( !linked.exists(addr(l[0], l[1], l[2])) ) loose++;
 			var ok = stacked + floating + coral + loose == 0;

@@ -482,6 +482,17 @@
    "biomes": [
     "BIAbyss"
    ]
+  },
+  {
+   "id": "leviathan",
+   "names": [
+    "Esqueleto de leviatán",
+    "Leviathan carcass",
+    "Carcasse de léviathan"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
   }
  ],
  "special": [
@@ -1080,9 +1091,6 @@
    "a:crater",
    "a:cavesphere"
   ],
-  "BShipGlassBlack": [
-   "a:abysswreck"
-  ],
   "BShipTubes": [
    "a:robot",
    "a:abysswreck"
@@ -1467,6 +1475,9 @@
   ],
   "BAbyssFishBones": [
    "BIAbyss"
+  ],
+  "BAbyssBone": [
+   "a:leviathan"
   ],
   "BAbyssStarfish": [
    "BIAbyss"
