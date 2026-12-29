@@ -641,7 +641,8 @@ class GenMain {
 
 	/**
 	 * --abysses [CASOS] (anadido del port): lo que no puede salir en los Abismos (una planta sumergida sobre otra o sobre algo no
-	 * solido, un coral con agua debajo, una hoja de palmera que no llega a un tronco de cara en cara) y lo que hay
+	 * solido, un coral con agua debajo, una hoja de palmera que no llega a un tronco de cara en cara, una sala de gruta sin fuente de
+	 * aire o con mas de 2) y lo que hay (hilosSala: la sala con mas fils-lucioles)
 	 */
 	static function abyss( args : Array<String> ) {
 		var bad = 0, cases = parseCases(args, "1-10", "2");
@@ -699,11 +700,24 @@ class GenMain {
 			n.set("aire%", sea == 0 ? 100 : Math.round(air * 100 / sea));
 			var loose = 0;
 			for( l in leaves ) if( !linked.exists(addr(l[0], l[1], l[2])) ) loose++;
-			var ok = stacked + floating + coral + loose == 0;
+			var rooms = @:privateAccess g.abRooms, badRooms = 0, threads = 0;
+			for( o in rooms ) {
+				var air = 0, hung = 0;
+				for( dy in -o.r - 2...o.r + 3 ) for( dx in -o.r - 2...o.r + 3 ) for( z in o.z - o.low - 2...o.z + o.rz + 2 ) {
+					var b = kinds[bytes.get(addr(o.x + dx, o.y + dy, z))];
+					if( b != null && b.k == BAbyssVent ) air++;
+					if( b != null && b.k == BAbyssThreads ) hung++;
+				}
+				if( air < 1 || air > 2 ) badRooms++;
+				if( hung > threads ) threads = hung;
+			}
+			n.set("salas", rooms.length);
+			n.set("hilosSala", threads);
+			var ok = stacked + floating + coral + loose + badRooms == 0;
 			if( !ok ) bad++;
 			var keys = [for( k in n.keys() ) k];
 			keys.sort((a, b) -> a < b ? -1 : 1);
-			out((ok ? "OK     " : "FALLA  ") + caseName(c) + (ok ? "" : ": plantas apiladas " + stacked + ", sin suelo " + floating + ", corales sin apoyo " + coral + ", hojas sueltas " + loose)
+			out((ok ? "OK     " : "FALLA  ") + caseName(c) + (ok ? "" : ": plantas apiladas " + stacked + ", sin suelo " + floating + ", corales sin apoyo " + coral + ", hojas sueltas " + loose + ", salas sin fuente de aire o con mas de 2: " + badRooms)
 				+ " " + [for( k in keys ) k + ":" + n.get(k)].join(" "));
 		}
 		out(bad == 0 ? "ABYSSES OK" : 'ABYSSES FALLA ($bad planetas)');
@@ -867,7 +881,7 @@ class GenMain {
 
 	/**
 	 * --registry: los tipos (group) de las estructuras del registro estan en las anomalias de kubindex.json (Base de datos
-	 * ESCorp), y que anomalias no tiene ninguna estructura (bonus y cavebonus: los cristales de hexalita, no son estructuras)
+	 * ESCorp) y en los mismos planetas, y que anomalias no tiene ninguna estructura (bonus y cavebonus: los cristales de hexalita, no son estructuras)
 	 */
 	static function registry() {
 		var o : Dynamic = haxe.Json.parse(sys.io.File.getContent("src/G55/fla/client/gfx/kubindex.json"));
@@ -883,6 +897,15 @@ class GenMain {
 			for( g in (e.lavaGroup == null ? [e.group] : [e.group, e.lavaGroup]) ) {
 				groups.set(g, true);
 				if( ids.indexOf(g) < 0 && missing.indexOf(g) < 0 ) missing.push(g);
+			}
+		}
+		// los planetas que dice la Base de datos (biomes y notIn) son en los que el generador la puede poner
+		for( a in (o.anomalies : Array<Dynamic>) ) {
+			if( !groups.exists(a.id) ) continue;
+			for( b in gen.Structures.PLANET_BIOMES ) {
+				var said = (a.biomes == null || (a.biomes : Array<Dynamic>).indexOf(b) >= 0) && (a.notIn == null || (a.notIn : Array<Dynamic>).indexOf(b) < 0);
+				var real = Lambda.exists(gen.Structures.ALL, e -> (e.group == a.id || e.lavaGroup == a.id) && gen.Structures.fits(e, b, gen.Generator.VERSION));
+				if( said != real ) missing.push(a.id + " en " + b + (said ? " (la base de datos la anuncia, no sale)" : " (sale, la base de datos no la dice)"));
 			}
 		}
 		var unused = [for( i in ids ) if( !groups.exists(i) && i != "bonus" && i != "cavebonus" ) i];

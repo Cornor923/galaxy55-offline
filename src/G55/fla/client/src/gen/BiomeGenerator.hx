@@ -2900,8 +2900,11 @@ class BiomeGenerator extends Generator {
 		return get(x, y, z) == WATER ? z : -1;
 	}
 
-	/** las anomalias de los Abismos puestas (x, y, z del suelo; d y side: hacia donde miran, abBuild): sus detalles, al final (abDecor) */
-	var abSites : Array<{ kind : String, x : Int, y : Int, z : Int, d : Array<Int>, side : Int }> = [];
+	/**
+	 * las anomalias de los Abismos puestas (x, y, z del suelo; d y side: hacia donde miran, abBuild; r: el lado de la piramide): sus
+	 * detalles, al final (abDecor)
+	 */
+	var abSites : Array<{ kind : String, x : Int, y : Int, z : Int, d : Array<Int>, side : Int, ?r : Int }> = [];
 
 	/** fondo casi llano (2 de diferencia como mucho) en un cuadrado de radio r */
 	function abFlat( x : Int, y : Int, z : Int, r : Int ) : Bool {
@@ -3148,9 +3151,44 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
+	 * Pyramide sous-marine: la piramide de los otros planetas (DetailsGenerator.detPyramid) en el fondo del mar. La misma talla (10 a
+	 * 19 del centro al borde), hueca, hundida un cuarto, con sus capas de arena del fondo y de roca, y dentro el mismo altar de roche
+	 * antique. Todo el borde toca el fondo y la punta queda a 3 o mas bajo el agua. El cofre y los cristales, al final (abDecor)
+	 */
+	function abPyramid( x : Int, y : Int, z : Int ) : Bool {
+		var r = 10 + rnd.random(10), low = z - (r >> 2);
+		if( get(x, y, z) != WATER || low + r > waterLevel - 3 ) return false;
+		for( dy in -r...r + 1 )
+			for( dx in -r...r + 1 ) {
+				var f = abFloor(x + dx, y + dy), edge = dx == -r || dx == r || dy == -r || dy == r;
+				if( f < (edge ? low : z - 6) || f > z + 3 ) return false;
+			}
+		var h = low;
+		for( i in 0...r + 1 ) {
+			var s = r - i, b = s & 1 == 0 ? abSand : ROCK;
+			for( k in -s...s + 1 ) {
+				set(x + k, y - s, h, b);
+				set(x + k, y + s, h, b);
+				set(x - s, y + k, h, b);
+				set(x + s, y + k, h, b);
+			}
+			h++;
+		}
+		var alien = alloc(BAlienRock);
+		for( dy in -1...2 )
+			for( dx in -1...2 ) {
+				set(x + dx, y + dy, z + 1, alien);
+				for( k in 2...4 ) set(x + dx, y + dy, z + k, k == 2 && dx != 0 && dy != 0 ? alien : WATER);
+			}
+		for( k in z - 6...z + 1 ) if( k == z || get(x, y, k) == WATER ) set(x, y, k, alien);
+		abSites.push({ kind : "pyramid", x : x, y : y, z : z, d : [1, 0], side : 1, r : r });
+		return true;
+	}
+
+	/**
 	 * Lo que los Abismos ponen al final (stageDecor), fuera de las cajas de las anomalias: palmeras, arrecifes, chimeneas de las fosas, plantas,
 	 * fuentes de aire, las cargas (eterium y anemonas de citronox), los fosiles de peces y los detalles de las anomalias (motor del
-	 * pecio, cofre del templo, jardin del leviatan)
+	 * pecio, cofre del templo y de la piramide, jardin del leviatan)
 	 */
 	function abDecor( blocked : haxe.io.Bytes ) {
 		ghBlocked = blocked;
@@ -3364,8 +3402,9 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Lo que hay en las salas de las grutas (abCaveRoom), una fuente de aire en cada una y, segun la sala:
-	 * - luisante: fils-lucioles en el techo, suelo de musgo con anemonas, abanicos y corales-llama;
+	 * Lo que hay en las salas de las grutas (abCaveRoom): una sola fuente de aire en cada una (abVents no pone otras al lado), unos
+	 * pocos fils-lucioles en el techo, lejos unos de otros (alumbran a 10 bloques: con mas, la sala deslumbra), y segun la sala:
+	 * - luisante: mas fils-lucioles que en las otras, suelo de musgo con anemonas, abanicos y corales-llama;
 	 * - yacimiento: las costillas de un animal enorme en las paredes y el techo, y fosiles de peces en la roca y en el suelo de arena;
 	 * - nacar: manchas de nacar en las paredes, y benitiers (cada uno con su perla) y estrellas de mar en el suelo
 	 */
@@ -3395,15 +3434,34 @@ class BiomeGenerator extends Generator {
 					n--;
 				}
 			}
-			function hang( chance : Float ) for( p in roof ) if( rnd.rand() < chance && abUnderRoof(p[0], p[1], p[2]) ) set(p[0], p[1], p[2], threads);
-			for( i in 0...20 ) {
+			// n hilos: cada uno, de 12 sitios al azar, en el mas lejano de los que ya cuelgan (ninguna pared queda a oscuras)
+			function hang( n : Int ) {
+				var hung = [];
+				if( roof.length > 0 )
+					for( i in 0...n ) {
+						var best = null, far = 8;
+						for( k in 0...12 ) {
+							var p = some(roof), d = 1000;
+							if( !abUnderRoof(p[0], p[1], p[2]) ) continue;
+							for( q in hung ) d = min(d, (q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]));
+							if( d > far ) {
+								far = d;
+								best = p;
+							}
+						}
+						if( best == null ) continue;
+						set(best[0], best[1], best[2], threads);
+						hung.push(best);
+					}
+			}
+			for( i in 0...200 ) {
 				var p = some(floor);
 				if( abVent(p[0], p[1], p[2], 3) ) break;
 			}
 			switch( o.kind ) {
 			case AB_GLOW:
 				for( p in floor ) if( get(p[0], p[1], p[2] - 1) == ROCK && rnd.rand() < 0.75 ) set(p[0], p[1], p[2] - 1, moss);
-				hang(0.3);
+				hang(7);
 				put(5, anemone);
 				put(6, fan);
 				put(6, flame);
@@ -3411,7 +3469,7 @@ class BiomeGenerator extends Generator {
 				abRibs(o.x, o.y, o.z, o.r, rnd.random(2) == 0, bone);
 				for( p in wall ) if( get(p[0], p[1], p[2]) == ROCK && rnd.rand() < 0.085 && !around(p[0], p[1], p[2], fish) ) set(p[0], p[1], p[2], fish);
 				for( p in floor ) if( get(p[0], p[1], p[2] - 1) == ROCK && rnd.rand() < 0.6 ) set(p[0], p[1], p[2] - 1, rnd.random(9) == 0 ? bones : abSand);
-				hang(0.14);
+				hang(5);
 				put(3, anemone);
 			default:
 				if( wall.length > 0 )
@@ -3422,12 +3480,20 @@ class BiomeGenerator extends Generator {
 							if( dx * dx + dy * dy + dz * dz < 6 && get(p[0], p[1], p[2]) == ROCK && rnd.random(6) > 0 ) set(p[0], p[1], p[2], nacre);
 						}
 					}
-				hang(0.18);
+				hang(5);
 				put(7, clam);
 				put(4, star);
 				put(3, fan);
 			}
 		}
+	}
+
+	/** la celda esta en una sala de las grutas, o a menos de margin de ella */
+	function abInRoom( x : Int, y : Int, z : Int, margin : Int ) : Bool {
+		for( o in abRooms )
+			if( z >= o.z - o.low - margin && z <= o.z + o.rz + margin && Math.abs(realDist(o.x - x)) <= o.r + margin
+				&& Math.abs(realDist(o.y - y)) <= o.r + margin ) return true;
+		return false;
 	}
 
 	/**
@@ -3476,8 +3542,8 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * La vida de las galerias, por zonas: en unas, fils-lucioles en el techo, musgo y anemonas en el suelo; en las otras, un hilo aqui y
-	 * alla, que guia hacia las salas
+	 * La vida de las galerias (nunca en las salas, que tienen lo suyo), por zonas: en unas, algunos fils-lucioles en el techo, musgo y
+	 * anemonas en el suelo; en las otras, un hilo aqui y alla, que guia hacia las salas
 	 */
 	function abCaveLife() {
 		var threads = alloc(BAbyssThreads), moss = alloc(BAbyssMoss), anemone = alloc(BAbyssAnemone), fan = alloc(BAbyssSeaFan), flame = alloc(BAbyssFlameCoral);
@@ -3490,8 +3556,8 @@ class BiomeGenerator extends Generator {
 				for( z in 5...zmax - 1 ) {
 					if( get(x, y, z) != WATER ) continue;
 					if( abUnderRoof(x, y, z) ) {
-						if( rnd.rand() < (alive ? 0.11 : 0.02) ) set(x, y, z, threads);
-					} else if( alive && get(x, y, z - 1) == ROCK ) {
+						if( rnd.rand() < (alive ? 0.035 : 0.012) && !abInRoom(x, y, z, 2) ) set(x, y, z, threads);
+					} else if( alive && get(x, y, z - 1) == ROCK && !abInRoom(x, y, z, 1) ) {
 						if( rnd.random(3) > 0 ) set(x, y, z - 1, moss);
 						var r = rnd.rand();
 						if( r < 0.1 ) set(x, y, z, r < 0.02 ? anemone : r < 0.06 ? fan : flame);
@@ -3620,7 +3686,8 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Fuentes de aire: sus burbujas suben hasta 8 (WorldData.inBubbles). Una en cada cuadro de 16 x 16 de fondo, en el fondo mismo (en
-	 * lugar del bloque de arriba) con al menos 4 de agua libre encima, y otra en las grutas inundadas de debajo si las hay: bajo el
+	 * lugar del bloque de arriba) con al menos 4 de agua libre encima, y otra en las grutas inundadas de debajo si las hay (a mas de 8 de las
+	 * salas, que tienen la suya): bajo el
 	 * agua solo se ve a unos 15 bloques, asi que siempre hay una a la vista (antes, una cada ~900 columnas: no se encontraban)
 	 */
 	function abVents() {
@@ -3638,7 +3705,7 @@ class BiomeGenerator extends Generator {
 					if( x >= size || y >= size || !abFree(x, y) ) continue;
 					cand.resize(0);
 					for( z in 6...abFloor(x, y) - 3 )
-						if( abOnFloor(x, y, z) ) cand.push(z);
+						if( abOnFloor(x, y, z) && !abInRoom(x, y, z, 8) ) cand.push(z);
 					if( cand.length > 0 && abVent(x, y, cand[rnd.random(cand.length)], 3) ) break;
 				}
 			}
@@ -3646,8 +3713,8 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Los detalles de las anomalias, con dos fuentes de aire en cada una. El motor de la epave, en su lomo entre dos tubos, y lo que ha
-	 * crecido en ella y a su alrededor; en el altar del templo, el cofre antiguo, con anemonas alrededor; entre las costillas del
-	 * leviatan, un jardin: anemonas (dos de citronox), benitiers y herbier
+	 * crecido en ella y a su alrededor; en el altar del templo, el cofre antiguo, con anemonas alrededor; en el de la
+	 * piramide, el cofre y cuatro cristales de hexalita, como en la de los otros planetas; entre las costillas del leviatan, un jardin: anemonas (dos de citronox), benitiers y herbier
 	 */
 	function abSiteDetails() {
 		var engine = alloc(BShipEngine), chest = alloc(BAlienTreasure), anemone = alloc(BAbyssAnemone), clam = alloc(BAbyssClam);
@@ -3683,6 +3750,23 @@ class BiomeGenerator extends Generator {
 				grow(s, 7, 8, 6, anemone);
 				for( b in [grass, flame, fan] ) grow(s, 8, 11, 10, b);
 				grow(s, 3, 11, 10, star);
+			case "pyramid":
+				if( get(s.x, s.y, s.z + 2) == WATER ) set(s.x, s.y, s.z + 2, chest);
+				for( dy in [-1, 1] ) for( dx in [-1, 1] ) set(s.x + dx, s.y + dy, s.z + 3, alloc(BBonusMedium));
+				// una fuente de aire dentro, al lado del altar, y otra fuera, al pie
+				for( i in 0...60 ) {
+					var px = s.x + rnd.random(9) - 4, py = s.y + rnd.random(9) - 4, h = s.z + 3;
+					while( h > 1 && get(px, py, h - 1) == WATER ) h--;
+					if( abVent(px, py, h, 4) ) break;
+				}
+				for( i in 0...80 ) {
+					var a = s.r + 2 + rnd.random(3), b = rnd.random(a * 2 + 1) - a, q = rnd.random(4);
+					var px = s.x + (q == 0 ? a : q == 1 ? -a : b), py = s.y + (q == 2 ? a : q == 3 ? -a : b), f = abFloor(px, py);
+					if( f > 0 && abVent(px, py, f, 4) ) break;
+				}
+				grow(s, 8, s.r + 3, s.r + 3, anemone);
+				for( b in [flame, fan] ) grow(s, 9, s.r + 3, s.r + 3, b);
+				grow(s, 12, s.r + 5, s.r + 5, grass);
 			default:
 				abVent(s.x, s.y, s.z, 4);
 				abVentNear(s.x, s.y, 9);
