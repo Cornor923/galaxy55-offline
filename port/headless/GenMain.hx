@@ -658,13 +658,15 @@ class GenMain {
 						var b = kinds[bytes.get(addr(x, y, z))];
 						if( b == null ) continue;
 						switch( b.k ) {
-						case BCoral1, BCoral2, BAbyssRubyCoral, BAbyssChimney, BAbyssSmoker, BAbyssTubeWorms, BAbyssSeagrass, BAbyssFishFossil, BAbyssFishBones, BAbyssBone, BAbyssVent, BShipEngine, BAbyssPalmLeaves, BAbyssPalmTrunk:
+						case BCoral1, BCoral2, BAbyssRubyCoral, BAbyssChimney, BAbyssSmoker, BAbyssTubeWorms, BAbyssSeagrass, BAbyssFishFossil, BAbyssFishBones, BAbyssBone, BAbyssVent, BAbyssThreads, BAbyssNacre, BAbyssClam, BShipEngine, BAbyssPalmLeaves, BAbyssPalmTrunk:
 							inc(Type.enumConstructor(b.k).substr(1));
 						default:
 						}
 						var under = kinds[bytes.get(addr(x, y, z - 1))];
 						if( b.underwater() ) {
-							if( under.underwater() ) stacked++ else if( !under.collide || under.type == BTWater ) floating++;
+							// la que cuelga (fils-lucioles) mira lo de encima
+							var hold = b.hasAnchor(Up) ? kinds[bytes.get(addr(x, y, z + 1))] : under;
+							if( hold == null ) floating++ else if( hold.underwater() ) stacked++ else if( !hold.collide || hold.type == BTWater ) floating++;
 						}
 						if( (b.k == BCoral1 || b.k == BCoral2 || b.k == BAbyssRubyCoral) && under.type == BTWater ) coral++;
 						if( b.k == BAbyssVent ) {

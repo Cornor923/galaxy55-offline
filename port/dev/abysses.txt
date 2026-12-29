@@ -117,13 +117,23 @@ tp fx-9 fy-9 fz+9
 lookat fx+1 fy fz+1
 wait 60
 shot abysses_epave
-# la carcasse de leviathan del mismo planeta
+# la carcasse de leviathan (planeta normal 4) y las salas de sus grutas: el techo de fils-lucioles
+newgame 4 izq t2
+waitfor planet 6000
+wait 60
 find anomaly leviathan
 print found
 tp fx-7 fy-4 fz+4
 lookat fx fy fz+3
 wait 60
 shot abysses_leviathan
+tp fx fy 24
+find BAbyssThreads 200
+print found
+tp fx+0.5 fy-3 fz-2
+lookat fx fy+2 fz
+wait 60
+shot abysses_gruta
 # un fosil de pez en la arena del fondo
 find BAbyssFishBones 200
 print found

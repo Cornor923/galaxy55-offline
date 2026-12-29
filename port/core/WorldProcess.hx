@@ -588,11 +588,12 @@ class WorldProcess {
 	 * anadido del port: una planta sumergida (BFUnderwater) se pone en el agua (el mar o la puesta), sobre un bloque con el que se
 	 * choca, nunca sobre otra planta (dos seguidas parecian una flotando). Lo miran GameView.canPlace y el servidor (ServerWorlds, CPlace)
 	 */
-	public static function underwaterFits( world : WorldData, x : Int, y : Int, z : Int ) : Bool {
+	public static function underwaterFits( world : WorldData, b : Block, x : Int, y : Int, z : Int ) : Bool {
 		var here = world.block(x, y, z);
 		if( here == null || here.type != BTWater ) return false;
-		var under = world.block(x, y, z - 1);
-		return under != null && under.collide && under.type != BTWater;
+		// la que cuelga (BFAnchor(Up), los fils-lucioles), del bloque de encima
+		var hold = world.block(x, y, b.hasAnchor(Up) ? z + 1 : z - 1);
+		return hold != null && hold.collide && hold.type != BTWater;
 	}
 
 	function updatePropagate() {

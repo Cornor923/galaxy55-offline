@@ -85,7 +85,7 @@ class Market {
 		"BHollowsRoots", "BHollowsRootsGlow", "BHollowsBells", "BHollowsFern", "BHollowsStalactite", "BHollowsStalactite2",
 		"BHollowsStalagmite", "BHollowsStalagmite2", "BAbyssSeagrass", "BAbyssFlameCoral", "BAbyssSeaFan", "BAbyssAnemone",
 		"BAbyssCitronoxAnemone", "BAbyssStarfish", "BAbyssRubyCoral", "BAbyssChimney", "BAbyssSmoker", "BAbyssTubeWorms",
-		"BAbyssFishFossil", "BAbyssFishBones", "BAbyssBone",
+		"BAbyssFishFossil", "BAbyssFishBones", "BAbyssBone", "BAbyssThreads",
 		// tintes en bruto y minerales
 		"BRawRed", "BRawPurple", "BRawWhite", "BRawOrange", "BRawGreen", "BRawBrown", "BRawPink", "BCoalHot",
 		"BMinIron", "BMinAluminium", "BYellowCrystalDense", "BBlueCrystalDense", "BLava",

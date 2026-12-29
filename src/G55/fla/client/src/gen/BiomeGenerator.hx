@@ -2811,6 +2811,7 @@ class BiomeGenerator extends Generator {
 	 * agua las llena despues (abFlood)
 	 */
 	function abCaves() {
+		var rooms = stream(biomeName + "/caves/rooms");
 		for( i in 0...Math.round(size * size / 2500) ) {
 			var x = rnd.rand() * size, y = rnd.rand() * size;
 			var top = height(Std.int(x), Std.int(y));
@@ -2819,7 +2820,8 @@ class BiomeGenerator extends Generator {
 			var z = open ? top - 1. : 8 + rnd.rand() * (top - 14);
 			var a = rnd.rand() * Math.PI * 2, b = open ? -0.4 : (rnd.rand() - 0.5) * 0.4;
 			var r = 1.5 + rnd.rand() * 1.5;
-			for( s in 0...30 + rnd.random(61) ) {
+			var len = 30 + rnd.random(61);
+			for( s in 0...len ) {
 				a += (rnd.rand() - 0.5) * 0.5;
 				b += (rnd.rand() - 0.5) * 0.2;
 				if( b < -0.4 ) b = -0.4 else if( b > 0.4 ) b = 0.4;
@@ -2835,8 +2837,39 @@ class BiomeGenerator extends Generator {
 					var c = get(ix + dx, iy + dy, iz + dz);
 					if( iz + dz > 1 && (c == ROCK || c == SOIL || c == abSand) ) set(ix + dx, iy + dy, iz + dz, EMPTY);
 				});
+				// una sala al final de cada galeria y otra a medio camino de las largas
+				if( s == len - 1 || (len > 60 && s == len >> 1) ) abCaveRoom(ix, iy, iz, rooms);
 			}
 		}
+	}
+
+	/** las salas de las grutas: centro, radios, suelo y lo que hay dentro (AB_GLOW, AB_FOSSIL, AB_NACRE: abCaveRooms) */
+	var abRooms : Array<{ x : Int, y : Int, z : Int, r : Int, rz : Int, low : Int, kind : Int }> = [];
+	static inline var AB_GLOW = 0;
+	static inline var AB_FOSSIL = 1;
+	static inline var AB_NACRE = 2;
+
+	/**
+	 * Una sala de suelo llano (5 a 7 de radio, 6 a 8 de alto) en una galeria, con 3 de roca encima al menos: sin ellas las grutas eran
+	 * tuneles estrechos de roca pelada. Si no cabe bajo el fondo del mar, un poco mas abajo; y si tampoco, o si hay otra al lado, nada
+	 */
+	function abCaveRoom( x : Int, y : Int, z : Int, r : Rng ) {
+		var rad = 5 + r.random(3), rz = 4 + r.random(2), low = 2 + r.random(2), kind = r.random(10);
+		for( o in abRooms ) if( Math.abs(realDist(o.x - x)) < 18 && Math.abs(realDist(o.y - y)) < 18 ) return;
+		var top = HEIGHT;
+		for( dy in -rad...rad + 1 ) for( dx in -rad...rad + 1 ) top = min(top, height(x + dx, y + dy));
+		if( z + rz > top - 4 ) {
+			if( z + rz - (top - 4) > low + 2 ) return;
+			z = top - 4 - rz;
+		}
+		if( z - low < 5 ) z = 5 + low;
+		if( z + rz > top - 4 ) return;
+		elipse(rad, rad, rz, function(dx, dy, dz) {
+			if( dz < -low ) return;
+			var c = get(x + dx, y + dy, z + dz);
+			if( c == ROCK || c == SOIL || c == abSand ) set(x + dx, y + dy, z + dz, EMPTY);
+		});
+		abRooms.push({ x : x, y : y, z : z, r : rad, rz : rz, low : low, kind : kind < 4 ? AB_GLOW : kind < 7 ? AB_FOSSIL : AB_NACRE });
 	}
 
 	/**
@@ -2957,66 +2990,66 @@ class BiomeGenerator extends Generator {
 		] },
 	];
 
-	/** la carcasa de leviatan, de la cabeza a la cola: el craneo hueco con sus orbitas, el espinazo, 5 pares de costillas y la cola */
+	/** la carcasa de leviatan: el espinazo y 5 pares de costillas */
 	static var AB_LEVIATHAN : Array<{ v : Int, rows : Array<String> }> = [
 		{ v : -6, rows : [
-			"............ooo",
+			"....ooo",
 			"",
-			"...............O............O",
-			".........O........O........OO",
-			".OOOOO...............O....OO",
-			"O.........................O",
-			"O.......................OOO",
-			"O.........................O",
-			".OOOOO...............O....OO",
-			".........O.................OO",
-			"............O..O............O",
-			"..................oo",
+			".......O",
+			".O........O",
+			".............O",
+			"",
+			"",
+			"",
+			".............O",
+			".O",
+			"....O..O",
+			"..........oo",
 		] },
 		{ v : -4, rows : [
-			"...............O",
-			".........O........O",
-			"..O..OO..............O",
-			"O....................O",
-			"......................OOO",
-			"O....................O",
-			"..O..OO..............O",
-			".........O",
-			"............O..O",
+			".......O",
+			".O........O",
+			".............O",
+			".............O",
+			"",
+			".............O",
+			".............O",
+			".O",
+			"....O..O",
 		] },
 		{ v : -4, rows : [
-			"...............O",
-			".........O........O",
-			".OO..OO...........O",
-			"O....................O",
-			"O...................OOO",
-			"O....................O",
-			".OO..OO...........O",
-			".........O",
-			"............O..O",
+			".......O",
+			".O........O",
+			"..........O",
+			".............O",
+			"............OOO",
+			".............O",
+			"..........O",
+			".O",
+			"....O..O",
 		] },
 		{ v : -4, rows : [
-			"...............O",
-			".........O..O..O",
-			"...OOO...O........O",
-			".OOOOOO...........O",
-			".OOOOOOOO........OOOO",
-			".OOOOOO...........O",
-			"...OOO...O........O",
-			".........O..O..O",
-			"............O..O",
+			".......O",
+			".O..O..O",
+			".O........O",
+			"..........O",
+			"O........OOOO",
+			"..........O",
+			".O........O",
+			".O..O..O",
+			"....O..O",
 		] },
 		{ v : -3, rows : [
-			"............O..O",
-			".........O..O..O",
-			".........O..O..O",
-			"....OOO.OOOOOOOOOO",
-			".........O..O..O",
-			".........O..O..O",
-			"............O..O",
+			"....O..O",
+			".O..O..O",
+			".O..O..O",
+			"OOOOOOOOOO",
+			".O..O..O",
+			".O..O..O",
+			"....O..O",
 		] },
 		{ v : 0, rows : [
-			"..........O..O..O",
+			"..O..O..O",
 		] },
 	];
 
@@ -3075,13 +3108,13 @@ class BiomeGenerator extends Generator {
 		return true;
 	}
 
-	/** Carcasse de leviathan: el esqueleto de un animal enorme, de 29 de largo, tumbado en el fondo llano a 9 o mas de hondo */
+	/** Carcasse de leviathan: el espinazo y las costillas de un animal enorme, tumbado en el fondo llano a 9 o mas de hondo */
 	function abLeviathan( x : Int, y : Int, z : Int ) : Bool {
 		if( get(x, y, z) != WATER || z > waterLevel - 9 ) return false;
 		var d = [[1, 0], [-1, 0], [0, 1], [0, -1]][rnd.random(4)], side = rnd.random(2) * 2 - 1;
-		if( !abRoom(x, y, z, d, 14, 6) ) return false;
+		if( !abRoom(x, y, z, d, 9, 6) ) return false;
 		var bone = alloc(BAbyssBone);
-		abBuild(AB_LEVIATHAN, 14, x, y, z, d, side, ["O" => bone, "o" => bone], bone);
+		abBuild(AB_LEVIATHAN, 7, x, y, z, d, side, ["O" => bone, "o" => bone], bone);
 		abSites.push({ kind : "leviathan", x : x, y : y, z : z, d : d, side : side });
 		return true;
 	}
@@ -3128,6 +3161,9 @@ class BiomeGenerator extends Generator {
 		abReefs();
 		rnd = stream(biomeName + "/decor/smokers");
 		abSmokers();
+		rnd = stream(biomeName + "/decor/caves");
+		abCaveRooms();
+		abCaveLife();
 		rnd = stream(biomeName + "/decor/plants");
 		abPlants();
 		rnd = stream(biomeName + "/decor/vents");
@@ -3321,6 +3357,149 @@ class BiomeGenerator extends Generator {
 			}
 	}
 
+	/** techo solido sobre la celda de agua (x, y, z): ahi cuelga algo */
+	inline function abUnderRoof( x : Int, y : Int, z : Int ) : Bool {
+		var b = get(x, y, z + 1);
+		return get(x, y, z) == WATER && (b == ROCK || b == abSand || b == SOIL);
+	}
+
+	/**
+	 * Lo que hay en las salas de las grutas (abCaveRoom), una fuente de aire en cada una y, segun la sala:
+	 * - luisante: fils-lucioles en el techo, suelo de musgo con anemonas, abanicos y corales-llama;
+	 * - yacimiento: las costillas de un animal enorme en las paredes y el techo, y fosiles de peces en la roca y en el suelo de arena;
+	 * - nacar: manchas de nacar en las paredes, y benitiers (cada uno con su perla) y estrellas de mar en el suelo
+	 */
+	function abCaveRooms() {
+		var threads = alloc(BAbyssThreads), moss = alloc(BAbyssMoss), nacre = alloc(BAbyssNacre), bone = alloc(BAbyssBone);
+		var fish = alloc(BAbyssFishFossil), bones = alloc(BAbyssFishBones), clam = alloc(BAbyssClam), star = alloc(BAbyssStarfish);
+		var anemone = alloc(BAbyssAnemone), fan = alloc(BAbyssSeaFan), flame = alloc(BAbyssFlameCoral);
+		for( o in abRooms ) {
+			var floor = [], roof = [], wall = [];
+			for( dy in -o.r - 1...o.r + 2 )
+				for( dx in -o.r - 1...o.r + 2 )
+					for( dz in -o.low - 1...o.rz + 2 ) {
+						var x = o.x + dx, y = o.y + dy, z = o.z + dz, b = get(x, y, z);
+						if( b == WATER ) {
+							if( abOnFloor(x, y, z) ) floor.push([x, y, z]);
+							if( abUnderRoof(x, y, z) ) roof.push([x, y, z]);
+						} else if( b == ROCK && abWet(x, y, z) ) wall.push([x, y, z]);
+					}
+			if( floor.length == 0 ) continue;
+			inline function some( l : Array<Array<Int>> ) return l[rnd.random(l.length)];
+			function put( n : Int, b : Int ) {
+				for( i in 0...n * 3 ) {
+					if( n <= 0 ) break;
+					var p = some(floor);
+					if( !abOnFloor(p[0], p[1], p[2]) ) continue;
+					set(p[0], p[1], p[2], b);
+					n--;
+				}
+			}
+			function hang( chance : Float ) for( p in roof ) if( rnd.rand() < chance && abUnderRoof(p[0], p[1], p[2]) ) set(p[0], p[1], p[2], threads);
+			for( i in 0...20 ) {
+				var p = some(floor);
+				if( abVent(p[0], p[1], p[2], 3) ) break;
+			}
+			switch( o.kind ) {
+			case AB_GLOW:
+				for( p in floor ) if( get(p[0], p[1], p[2] - 1) == ROCK && rnd.rand() < 0.75 ) set(p[0], p[1], p[2] - 1, moss);
+				hang(0.3);
+				put(5, anemone);
+				put(6, fan);
+				put(6, flame);
+			case AB_FOSSIL:
+				abRibs(o.x, o.y, o.z, o.r, rnd.random(2) == 0, bone);
+				for( p in wall ) if( get(p[0], p[1], p[2]) == ROCK && rnd.rand() < 0.085 && !around(p[0], p[1], p[2], fish) ) set(p[0], p[1], p[2], fish);
+				for( p in floor ) if( get(p[0], p[1], p[2] - 1) == ROCK && rnd.rand() < 0.6 ) set(p[0], p[1], p[2] - 1, rnd.random(9) == 0 ? bones : abSand);
+				hang(0.14);
+				put(3, anemone);
+			default:
+				if( wall.length > 0 )
+					for( k in 0...4 ) {
+						var c = some(wall);
+						for( p in wall ) {
+							var dx = realDist(p[0] - c[0]), dy = realDist(p[1] - c[1]), dz = p[2] - c[2];
+							if( dx * dx + dy * dy + dz * dz < 6 && get(p[0], p[1], p[2]) == ROCK && rnd.random(6) > 0 ) set(p[0], p[1], p[2], nacre);
+						}
+					}
+				hang(0.18);
+				put(7, clam);
+				put(4, star);
+				put(3, fan);
+			}
+		}
+	}
+
+	/**
+	 * El espinazo en el techo de una sala y tres pares de costillas que bajan por sus paredes hasta el suelo (la sala parece el vientre
+	 * del animal): en cada columna, la celda de agua de debajo del techo y las que hagan falta para tocar a la siguiente de cara en cara
+	 */
+	function abRibs( x : Int, y : Int, z : Int, r : Int, along : Bool, bone : Int ) {
+		// la celda de agua mas alta de la columna (u, v) de la sala; -1 si no hay
+		function top( u : Int, v : Int ) : Int {
+			var cx = along ? x + u : x + v, cy = along ? y + v : y + u;
+			if( get(cx, cy, z) != WATER ) return -1;
+			var h = z;
+			while( h < z + 7 && get(cx, cy, h + 1) == WATER ) h++;
+			return h;
+		}
+		inline function put( u : Int, v : Int, h : Int ) set(along ? x + u : x + v, along ? y + v : y + u, h, bone);
+		// primero se miran las alturas: el hueso puesto las cambiaria
+		var ribs = [];
+		for( u in [-3, 0, 3] )
+			for( side in [-1, 1] ) {
+				var hs = [];
+				for( v in 0...r + 1 ) {
+					var h = top(u, v * side);
+					if( h < 0 ) break;
+					hs.push(h);
+				}
+				ribs.push({ u : u, side : side, hs : hs });
+			}
+		var spine = [for( u in -r + 1...r ) { u : u, h : top(u, 0) }];
+		for( s in spine ) if( s.h >= 0 ) put(s.u, 0, s.h);
+		for( i in 1...spine.length ) {
+			var a = spine[i - 1], b = spine[i];
+			if( a.h < 0 || b.h < 0 ) continue;
+			for( h in min(a.h, b.h)...max(a.h, b.h) ) put(a.h > b.h ? a.u : b.u, 0, h);
+		}
+		for( rib in ribs )
+			for( v in 0...rib.hs.length ) {
+				var last = v == rib.hs.length - 1, h = rib.hs[v], low = last ? 1 : min(h, rib.hs[v + 1]);
+				while( h >= low ) {
+					var cx = along ? x + rib.u : x + v * rib.side, cy = along ? y + v * rib.side : y + rib.u, c = get(cx, cy, h);
+					if( c != WATER && c != bone ) break;
+					put(rib.u, v * rib.side, h);
+					h--;
+				}
+			}
+	}
+
+	/**
+	 * La vida de las galerias, por zonas: en unas, fils-lucioles en el techo, musgo y anemonas en el suelo; en las otras, un hilo aqui y
+	 * alla, que guia hacia las salas
+	 */
+	function abCaveLife() {
+		var threads = alloc(BAbyssThreads), moss = alloc(BAbyssMoss), anemone = alloc(BAbyssAnemone), fan = alloc(BAbyssSeaFan), flame = alloc(BAbyssFlameCoral);
+		initPerlin(3);
+		for( y in 0...size )
+			for( x in 0...size ) {
+				var zmax = abFloor(x, y);
+				if( zmax < 0 ) zmax = height(x, y);
+				var alive = perlin2D(x, y) > 0.1;
+				for( z in 5...zmax - 1 ) {
+					if( get(x, y, z) != WATER ) continue;
+					if( abUnderRoof(x, y, z) ) {
+						if( rnd.rand() < (alive ? 0.11 : 0.02) ) set(x, y, z, threads);
+					} else if( alive && get(x, y, z - 1) == ROCK ) {
+						if( rnd.random(3) > 0 ) set(x, y, z - 1, moss);
+						var r = rnd.rand();
+						if( r < 0.1 ) set(x, y, z, r < 0.02 ? anemone : r < 0.06 ? fan : flame);
+					}
+				}
+			}
+	}
+
 	/**
 	 * Las cargas de los Abismos, todas bajo el agua (con el chiffrage: como los Treefonds, por debajo de los Sables arides): vetas
 	 * de eterium (de 3 a 8 bloques) en la roca que toca el agua a 20 o mas de hondo (paredes de fosas y grutas, fondo rocoso); matas
@@ -3383,12 +3562,12 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Fosiles de peces, tantos como los fosiles de los Sables arides (addMarsDetails): 40 en un planeta normal en la roca que toca el
-	 * agua a 20 o mas de hondo (paredes de fosas y grutas) y 26 en la arena del fondo, la mitad de ellos en las fosas
+	 * Fosiles de peces, ademas de los yacimientos de las grutas (abCaveRooms): 80 en un planeta normal en la roca que toca el agua a 20
+	 * o mas de hondo (paredes de fosas y grutas) y 44 en la arena del fondo, la mitad de ellos en las fosas
 	 */
 	function abFossils() {
 		var fish = alloc(BAbyssFishFossil), bones = alloc(BAbyssFishBones), deep = waterLevel - 20, cand = [];
-		for( i in 0...Math.round(size * size / 1640) ) {
+		for( i in 0...Math.round(size * size / 820) ) {
 			var ntry = 50;
 			while( ntry-- > 0 ) {
 				var x = rnd.random(size), y = rnd.random(size);
@@ -3403,7 +3582,7 @@ class BiomeGenerator extends Generator {
 				break;
 			}
 		}
-		for( i in 0...Math.round(size * size / 2520) ) {
+		for( i in 0...Math.round(size * size / 1490) ) {
 			var ntry = 200, zmax = waterLevel - (i & 1 == 0 ? 29 : 14);
 			while( ntry-- > 0 ) {
 				var x = rnd.random(size), y = rnd.random(size);
@@ -3509,9 +3688,9 @@ class BiomeGenerator extends Generator {
 				abVentNear(s.x, s.y, 9);
 				grow(s, 2, 6, 3, citro);
 				grow(s, 4, 6, 3, anemone);
-				grow(s, 4, 12, 5, clam);
-				grow(s, 12, 14, 7, grass);
-				for( b in [flame, fan] ) grow(s, 5, 14, 7, b);
+				grow(s, 4, 9, 5, clam);
+				grow(s, 10, 10, 7, grass);
+				for( b in [flame, fan] ) grow(s, 4, 10, 7, b);
 			}
 	}
 

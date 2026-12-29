@@ -211,7 +211,7 @@ class Parts {
 			p.light = smoke ? Math.min(1.3, lightAt(p.x, p.y, p.z) / World.LBASE) : 1.3;
 			// el triangulo (16,2) (1,30) (31,30) de la casilla [26,49] (la bulle) o [38,49] (la bocanada de humo, mas grande), con el
 			// dibujo (centro (16,21), radio 7 pixeles) en el punto
-			var k = (smoke ? 0.2 + Math.random() * 0.25 : 0.1 + Math.random() * 0.13) / 7, col = smoke ? 38 : 26;
+			var k = (smoke ? 0.2 + Math.random() * 0.25 : 0.08 + Math.random() * 0.08) / 7, col = smoke ? 38 : 26;
 			inline function u( t : Float ) return (col + t / 32) / 64;
 			inline function v( t : Float ) return (49 + t / 32) / 64;
 			p.v = [0, 19 * k, u(16), v(2), -15 * k, -9 * k, u(1), v(30), 15 * k, -9 * k, u(31), v(30)];

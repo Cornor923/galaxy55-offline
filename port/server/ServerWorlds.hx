@@ -1263,7 +1263,7 @@ class ServerWorlds {
 			var cur = inside ? w.blockAtKey(key) : null;
 			// una planta sumergida (BFUnderwater) solo en el agua, sobre algo solido (WorldProcess.underwaterFits)
 			if( b == null || !inside || (cur != null && !cur.canOverride() && cur.type != BTWater) || !near(s, inst, x, y, z)
-				|| (b.underwater() && !WorldProcess.underwaterFits(w, x, y, z)) ) {
+				|| (b.underwater() && !WorldProcess.underwaterFits(w, b, x, y, z)) ) {
 				s.send(SSetResult(seq, false, inside ? w.valueAt(key) : 0));
 				return;
 			}

@@ -125,8 +125,8 @@ class Structures {
 		// del mar) en ~1 planeta normal de cada 100 y el templo marin en ~1 de cada 5 (los dos solo caben en el fondo llano y hondo)
 		def("abysswreck", "abysswreck", Surface, 90, (g, x, y, z) -> g.abWreck(x, y, z), ["BIAbyss"]),
 		def("seatemple", "seatemple", Surface, 4.75, (g, x, y, z) -> g.abTemple(x, y, z), ["BIAbyss"]),
-		// y la carcasse de leviathan, un esqueleto enorme, en ~1 planeta normal de cada 2: el fondo del mar parecia vacio
-		def("leviathan", "leviathan", Surface, 1.5, (g, x, y, z) -> g.abLeviathan(x, y, z), ["BIAbyss"]),
+		// y la carcasse de leviathan, el espinazo y las costillas de un animal enorme, en el 30 % de los planetas normales
+		def("leviathan", "leviathan", Surface, 3, (g, x, y, z) -> g.abLeviathan(x, y, z), ["BIAbyss"]),
 		def("pillars", "pillars", Surface, 200, (g, x, y, z) -> g.detStrangePilars(x, y, z)),
 		def("highbuilding", "ruins", Surface, 40, (g, x, y, z) -> g.detHighBuilding(x, y, z), null, null, null, ["BIAcidForest"]),
 		def("groundbuilding", "ruins", Surface, 60, (g, x, y, z) -> g.detGroundBuilding(x, y, z)),

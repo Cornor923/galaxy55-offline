@@ -1477,7 +1477,11 @@
    "BIAbyss"
   ],
   "BAbyssBone": [
+   "BIAbyss",
    "a:leviathan"
+  ],
+  "BAbyssThreads": [
+   "BIAbyss"
   ],
   "BAbyssStarfish": [
    "BIAbyss"
@@ -1489,6 +1493,7 @@
    "a:seatemple"
   ],
   "BAbyssNacre": [
+   "BIAbyss",
    "a:seatemple"
   ]
  }
