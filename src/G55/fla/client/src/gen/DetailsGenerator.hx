@@ -63,7 +63,11 @@ class DetailsGenerator extends BiomeGenerator {
 	 * ser CAVE, se ponen sus estructuras y sus cristales de hexalita, y lo que queda de CAVE se vacia
 	 */
 	override function stageCave() {
-		if( caveMask == null ) return;
+		if( caveMask == null ) {
+			// los Abismos (anadido del port): sus grutas estan llenas de agua (abFlood), sin celdas CAVE, y su hexalita va aparte (abHexalite)
+			placeStage(Cave);
+			return;
+		}
 		bonusCaves = true;
 		var total = size * size * HEIGHT;
 		gcFree(true);
@@ -220,6 +224,7 @@ class DetailsGenerator extends BiomeGenerator {
 		while( ntry-- > 0 ) {
 			var x = rx * rs + rnd.random(rs), y = ry * rs + rnd.random(rs), z = 0;
 			switch( e.stage ) {
+			case Cave if( caveMask == null ): // la estructura busca su sitio en la columna (abCitroCave)
 			case Cave:
 				z = rnd.random(height(x, y));
 				if( get(x, y, z) != CAVE ) continue;
@@ -240,6 +245,12 @@ class DetailsGenerator extends BiomeGenerator {
 		}
 		rnd = keep;
 		perlin.seed = keepSeed;
+	}
+
+	/** para una estructura que busca ella misma su altura (Cave sin celdas CAVE, Air): su origen es x, y, z; z -1, no ha podido */
+	function poseAt( x : Int, y : Int, z : Int ) : Bool {
+		if( z >= 0 ) poseOrigin = [real(x), real(y), z];
+		return z >= 0;
 	}
 
 	/** lo que se acaba de poner (beginTrack ... endTrack) en poses, con su caja respecto a su origen (poseOrigin o x, y, z) */

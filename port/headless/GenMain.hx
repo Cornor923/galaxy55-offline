@@ -733,13 +733,17 @@ class GenMain {
 			for( l in leaves ) if( !linked.exists(addr(l[0], l[1], l[2])) ) loose++;
 			var rooms = @:privateAccess g.abRooms, badRooms = 0, threads = 0;
 			for( o in rooms ) {
-				var air = 0, hung = 0;
+				// air: todas las fuentes; shut: sin las del fondo abierto (una fosa o el pozo de la grotte a citronox pueden pasar al lado)
+				var air = 0, shut = 0, hung = 0;
 				for( dy in -o.r - 2...o.r + 3 ) for( dx in -o.r - 2...o.r + 3 ) for( z in o.z - o.low - 2...o.z + o.rz + 2 ) {
 					var b = kinds[bytes.get(addr(o.x + dx, o.y + dy, z))];
-					if( b != null && b.k == BAbyssVent ) air++;
+					if( b != null && b.k == BAbyssVent ) {
+						air++;
+						if( @:privateAccess g.abFloor(o.x + dx, o.y + dy) != z + 1 ) shut++;
+					}
 					if( b != null && b.k == BAbyssThreads ) hung++;
 				}
-				if( air < 1 || air > 2 ) badRooms++;
+				if( air < 1 || shut > 2 ) badRooms++;
 				if( hung > threads ) threads = hung;
 			}
 			n.set("salas", rooms.length);
