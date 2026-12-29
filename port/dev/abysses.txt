@@ -177,15 +177,15 @@ wait 60
 find anomaly seastation
 print found
 mode creative
-tp fx-11 fy-9 fz+6
-lookat fx fy fz+2
+tp fx-9 fy-7 fz+4
+lookat fx fy fz+1.5
 wait 90
-tp fx-11 fy-9 fz+6
-lookat fx fy fz+2
+tp fx-9 fy-7 fz+4
+lookat fx fy fz+1.5
 wait 3
 shot abysses_station
 mode survival
-tp fx+0.5 fy+0.5 fz
+tp fx+1.5 fy+0.5 fz
 life 100 60
 wait 200
 vitals

@@ -195,7 +195,7 @@
 # ~1 planeta normal de cada 5 (aqui el 9), epave engloutie en ~1 de cada 100 (aqui el 123, con la Invisible).
 7 BIAbyss 1 6 D0B1D63C seavolcano
 1234 BIAbyss 2 6 310D4EDB seatemple
-9 BIAbyss 2 6 2C770AA4 seastation
-123 BIAbyss 2 6 D1D5A058 abysswreck,seastation,invisible
+9 BIAbyss 2 6 24F16015 seastation
+123 BIAbyss 2 6 2A325AD1 abysswreck,seastation,invisible
 42 BIAbyss 3 6 F41D15B1 -
 58 BIAbyss 2 6 5D89A1C0 bluehole,seapyramid,leviathan

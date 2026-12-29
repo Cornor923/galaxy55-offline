@@ -622,6 +622,7 @@
     "BHollowsStairs",
     "BHollowsWallSquare",
     "BAbyssWall",
+    "BAbyssPearl",
     "BAbyssNacre",
     "BAbyssNacrePlate",
     "BAbyssNacreStairs"
@@ -1166,13 +1167,11 @@
   "BShipWire": [
    "a:capsule",
    "a:robot",
-   "a:abysswreck",
-   "a:seastation"
+   "a:abysswreck"
   ],
   "BShipGlass": [
    "a:capsule",
-   "a:abysswreck",
-   "a:seastation"
+   "a:abysswreck"
   ],
   "BAlienRock": [
    "a:pillars",
@@ -1582,17 +1581,18 @@
   "BAbyssClam": [
    "BIAbyss"
   ],
-  "BAbyssPearl": [
-   "BIAbyss"
-  ],
   "BAbyssWall": [
-   "a:seatemple"
+   "a:seatemple",
+   "a:seastation"
   ],
   "BAbyssNacre": [
    "BIAbyss",
    "a:seatemple"
   ],
   "BAbyssAirBell": [
+   "a:seastation"
+  ],
+  "BGlass": [
    "a:seastation"
   ]
  }

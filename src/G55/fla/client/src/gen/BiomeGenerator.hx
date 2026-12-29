@@ -3255,44 +3255,34 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Station abandonnee: una burbuja de vitre blindee de 9 de diametro posada en el fondo llano a 9 o mas de hondo, un pasillo y una
-	 * burbuja pequena rota. A la grande le falta un trozo de cristal: se entra por ahi o por la otra. Dentro, la campana de aire en
-	 * marcha y el cofre (abSiteDetails). Una esfera de radio^2 19 (y 6) no tiene picos sueltos en sus polos
+	 * Station abandonnee: una pequena cupula de 7 de diametro y 4 de alto, posada en el fondo llano a 9 o mas de hondo. Zocalo de mur des
+	 * fonds y verre basique: del blindaje, caro, solo el marco de la puerta (5). Le faltan unos cristales. Dentro, la campana de aire en
+	 * marcha y el cofre (abSiteDetails). Media esfera de radio^2 11: no tiene picos sueltos
 	 */
 	function abStation( x : Int, y : Int, z : Int ) : Bool {
-		if( get(x, y, z) != WATER || z > waterLevel - 10 ) return false;
+		if( get(x, y, z) != WATER || z > waterLevel - 9 ) return false;
 		var d = [[1, 0], [-1, 0], [0, 1], [0, -1]][rnd.random(4)], side = rnd.random(2) * 2 - 1;
-		if( !abRoom(x, y, z, d, 8, 5) ) return false;
-		var hull = alloc(BShipHull), wire = alloc(BShipWire), glass = alloc(BShipGlass);
+		if( !abRoom(x, y, z, d, 5, 5) ) return false;
+		var hull = alloc(BShipHull), wall = alloc(BAbyssWall), glass = alloc(BGlass);
 		function put( u : Int, v : Int, h : Int, b : Int ) {
 			var px = x + abDX(d, side, u, v), py = y + abDY(d, side, u, v), low = z - 1;
 			set(px, py, z + h, b);
 			// donde el fondo baja, arena debajo
 			if( h == 0 ) while( get(px, py, low) == WATER ) set(px, py, low--, abSand);
 		}
-		// una burbuja de centro (cu, 0, ch): blindaje estriado en el suelo, cristal arriba, agua dentro y donde hole dice que falta
-		function bubble( cu : Int, ch : Int, r2 : Int, hole : Int -> Int -> Int -> Bool ) {
-			inline function inside( u : Int, v : Int, h : Int ) return u * u + v * v + h * h <= r2;
-			for( h in -ch...5 )
-				for( u in -4...5 )
-					for( v in -4...5 ) {
-						if( !inside(u, v, h) ) continue;
-						var shell = !(inside(u + 1, v, h) && inside(u - 1, v, h) && inside(u, v + 1, h) && inside(u, v - 1, h) && inside(u, v, h + 1) && inside(u, v, h - 1));
-						// abajo del todo, solo el borde: el suelo de dentro es el fondo del mar
-						if( h == -ch ) shell = !(inside(u + 1, v, h) && inside(u - 1, v, h) && inside(u, v + 1, h) && inside(u, v - 1, h));
-						put(cu + u, v, h + ch, !shell || hole(u, v, h) ? WATER : h == -ch ? wire : glass);
-					}
-		}
-		bubble(-3, 3, 19, (u, v, h) -> (u - 1) * (u - 1) + (v - 3) * (v - 3) + (h - 2) * (h - 2) <= 4);
-		bubble(5, 1, 6, (u, v, h) -> u * 0.8 + h * 0.9 + v * 0.35 + ((u * 7 + v * 13 + h * 5 + 40) % 5 - 2) * 0.35 >= 1);
-		// el pasillo, de una a otra, y su puerta en el cristal de la grande
-		for( h in 0...2 ) put(0, 0, h, WATER);
-		for( u in 1...4 )
-			for( h in 0...3 )
-				for( v in -1...2 ) {
-					if( h == 2 && v != 0 ) continue;
-					put(u, v, h, h < 2 && v == 0 ? WATER : u == 2 && h == 1 ? glass : hull);
+		inline function inside( u : Int, v : Int, h : Int ) return u * u + v * v + h * h <= 11;
+		for( h in 0...4 )
+			for( u in -3...4 )
+				for( v in -3...4 ) {
+					if( !inside(u, v, h) ) continue;
+					var shell = !(inside(u + 1, v, h) && inside(u - 1, v, h) && inside(u, v + 1, h) && inside(u, v - 1, h) && inside(u, v, h + 1));
+					// los cristales que faltan
+					var broken = h > 0 && (u + 1) * (u + 1) + (v - 3) * (v - 3) + (h - 2) * (h - 2) <= 2;
+					put(u, v, h, !shell || broken ? WATER : h == 0 ? wall : glass);
 				}
+		// la puerta
+		for( h in 0...2 ) for( v in -1...2 ) put(3, v, h, v == 0 ? WATER : hull);
+		put(3, 0, 2, hull);
 		abSites.push({ kind : "station", x : x, y : y, z : z, d : d, side : side });
 		return true;
 	}
@@ -3985,15 +3975,15 @@ class BiomeGenerator extends Generator {
 			case "station":
 				inline function sx( u : Int, v : Int ) return s.x + abDX(s.d, s.side, u, v);
 				inline function sy( u : Int, v : Int ) return s.y + abDY(s.d, s.side, u, v);
-				// la campana de aire, en marcha en medio de la burbuja, y el cofre sobre un cajon, contra el cristal
-				set(sx(-3, 0), sy(-3, 0), s.z, alloc(BAbyssAirBell));
-				trackCells.push([real(sx(-3, 0)), real(sy(-3, 0)), s.z]);
-				set(sx(-5, -1), sy(-5, -1), s.z, alloc(BShipWire));
-				set(sx(-5, -1), sy(-5, -1), s.z + 1, chest);
+				// la campana de aire, en marcha en medio de la cupula, y el cofre sobre un bloque de muro, contra el cristal
+				set(s.x, s.y, s.z, alloc(BAbyssAirBell));
+				trackCells.push([real(s.x), real(s.y), s.z]);
+				set(sx(-2, -1), sy(-2, -1), s.z, alloc(BAbyssWall));
+				set(sx(-2, -1), sy(-2, -1), s.z + 1, chest);
 				abVentNear(s.x, s.y, 9);
-				grow(s, 4, 8, 5, anemone);
-				for( b in [grass, flame, fan] ) grow(s, 7, 10, 8, b);
-				grow(s, 3, 10, 8, star);
+				grow(s, 3, 6, 6, anemone);
+				for( b in [grass, flame, fan] ) grow(s, 5, 8, 8, b);
+				grow(s, 3, 8, 8, star);
 			default:
 				abVent(s.x, s.y, s.z, 4);
 				abVentNear(s.x, s.y, 9);

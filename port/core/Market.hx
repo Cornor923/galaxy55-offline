@@ -58,7 +58,7 @@ class Market {
 		// la roca y la bomba antiguas y los fosiles (carga azul), el corazon negro (carga rosa) y la luz negra que se fabrica con
 		// el: se encuentran, no se comercian
 		"BAlienRock", "BMarsRockFossil", "BMarsCactusFossil", "BArtiBomb", "BBlackIceLight", "BBlackLight",
-		// las perlas de los Abismos (y la palourde geante, que la suelta): se encuentran y sirven para el nacar; venderlas no da nada
+		// las perlas de los Abismos (y la palourde geante, de la que salen): se encuentran y sirven para el nacar; venderlas no da nada
 		"BAbyssPearl", "BAbyssClam",
 	];
 

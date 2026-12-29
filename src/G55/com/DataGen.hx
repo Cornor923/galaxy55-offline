@@ -554,8 +554,8 @@ temporal de gravedad", basePrice : 50, blockFamily : FDevice },
 		{ id : BAbyssAnemone, type : BTModel2Side, texture : [20,49], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MCrossSquare),BFNoCollide,BFAnchor(Down),BFMagnet(None),BFUnderwater,BFLight(6.0,2.0),BFNoShade], matter : BHighHerb1, name : "Anémone", nameEn : "Anemone", nameEs : "Anémona", basePrice : 15, blockFamily : FHerb },
 		// estrella de mar: una placa de 1/32 en el suelo (los lados, la casilla vacia [27,49])
 		{ id : BAbyssStarfish, type : BTReduced, texture : [27,49], texUp : [21,49], texDown : [21,49], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFSize(0.0,0.0,0.0,1.0,1.0,0.03125),BFNoCollide,BFAnchor(Down),BFMagnet(None),BFUnderwater], matter : BHighHerb1, name : "Étoile de mer", nameEn : "Starfish", nameEs : "Estrella de mar", basePrice : 8, blockFamily : FHerb },
-		// palourde geante: suelta una perla (las perlas no se venden: Market.NOT_TRADED)
-		{ id : BAbyssClam, type : BTModel2Side, texture : [22,49], texUp : [23,49], texDown : [22,49], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MClam),BFSize(0.0625,0.125,0.0,0.9375,0.875,0.5),BFAnchor(Down),BFMagnet(None),BFUnderwater,BFDrop(BAbyssPearl)], matter : BHardRock, name : "Palourde géante", nameEn : "Giant Clam", nameEs : "Almeja gigante", basePrice : 8, blockFamily : FCoral },
+		// palourde geante: se recupera entera; en el sintetizador da 2 perlas (receta 133; las perlas no se venden: Market.NOT_TRADED)
+		{ id : BAbyssClam, type : BTModel2Side, texture : [22,49], texUp : [23,49], texDown : [22,49], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MClam),BFSize(0.0625,0.125,0.0,0.9375,0.875,0.5),BFAnchor(Down),BFMagnet(None),BFUnderwater], matter : BHardRock, name : "Palourde géante", nameEn : "Giant Clam", nameEs : "Almeja gigante", basePrice : 8, blockFamily : FCoral },
 		{ id : BAbyssPearl, type : BTModel2Side, texture : [24,49], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MCross),BFAnchor(Down),BFMagnet(None),BFNoCollide,BFSize(.25,.25,0.0,.75,.75,.5)], matter : null, name : "Perle", nameEn : "Pearl", nameEs : "Perla", basePrice : 4, blockFamily : FDecor },
 		// nacar: 4 perlas dan 2 (receta 127); la losa y la escalera, de nacar como las de madera y las de piedra
 		{ id : BAbyssNacre, type : BTFull, texture : [25,49], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BHardRock, name : "Nacre", nameEn : "Nacre", nameEs : "Nácar", basePrice : 8, blockFamily : FRockCut },
@@ -790,7 +790,7 @@ temporal de gravedad", basePrice : 50, blockFamily : FDevice },
 		{ id : 113, schema : [CSBase(BHollowsDirt,2),CSBase(BHollowsDirt,2)], out : BRaw, count : 2 },
 		{ id : 114, schema : [CSSingle(BRaw),CSSingle(BStainPink)], out : BRawPink, count : null },
 		{ id : 115, schema : [CSBase(BGrayHavenDirt,2),CSBase(BGrayHavenDirt,2)], out : BRaw, count : 2 },
-		// los Abismos (126-135): la campana de aire (dos fuentes de aire debajo y dos hierros encima), el nacar y lo que se hace con el, el muro del fondo,
+		// los Abismos (126-135): la campana de aire (dos fuentes de aire debajo y dos hierros encima), las perlas de la palourde geante, el nacar y lo que se hace con el, el muro del fondo,
 		// el vidrio con la arena dorada (como el sable classicus, receta 55) y las planchas con la palmera (como el racinier, receta 89)
 		{ id : 126, schema : [CSLine(BAbyssVent,2),CSLine(BIron,2)], out : BAbyssAirBell, count : null },
 		{ id : 127, schema : [CSBase(BAbyssPearl,2)], out : BAbyssNacre, count : 2 },
@@ -798,7 +798,8 @@ temporal de gravedad", basePrice : 50, blockFamily : FDevice },
 		{ id : 129, schema : [CSLine(BAbyssNacre,2),CSSingle(BAbyssNacre)], out : BAbyssNacreStairs, count : 2 },
 		{ id : 130, schema : [CSLine(BAbyssRock,2),CSLine(BAbyssRock,2)], out : BAbyssWall, count : 2 },
 		{ id : 131, schema : [CSSingle(BAbyssSand)], out : BGlass, count : 2 },
-		{ id : 132, schema : [CSSingle(BAbyssPalmTrunk)], out : BWoodPlank, count : 4 }
+		{ id : 132, schema : [CSSingle(BAbyssPalmTrunk)], out : BWoodPlank, count : 4 },
+		{ id : 133, schema : [CSSingle(BAbyssClam)], out : BAbyssPearl, count : 2 }
 	];
 
 }
