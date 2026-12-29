@@ -4273,17 +4273,18 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Temple marin: una plataforma de mur des fonds (9 x 9 u 11 x 11) en el fondo a 10 o mas de hondo, con columnas en el borde
+	 * Temple marin: una plataforma de mur des fonds (9 x 9 u 11 x 11) en el fondo a 10 o mas de hondo, con un cuadro de carrelage des
+	 * fonds (16 o 24) alrededor del altar, a dos pasos de las columnas, y columnas en el borde
 	 * rematadas de nacar (un tercio, rotas) y, entre dos columnas enteras, a veces una viga de nacar: nada queda flotando. El cofre del
 	 * altar del centro, al final (abDecor)
 	 */
 	function abTemple( x : Int, y : Int, z : Int ) : Bool {
 		if( get(x, y, z) != WATER || z > waterLevel - 10 || !abFlat(x, y, z, 5) ) return false;
-		var wall = alloc(BAbyssWall), nacre = alloc(BAbyssNacre);
+		var wall = alloc(BAbyssWall), tile = alloc(BAbyssWallSquare), nacre = alloc(BAbyssNacre);
 		var r = 4 + rnd.random(2), top = z + 6;
 		for( dy in -r...r + 1 )
 			for( dx in -r...r + 1 ) {
-				set(x + dx, y + dy, z, wall);
+				set(x + dx, y + dy, z, Std.int(Math.max(Math.abs(dx), Math.abs(dy))) == r - 2 ? tile : wall);
 				// donde el fondo baja, arena debajo: un piso basta (con dos, el de abajo, enterrado, eran 100 bloques que no se veian)
 				var low = z - 1;
 				while( get(x + dx, y + dy, low) == WATER ) set(x + dx, y + dy, low--, abSand);

@@ -14,9 +14,12 @@ vitals
 # la isla de la llegada, desde fuera de la nave
 find ship
 print found
-tp fx+14 fy+0.5 fz+4
+tp fx+14 fy+20 fz+4
 lookat fx fy fz+2
 wait 60
+tp fx+14 fy+20 fz+4
+lookat fx fy fz+2
+wait 5
 shot abysses_isla
 # palmeras
 find BAbyssPalmTrunk 64

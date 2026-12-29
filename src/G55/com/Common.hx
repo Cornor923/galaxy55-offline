@@ -517,6 +517,7 @@ enum BlockKind {
 	BAbyssSeabed;
 	BAbyssRock;
 	BAbyssWall;
+	BAbyssWallSquare;
 	BAbyssMoss;
 	BAbyssPalmTrunk;
 	BAbyssPalmLeaves;
