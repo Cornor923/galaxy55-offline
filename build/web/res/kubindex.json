@@ -20,7 +20,10 @@
     "Crashed capsule",
     "Capsule écrasée"
    ],
-   "biomes": null
+   "biomes": null,
+   "notIn": [
+    "BIAbyss"
+   ]
   },
   {
    "id": "pillars",
@@ -29,7 +32,10 @@
     "Strange pillars",
     "Piliers étranges"
    ],
-   "biomes": null
+   "biomes": null,
+   "notIn": [
+    "BIAbyss"
+   ]
   },
   {
    "id": "robot",
@@ -38,7 +44,10 @@
     "Abandoned robot",
     "Robot abandonné"
    ],
-   "biomes": null
+   "biomes": null,
+   "notIn": [
+    "BIAbyss"
+   ]
   },
   {
    "id": "bigcrater",
@@ -47,7 +56,10 @@
     "Large crater",
     "Grand cratère"
    ],
-   "biomes": null
+   "biomes": null,
+   "notIn": [
+    "BIAbyss"
+   ]
   },
   {
    "id": "pyramid",
@@ -56,7 +68,10 @@
     "Pyramid",
     "Pyramide"
    ],
-   "biomes": null
+   "biomes": null,
+   "notIn": [
+    "BIAbyss"
+   ]
   },
   {
    "id": "ruins",
@@ -67,7 +82,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIAbyss"
    ]
   },
   {
@@ -77,7 +93,10 @@
     "Giant mushroom",
     "Champignon géant"
    ],
-   "biomes": null
+   "biomes": null,
+   "notIn": [
+    "BIAbyss"
+   ]
   },
   {
    "id": "largepit",
@@ -86,7 +105,10 @@
     "Deep shaft",
     "Gouffre"
    ],
-   "biomes": null
+   "biomes": null,
+   "notIn": [
+    "BIAbyss"
+   ]
   },
   {
    "id": "ice",
@@ -98,7 +120,8 @@
    "biomes": null,
    "notIn": [
     "BIHollows",
-    "BIEmber"
+    "BIEmber",
+    "BIAbyss"
    ]
   },
   {
@@ -111,7 +134,8 @@
    "biomes": null,
    "notIn": [
     "BIHollows",
-    "BIEmber"
+    "BIEmber",
+    "BIAbyss"
    ]
   },
   {
@@ -123,7 +147,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIAbyss"
    ]
   },
   {
@@ -135,7 +160,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIAbyss"
    ]
   },
   {
@@ -147,7 +173,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIAbyss"
    ]
   },
   {
@@ -159,7 +186,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIAbyss"
    ]
   },
   {
@@ -169,7 +197,10 @@
     "Meteor crater",
     "Cratère de météorite"
    ],
-   "biomes": null
+   "biomes": null,
+   "notIn": [
+    "BIAbyss"
+   ]
   },
   {
    "id": "pinkcrater",
@@ -203,7 +234,8 @@
    "biomes": null,
    "notIn": [
     "BIHollows",
-    "BIEmber"
+    "BIEmber",
+    "BIAbyss"
    ]
   },
   {
@@ -213,7 +245,10 @@
     "Waterfall",
     "Cascade"
    ],
-   "biomes": null
+   "biomes": null,
+   "notIn": [
+    "BIAbyss"
+   ]
   },
   {
    "id": "lavafall",
@@ -222,7 +257,10 @@
     "Lava fall",
     "Cascade de lave"
    ],
-   "biomes": null
+   "biomes": null,
+   "notIn": [
+    "BIAbyss"
+   ]
   },
   {
    "id": "tree",
@@ -234,7 +272,8 @@
    "biomes": null,
    "notIn": [
     "BIHollows",
-    "BIEmber"
+    "BIEmber",
+    "BIAbyss"
    ]
   },
   {
@@ -246,7 +285,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIAbyss"
    ]
   },
   {
@@ -259,7 +299,8 @@
    "biomes": null,
    "notIn": [
     "BIHollows",
-    "BIEmber"
+    "BIEmber",
+    "BIAbyss"
    ]
   },
   {
@@ -319,7 +360,8 @@
     "BIMars",
     "BIGrayHaven",
     "BIHollows",
-    "BIEmber"
+    "BIEmber",
+    "BIAzure"
    ]
   },
   {
@@ -335,7 +377,8 @@
     "BIMars",
     "BIGrayHaven",
     "BIHollows",
-    "BIEmber"
+    "BIEmber",
+    "BIAzure"
    ]
   },
   {
@@ -350,7 +393,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIAzure"
    ]
   },
   {
@@ -365,7 +409,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIAzure"
    ]
   },
   {
@@ -380,7 +425,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIAzure"
    ]
   },
   {
@@ -396,7 +442,8 @@
     "BIMars",
     "BIGrayHaven",
     "BIHollows",
-    "BIEmber"
+    "BIEmber",
+    "BIAzure"
    ]
   },
   {
@@ -412,7 +459,8 @@
     "BIMars",
     "BIGrayHaven",
     "BIHollows",
-    "BIEmber"
+    "BIEmber",
+    "BIAzure"
    ]
   },
   {
@@ -428,7 +476,8 @@
     "BIMars",
     "BIGrayHaven",
     "BIHollows",
-    "BIEmber"
+    "BIEmber",
+    "BIAzure"
    ],
    "byBlocks": true
   },
@@ -442,7 +491,8 @@
    "biomes": null,
    "event": "christmas",
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIAbyss"
    ]
   },
   {
@@ -487,6 +537,83 @@
    ],
    "biomes": [
     "BIHollows"
+   ]
+  },
+  {
+   "id": "abysswreck",
+   "names": [
+    "Pecio sumergido",
+    "Sunken wreck",
+    "Épave engloutie"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
+  },
+  {
+   "id": "seapyramid",
+   "names": [
+    "Pirámide submarina",
+    "Underwater pyramid",
+    "Pyramide sous-marine"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
+  },
+  {
+   "id": "seastation",
+   "names": [
+    "Estación abandonada",
+    "Abandoned station",
+    "Station abandonnée"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
+  },
+  {
+   "id": "bluehole",
+   "names": [
+    "Agujero azul",
+    "Blue hole",
+    "Trou bleu"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
+  },
+  {
+   "id": "seavolcano",
+   "names": [
+    "Volcán submarino",
+    "Underwater volcano",
+    "Volcan sous-marin"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
+  },
+  {
+   "id": "seatemple",
+   "names": [
+    "Templo marino",
+    "Sea temple",
+    "Temple marin"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
+  },
+  {
+   "id": "leviathan",
+   "names": [
+    "Esqueleto de leviatán",
+    "Leviathan carcass",
+    "Carcasse de léviathan"
+   ],
+   "biomes": [
+    "BIAbyss"
    ]
   }
  ],
@@ -544,7 +671,12 @@
     "BEmberPumiceSlab",
     "BAzureWall",
     "BAzureStairs",
-    "BAzureWallSquare"
+    "BAzureWallSquare",
+    "BAbyssWall",
+    "BAbyssPearl",
+    "BAbyssNacre",
+    "BAbyssNacrePlate",
+    "BAbyssNacreStairs"
    ]
   },
   {
@@ -589,7 +721,15 @@
     "BGlassBoxEmberFlower",
     "BGlassBoxAzureBellflower",
     "BGlassBoxAzureCottonTuft",
-    "BGlassBoxAzureCloudStar"
+    "BGlassBoxAzureCloudStar",
+    "BGlassBoxAbyssSeagrass",
+    "BGlassBoxAbyssSeaFan",
+    "BGlassBoxAbyssFlameCoral",
+    "BGlassBoxAbyssAnemone",
+    "BGlassBoxAbyssTubeWorms",
+    "BGlassBoxAbyssThreads",
+    "BGlassBoxAbyssStarfish",
+    "BGlassBoxAbyssClam"
    ]
   },
   {
@@ -621,7 +761,8 @@
     "BAcidHerbBox",
     "BCircuit",
     "BCamera",
-    "BChest"
+    "BChest",
+    "BAbyssAirBell"
    ]
   },
   {
@@ -680,7 +821,8 @@
    "BIGrayHaven",
    "BIHollows",
    "BIEmber",
-   "BIAzure"
+   "BIAzure",
+   "BIAbyss"
   ],
   "BMinIron": [
    "BIAutumn",
@@ -692,7 +834,8 @@
    "a:tree",
    "BIHollows",
    "BIEmber",
-   "BIAzure"
+   "BIAzure",
+   "BIAbyss"
   ],
   "BMinAluminium": [
    "BIAutumn",
@@ -705,7 +848,8 @@
    "a:tree",
    "BIHollows",
    "BIEmber",
-   "BIAzure"
+   "BIAzure",
+   "BIAbyss"
   ],
   "BWood": [
    "BIAutumn",
@@ -836,7 +980,8 @@
    "BIMoon"
   ],
   "BCoral2": [
-   "BIMoon"
+   "BIMoon",
+   "BIAbyss"
   ],
   "BAcidRock": [
    "BIAcidForest"
@@ -913,7 +1058,8 @@
    "a:meadow"
   ],
   "BCoral1": [
-   "BIAcidForest"
+   "BIAcidForest",
+   "BIAbyss"
   ],
   "BWinterRock": [
    "BIWinterPeaks"
@@ -1077,26 +1223,34 @@
   ],
   "BShipHull": [
    "a:capsule",
-   "a:robot"
+   "a:robot",
+   "a:abysswreck",
+   "a:seastation"
   ],
   "BShipEngine": [
-   "a:capsule"
+   "a:capsule",
+   "a:abysswreck"
   ],
   "BShipWire": [
    "a:capsule",
-   "a:robot"
+   "a:robot",
+   "a:abysswreck"
   ],
   "BShipGlass": [
-   "a:capsule"
+   "a:capsule",
+   "a:abysswreck",
+   "a:seastation"
   ],
   "BAlienRock": [
    "a:pillars",
    "a:pyramid",
    "a:crater",
-   "a:cavesphere"
+   "a:cavesphere",
+   "a:seapyramid"
   ],
   "BShipTubes": [
-   "a:robot"
+   "a:robot",
+   "a:abysswreck"
   ],
   "BBonusMedium": [
    "a:pyramid",
@@ -1106,7 +1260,8 @@
    "a:cavesphere",
    "a:caveruins",
    "a:cavebonus",
-   "a:skyisland"
+   "a:skyisland",
+   "a:seapyramid"
   ],
   "BAlienTreasure": [
    "a:pyramid",
@@ -1115,7 +1270,9 @@
    "a:cavesphere",
    "a:caveruins",
    "a:caldera",
-   "a:summitruins"
+   "a:summitruins",
+   "a:seatemple",
+   "a:seapyramid"
   ],
   "BHardRockWall": [
    "a:ruins",
@@ -1181,7 +1338,8 @@
    "a:caveruins",
    "a:cavebonus",
    "a:caldera",
-   "a:summitruins"
+   "a:summitruins",
+   "a:seastation"
   ],
   "BBlackLight": [
    "a:ruins",
@@ -1545,6 +1703,87 @@
   ],
   "BAzureCloudStar": [
    "BIAzure"
+  ],
+  "BAbyssSand": [
+   "BIAbyss"
+  ],
+  "BAbyssSeabed": [
+   "BIAbyss"
+  ],
+  "BAbyssRock": [
+   "BIAbyss"
+  ],
+  "BAbyssEtherium": [
+   "BIAbyss"
+  ],
+  "BAbyssChimney": [
+   "BIAbyss"
+  ],
+  "BAbyssSmoker": [
+   "BIAbyss"
+  ],
+  "BAbyssMoss": [
+   "BIAbyss"
+  ],
+  "BAbyssPalmTrunk": [
+   "BIAbyss"
+  ],
+  "BAbyssPalmLeaves": [
+   "BIAbyss"
+  ],
+  "BAbyssVent": [
+   "BIAbyss"
+  ],
+  "BAbyssSeagrass": [
+   "BIAbyss"
+  ],
+  "BAbyssFlameCoral": [
+   "BIAbyss"
+  ],
+  "BAbyssSeaFan": [
+   "BIAbyss"
+  ],
+  "BAbyssAnemone": [
+   "BIAbyss"
+  ],
+  "BAbyssCitronoxAnemone": [
+   "BIAbyss"
+  ],
+  "BAbyssRubyCoral": [
+   "BIAbyss"
+  ],
+  "BAbyssTubeWorms": [
+   "BIAbyss"
+  ],
+  "BAbyssFishFossil": [
+   "BIAbyss"
+  ],
+  "BAbyssFishBones": [
+   "BIAbyss"
+  ],
+  "BAbyssBone": [
+   "BIAbyss",
+   "a:leviathan"
+  ],
+  "BAbyssThreads": [
+   "BIAbyss"
+  ],
+  "BAbyssStarfish": [
+   "BIAbyss"
+  ],
+  "BAbyssClam": [
+   "BIAbyss"
+  ],
+  "BAbyssWall": [
+   "a:seatemple",
+   "a:seastation"
+  ],
+  "BAbyssNacre": [
+   "BIAbyss",
+   "a:seatemple"
+  ],
+  "BHeater": [
+   "a:seastation"
   ]
  }
 }
