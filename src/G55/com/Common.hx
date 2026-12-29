@@ -538,6 +538,11 @@ enum BlockKind {
 	BGlassBoxEmberFlower;
 	BEmberObsidianWall;
 	BEmberObsidianWallSquare;
+	BEmberPumiceSlab;
+	BEmberPumiceStairs;
+	BEmberPumiceStairsTurn1;
+	BEmberPumiceStairsTurn2;
+	BEmberPumiceStairsTurn3;
 	// anadidos del port: los Montes Azules (BIAzure), la Montana Azul de Kube: roca azur de los macizos, tierra azul de las colinas,
 	// nubes solidas por todo el cielo con su Corazon de nube (lleno pero se atraviesa: BFCushion), pinos y arboles de algodon
 	BAzureRock;

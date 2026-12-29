@@ -185,10 +185,11 @@ class Kubindex {
 
 	/**
 	 * approach en la anomalia numero i del planeta pid (su numero en la galaxia) de semilla seed: el servidor, con los de la linea del
-	 * planeta (ServerKub.near), porque los de su partida no son los del planeta donde esta
+	 * planeta (ServerKub.near), porque los de su partida no son los del planeta donde esta. Nada con una que no esta en la Base (las
+	 * vetas de los planetas de antes: Structures.BLANK_SINCE)
 	 */
 	public static function approachAt( info : SaveInfo, pid : Int, seed : Int, i : Int, id : String ) {
-		if( full(info) ) return;
+		if( full(info) || KubData.get().anomaly(id) == null ) return;
 		var k = ensure(info), known = k.anomalies.indexOf(id) >= 0;
 		encounter(info, id);
 		var key = nearKey(pid, seed, i);
@@ -208,7 +209,7 @@ class Kubindex {
 
 	/** se ha pasado cerca de una anomalia de ese tipo (approach) */
 	public static function encounter( info : SaveInfo, id : String ) {
-		if( full(info) ) return;
+		if( full(info) || KubData.get().anomaly(id) == null ) return;
 		var k = ensure(info);
 		if( k.anomalies.indexOf(id) >= 0 ) return;
 		k.anomalies.push(id);

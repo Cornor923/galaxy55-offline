@@ -41,6 +41,8 @@ enum abstract KubCat(Int) to Int {
  * - "anomalies": las anomalias del terreno con su nombre y sus biomas;
  * - "places": por bloque (constructor de BlockKind), sus sitios: un bioma de planeta ("BIMoon"), un tipo de cometa
  *   ("BICometCinder", ver Comets.KINDS) o una anomalia ("a:volcano");
+ * - "goneNames": nombre de las anomalias que ya no salen ni estan en la Base (Structures.BLANK_SINCE: las vetas), que un planeta de
+ *   antes puede tener (tecla F en creativo, historial de la administracion);
  * - "hidden": bloques con nombre que no son fichas (pruebas);
  * - "special": bloques que son especiales aunque salgan en una anomalia (el motor espacial de la capsula estrellada);
  * - "descriptions": por ficha, un texto corto que cuenta su historia, por idioma ("fr", "en", "es", como Lang.CODES). Sale en
@@ -81,6 +83,8 @@ class KubData {
 	/** las cargas con ficha propia (categoria Cargas): amarilla, azul y rosa; la de hexalita no */
 	public var charges(default, null) : Array<Block> = [];
 	public var anomalies(default, null) : Array<KubAnomaly> = [];
+	/** nombre por idioma de las anomalias que ya no estan en la Base ("goneNames") */
+	var goneNames = new Map<String, Array<String>>();
 	var places = new Map<Int, KubPlace>();
 	var special = new Map<Int, Bool>();
 	var isEntry = new Map<Int, Bool>();
@@ -114,6 +118,8 @@ class KubData {
 		};
 		var hidden = new Map<String, Bool>();
 		if( o.hidden != null ) for( h in (o.hidden : Array<Dynamic>) ) hidden.set(Std.string(h), true);
+		if( o.goneNames != null )
+			for( id in Reflect.fields(o.goneNames) ) goneNames.set(id, [for( n in (Reflect.field(o.goneNames, id) : Array<Dynamic>) ) Std.string(n)]);
 		if( o.anomalies != null )
 			for( a in (o.anomalies : Array<Dynamic>) )
 				anomalies.push({
@@ -542,7 +548,7 @@ class KubData {
 	}
 
 	public function anomalyName( id : String ) : String {
-		var a = anomaly(id);
-		return a == null ? id : a.names[Lang.cur < a.names.length ? Lang.cur : 0];
+		var a = anomaly(id), names = a != null ? a.names : goneNames.get(id);
+		return names == null ? id : names[Lang.cur < names.length ? Lang.cur : 0];
 	}
 }

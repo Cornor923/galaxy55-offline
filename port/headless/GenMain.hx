@@ -747,7 +747,8 @@ class GenMain {
 
 	/**
 	 * --registry: los tipos (group) de las estructuras del registro estan en las anomalias de kubindex.json (Base de datos
-	 * ESCorp), y que anomalias no tiene ninguna estructura (bonus y cavebonus: los cristales de hexalita, no son estructuras)
+	 * ESCorp), salvo los de las que ya no salen (Structures.isGone), y que anomalias no tiene ninguna estructura (bonus y
+	 * cavebonus: los cristales de hexalita, no son estructuras)
 	 */
 	static function registry() {
 		var o : Dynamic = haxe.Json.parse(sys.io.File.getContent("src/G55/fla/client/gfx/kubindex.json"));
@@ -759,7 +760,7 @@ class GenMain {
 			// biomes y notIn: solo planetas de verdad (el hangar, el bioma de prueba y las cometas no tienen estructuras)
 			for( b in (e.biomes == null ? [] : e.biomes).concat(e.notIn == null ? [] : e.notIn) )
 				if( !gen.Structures.isPlanet(b) ) missing.push(e.id + " en " + b + " (no es un planeta)");
-			if( e.group == null ) continue;
+			if( e.group == null || gen.Structures.isGone(e) ) continue;
 			for( g in (e.lavaGroup == null ? [e.group] : [e.group, e.lavaGroup]) ) {
 				groups.set(g, true);
 				if( ids.indexOf(g) < 0 && missing.indexOf(g) < 0 ) missing.push(g);
@@ -917,7 +918,8 @@ class GenMain {
 	/**
 	 * --mer [CASOS] (anadido del port, por los Treefonds): el agua del mar (el liquido del bioma) que toca el aire por debajo o
 	 * de lado, es decir que correria en cuanto el juego la despierte (una gruta abierta bajo el mar o al lado). Cuantas celdas
-	 * por planeta y la mas alta. Por defecto 1-20 de tamano 2 de todos los biomas. Sale con codigo 1 si hay alguna
+	 * por planeta y la mas alta. Nada que mirar si no es liquido (el hielo de Marte). Por defecto 1-20 de tamano 2 de
+	 * todos los biomas. Sale con codigo 1 si hay alguna
 	 */
 	static function sea( args : Array<String> ) {
 		var cases = parseCases(args, "1-20", "2");
@@ -930,6 +932,11 @@ class GenMain {
 			}
 			var w = worldBytes(g), size = g.size;
 			var water = 2;
+			// Marte: su "mar" es de hielo (BiomeData.water = BIce), macizo: no corre
+			if( !g.blocks[water].hasProp(PLiquid) ) {
+				out("OK    " + caseName(c) + " (sin mar liquido)");
+				continue;
+			}
 			inline function at( x : Int, y : Int, z : Int ) : Int {
 				x = x < 0 ? x + size : (x >= size ? x - size : x);
 				y = y < 0 ? y + size : (y >= size ? y - size : y);

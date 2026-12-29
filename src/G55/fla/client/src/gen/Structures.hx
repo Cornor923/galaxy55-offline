@@ -80,11 +80,32 @@ class Structures {
 
 	/**
 	 * anadido del port: la p de una estructura en un bioma, si no es la suya (los Treefonds: el doble de ruinas subterraneas; la
-	 * Fournaise: el doble de volcanes, la unica lava de verdad del planeta con sus cascadas, que alli son siempre de lava)
+	 * Fournaise: el doble de volcanes y de tierra quemada, y 1,5 veces mas crateres de meteorito; sus cascadas son siempre de lava. Una sola
+	 * estructura por region y las mas raras primero (active): al bajar su p, una estructura deja pasar a mas de las otras, y hace falta
+	 * bajarla un poco mas de la cuenta, 2.5 y no 3 para el doble de tierra quemada)
 	 */
 	static var P_IN : haxe.ds.Map<String, haxe.ds.Map<String, Float>> = [
 		"BIHollows" => ["cavebuilding" => 7.5],
-		"BIEmber" => ["volcano" => 7.5],
+		"BIEmber" => ["volcano" => 7.5, "burned" => 2.5, "crater" => 6],
+	];
+
+	/**
+	 * anadido del port: lo que no sale en un bioma pero guarda su turno: si le toca la region, se queda vacia. Con notIn, su sitio
+	 * pasaria a las demas (una sola por region, las mas raras primero) y saldrian todas mas a menudo. La Fournaise: nada verde ni
+	 * florido (jardines y gruta de citronox, arboles, bosquets, praderas, calendulas)
+	 */
+	static var BLANK_IN : haxe.ds.Map<String, Array<String>> = [
+		"BIEmber" => ["cavefield", "caveceilplant", "cavetoxic", "caveheal", "caveceilcharges", "tree", "grove", "meadow", "heal"],
+	];
+
+	/**
+	 * anadido del port: lo que ya no sale en ningun planeta desde esa version del generador, guardando su turno como BLANK_IN: las
+	 * demas salen igual de a menudo, y los planetas de antes no cambian. Las vetas (Filons): una mancha de otra roca en la pared
+	 * de las grutas, sin interes. En kubindex.json solo queda su nombre (goneNames), para la tecla F en un planeta de antes
+	 */
+	static var BLANK_SINCE : haxe.ds.Map<String, Int> = [
+		"cavematerial" => 6,
+		"cavewall" => 6,
 	];
 
 	public static var ALL : Array<StructureDef> = [
@@ -172,7 +193,7 @@ class Structures {
 		var out = [];
 		for( e in ALL ) {
 			if( e.stage != stage || (only != null && e.id != only) || e.event != null ) continue;
-			if( !fits(e, biome, version) ) continue;
+			if( !fits(e, biome, version) || (only != null && isBlank(e, biome, version)) ) continue;
 			out.push(e);
 		}
 		out.sort(function(a, b) {
@@ -181,6 +202,16 @@ class Structures {
 		});
 		return out;
 	}
+
+	/** su turno deja la region vacia: en ese bioma (BLANK_IN) o en todos desde una version (BLANK_SINCE) */
+	public static function isBlank( e : StructureDef, biome : String, version : Int ) : Bool {
+		if( BLANK_SINCE.exists(e.id) && version >= BLANK_SINCE.get(e.id) ) return true;
+		var l = BLANK_IN.get(biome);
+		return l != null && l.indexOf(e.id) >= 0;
+	}
+
+	/** ya no sale en los planetas nuevos (BLANK_SINCE): su tipo no esta en la Base de datos ESCorp */
+	public static function isGone( e : StructureDef ) : Bool return BLANK_SINCE.exists(e.id);
 
 	/** la p de una estructura en un bioma (P_IN o la suya) */
 	public static function pOf( e : StructureDef, biome : String ) : Float {

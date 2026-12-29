@@ -145,7 +145,7 @@
 9001 BIMoon 3 6 EC80F048 artifact,invisible
 99 BIMars 2 6 BF8C8873 cavelava,cavecascade,ice
 4040 BIMars 1 6 912BCD61 capsule
-2077 BIMars 3 6 6D523313 caveveins,cavegarden,burned,largepit
+2077 BIMars 3 6 3920C8AD cavegarden,burned,largepit
 4242 BIWinterPeaks 2 6 4B5167F2 cavecascade,cavelava,crater
 15 BIWinterPeaks 1 6 09B1A58B meadow
 2026 BIWinterPeaks 3 6 026C86E2 cavelava,cavecascade,cavegarden,cavelava,cavelava,cavegarden,artifact,tree,meadow
@@ -157,7 +157,7 @@
 777 BICometCinder 1 6 81C8742F -
 19 BIAutumn 2 6 CB5BF21B caveruins,cavegarden,ruins,heal,grove,ice
 26 BIAcidForest 2 6 EABDA775 volcano,robot
-602240 BIAutumn 2 6 6FB7EA9A caveveins,cavecharges,cavecascade,cavelava,cascade,bigcrater,grove events=christmas
+602240 BIAutumn 2 6 70EC1121 cavecharges,cavecascade,cavelava,cascade,bigcrater,grove events=christmas
 18 BIAcidForest 2 6 C20AD042 crater,fence
 # Version 6 (lo que cava como un cratere): un caso por anomalia, en las dos versiones. 67 BIWinterPeaks 2: una capsula en un lago;
 # 237 BIAcidForest 2: un pozo grande junto a un lago; 227 BIWinterPeaks 2: un pozo pequeno bajo un arbol, que se quedaba en el
@@ -170,7 +170,7 @@
 227 BIWinterPeaks 2 5 96DB0450 caveruins,cavegarden,cascade,pit
 227 BIWinterPeaks 2 6 D0491B87 caveruins,cavegarden,cascade,pit
 8 BIWinterPeaks 2 5 F83EE47C caveveins,cavegarden,cavecascade,caveveins,ruins,heal
-8 BIWinterPeaks 2 6 2CE5359D caveveins,cavegarden,cavecascade,caveveins,ruins,heal
+8 BIWinterPeaks 2 6 8B680671 cavegarden,cavecascade,ruins,heal
 165 BIAcidForest 2 5 51C8E83D crater,bigcrater,grove
 165 BIAcidForest 2 6 00DC24C1 crater,bigcrater,grove
 # Gray Haven (anadido del port), que sale con la version 6: desde ahi sus planetas tampoco cambian. 59 pequeno y grande con el
@@ -178,29 +178,30 @@
 # junto a un lago (dryCraterFloor).
 59 BIGrayHaven 1 6 82391CE1 pinkcrater
 1040 BIGrayHaven 2 6 949F66E9 cavegarden,volcano
-64 BIGrayHaven 2 6 DB37D5EF caveveins,cavelava,cavecascade,cavegarden,heal,pinkcrater,crater
+64 BIGrayHaven 2 6 F4865B75 cavelava,cavecascade,cavegarden,heal,pinkcrater,crater
 59 BIGrayHaven 3 6 33D84542 cavelava,cavecharges,cavecharges,cavelava,caveruins,pinkcrater,heal,tree
 
 # Los Treefonds (BIHollows; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube Generator.VERSION):
 # planeta caverna; en la superficie solo anomalias raras (Structures: SURFACE_IN_CAVES_ONLY). Sus anomalias propias (salle des
 # piliers, racinier geant, faille d'etherium, foret de stalactites: Structures) en 2, 13 y 808.
-1234 BIHollows 2 6 CE9D799F caveveins,cavegarden,cavelava,cavecharges
+1234 BIHollows 2 6 B36FA515 cavegarden,cavelava,cavecharges
 5 BIHollows 1 6 91E8A57D -
 808 BIHollows 3 6 B4795C6C spikeforest,cavelava,cavegarden,pillarhall,spikeforest,pillarhall,caveruins,spikeforest,cavegarden,pyramid
-2 BIHollows 2 6 9DA9BAFF caveveins,giantroot,pillarhall
-4 BIHollows 2 6 3182A451 caveveins,cavecascade
+2 BIHollows 2 6 FDBE192D giantroot,pillarhall
+4 BIHollows 2 6 AA834D8D cavecascade
 13 BIHollows 2 6 AFAABB0C etheriumrift,cavegarden,cavecharges,spikeforest
 
 # La Fournaise (BIEmber; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube Generator.VERSION):
 # planeta volcanico, conos con crater de costra de magma, mar hirviente, campos de fumaderos. 808 grande con dos volcanes (la
 # anomalia, el doble de frecuente alli); 7 pequeno: el de port/dev/fournaise.txt; 13 normal con la caldera, su anomalia propia
-# (port/dev/caldeira.txt).
-1234 BIEmber 2 6 DEA6DA0D caveveins,cavegarden,cavelava,cavecharges
+# (port/dev/caldeira.txt); 54 normal con tierra quemada (el doble de frecuente alli) y un crater grande.
+1234 BIEmber 2 6 8BABEBBD cavelava
 5 BIEmber 1 6 0BF037A7 -
-808 BIEmber 3 6 EC133877 cavelava,cavegarden,cavelava,cavelava,cavegarden,pyramid,volcano,ruins,volcano,meadow
+808 BIEmber 3 6 BBE34A62 cavelava,cavelava,cavelava,pyramid,volcano,ruins,volcano
 7 BIEmber 1 6 2C2F503B cavelava
-2 BIEmber 2 6 01932970 caveveins,cavelava,cavelava
-13 BIEmber 2 6 7F3BB1F0 caveveins,cavecharges,lavafall,burned,caldera
+2 BIEmber 2 6 EA666219 cavelava,cavelava
+13 BIEmber 2 6 125FE4CF lavafall,caldera
+54 BIEmber 2 6 BD57EF7F burned,bigcrater
 # Los Montes Azules (BIAzure; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube
 # Generator.VERSION): colinas, macizos con lagos en la cima, nubes solidas con Corazones de nube, nubes de tormenta. El Islote
 # celeste en 5 (pequeno); 52: las ruinas de una cima; 59 grande: 4 macizos.
@@ -208,7 +209,7 @@
 59 BIAzure 1 6 15613FF8 -
 5 BIAzure 1 6 0B9FDD5E skyisland
 1040 BIAzure 2 6 85858CFB cavegarden,volcano
-64 BIAzure 2 6 8959DA08 caveveins,cavecascade,cavelava,cavegarden,heal,crater,skyisland
+64 BIAzure 2 6 BF900786 cavecascade,cavelava,cavegarden,heal,crater,skyisland
 5 BIAzure 2 6 56E0F989 cavegarden,cavegarden,cavefrozen,skyisland
-7 BIAzure 2 6 52C97C28 cavecascade,cavelava,cavegarden,caveveins,summitruins
+7 BIAzure 2 6 798DD614 cavecascade,cavelava,cavegarden,summitruins
 59 BIAzure 3 6 FAFA50E8 cavelava,cavecharges,cavecharges,cavecascade,caveruins,heal,tree,skyisland

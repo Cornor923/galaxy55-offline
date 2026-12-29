@@ -155,7 +155,8 @@ class DetailsGenerator extends BiomeGenerator {
 
 	/**
 	 * Las estructuras de una etapa: en cada region, la primera (de la mas rara a la mas comun: Structures.active) que sale con su
-	 * azar de la region (stream(id + "/pick", rx, ry): 1 de p * 4, con la p del bioma: Structures.pOf), y se pone con el suyo (pose)
+	 * azar de la region (stream(id + "/pick", rx, ry): 1 de p * 4, con la p del bioma: Structures.pOf), y se pone con el suyo (pose).
+	 * Si solo guarda su turno (Structures.BLANK_IN y BLANK_SINCE), la region se queda vacia
 	 */
 	function placeStage( stage : StructureStage ) {
 		if( !hasStructures() ) return;
@@ -170,7 +171,7 @@ class DetailsGenerator extends BiomeGenerator {
 						found = e;
 						break;
 					}
-				if( found != null ) pose(found, rx, ry, rs);
+				if( found != null && !Structures.isBlank(found, biomeName, version) ) pose(found, rx, ry, rs);
 			}
 	}
 
@@ -2275,10 +2276,7 @@ class DetailsGenerator extends BiomeGenerator {
 		
 
 	function detCaveMaterial(x,y,z) {
-		// anadido del port: sin rosh en los Montes Azules (azNoRosh)
-		var rocks = [BRock, BMoonRock, BMarsRock, BAcidRock, BWinterRock, BFrozenRock, BCoal];
-		if( azPeaks != null ) rocks.shift();
-		var r2 = randomBlock(rocks);
+		var r2 = randomBlock([BRock, BMoonRock, BMarsRock, BAcidRock, BWinterRock, BFrozenRock, BCoal]);
 		elipse(32,32,8, function(dx,dy,dz) {
 			if( rnd.random(100)<95 && get(x+dx, y+dy, z+dz)==ROCK )
 				set(x+dx, y+dy, z+dz, r2);

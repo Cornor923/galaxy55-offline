@@ -1,5 +1,5 @@
 {
- "_doc": "Base de datos ESCorp (KubData): las cargas no son fichas. Sitios de cada bloque del mundo (constructor de BlockKind; las variantes y la roca rota cuentan para su ficha): un bioma de planeta, un tipo de cometa (Comets.KINDS) o a:<anomalia>. Anomalia con biomes null = en todos los planetas. Anomalia con event: la de un evento del calendario (CalendarEvents); solo sale en la lista mientras dura o una vez identificada. recipeOrder: orden de las recetas en la base de datos, por grupos (madera, piedra, nave, vidrio y luz, agregados, hierro y aparatos, cargas, kubes), segun su resultado (una receta al azar, por el Kube misterioso que ensena el sintetizador); un resultado que no esta va tras las recetas con su mismo primer ingrediente. descriptions: texto de cada ficha (o carga) por idioma (fr, en, es) en su ficha; si falta en el idioma del juego, sale en ingles, frances o espanol (KubData.DESCRIPTION_FALLBACK). Se llena con hl port/out/kubdesc.hl --import (port/headless/KubDescTool.hx), que la reescribe en el orden del Kubindex.",
+ "_doc": "Base de datos ESCorp (KubData): las cargas no son fichas. Sitios de cada bloque del mundo (constructor de BlockKind; las variantes y la roca rota cuentan para su ficha): un bioma de planeta, un tipo de cometa (Comets.KINDS) o a:<anomalia>. Anomalia con biomes null = en todos los planetas. Anomalia con event: la de un evento del calendario (CalendarEvents); solo sale en la lista mientras dura o una vez identificada. goneNames: nombre de las anomalias que ya no salen ni estan en la Base (Structures.BLANK_SINCE), para la tecla F en creativo en un planeta de antes. recipeOrder: orden de las recetas en la base de datos, por grupos (madera, piedra, nave, vidrio y luz, agregados, hierro y aparatos, cargas, kubes), segun su resultado (una receta al azar, por el Kube misterioso que ensena el sintetizador); un resultado que no esta va tras las recetas con su mismo primer ingrediente. descriptions: texto de cada ficha (o carga) por idioma (fr, en, es) en su ficha; si falta en el idioma del juego, sale en ingles, frances o espanol (KubData.DESCRIPTION_FALLBACK). Se llena con hl port/out/kubdesc.hl --import (port/headless/KubDescTool.hx), que la reescribe en el orden del Kubindex.",
  "hidden": [
   "BTreeHerbs",
   "BKubeMystery",
@@ -110,7 +110,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -201,7 +202,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -231,7 +233,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -255,7 +258,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -339,8 +343,7 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows",
-    "BIEmber"
+    "BIHollows"
    ]
   },
   {
@@ -355,24 +358,7 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows",
-    "BIEmber"
-   ]
-  },
-  {
-   "id": "caveveins",
-   "names": [
-    "Vetas",
-    "Veins",
-    "Filons"
-   ],
-   "biomes": [
-    "BIAutumn",
-    "BIWinterPeaks",
-    "BIMars",
-    "BIGrayHaven",
-    "BIHollows",
-    "BIEmber"
+    "BIHollows"
    ]
   },
   {
@@ -482,6 +468,13 @@
    ]
   }
  ],
+ "goneNames": {
+  "caveveins": [
+   "Vetas",
+   "Veins",
+   "Filons"
+  ]
+ },
  "special": [
   "BShipEngine"
  ],
@@ -522,7 +515,11 @@
     "BGrayHavenWallSquare",
     "BHollowsWall",
     "BHollowsStairs",
-    "BHollowsWallSquare"
+    "BHollowsWallSquare",
+    "BEmberObsidianWall",
+    "BEmberObsidianWallSquare",
+    "BEmberPumiceStairs",
+    "BEmberPumiceSlab"
    ]
   },
   {
@@ -550,6 +547,7 @@
    "out": [
     "BGlass",
     "BLight",
+    "BEmberSaltLamp",
     "BBlackLight",
     "BGlassBoxHighHerb1",
     "BGlassBoxHighHerb3",
@@ -561,7 +559,9 @@
     "BGlassBoxHollowsStalactite",
     "BGlassBoxHollowsStalagmite",
     "BGlassBoxHollowsBells",
-    "BGlassBoxHollowsFern"
+    "BGlassBoxHollowsFern",
+    "BGlassBoxEmberGrass",
+    "BGlassBoxEmberFlower"
    ]
   },
   {
@@ -612,8 +612,7 @@
  ],
  "places": {
   "BRock": [
-   "BIAutumn",
-   "a:caveveins"
+   "BIAutumn"
   ],
   "BSoil": [
    "BIAutumn"
@@ -684,8 +683,7 @@
    "BIAutumn",
    "a:ruins",
    "a:grove",
-   "a:tree",
-   "a:caveveins"
+   "a:tree"
   ],
   "BVines": [
    "BIAutumn"
@@ -701,8 +699,7 @@
    "a:pit",
    "a:tree",
    "a:cavesphere",
-   "a:caveruins",
-   "a:caveveins"
+   "a:caveruins"
   ],
   "BCactus": [
    "BIAutumn"
@@ -737,8 +734,7 @@
   "BMoonRock": [
    "BIMoon",
    "a:robot",
-   "a:cavesphere",
-   "a:caveveins"
+   "a:cavesphere"
   ],
   "BMoonSoil": [
    "BIMoon"
@@ -783,12 +779,10 @@
    "a:pit",
    "a:tree",
    "a:cavesphere",
-   "a:caveruins",
-   "a:caveveins"
+   "a:caveruins"
   ],
   "BMoonLightDead": [
-   "BIMoon",
-   "a:caveveins"
+   "BIMoon"
   ],
   "BMoonLightColumn": [
    "BIMoon",
@@ -807,8 +801,7 @@
    "BIMoon"
   ],
   "BAcidRock": [
-   "BIAcidForest",
-   "a:caveveins"
+   "BIAcidForest"
   ],
   "BAcidSoil": [
    "BIAcidForest"
@@ -885,8 +878,7 @@
    "BIAcidForest"
   ],
   "BWinterRock": [
-   "BIWinterPeaks",
-   "a:caveveins"
+   "BIWinterPeaks"
   ],
   "BWinterSoil": [
    "BIWinterPeaks",
@@ -962,8 +954,7 @@
    "BIWinterPeaks"
   ],
   "BMarsRock": [
-   "BIMars",
-   "a:caveveins"
+   "BIMars"
   ],
   "BMarsSoil": [
    "BIMars"
@@ -979,13 +970,11 @@
   ],
   "BMarsCraterRock": [
    "BIMars",
-   "BICometCinder",
-   "a:caveveins"
+   "BICometCinder"
   ],
   "BMarsBlueRock": [
    "BIMars",
-   "BICometCinder",
-   "a:caveveins"
+   "BICometCinder"
   ],
   "BMarsCactus": [
    "BIMars"
@@ -997,8 +986,7 @@
    "BIMars"
   ],
   "BMarsRockFossil": [
-   "BIMars",
-   "a:caveveins"
+   "BIMars"
   ],
   "BStainOrange": [
    "BIMars",
@@ -1022,8 +1010,7 @@
    "a:crater",
    "a:pinkcrater",
    "a:burned",
-   "a:cavesphere",
-   "a:caveveins"
+   "a:cavesphere"
   ],
   "BCoalHot": [
    "BICometCinder",
@@ -1034,8 +1021,7 @@
    "a:pinkcrater",
    "a:tree",
    "a:burned",
-   "a:cavesphere",
-   "a:caveveins"
+   "a:cavesphere"
   ],
   "BLavaRock": [
    "BICometCinder",
@@ -1176,8 +1162,7 @@
   "BFrozenRock": [
    "a:ice",
    "a:cavesphere",
-   "a:cavefrozen",
-   "a:caveveins"
+   "a:cavefrozen"
   ],
   "BPlantSoil": [
    "a:grove",
@@ -1235,7 +1220,6 @@
   ],
   "BPlantRock": [
    "a:cavesphere",
-   "a:caveveins",
    "a:cavecascade"
   ],
   "BAcidHerbCeil": [
@@ -1336,13 +1320,11 @@
   ],
   "BHollowsRoc": [
    "BIHollows",
-   "a:pillarhall",
-   "a:caveveins"
+   "a:pillarhall"
   ],
   "BHollowsRockEtherium": [
    "BIHollows",
-   "a:etheriumrift",
-   "a:caveveins"
+   "a:etheriumrift"
   ],
   "BHollowsPillar": [
    "BIHollows",

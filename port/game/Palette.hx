@@ -62,7 +62,8 @@ class Palette extends h2d.Object {
 		// el panneau en bois, tras los barrotes de ventana
 		for( p in [[BWoodStairs, BWoodPlate], [BRockStairs, BRockWall], [BHardRockStairs, BHardRockWall], [BShipHullStairs, BShipPlate],
 			[BWinterStairs, BWinterWall], [BAcidStairs, BAcidWall], [BMarsStairs, BMarsWall],
-			[BGrayHavenStairs, BGrayHavenWall], [BHollowsStairs, BHollowsWall], [BAzureStairs, BAzureWall], [BWoodSign, BWoodWindow]] ) {
+			[BGrayHavenStairs, BGrayHavenWall], [BHollowsStairs, BHollowsWall], [BEmberPumiceSlab, BEmberPumice], [BEmberPumiceStairs, BEmberPumiceSlab],
+			[BAzureStairs, BAzureWall], [BWoodSign, BWoodWindow]] ) {
 			var b = Block.get(p[0]), after = Block.get(p[1]);
 			if( all.indexOf(after) < 0 || !all.remove(b) ) continue;
 			all.insert(all.indexOf(after) + 1, b);
