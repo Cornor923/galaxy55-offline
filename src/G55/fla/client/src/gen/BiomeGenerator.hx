@@ -2867,8 +2867,8 @@ class BiomeGenerator extends Generator {
 		return get(x, y, z) == WATER ? z : -1;
 	}
 
-	/** las anomalias de los Abismos puestas (x, y, z del suelo, tipo): sus detalles se ponen al final (abDecor) */
-	var abSites : Array<{ x : Int, y : Int, z : Int, temple : Bool, along : Bool, len : Int }> = [];
+	/** las anomalias de los Abismos puestas (x, y, z del suelo, tipo; ex, ey: el motor de la epave): sus detalles se ponen al final (abDecor) */
+	var abSites : Array<{ x : Int, y : Int, z : Int, temple : Bool, ex : Int, ey : Int }> = [];
 
 	/** fondo casi llano (2 de diferencia como mucho) en un cuadrado de radio r */
 	function abFlat( x : Int, y : Int, z : Int, r : Int ) : Bool {
@@ -2881,34 +2881,146 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Epave engloutie: la capsula estrellada de los Abismos (muy rara), un casco de nave de 11 a 15 de largo tumbado en el fondo
-	 * a 8 o mas de hondo, medio hundido y un poco inclinado, roto por arriba y abierto por detras, con la arena que ha entrado.
-	 * Solo bloques llenos y vitres (checkWater rellena de tierra lo transparente junto al agua): su motor, al final (abDecor)
+	 * Los planos de la epave engloutie, un piso por entrada (el 0, la quilla, a ras de la arena) y, en cada uno, una fila por v (de
+	 * banda a banda; v: la de la primera) con u de la popa (-2) a la proa (20). H blindaje, W blindaje estriado, T tubos, G vitre,
+	 * B vitre tintada (la carlinga), E el motor (abSiteDetails), h y w trozos sueltos caidos en el fondo, s arena, ~ agua (dentro, y
+	 * lo roto), . lo que habia. Una nave con alas en delta y derivas; la punta de un ala, arrancada, un poco mas alla, y una brecha
+	 * por la que se entra delante de esa ala
+	 */
+	static var AB_WRECK : Array<{ v : Int, rows : Array<String> }> = [
+		{ v : -1, rows : [
+			"...HHHHHHHHHHHHHHHHH",
+			"...HHHHHHHHHHHHHHHHHH",
+			"...HHHHHHHHHHHHHHHHH",
+		] },
+		{ v : -5, rows : [
+			"..TWWWWHH",
+			"",
+			"",
+			"...WHHHHHHHHHHHHHHH",
+			"...TTW~~~~~~~~~~~~HHH",
+			"...W~~~~~~~~~~~~ss~HHHH",
+			"...TTW~~~~~~~~~ss~HHH",
+			"...WHHHHHHHHHH~~HHH",
+			"",
+			"",
+			"..TWWWWHH.......h",
+			"............h",
+			".................w",
+			"",
+			"....WH",
+			".HHHHHH",
+			"WWWHHH",
+		] },
+		{ v : -7, rows : [
+			"...WWWHHH",
+			"....HHHHHHH",
+			"....HWWWHHHH",
+			"....HHHHHHHHHH",
+			"....HHHHHHHHHHH",
+			"...WHHHHHHHHHHHHHH",
+			"...TT~~~~~~~~~~~~~HH",
+			"...W~~~~~~~~~~~~~~HHH",
+			"...TT~~~~~~~~~~~~~HH",
+			"...WHHHHHHHHHH~~~H",
+			"....HHHHHHHHHH",
+			"....HHHHHHH",
+			".....WWWHH",
+			"",
+			"",
+			"",
+			"",
+			"",
+			"HHH",
+		] },
+		{ v : -7, rows : [
+			"...HHH",
+			"",
+			"",
+			"",
+			"",
+			"...HHGHHGHHGHBBBB",
+			"...H~~~~~~~~~~~~~B",
+			"...W~~~~~~~~~~~~~BB",
+			"...H~~~~~~~~~~~~~B",
+			"...HHGHHG~~~H~~~B",
+			"",
+			"",
+			"",
+			"",
+			"",
+			"",
+			"",
+			"",
+			"HH",
+		] },
+		{ v : -7, rows : [
+			"...HH",
+			"",
+			"",
+			"",
+			"",
+			"",
+			"....HWHHHWHHHHBB",
+			"....HHHHHH~HHHBBB",
+			"....HWHHH~~~HHB~",
+		] },
+		{ v : 0, rows : [
+			"..HHTETHHH",
+		] },
+		{ v : 0, rows : [
+			"..HHH",
+		] },
+		{ v : 0, rows : [
+			"..HH",
+		] },
+	];
+
+	/**
+	 * Epave engloutie: la capsula estrellada de los Abismos (muy rara): una nave de 21 de largo y 15 de ancho (AB_WRECK) posada en el
+	 * fondo llano a 9 o mas de hondo, hacia uno de los cuatro lados y con el ala rota a una banda o a la otra; donde el fondo baja,
+	 * la arena la sostiene. Solo bloques llenos y vitres (checkWater rellena de tierra lo transparente junto al agua): su motor y lo
+	 * que ha crecido encima, al final (abDecor)
 	 */
 	function abWreck( x : Int, y : Int, z : Int ) : Bool {
-		if( get(x, y, z) != WATER || z > waterLevel - 8 || !abFlat(x, y, z, 6) ) return false;
-		var hull = alloc(BShipHull), wire = alloc(BShipWire), tubes = alloc(BShipTubes), glass = alloc(BShipGlass);
-		var along = rnd.random(2) == 0, len = 11 + rnd.random(5), tilt = rnd.random(3) - 1, r = 2.6;
-		for( i in 0...len ) {
-			var u = i - (len >> 1);
-			var cz = z + 1 + Math.round(tilt * u * 2 / len);
-			for( b in -3...4 )
-				for( a in -3...4 ) {
-					var d = Math.sqrt(a * a + b * b);
-					if( d > r + 0.5 ) continue;
-					var cx = along ? x + u : x + a, cy = along ? y + a : y + u, cell = cz + b;
-					if( d > r - 0.7 || i == 0 ) {
-						// el lomo de en medio, entero: ahi va el motor (abSiteDetails)
-						if( (b > 0 && rnd.random(100) < 25 && !(a == 0 && b > 1 && u >= -1 && u <= 1)) || (i == len - 1 && rnd.random(2) == 0) ) {
-							if( get(cx, cy, cell) == EMPTY ) set(cx, cy, cell, WATER);
-							continue;
-						}
-						set(cx, cy, cell, b == 0 && i % 3 == 1 ? glass : (b == 1 && i % 4 == 2 ? tubes : (rnd.random(6) == 0 ? wire : hull)));
-					} else
-						set(cx, cy, cell, b <= -2 ? abSand : WATER);
+		if( get(x, y, z) != WATER || z > waterLevel - 9 ) return false;
+		var d = [[1, 0], [-1, 0], [0, 1], [0, -1]][rnd.random(4)], side = rnd.random(2) * 2 - 1;
+		inline function px( u : Int, v : Int ) return x + d[0] * (u - 9) - d[1] * side * v;
+		inline function py( u : Int, v : Int ) return y + d[1] * (u - 9) + d[0] * side * v;
+		for( v in -7...12 )
+			for( u in -2...21 ) {
+				var f = abFloor(px(u, v), py(u, v));
+				if( f < 0 || f - z > 2 || z - f > 2 ) return false;
+			}
+		var hull = alloc(BShipHull), wire = alloc(BShipWire), tubes = alloc(BShipTubes), glass = alloc(BShipGlass), dark = alloc(BShipGlassBlack);
+		for( h in 0...AB_WRECK.length ) {
+			var cz = z - 1 + h, floor = AB_WRECK[h];
+			for( i in 0...floor.rows.length )
+				for( k in 0...floor.rows[i].length ) {
+					var cx = px(k - 2, floor.v + i), cy = py(k - 2, floor.v + i);
+					var c = floor.rows[i].charAt(k);
+					if( c == "h" || c == "w" ) {
+						set(cx, cy, abFloor(cx, cy), c == "h" ? hull : wire);
+						continue;
+					}
+					var b = switch( c ) {
+					case "H": hull;
+					case "W": wire;
+					case "T": tubes;
+					case "G": glass;
+					case "B": dark;
+					case "s": abSand;
+					case "~", "E": WATER;
+					default: -1;
+					}
+					if( b < 0 ) continue;
+					set(cx, cy, cz, b);
+					if( h > 1 || b == WATER ) continue;
+					var under = cz - 1;
+					while( get(cx, cy, under) == WATER ) set(cx, cy, under--, abSand);
 				}
 		}
-		abSites.push({ x : x, y : y, z : z, temple : false, along : along, len : len });
+		abSites.push({ x : x, y : y, z : z, temple : false, ex : px(3, 0), ey : py(3, 0) });
 		return true;
 	}
 
@@ -2936,13 +3048,14 @@ class BiomeGenerator extends Generator {
 					set(x + dx, y + dy, top, nacre);
 			}
 		set(x, y, z + 1, nacre);
-		abSites.push({ x : x, y : y, z : z, temple : true, along : false, len : 0 });
+		abSites.push({ x : x, y : y, z : z, temple : true, ex : 0, ey : 0 });
 		return true;
 	}
 
 	/**
 	 * Lo que los Abismos ponen al final (stageDecor), fuera de las cajas de las anomalias: palmeras, arrecifes, chimeneas de las fosas, plantas,
-	 * fuentes de aire, las cargas (eterium y anemonas de citronox) y los detalles de las anomalias (motor del pecio, cofre del templo)
+	 * fuentes de aire, las cargas (eterium y anemonas de citronox), los fosiles de peces y los detalles de las anomalias (motor del
+	 * pecio, cofre del templo)
 	 */
 	function abDecor( blocked : haxe.io.Bytes ) {
 		ghBlocked = blocked;
@@ -2959,6 +3072,8 @@ class BiomeGenerator extends Generator {
 		abVents();
 		rnd = stream(biomeName + "/decor/charges");
 		abCharges();
+		rnd = stream(biomeName + "/decor/fossils");
+		abFossils();
 		rnd = stream(biomeName + "/decor/sites");
 		abSiteDetails();
 		ghBlocked = null;
@@ -3205,6 +3320,40 @@ class BiomeGenerator extends Generator {
 		}
 	}
 
+	/**
+	 * Fosiles de peces, tantos como los fosiles de los Sables arides (addMarsDetails): 40 en un planeta normal en la roca que toca el
+	 * agua a 20 o mas de hondo (paredes de fosas y grutas) y 26 en la arena del fondo, la mitad de ellos en las fosas
+	 */
+	function abFossils() {
+		var fish = alloc(BAbyssFishFossil), bones = alloc(BAbyssFishBones), deep = waterLevel - 20, cand = [];
+		for( i in 0...Math.round(size * size / 1640) ) {
+			var ntry = 50;
+			while( ntry-- > 0 ) {
+				var x = rnd.random(size), y = rnd.random(size);
+				if( !abFree(x, y) ) continue;
+				cand.resize(0);
+				var zmax = height(x, y);
+				if( zmax > deep ) zmax = deep;
+				for( z in 6...zmax + 1 )
+					if( get(x, y, z) == ROCK && abWet(x, y, z) && !around(x, y, z, fish) ) cand.push(z);
+				if( cand.length == 0 ) continue;
+				set(x, y, cand[rnd.random(cand.length)], fish);
+				break;
+			}
+		}
+		for( i in 0...Math.round(size * size / 2520) ) {
+			var ntry = 200, zmax = waterLevel - (i & 1 == 0 ? 29 : 14);
+			while( ntry-- > 0 ) {
+				var x = rnd.random(size), y = rnd.random(size);
+				if( !abFree(x, y) ) continue;
+				var f = abFloor(x, y);
+				if( f < 0 || f > zmax || !abOnFloor(x, y, f) || get(x, y, f - 1) != abSand ) continue;
+				set(x, y, f - 1, bones);
+				break;
+			}
+		}
+	}
+
 	/** la celda (x, y, z) toca el agua por un lado, arriba o abajo */
 	inline function abWet( x : Int, y : Int, z : Int ) : Bool {
 		return get(x - 1, y, z) == WATER || get(x + 1, y, z) == WATER || get(x, y - 1, z) == WATER || get(x, y + 1, z) == WATER
@@ -3228,9 +3377,13 @@ class BiomeGenerator extends Generator {
 			}
 	}
 
-	/** el motor del pecio, en lo alto del casco entre dos tubos, y, en el altar del templo, el cofre antiguo con anemonas alrededor */
+	/**
+	 * Los detalles de las anomalias. El motor de la epave, en su lomo entre dos tubos, y lo que ha crecido en ella y a su alrededor;
+	 * en el altar del templo, el cofre antiguo, con anemonas alrededor
+	 */
 	function abSiteDetails() {
-		var engine = alloc(BShipEngine), tubes = alloc(BShipTubes), chest = alloc(BAlienTreasure), anemone = alloc(BAbyssAnemone);
+		var engine = alloc(BShipEngine), chest = alloc(BAlienTreasure), anemone = alloc(BAbyssAnemone);
+		var flame = alloc(BAbyssFlameCoral), fan = alloc(BAbyssSeaFan), grass = alloc(BAbyssSeagrass), star = alloc(BAbyssStarfish);
 		for( s in abSites ) {
 			if( s.temple ) {
 				if( get(s.x, s.y, s.z + 2) == WATER ) set(s.x, s.y, s.z + 2, chest);
@@ -3241,9 +3394,21 @@ class BiomeGenerator extends Generator {
 				}
 				continue;
 			}
-			// abWreck: el casco va centrado en z + 1 y su lomo llega a z + 4
-			set(s.x, s.y, s.z + 5, engine);
-			for( k in [-1, 1] ) set(s.along ? s.x + k : s.x, s.along ? s.y : s.y + k, s.z + 5, tubes);
+			set(s.ex, s.ey, s.z + 4, engine);
+			// unas anemonas en el casco y alrededor: alumbran un poco la epave, que en el agua honda casi no se ve
+			for( i in 0...9 ) {
+				var px = s.x + rnd.random(17) - 8, py = s.y + rnd.random(17) - 8;
+				var f = abFloor(px, py);
+				if( f > 0 && abOnFloor(px, py, f) && get(px, py, f - 1) != engine ) set(px, py, f, anemone);
+			}
+			for( i in 0...70 ) {
+				var px = s.x + rnd.random(25) - 12, py = s.y + rnd.random(25) - 12;
+				var f = abFloor(px, py);
+				if( f < 0 || !abOnFloor(px, py, f) ) continue;
+				var under = get(px, py, f - 1);
+				if( under == abSand ) set(px, py, f, [grass, grass, flame, fan, star][rnd.random(5)]);
+				else if( under != engine && rnd.random(3) == 0 ) set(px, py, f, rnd.random(2) == 0 ? flame : fan);
+			}
 		}
 	}
 

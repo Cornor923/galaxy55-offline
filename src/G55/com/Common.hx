@@ -534,6 +534,9 @@ enum BlockKind {
 	BAbyssChimney;
 	BAbyssSmoker;
 	BAbyssTubeWorms;
+	// fosiles de peces, como el fosil de los Sables arides: en la roca y en la arena de los fondos
+	BAbyssFishFossil;
+	BAbyssFishBones;
 	// anadido del port: el tableau del creador (un caballero en pixel art sobre fondo azul noche), como los de CroqueMotel: 4 bloques,
 	// el de la paleta y sus giros (Turn1..3). En el marco dorado de los suyos (paintXl), una columna mas ancho (30x32) para que el
 	// caballero (20x25) quepa entero. Textura en la casilla [16,43] del atlas; su .kube en port/kubes

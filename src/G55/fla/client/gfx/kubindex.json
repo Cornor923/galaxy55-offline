@@ -1080,6 +1080,9 @@
    "a:crater",
    "a:cavesphere"
   ],
+  "BShipGlassBlack": [
+   "a:abysswreck"
+  ],
   "BShipTubes": [
    "a:robot",
    "a:abysswreck"
@@ -1457,6 +1460,12 @@
    "BIAbyss"
   ],
   "BAbyssTubeWorms": [
+   "BIAbyss"
+  ],
+  "BAbyssFishFossil": [
+   "BIAbyss"
+  ],
+  "BAbyssFishBones": [
    "BIAbyss"
   ],
   "BAbyssStarfish": [

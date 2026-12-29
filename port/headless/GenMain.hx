@@ -657,7 +657,7 @@ class GenMain {
 						var b = kinds[bytes.get(addr(x, y, z))];
 						if( b == null ) continue;
 						switch( b.k ) {
-						case BCoral1, BCoral2, BAbyssRubyCoral, BAbyssChimney, BAbyssSmoker, BAbyssTubeWorms, BAbyssSeagrass, BShipEngine, BShedLight, BAbyssPalmLeaves, BAbyssPalmTrunk:
+						case BCoral1, BCoral2, BAbyssRubyCoral, BAbyssChimney, BAbyssSmoker, BAbyssTubeWorms, BAbyssSeagrass, BAbyssFishFossil, BAbyssFishBones, BShipEngine, BAbyssPalmLeaves, BAbyssPalmTrunk:
 							inc(Type.enumConstructor(b.k).substr(1));
 						default:
 						}
