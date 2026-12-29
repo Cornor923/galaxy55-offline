@@ -194,7 +194,7 @@
 # planeta oceano, sin las estructuras de los otros planetas salvo la Invisible (Structures: SURFACE_IN_OCEAN). Templo marino en
 # ~1 planeta normal de cada 5 (aqui el 9), epave engloutie en ~1 de cada 100 (aqui el 123, con la Invisible).
 7 BIAbyss 1 6 D37B2A4F seavolcano
-1234 BIAbyss 2 6 250FDD0D seatemple
+1234 BIAbyss 2 6 23F6FE61 seatemple
 9 BIAbyss 2 6 1B1EA9C1 seastation
 123 BIAbyss 2 6 F899C450 abysswreck,seastation,invisible
 42 BIAbyss 3 6 CDD6CBD5 -

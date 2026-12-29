@@ -3138,8 +3138,10 @@ class BiomeGenerator extends Generator {
 		var r = 4 + rnd.random(2), top = z + 6;
 		for( dy in -r...r + 1 )
 			for( dx in -r...r + 1 ) {
-				set(x + dx, y + dy, z - 1, wall);
 				set(x + dx, y + dy, z, wall);
+				// donde el fondo baja, arena debajo: un piso basta (con dos, el de abajo, enterrado, eran 100 bloques que no se veian)
+				var low = z - 1;
+				while( get(x + dx, y + dy, low) == WATER ) set(x + dx, y + dy, low--, abSand);
 				for( h in z + 1...top + 1 ) set(x + dx, y + dy, h, WATER);
 				var edge = dx == -r || dx == r || dy == -r || dy == r;
 				if( edge && (dx + dy) & 1 == 0 ) {
