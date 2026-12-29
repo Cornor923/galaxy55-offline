@@ -538,6 +538,11 @@ enum BlockKind {
 	BGlassBoxEmberFlower;
 	BEmberObsidianWall;
 	BEmberObsidianWallSquare;
+	BEmberPumiceSlab;
+	BEmberPumiceStairs;
+	BEmberPumiceStairsTurn1;
+	BEmberPumiceStairsTurn2;
+	BEmberPumiceStairsTurn3;
 }
 
 enum BlockModel {

@@ -522,7 +522,11 @@
     "BGrayHavenWallSquare",
     "BHollowsWall",
     "BHollowsStairs",
-    "BHollowsWallSquare"
+    "BHollowsWallSquare",
+    "BEmberObsidianWall",
+    "BEmberObsidianWallSquare",
+    "BEmberPumiceStairs",
+    "BEmberPumiceSlab"
    ]
   },
   {
@@ -550,6 +554,7 @@
    "out": [
     "BGlass",
     "BLight",
+    "BEmberSaltLamp",
     "BBlackLight",
     "BGlassBoxHighHerb1",
     "BGlassBoxHighHerb3",
@@ -561,7 +566,9 @@
     "BGlassBoxHollowsStalactite",
     "BGlassBoxHollowsStalagmite",
     "BGlassBoxHollowsBells",
-    "BGlassBoxHollowsFern"
+    "BGlassBoxHollowsFern",
+    "BGlassBoxEmberGrass",
+    "BGlassBoxEmberFlower"
    ]
   },
   {

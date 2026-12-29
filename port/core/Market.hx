@@ -101,7 +101,7 @@ class Market {
 		"BHollowsWall", "BHollowsWallSquare", "BEmberObsidianWall", "BEmberObsidianWallSquare",
 		// escaleras: como los muros, se fabrican con su material
 		"BWoodStairs", "BRockStairs", "BHardRockStairs", "BShipHullStairs", "BWinterStairs", "BAcidStairs", "BMarsStairs",
-		"BGrayHavenStairs", "BHollowsStairs",
+		"BGrayHavenStairs", "BHollowsStairs", "BEmberPumiceStairs", "BEmberPumiceSlab",
 		// el panneau en bois: se fabrica con 2 bois
 		"BWoodSign",
 		// nave y aparatos
