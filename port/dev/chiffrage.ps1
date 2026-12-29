@@ -8,6 +8,8 @@ param([string]$Seeds = "1-100", [string]$Sizes = "1,2,3", [string]$Biomes = "", 
 # generador y los parametros) y el mismo nombre en .html: el informe para leer, un solo fichero que se abre con doble clic (el
 # modelo port/dev/chiffrage.html con los datos dentro).
 # Uso (desde la raiz del repositorio):
+# La referencia: las subidas y bajadas del .html son frente a la version publicada del juego (el informe "reference-publiee": sus
+# planetas, medidos en su rama con este mismo guion; rehacerlo tras publicar una version). -Compare para otro informe.
 #   powershell -File port/dev/chiffrage.ps1                       100 planetas (semillas 1-100) de cada bioma y tamano
 #   powershell -File port/dev/chiffrage.ps1 -Label antes          con una etiqueta en el nombre
 #   powershell -File port/dev/chiffrage.ps1 -Label despues -Compare antes
@@ -17,7 +19,7 @@ param([string]$Seeds = "1-100", [string]$Sizes = "1,2,3", [string]$Biomes = "", 
 #   powershell -File port/dev/chiffrage.ps1 -Biomes BIHollows -Base global -Label trefonds-v2
 #                                                                 mide solo lo que se ha cambiado (aqui los Treefonds) y toma
 #                                                                 lo demas tal cual del ultimo informe "global" (mismas semillas
-#                                                                 y tamanos si no se dan; y comparado con el si no hay -Compare)
+#                                                                 y tamanos si no se dan)
 #   powershell -File port/dev/chiffrage.ps1 -Html despues -Compare antes
 #                                                                 sin medir: rehace el .html de un informe (comparado o no)
 # -Skip B1,B2: biomas que no se miden (por defecto ninguno: la Ciudad muerta ya no existe).
@@ -51,6 +53,9 @@ function Write-Html([string]$json, [string]$ref) {
 	[IO.File]::WriteAllText($out, $tpl.Replace("/*DONNEES*/", $data), $utf8)
 	return $out
 }
+
+# sin -Compare: con la version publicada del juego (el ultimo informe con esta etiqueta), si se ha medido
+if (-not $Compare -and (Test-Path "$dir\chiffrage_*reference-publiee.json")) { $Compare = "reference-publiee" }
 
 if ($Html) {
 	$json = Find-Report $Html
@@ -88,7 +93,7 @@ if ($basePath) {
 	$head = [IO.File]::ReadAllText($basePath, $utf8)
 	if (-not $PSBoundParameters.ContainsKey("Seeds") -and $head -match '"semillas":"([^"]*)"') { $Seeds = $Matches[1] }
 	if (-not $PSBoundParameters.ContainsKey("Sizes") -and $head -match '"tamanos":"([^"]*)"') { $Sizes = $Matches[1] }
-	if (-not $Compare) { $Compare = $basePath }
+	if (-not $Compare) { $Compare = $basePath }  # solo si no hay referencia medida
 	$head = $null
 }
 $common = @("--seeds", $Seeds, "--sizes", $Sizes)
