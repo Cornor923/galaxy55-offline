@@ -430,6 +430,14 @@ class WorldProcess {
 		if( !world.isGenerated() ) return NO_HEATERS;
 		heaters = [];
 		var size = world.size, hi = Block.get(BHeater).index;
+		// las del generador que siguen en su sitio (las que ha vuelto a poner el jugador estan tambien en editMap: una vez basta)
+		for( c in world.heaterCells() ) {
+			var b = world.block(c[0], c[1], c[2]);
+			if( b == null || b.k != BHeater || world.editMap.exists(((c[0] + c[1] * size) << WorldData.ZBITS) | c[2]) ) continue;
+			var h = { x : c[0], y : c[1], z : c[2] };
+			heaters.push(h);
+			gridAdd(h);
+		}
 		for( key in world.editMap.keys() ) {
 			if( (world.editMap.get(key) & 0xFFFF) != hi ) continue;
 			var c = key >> WorldData.ZBITS;
@@ -688,13 +696,11 @@ class WorldProcess {
 	}
 
 	/**
-	 * Process.initTrack/onInitLevel: el original buscaba los BFTrack en las celdas de cada trozo al cargarlo. Aqui, en vez de
-	 * recorrer todo el planeta, los que ha puesto el generador (WorldData.trackCells) y los cambios del jugador (World.editMap).
+	 * Process.initTrack/onInitLevel: el original buscaba los BFTrack en las celdas de cada trozo al cargarlo. El generador no
+	 * pone ninguno, asi que basta con mirar los cambios del jugador (World.editMap) en vez de recorrer todo el planeta.
 	 */
 	function initTrack() {
 		var size = world.size;
-		// los del generador que siguen en su sitio
-		for( c in world.trackCells() ) checkTrack(c[0], c[1], c[2]);
 		for( key in world.editMap.keys() ) {
 			var gi : Int = world.editMap.get(key);
 			gi &= 0xFFFF; // sin el nivel del agua
@@ -702,7 +708,7 @@ class WorldProcess {
 			var b = Block.all[gi];
 			if( b == null || !b.hasProp(PTrack) ) continue;
 			var c = key >> WorldData.ZBITS;
-			checkTrack(c % size, Std.int(c / size), key & (WorldData.HEIGHT - 1));
+			tracks.push({ x : c % size, y : Std.int(c / size), z : key & (WorldData.HEIGHT - 1), b : b, dist : trackDist(b), on : false });
 		}
 	}
 

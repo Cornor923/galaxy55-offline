@@ -1171,7 +1171,8 @@
   ],
   "BShipGlass": [
    "a:capsule",
-   "a:abysswreck"
+   "a:abysswreck",
+   "a:seastation"
   ],
   "BAlienRock": [
    "a:pillars",
@@ -1201,8 +1202,7 @@
    "a:cavesphere",
    "a:caveruins",
    "a:seatemple",
-   "a:seapyramid",
-   "a:seastation"
+   "a:seapyramid"
   ],
   "BHardRockWall": [
    "a:ruins",
@@ -1266,7 +1266,8 @@
    "a:artifact",
    "a:cavesphere",
    "a:caveruins",
-   "a:cavebonus"
+   "a:cavebonus",
+   "a:seastation"
   ],
   "BBlackLight": [
    "a:ruins",
@@ -1589,10 +1590,7 @@
    "BIAbyss",
    "a:seatemple"
   ],
-  "BAbyssAirBell": [
-   "a:seastation"
-  ],
-  "BGlass": [
+  "BHeater": [
    "a:seastation"
   ]
  }

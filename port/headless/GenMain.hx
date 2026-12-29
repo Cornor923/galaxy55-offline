@@ -1064,7 +1064,8 @@ class GenMain {
 	/**
 	 * --mer [CASOS] (anadido del port, por los Treefonds): el agua del mar (el liquido del bioma) que toca el aire por debajo o
 	 * de lado, es decir que correria en cuanto el juego la despierte (una gruta abierta bajo el mar o al lado). Cuantas celdas
-	 * por planeta y la mas alta. Por defecto 1-20 de tamano 2 de todos los biomas. Sale con codigo 1 si hay alguna
+	 * por planeta y la mas alta. No cuenta la que para una braise del generador. Por defecto 1-20 de tamano 2 de todos los biomas. Sale
+	 * con codigo 1 si hay alguna
 	 */
 	static function sea( args : Array<String> ) {
 		var cases = parseCases(args, "1-20", "2");
@@ -1082,12 +1083,21 @@ class GenMain {
 				y = y < 0 ? y + size : (y >= size ? y - size : y);
 				return w.get(((x + y * size) << Const.ZBITS) | z) & 127;
 			}
+			// aire en el que el agua correria: no en la esfera de una braise del generador (la station abandonnee: WorldProcess.heated)
+			function air( x : Int, y : Int, z : Int ) : Bool {
+				if( at(x, y, z) != 0 ) return false;
+				for( h in g.heaterCells ) {
+					var dx = (x - h[0] + size + (size >> 1)) % size - (size >> 1), dy = (y - h[1] + size + (size >> 1)) % size - (size >> 1), dz = z - h[2];
+					if( dx * dx + dy * dy + dz * dz < 16 ) return false;
+				}
+				return true;
+			}
 			var n = 0, first = null, top = -1;
 			for( y in 0...size )
 				for( x in 0...size )
 					for( z in 2...Const.ZSIZE - 1 ) {
 						if( at(x, y, z) != water ) continue;
-						if( at(x, y, z - 1) == 0 || at(x - 1, y, z) == 0 || at(x + 1, y, z) == 0 || at(x, y - 1, z) == 0 || at(x, y + 1, z) == 0 ) {
+						if( air(x, y, z - 1) || air(x - 1, y, z) || air(x + 1, y, z) || air(x, y - 1, z) || air(x, y + 1, z) ) {
 							n++;
 							if( z > top ) {
 								top = z;

@@ -2907,10 +2907,10 @@ class BiomeGenerator extends Generator {
 	var abSites : Array<{ kind : String, x : Int, y : Int, z : Int, d : Array<Int>, side : Int, ?r : Int, ?cells : Array<Array<Int>> }> = [];
 
 	/**
-	 * celdas x, y, z de los bloques con BFTrack que ha puesto el generador (la campana de aire de la station
-	 * abandonnee): WorldProcess.initTrack
+	 * celdas x, y, z de las braises solidificadas que ha puesto el generador (la de la station abandonnee): el juego las cuenta como
+	 * las del jugador (WorldProcess.heaterList)
 	 */
-	public var trackCells : Array<Array<Int>> = [];
+	public var heaterCells : Array<Array<Int>> = [];
 
 	/** fondo casi llano (2 de diferencia como mucho) en un cuadrado de radio r */
 	function abFlat( x : Int, y : Int, z : Int, r : Int ) : Bool {
@@ -3255,15 +3255,15 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Station abandonnee: una pequena cupula de 7 de diametro y 4 de alto, posada en el fondo llano a 9 o mas de hondo. Zocalo de mur des
-	 * fonds y verre basique: del blindaje, caro, solo el marco de la puerta (5). Le faltan unos cristales. Dentro, la campana de aire en
-	 * marcha y el cofre (abSiteDetails). Media esfera de radio^2 11: no tiene picos sueltos
+	 * Station abandonnee: una pequena cupula cerrada de 7 de diametro y 4 de alto, posada en el fondo llano a 9 o mas de hondo. Zocalo de
+	 * mur des fonds, vitre blindee, y blindaje para el marco de la puerta, cuatro pilares y lo mas alto. Dentro, en seco (una braise
+	 * solidificada bajo el suelo), un gros cristal d'hexalite (abSiteDetails). Media esfera de radio^2 11: no tiene picos sueltos
 	 */
 	function abStation( x : Int, y : Int, z : Int ) : Bool {
 		if( get(x, y, z) != WATER || z > waterLevel - 9 ) return false;
 		var d = [[1, 0], [-1, 0], [0, 1], [0, -1]][rnd.random(4)], side = rnd.random(2) * 2 - 1;
 		if( !abRoom(x, y, z, d, 5, 5) ) return false;
-		var hull = alloc(BShipHull), wall = alloc(BAbyssWall), glass = alloc(BGlass);
+		var hull = alloc(BShipHull), wall = alloc(BAbyssWall), glass = alloc(BShipGlass);
 		function put( u : Int, v : Int, h : Int, b : Int ) {
 			var px = x + abDX(d, side, u, v), py = y + abDY(d, side, u, v), low = z - 1;
 			set(px, py, z + h, b);
@@ -3276,9 +3276,8 @@ class BiomeGenerator extends Generator {
 				for( v in -3...4 ) {
 					if( !inside(u, v, h) ) continue;
 					var shell = !(inside(u + 1, v, h) && inside(u - 1, v, h) && inside(u, v + 1, h) && inside(u, v - 1, h) && inside(u, v, h + 1));
-					// los cristales que faltan
-					var broken = h > 0 && (u + 1) * (u + 1) + (v - 3) * (v - 3) + (h - 2) * (h - 2) <= 2;
-					put(u, v, h, !shell || broken ? WATER : h == 0 ? wall : glass);
+					var pillar = (h == 1 && u * u == 4 && v * v == 4) || (h == 3 && u == 0 && v == 0);
+					put(u, v, h, !shell ? WATER : h == 0 ? wall : pillar ? hull : glass);
 				}
 		// la puerta
 		for( h in 0...2 ) for( v in -1...2 ) put(3, v, h, v == 0 ? WATER : hull);
@@ -3975,11 +3974,23 @@ class BiomeGenerator extends Generator {
 			case "station":
 				inline function sx( u : Int, v : Int ) return s.x + abDX(s.d, s.side, u, v);
 				inline function sy( u : Int, v : Int ) return s.y + abDY(s.d, s.side, u, v);
-				// la campana de aire, en marcha en medio de la cupula, y el cofre sobre un bloque de muro, contra el cristal
-				set(s.x, s.y, s.z, alloc(BAbyssAirBell));
-				trackCells.push([real(s.x), real(s.y), s.z]);
-				set(sx(-2, -1), sy(-2, -1), s.z, alloc(BAbyssWall));
-				set(sx(-2, -1), sy(-2, -1), s.z + 1, chest);
+				// la braise, bajo una capa de arena y un poco hacia la puerta, para que toda la entrada quede en seco. Su esfera
+				// (WorldProcess.HEAT_RADIUS) no puede tener agua: fuera de la cupula, arena en su lugar (si no, bolsas de aire al pie del
+				// muro donde el fondo baja), menos delante de la puerta; dentro, aire. En medio, la hexalita
+				var hx = sx(1, 0), hy = sy(1, 0), hz = s.z - 2;
+				for( w in -3...4 )
+					for( v in -3...4 )
+						for( u in -3...4 )
+							if( u * u + v * v + w * w < 16 && get(hx + u, hy + v, hz + w) == WATER ) set(hx + u, hy + v, hz + w, abSand);
+				for( h in 0...2 ) for( u in 3...(h == 0 ? 5 : 4) ) set(sx(u, 0), sy(u, 0), s.z + h, EMPTY);
+				for( h in 0...3 )
+					for( v in -2...3 )
+						for( u in -2...3 )
+							if( u * u + v * v <= (h < 2 ? 5 : 2) ) set(sx(u, v), sy(u, v), s.z + h, EMPTY);
+				set(hx, hy, hz + 1, abSand);
+				set(hx, hy, hz, alloc(BHeater));
+				heaterCells.push([real(hx), real(hy), hz]);
+				set(s.x, s.y, s.z, alloc(BBonusLarge));
 				abVentNear(s.x, s.y, 9);
 				grow(s, 3, 6, 6, anemone);
 				for( b in [grass, flame, fan] ) grow(s, 5, 8, 8, b);

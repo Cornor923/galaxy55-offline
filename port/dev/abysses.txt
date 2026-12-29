@@ -145,8 +145,8 @@ tp fx-1.5 fy+0.5 fz+2
 lookat fx+0.5 fy+0.5 fz+1
 wait 40
 shot abysses_fosil
-# el volcan sous-marin (planeta pequeno 7), el trou bleu (normal 58: la boca desde arriba) y la station abandonnee (normal 9: en ella el aire no
-# baja, su campana la pone el generador: "vitals" debe decir oxigeno 60)
+# el volcan sous-marin (planeta pequeno 7), el trou bleu (normal 58: la boca desde arriba) y la station abandonnee (normal 9: dentro
+# se esta en seco por la braise del generador: "vitals" debe decir nadando false)
 newgame 7 izq t1
 waitfor planet 6000
 wait 60
