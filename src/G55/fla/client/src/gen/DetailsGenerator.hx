@@ -142,7 +142,7 @@ class DetailsGenerator extends BiomeGenerator {
 			for( rx in 0...n ) {
 				var found = null;
 				for( e in list )
-					if( forceStructure != null || stream(e.id + "/pick", rx, ry).random(Std.int(Structures.pOf(e, biomeName) * 4)) == 0 ) {
+					if( forceStructure != null || stream(e.id + "/pick", rx, ry).random(Std.int(Structures.pOf(e, biomeName, size) * 4)) == 0 ) {
 						found = e;
 						break;
 					}

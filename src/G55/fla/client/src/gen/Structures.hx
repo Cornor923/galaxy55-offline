@@ -89,6 +89,16 @@ class Structures {
 		"BIHollows" => ["cavebuilding" => 7.5],
 	];
 
+	/**
+	 * anadido del port: la p de una estructura en los planetas grandes (LARGE_SIZE de lado o mas), si no es la de los demas: tienen 9
+	 * regiones y los normales 4, asi que con la misma p una sale en muchos mas planetas grandes (el 37 % por el 15 %)
+	 */
+	static var P_LARGE : haxe.ds.Map<String, Float> = [
+		"seavolcano" => 7.5, // el 25 % de los planetas grandes
+		"seastation" => 21, // el 10 %
+	];
+	static inline var LARGE_SIZE = 384;
+
 	public static var ALL : Array<StructureDef> = [
 		// relieves (p de addHeightDetails)
 		def("hole", null, Relief, 50, (g, x, y, z) -> g.hdetHole(x, y)),
@@ -131,8 +141,9 @@ class Structures {
 		// planetas grandes, el 2,7 % de los normales (no cabe en 1 region de cada 10)
 		def("seapyramid", "seapyramid", Surface, 32.75, (g, x, y, z) -> g.abPyramid(x, y, z), ["BIAbyss"]),
 		// el trou bleu y el volcan sous-marin, en el 15 % de los planetas normales cada uno, y la station abandonnee, en el 5 %
+		// (en los grandes, otra p: P_LARGE)
 		def("bluehole", "bluehole", Surface, 6, (g, x, y, z) -> g.abBlueHole(x, y, z), ["BIAbyss"]),
-		def("seavolcano", "seavolcano", Surface, 5, (g, x, y, z) -> g.abVolcano(x, y, z), ["BIAbyss"]),
+		def("seavolcano", "seavolcano", Surface, 5.75, (g, x, y, z) -> g.abVolcano(x, y, z), ["BIAbyss"]),
 		def("seastation", "seastation", Surface, 19.25, (g, x, y, z) -> g.abStation(x, y, z), ["BIAbyss"]),
 		def("pillars", "pillars", Surface, 200, (g, x, y, z) -> g.detStrangePilars(x, y, z)),
 		def("highbuilding", "ruins", Surface, 40, (g, x, y, z) -> g.detHighBuilding(x, y, z), null, null, null, ["BIAcidForest"]),
@@ -189,8 +200,9 @@ class Structures {
 		return out;
 	}
 
-	/** la p de una estructura en un bioma (P_IN o la suya) */
-	public static function pOf( e : StructureDef, biome : String ) : Float {
+	/** la p de una estructura en un bioma (P_IN o la suya) y, con size, en un planeta de ese lado (P_LARGE) */
+	public static function pOf( e : StructureDef, biome : String, ?size : Int ) : Float {
+		if( size != null && size >= LARGE_SIZE && P_LARGE.exists(e.id) ) return P_LARGE.get(e.id);
 		var m = P_IN.get(biome);
 		return m != null && m.exists(e.id) ? m.get(e.id) : e.p;
 	}

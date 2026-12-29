@@ -1183,8 +1183,7 @@
   ],
   "BShipTubes": [
    "a:robot",
-   "a:abysswreck",
-   "a:seastation"
+   "a:abysswreck"
   ],
   "BBonusMedium": [
    "a:pyramid",

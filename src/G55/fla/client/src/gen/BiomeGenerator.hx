@@ -3062,58 +3062,6 @@ class BiomeGenerator extends Generator {
 		] },
 	];
 
-	/**
-	 * La station abandonnee: una cupula de vitre blindee de 7 de diametro con su antena, un pasillo y un modulo reventado. A la cupula
-	 * le faltan vitres (se entra por ahi o por el modulo). Dentro, la campana de aire en marcha y el cofre (abSiteDetails)
-	 */
-	static var AB_STATION : Array<{ v : Int, rows : Array<String> }> = [
-		{ v : -3, rows : [
-			"..WWW..........",
-			".W~~~W....WWW..",
-			"W~~~~~WWWWW~~~W",
-			"W~~~~~~~~~~~~~~",
-			"W~~~~~WWWWW~~~.",
-			".W~~~W....WW.h.",
-			"..WWW.......h..",
-		] },
-		{ v : -3, rows : [
-			"..GGG..........",
-			".H~~~H....HGH..",
-			"G~~~~~HGTGH~~~G",
-			"G~~~~~~~~~~~~~~",
-			"G~~~~~HGTGH~~~.",
-			".H~~~H....H....",
-			"..~~G..........",
-		] },
-		{ v : -3, rows : [
-			"..GGG..........",
-			".H~~~H....H....",
-			"G~~~~~H...HW...",
-			"G~~~~~HWWWH~W..",
-			"G~~~~~H...H....",
-			".~~~~H.........",
-			"..~~~..........",
-		] },
-		{ v : -2, rows : [
-			"..GGG",
-			".G~~~G",
-			".G~~~G",
-			".G~~~G",
-			"..~~G",
-		] },
-		{ v : -1, rows : [
-			"..GGG",
-			"..GHG",
-			"..GGG",
-		] },
-		{ v : 0, rows : [
-			"...T",
-		] },
-		{ v : 0, rows : [
-			"...T",
-		] },
-	];
-
 	/** la columna a u a lo largo y v de lado de una anomalia puesta hacia d (uno de los cuatro lados), a una banda o a la otra (side) */
 	static inline function abDX( d : Array<Int>, side : Int, u : Int, v : Int ) : Int return d[0] * u - d[1] * side * v;
 	static inline function abDY( d : Array<Int>, side : Int, u : Int, v : Int ) : Int return d[1] * u + d[0] * side * v;
@@ -3282,11 +3230,11 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Volcan sous-marin: un cono de cheminee des fonds (9 a 12 de alto) sobre roca, con surcos, y en el crater unos fumeurs noirs. Ni
-	 * lava ni basalto. Las fumarolas de sus laderas, los gusanos de tubo y la pirita de dentro, al final (abDecor)
+	 * Volcan sous-marin: un cono pequeno de cheminee des fonds (6 de alto) sobre roca, con surcos, y en el crater unos fumeurs noirs. Ni
+	 * lava ni basalto. Las fumarolas de sus laderas, los gusanos de tubo y un poco de pirita dentro, al final (abDecor)
 	 */
 	function abVolcano( x : Int, y : Int, z : Int ) : Bool {
-		var h = 9 + rnd.random(4), r = h + 1 + rnd.random(3), hole = 2.4;
+		var h = 6, r = 7 + rnd.random(3), hole = 1.9;
 		if( get(x, y, z) != WATER || z + h > waterLevel - 5 || !abRoom(x, y, z, [1, 0], r - 3, r - 3) ) return false;
 		var p1 = rnd.rand() * 6.28, p2 = rnd.rand() * 6.28, p3 = rnd.rand() * 6.28, crust = alloc(BAbyssChimney), mouth = alloc(BAbyssSmoker);
 		var full = h / Math.pow(1 - hole / r, 1.35);
@@ -3295,25 +3243,56 @@ class BiomeGenerator extends Generator {
 				var d = Math.sqrt(dx * dx + dy * dy), a = Math.atan2(dy, dx);
 				var t = d / (r * (1 + 0.1 * Math.sin(a * 3 + p1) + 0.06 * Math.sin(a * 5 + p2)));
 				if( t >= 1 ) continue;
-				var top = full * Math.pow(1 - t, 1.35) - (t > 0.25 ? 1.1 * Math.max(0, Math.sin(a * 6 + p3 + d * 0.12)) : 0);
-				if( d < hole ) top = h - 3;
+				var top = full * Math.pow(1 - t, 1.35) - (t > 0.35 ? 0.8 * Math.max(0, Math.sin(a * 6 + p3 + d * 0.12)) : 0);
+				if( d < hole ) top = h - 2;
 				var f = abFloor(x + dx, y + dy), high = z + Math.round(top);
 				if( f < 0 ) continue;
-				for( k in f...high ) set(x + dx, y + dy, k, k >= high - 3 ? crust : ROCK);
+				for( k in f...high ) set(x + dx, y + dy, k, k >= high - 2 ? crust : ROCK);
 				if( d < hole && rnd.random(3) > 0 ) set(x + dx, y + dy, high - 1, mouth);
 			}
 		abSites.push({ kind : "volcano", x : x, y : y, z : z, d : [1, 0], side : 1, r : r });
 		return true;
 	}
 
-	/** Station abandonnee (AB_STATION): una base submarina de unos cien bloques posada en el fondo llano a 9 o mas de hondo */
+	/**
+	 * Station abandonnee: una burbuja de vitre blindee de 9 de diametro posada en el fondo llano a 9 o mas de hondo, un pasillo y una
+	 * burbuja pequena rota. A la grande le falta un trozo de cristal: se entra por ahi o por la otra. Dentro, la campana de aire en
+	 * marcha y el cofre (abSiteDetails). Una esfera de radio^2 19 (y 6) no tiene picos sueltos en sus polos
+	 */
 	function abStation( x : Int, y : Int, z : Int ) : Bool {
-		if( get(x, y, z) != WATER || z > waterLevel - 9 ) return false;
+		if( get(x, y, z) != WATER || z > waterLevel - 10 ) return false;
 		var d = [[1, 0], [-1, 0], [0, 1], [0, -1]][rnd.random(4)], side = rnd.random(2) * 2 - 1;
-		if( !abRoom(x, y, z, d, 9, 5) ) return false;
-		var hull = alloc(BShipHull);
-		abBuild(AB_STATION, 7, x, y, z, d, side, ["H" => hull, "h" => hull, "W" => alloc(BShipWire), "T" => alloc(BShipTubes),
-			"G" => alloc(BShipGlass), "~" => WATER], abSand);
+		if( !abRoom(x, y, z, d, 8, 5) ) return false;
+		var hull = alloc(BShipHull), wire = alloc(BShipWire), glass = alloc(BShipGlass);
+		function put( u : Int, v : Int, h : Int, b : Int ) {
+			var px = x + abDX(d, side, u, v), py = y + abDY(d, side, u, v), low = z - 1;
+			set(px, py, z + h, b);
+			// donde el fondo baja, arena debajo
+			if( h == 0 ) while( get(px, py, low) == WATER ) set(px, py, low--, abSand);
+		}
+		// una burbuja de centro (cu, 0, ch): blindaje estriado en el suelo, cristal arriba, agua dentro y donde hole dice que falta
+		function bubble( cu : Int, ch : Int, r2 : Int, hole : Int -> Int -> Int -> Bool ) {
+			inline function inside( u : Int, v : Int, h : Int ) return u * u + v * v + h * h <= r2;
+			for( h in -ch...5 )
+				for( u in -4...5 )
+					for( v in -4...5 ) {
+						if( !inside(u, v, h) ) continue;
+						var shell = !(inside(u + 1, v, h) && inside(u - 1, v, h) && inside(u, v + 1, h) && inside(u, v - 1, h) && inside(u, v, h + 1) && inside(u, v, h - 1));
+						// abajo del todo, solo el borde: el suelo de dentro es el fondo del mar
+						if( h == -ch ) shell = !(inside(u + 1, v, h) && inside(u - 1, v, h) && inside(u, v + 1, h) && inside(u, v - 1, h));
+						put(cu + u, v, h + ch, !shell || hole(u, v, h) ? WATER : h == -ch ? wire : glass);
+					}
+		}
+		bubble(-3, 3, 19, (u, v, h) -> (u - 1) * (u - 1) + (v - 3) * (v - 3) + (h - 2) * (h - 2) <= 4);
+		bubble(5, 1, 6, (u, v, h) -> u * 0.8 + h * 0.9 + v * 0.35 + ((u * 7 + v * 13 + h * 5 + 40) % 5 - 2) * 0.35 >= 1);
+		// el pasillo, de una a otra, y su puerta en el cristal de la grande
+		for( h in 0...2 ) put(0, 0, h, WATER);
+		for( u in 1...4 )
+			for( h in 0...3 )
+				for( v in -1...2 ) {
+					if( h == 2 && v != 0 ) continue;
+					put(u, v, h, h < 2 && v == 0 ? WATER : u == 2 && h == 1 ? glass : hull);
+				}
 		abSites.push({ kind : "station", x : x, y : y, z : z, d : d, side : side });
 		return true;
 	}
@@ -3983,9 +3962,9 @@ class BiomeGenerator extends Generator {
 					n--;
 				}
 			case "volcano":
-				// unas fumarolas en las laderas, pirita en la roca de dentro y una fuente de aire al pie
-				var crust = alloc(BAbyssChimney), n = 7;
-				for( i in 0...4 + rnd.random(2) ) {
+				// unas fumarolas en las laderas, un poco de pirita en la roca de dentro y una fuente de aire al pie
+				var crust = alloc(BAbyssChimney), n = 2;
+				for( i in 0...2 + rnd.random(2) ) {
 					var a = rnd.rand() * 6.28, d = s.r * (0.45 + rnd.rand() * 0.4), px = s.x + Math.round(Math.cos(a) * d), py = s.y + Math.round(Math.sin(a) * d);
 					var f = abFloor(px, py), tall = 1 + rnd.random(2);
 					if( f < 0 || get(px, py, f - 1) != crust ) continue;
@@ -3994,25 +3973,23 @@ class BiomeGenerator extends Generator {
 				}
 				for( i in 0...200 ) {
 					if( n == 0 ) break;
-					var px = s.x + rnd.random(s.r) - (s.r >> 1), py = s.y + rnd.random(s.r) - (s.r >> 1), pz = s.z + rnd.random(5);
+					var px = s.x + rnd.random(s.r) - (s.r >> 1), py = s.y + rnd.random(s.r) - (s.r >> 1), pz = s.z + rnd.random(3);
 					if( get(px, py, pz) != ROCK ) continue;
 					set(px, py, pz, alloc(BMinIron));
 					n--;
 				}
-				grow(s, 26, s.r - 1, s.r - 1, alloc(BAbyssTubeWorms));
-				grow(s, 2, 4, 4, alloc(BBonusMedium));
-				grow(s, 5, s.r + 2, s.r + 2, anemone);
+				grow(s, 14, s.r - 1, s.r - 1, alloc(BAbyssTubeWorms));
+				grow(s, 1, 3, 3, alloc(BBonusMedium));
+				grow(s, 4, s.r + 2, s.r + 2, anemone);
 				abVentAround(s.x, s.y, s.r + 1);
 			case "station":
 				inline function sx( u : Int, v : Int ) return s.x + abDX(s.d, s.side, u, v);
 				inline function sy( u : Int, v : Int ) return s.y + abDY(s.d, s.side, u, v);
-				// la campana de aire, en marcha en medio de la cupula, y el cofre sobre un cajon de tubos, contra la pared
-				var bell = alloc(BAbyssAirBell), tubes = alloc(BShipTubes);
-				set(sx(-4, 0), sy(-4, 0), s.z, bell);
-				trackCells.push([real(sx(-4, 0)), real(sy(-4, 0)), s.z]);
-				set(sx(-5, -2), sy(-5, -2), s.z, tubes);
-				set(sx(-5, -2), sy(-5, -2), s.z + 1, chest);
-				set(sx(-3, -2), sy(-3, -2), s.z, tubes);
+				// la campana de aire, en marcha en medio de la burbuja, y el cofre sobre un cajon, contra el cristal
+				set(sx(-3, 0), sy(-3, 0), s.z, alloc(BAbyssAirBell));
+				trackCells.push([real(sx(-3, 0)), real(sy(-3, 0)), s.z]);
+				set(sx(-5, -1), sy(-5, -1), s.z, alloc(BShipWire));
+				set(sx(-5, -1), sy(-5, -1), s.z + 1, chest);
 				abVentNear(s.x, s.y, 9);
 				grow(s, 4, 8, 5, anemone);
 				for( b in [grass, flame, fan] ) grow(s, 7, 10, 8, b);
