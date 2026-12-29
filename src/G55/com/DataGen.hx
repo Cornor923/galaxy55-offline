@@ -608,6 +608,9 @@ temporal de gravedad", basePrice : 50, blockFamily : FDevice },
 		// se fabrica con 4 Hierros debajo y 4 Corazones de nube encima (receta 121): caer encima no hace dano y
 		// una caida fuerte rebota un poco (siempre 0.11: 0.43 bloques)
 		{ id : BAzureDamper, type : BTFull, texture : [25,48], texUp : [26,48], texDown : [27,48], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFSoftLand(0.11)], matter : null, name : "Amortisseur", nameEn : "Shock Absorber", nameEs : "Amortiguador", basePrice : 50, blockFamily : FDevice },
+		{ id : BGlassBoxAzureBellflower, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : null, weight : null, flags : [BFInBox(BAzureBellflower)], matter : BGlass, name : "Campanule azur sous verre", nameEn : "Azure Bellflower in Glass", nameEs : "Campanilla azul en urna", basePrice : 16, blockFamily : FGlass },
+		{ id : BGlassBoxAzureCottonTuft, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : null, weight : null, flags : [BFInBox(BAzureCottonTuft)], matter : BGlass, name : "Touffe cotonneuse sous verre", nameEn : "Cotton Tuft in Glass", nameEs : "Mata algodonosa en urna", basePrice : 16, blockFamily : FGlass },
+		{ id : BGlassBoxAzureCloudStar, type : BTAlpha, texture : [15,1], texUp : [], texDown : [], shadeX : 2.0, shadeY : 2.0, shadeUp : 2.0, shadeDown : 2.0, power : null, weight : null, flags : [BFInBox(BAzureCloudStar),BFLight(6.0,2.0)], matter : BGlass, name : "Étoile des nuages sous verre", nameEn : "Cloud Star in Glass", nameEs : "Estrella de las nubes en urna", basePrice : 16, blockFamily : FGlass },
 	];
 
 	public static var BIOMES : Array<BiomeData> = [
@@ -827,7 +830,10 @@ temporal de gravedad", basePrice : 50, blockFamily : FDevice },
 		{ id : 119, schema : [CSSingle(BRaw),CSSingle(BStainAzure)], out : BRawAzure, count : null },
 		{ id : 120, schema : [CSBase(BAzureSoil,2),CSBase(BAzureSoil,2)], out : BRaw, count : 2 },
 		{ id : 121, schema : [CSBase(BIron,2),CSBase(BAzureCloudHeart,2)], out : BAzureDamper, count : null },
-		{ id : 122, schema : [CSSingle(BAzureCloudStar)], out : BLight, count : null }
+		{ id : 122, schema : [CSSingle(BAzureCloudStar)], out : BLight, count : null },
+		{ id : 123, schema : [CSSingle(BGlass),CSSingle(BAzureBellflower)], out : BGlassBoxAzureBellflower, count : null },
+		{ id : 124, schema : [CSSingle(BGlass),CSSingle(BAzureCottonTuft)], out : BGlassBoxAzureCottonTuft, count : null },
+		{ id : 125, schema : [CSSingle(BGlass),CSSingle(BAzureCloudStar)], out : BGlassBoxAzureCloudStar, count : null }
 	];
 
 }

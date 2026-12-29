@@ -567,6 +567,10 @@ enum BlockKind {
 	BAzureCloudBell;
 	BAzureCloudStar;
 	BAzureDamper;
+	// tres plantas de los Montes Azules en cubo de cristal (BFInBox)
+	BGlassBoxAzureBellflower;
+	BGlassBoxAzureCottonTuft;
+	BGlassBoxAzureCloudStar;
 }
 
 enum BlockModel {
