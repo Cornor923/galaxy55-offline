@@ -567,7 +567,7 @@ enum BlockModel {
 	MCrossSquare;
 	MCrossPyramid;
 	MCrossBox;
-	// anadido del port: el benitier de los Abismos (dos valvas abiertas y el manto entre ellas)
+	// anadido del port: la palourde geante de los Abismos (dos valvas abiertas y el manto entre ellas)
 	MClam;
 }
 
@@ -644,13 +644,16 @@ enum BlockFlag {
 	// anadido del port: se pisa al poner, como las hierbas (Block.canOverride), y suelta lo que daria al romperlo (hierba alta y
 	// sbelelebs: sin iman no sostienen nada y en el original no se podia poner apuntandolas)
 	BFPlaceOver;
-	// anadido del port: planta sumergida de los Abismos (herbier, corales, anemona, estrella de mar, benitier). Solo se pone en el
+	// anadido del port: planta sumergida de los Abismos (herbier, corales, anemona, estrella de mar, palourde geante). Solo se pone en el
 	// agua (mar o agua puesta), sobre un bloque solido o sobre otro igual; su celda sigue siendo agua: se dibuja el agua alrededor,
 	// se nada y se pierde el aire en ella (GameView.inWater) y el mar no la rompe al inundar. Sin agua (braise solidificada) se rompe
 	BFUnderwater;
 	// anadido del port: el agua (el mar, la puesta y la cascada) no lo rompe al llegar; con water, solo esa agua (los cristales de hexalita:
 	// en el agua de los Abismos si, en las demas se rompen). Junto al mar su celda se llena de agua (WorldData.soaked). La lava si lo rompe
 	BFWaterproof( ?water : BlockKind );
+	// anadido del port: da luz, como BFLight, pero solo con su celda llena de agua (WorldData.soaked, para lo que resiste al agua): los
+	// cristales de hexalita lucen en el agua de los Abismos y siguen apagados en tierra y en los demas planetas
+	BFWaterLight( power : Float, ?falloff : Float );
 	// anadido del port: cura (BFHeal) o hace dano (BFDamage) tambien al tocarlo de lado (GameView.updateLife), no solo al pisarlo
 	BFSideContact;
 }

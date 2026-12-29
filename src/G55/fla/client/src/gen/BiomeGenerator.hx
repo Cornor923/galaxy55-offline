@@ -3369,7 +3369,7 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Plantas del fondo, por hondo: praderas de herbier (manchas) de 3 a 20; corales-llama y abanicos sueltos;
-	 * anemonas sobre todo en las fosas (por debajo de 52), un tercio de ellas de citronox; estrellas de mar y benitiers en la arena
+	 * anemonas sobre todo en las fosas (por debajo de 52), un tercio de ellas de citronox; estrellas de mar y palourdes geantes en la arena
 	 * y la roca
 	 */
 	function abPlants() {
@@ -3408,7 +3408,7 @@ class BiomeGenerator extends Generator {
 	 * pocos fils-lucioles en el techo, lejos unos de otros (alumbran a 10 bloques: con mas, la sala deslumbra), y segun la sala:
 	 * - luisante: mas fils-lucioles que en las otras, suelo de musgo con anemonas, abanicos y corales-llama;
 	 * - yacimiento: las costillas de un animal enorme en las paredes y el techo, y fosiles de peces en la roca y en el suelo de arena;
-	 * - nacar: manchas de nacar en las paredes, y benitiers (cada uno con su perla) y estrellas de mar en el suelo
+	 * - nacar: manchas de nacar en las paredes, y palourdes geantes (cada uno con su perla) y estrellas de mar en el suelo
 	 */
 	function abCaveRooms() {
 		var threads = alloc(BAbyssThreads), moss = alloc(BAbyssMoss), nacre = alloc(BAbyssNacre), bone = alloc(BAbyssBone);
@@ -3750,7 +3750,7 @@ class BiomeGenerator extends Generator {
 	/**
 	 * Los detalles de las anomalias, con dos fuentes de aire en cada una. El motor de la epave, en su lomo entre dos tubos, y lo que ha
 	 * crecido en ella y a su alrededor; en el altar del templo, el cofre antiguo, con anemonas alrededor; en el de la
-	 * piramide, el cofre y cuatro cristales de hexalita, como en la de los otros planetas; entre las costillas del leviatan, un jardin: anemonas (dos de citronox), benitiers y herbier
+	 * piramide, el cofre y cuatro cristales de hexalita, como en la de los otros planetas; entre las costillas del leviatan, un jardin: anemonas (dos de citronox), palourdes geantes y herbier
 	 */
 	function abSiteDetails() {
 		var engine = alloc(BShipEngine), chest = alloc(BAlienTreasure), anemone = alloc(BAbyssAnemone), clam = alloc(BAbyssClam);

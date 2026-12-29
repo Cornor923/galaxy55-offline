@@ -315,7 +315,7 @@ class Models {
 			addVert(1, 0.9, 0, 1, 0);
 			addVert(1, 0.5, 1, 1, 1);
 		case MClam:
-			// anadido del port: el benitier. Cada valva, de la charnela (abajo) a la panza y al borde ondulado (recortado en la textura
+			// anadido del port: la palourde geante. Cada valva, de la charnela (abajo) a la panza y al borde ondulado (recortado en la textura
 			// de lado, sus 21 pixeles de abajo), en tres trozos: el del medio y los dos de los extremos, que se juntan con la otra. Entre
 			// las dos, el manto (textura de arriba, vista desde encima), hundido en el medio
 			var xs = [[0.24, 0.38, 0.62, 0.76], [0.08, 0.3, 0.7, 0.92], [0.02, 0.27, 0.73, 0.98]];

@@ -99,6 +99,8 @@ class Block {
 
 	/** anadido del port: la unica agua que no lo rompe (BFWaterproof), o null: ninguna lo rompe */
 	public var waterproofIn : BlockKind;
+	/** anadido del port: la luz que da dentro del mar (BFWaterLight), o null */
+	public var waterLight : BlockFlag;
 
 	public var size : { x1 : Float, y1 : Float, z1 : Float, x2 : Float, y2 : Float, z2 : Float };
 
@@ -425,6 +427,8 @@ class Block {
 				case BFWaterproof(w):
 					b.props.set(PWaterproof);
 					b.waterproofIn = w;
+				case BFWaterLight(_):
+					b.waterLight = f;
 				case BFAlpha(_), BFColor(_), BFDamage(_), BFSlippy, BFHeal(_), BFJump(_), BFNoOptimize, BFScroll(_):
 					// nothing
 				}

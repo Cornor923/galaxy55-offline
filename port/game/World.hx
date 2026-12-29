@@ -680,8 +680,29 @@ class World extends WorldData {
 
 	/** true si alguna de las 6 celdas vecinas es un bloque que da luz (BFLight: neon, lamparas...) */
 	function besideLamp( x : Int, y : Int, z : Int ) : Bool {
-		return lightIdx[voxel(x - 1, y, z)] >= 0 || lightIdx[voxel(x + 1, y, z)] >= 0 || lightIdx[voxel(x, y - 1, z)] >= 0
-			|| lightIdx[voxel(x, y + 1, z)] >= 0 || lightIdx[voxel(x, y, z - 1)] >= 0 || lightIdx[voxel(x, y, z + 1)] >= 0;
+		return lampAt(x - 1, y, z) || lampAt(x + 1, y, z) || lampAt(x, y - 1, z) || lampAt(x, y + 1, z) || lampAt(x, y, z - 1) || lampAt(x, y, z + 1);
+	}
+
+	inline function lampAt( x : Int, y : Int, z : Int ) : Bool {
+		var id = voxel(x, y, z);
+		return lightIdx[id] >= 0 && !unlit(id, x, y, z);
+	}
+
+	/** anadido del port: el bloque solo da luz dentro del mar (BFWaterLight: la hexalita de los Abismos) y no esta en el */
+	function unlit( id : Int, x : Int, y : Int, z : Int ) : Bool {
+		var b = gen.blocks[id];
+		return b.waterLight != null && !soaked(x, y, z, b);
+	}
+
+	/** unlit con la direccion de la celda */
+	inline function unlitCell( id : Int, p : Int ) : Bool {
+		var col = p >> ZBITS;
+		return unlit(id, col % size, Std.int(col / size), p & (HEIGHT - 1));
+	}
+
+	/** la bandera de luz de un bloque: BFLight, o BFWaterLight si solo la da dentro del mar (unlit); null = ninguna */
+	static inline function lightFlag( b : Block ) : BlockFlag {
+		return b == null ? null : b.special != null ? b.special : b.waterLight;
 	}
 
 	/** como Builder.hx del original: los bloques con alfa (hielo, cristal) dejan ver las caras de lo que hay detras */
@@ -825,10 +846,10 @@ class World extends WorldData {
 				// bloques luminosos
 				lightIdx = [for( b in gen.blocks ) -1];
 				for( i in 0...gen.blocks.length ) {
-					var b = gen.blocks[i];
-					if( b == null || b.special == null ) continue;
-					switch( b.special ) {
-					case BFLight(p, f):
+					var l = lightFlag(gen.blocks[i]);
+					if( l == null ) continue;
+					switch( l ) {
+					case BFLight(p, f), BFWaterLight(p, f):
 						var ip = Std.int(p);
 						if( ip > 15 ) ip = 15;
 						lightIdx[i] = infos.length;
@@ -838,10 +859,10 @@ class World extends WorldData {
 				}
 				powers = [for( b in gen.blocks ) 0.];
 				for( i in 0...gen.blocks.length ) {
-					var b = gen.blocks[i];
-					if( b == null || b.special == null ) continue;
-					switch( b.special ) {
-					case BFLight(p, _): powers[i] = p;
+					var l = lightFlag(gen.blocks[i]);
+					if( l == null ) continue;
+					switch( l ) {
+					case BFLight(p, _), BFWaterLight(p, _): powers[i] = p;
 					default:
 					}
 				}
@@ -915,7 +936,7 @@ class World extends WorldData {
 		for( p in p0...end ) {
 			var id = cell(p);
 			var li = lightIdx[id];
-			if( li < 0 ) continue;
+			if( li < 0 || unlitCell(id, p) ) continue;
 			var info = infos[li];
 			if( light.get(p) >= info.p ) continue;
 			light.set(p, info.p);
@@ -1026,9 +1047,10 @@ class World extends WorldData {
 		invisRole[id] = invisRoleOf(b);
 		if( invisRole[id] == INV_KUBE ) invisId = id;
 		lightIdx[id] = -1;
-		if( b != null && b.special != null )
-			switch( b.special ) {
-			case BFLight(p, f):
+		var l = lightFlag(b);
+		if( l != null )
+			switch( l ) {
+			case BFLight(p, f), BFWaterLight(p, f):
 				var ip = Std.int(p);
 				if( ip > 15 ) ip = 15;
 				lightIdx[id] = lightInfos.length;
@@ -1472,8 +1494,8 @@ class World extends WorldData {
 			var base = col << ZBITS;
 			for( z in 1...HEIGHT ) {
 				var p = base | z;
-				var li = lightIdx[cell(p)];
-				if( li < 0 ) continue;
+				var id = cell(p), li = lightIdx[id];
+				if( li < 0 || unlitCell(id, p) ) continue;
 				var info = lightInfos[li];
 				if( light.get(p) >= info.p ) continue;
 				light.set(p, info.p);
