@@ -1,5 +1,5 @@
 {
- "_doc": "Base de datos ESCorp (KubData): las cargas no son fichas. Sitios de cada bloque del mundo (constructor de BlockKind; las variantes y la roca rota cuentan para su ficha): un bioma de planeta, un tipo de cometa (Comets.KINDS) o a:<anomalia>. Anomalia con biomes null = en todos los planetas. Anomalia con event: la de un evento del calendario (CalendarEvents); solo sale en la lista mientras dura o una vez identificada. recipeOrder: orden de las recetas en la base de datos, por grupos (madera, piedra, nave, vidrio y luz, agregados, hierro y aparatos, cargas, kubes), segun su resultado (una receta al azar, por el Kube misterioso que ensena el sintetizador); un resultado que no esta va tras las recetas con su mismo primer ingrediente. descriptions: texto de cada ficha (o carga) por idioma (fr, en, es) en su ficha; si falta en el idioma del juego, sale en ingles, frances o espanol (KubData.DESCRIPTION_FALLBACK). Se llena con hl port/out/kubdesc.hl --import (port/headless/KubDescTool.hx), que la reescribe en el orden del Kubindex.",
+ "_doc": "Base de datos ESCorp (KubData): las cargas no son fichas. Sitios de cada bloque del mundo (constructor de BlockKind; las variantes y la roca rota cuentan para su ficha): un bioma de planeta, un tipo de cometa (Comets.KINDS) o a:<anomalia>. Anomalia con biomes null = en todos los planetas. Anomalia con event: la de un evento del calendario (CalendarEvents); solo sale en la lista mientras dura o una vez identificada. goneNames: nombre de las anomalias que ya no salen ni estan en la Base (Structures.BLANK_SINCE), para la tecla F en creativo en un planeta de antes. recipeOrder: orden de las recetas en la base de datos, por grupos (madera, piedra, nave, vidrio y luz, agregados, hierro y aparatos, cargas, kubes), segun su resultado (una receta al azar, por el Kube misterioso que ensena el sintetizador); un resultado que no esta va tras las recetas con su mismo primer ingrediente. descriptions: texto de cada ficha (o carga) por idioma (fr, en, es) en su ficha; si falta en el idioma del juego, sale en ingles, frances o espanol (KubData.DESCRIPTION_FALLBACK). Se llena con hl port/out/kubdesc.hl --import (port/headless/KubDescTool.hx), que la reescribe en el orden del Kubindex.",
  "hidden": [
   "BTreeHerbs",
   "BKubeMystery",
@@ -97,7 +97,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -109,7 +110,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -181,6 +183,17 @@
    ]
   },
   {
+   "id": "caldera",
+   "names": [
+    "Caldera",
+    "Caldera",
+    "Caldeira"
+   ],
+   "biomes": [
+    "BIEmber"
+   ]
+  },
+  {
    "id": "meadow",
    "names": [
     "Pradera",
@@ -189,7 +202,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -219,7 +233,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -243,7 +258,8 @@
    ],
    "biomes": null,
    "notIn": [
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -269,6 +285,28 @@
    "biomes": null
   },
   {
+   "id": "skyisland",
+   "names": [
+    "Islote celeste",
+    "Sky islet",
+    "Îlot céleste"
+   ],
+   "biomes": [
+    "BIAzure"
+   ]
+  },
+  {
+   "id": "summitruins",
+   "names": [
+    "Ruinas de la cima",
+    "Summit ruins",
+    "Ruines de sommet"
+   ],
+   "biomes": [
+    "BIAzure"
+   ]
+  },
+  {
    "id": "cavesphere",
    "names": [
     "Geoda",
@@ -280,7 +318,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -295,7 +334,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -344,21 +384,6 @@
    ]
   },
   {
-   "id": "caveveins",
-   "names": [
-    "Vetas",
-    "Veins",
-    "Filons"
-   ],
-   "biomes": [
-    "BIAutumn",
-    "BIWinterPeaks",
-    "BIMars",
-    "BIGrayHaven",
-    "BIHollows"
-   ]
-  },
-  {
    "id": "cavecascade",
    "names": [
     "Manantial subterráneo",
@@ -370,7 +395,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -385,7 +411,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ]
   },
   {
@@ -400,7 +427,8 @@
     "BIWinterPeaks",
     "BIMars",
     "BIGrayHaven",
-    "BIHollows"
+    "BIHollows",
+    "BIEmber"
    ],
    "byBlocks": true
   },
@@ -462,6 +490,13 @@
    ]
   }
  ],
+ "goneNames": {
+  "caveveins": [
+   "Vetas",
+   "Veins",
+   "Filons"
+  ]
+ },
  "special": [
   "BShipEngine"
  ],
@@ -475,6 +510,7 @@
     "BWoodPlate",
     "BWoodStairs",
     "BWoodWindow",
+    "BWoodSign",
     "BLamp",
     "BLeavesCurtain",
     "BVineColumn"
@@ -501,7 +537,14 @@
     "BGrayHavenWallSquare",
     "BHollowsWall",
     "BHollowsStairs",
-    "BHollowsWallSquare"
+    "BHollowsWallSquare",
+    "BEmberObsidianWall",
+    "BEmberObsidianWallSquare",
+    "BEmberPumiceStairs",
+    "BEmberPumiceSlab",
+    "BAzureWall",
+    "BAzureStairs",
+    "BAzureWallSquare"
    ]
   },
   {
@@ -529,6 +572,7 @@
    "out": [
     "BGlass",
     "BLight",
+    "BEmberSaltLamp",
     "BBlackLight",
     "BGlassBoxHighHerb1",
     "BGlassBoxHighHerb3",
@@ -540,7 +584,12 @@
     "BGlassBoxHollowsStalactite",
     "BGlassBoxHollowsStalagmite",
     "BGlassBoxHollowsBells",
-    "BGlassBoxHollowsFern"
+    "BGlassBoxHollowsFern",
+    "BGlassBoxEmberGrass",
+    "BGlassBoxEmberFlower",
+    "BGlassBoxAzureBellflower",
+    "BGlassBoxAzureCottonTuft",
+    "BGlassBoxAzureCloudStar"
    ]
   },
   {
@@ -553,7 +602,8 @@
     "BRawOrange",
     "BRawGreen",
     "BRawBrown",
-    "BRawPink"
+    "BRawPink",
+    "BRawAzure"
    ]
   },
   {
@@ -566,6 +616,7 @@
     "BHeater",
     "BMiningGenerator",
     "BJumper",
+    "BAzureDamper",
     "BHealBox",
     "BAcidHerbBox",
     "BCircuit",
@@ -591,8 +642,7 @@
  ],
  "places": {
   "BRock": [
-   "BIAutumn",
-   "a:caveveins"
+   "BIAutumn"
   ],
   "BSoil": [
    "BIAutumn"
@@ -606,7 +656,9 @@
   "BBlueCrystalLight": [
    "BIAutumn",
    "BIMoon",
-   "BIWinterPeaks"
+   "BIWinterPeaks",
+   "BIEmber",
+   "BIAzure"
   ],
   "BBlueCrystalDense": [
    "BIAutumn",
@@ -615,7 +667,9 @@
    "BIGrayHaven",
    "BICometCinder",
    "BIHollows",
-   "a:etheriumrift"
+   "a:etheriumrift",
+   "BIEmber",
+   "BIAzure"
   ],
   "BHardRock": [
    "BIAutumn",
@@ -624,7 +678,9 @@
    "BIWinterPeaks",
    "BIMars",
    "BIGrayHaven",
-   "BIHollows"
+   "BIHollows",
+   "BIEmber",
+   "BIAzure"
   ],
   "BMinIron": [
    "BIAutumn",
@@ -634,7 +690,9 @@
    "BIMars",
    "BIGrayHaven",
    "a:tree",
-   "BIHollows"
+   "BIHollows",
+   "BIEmber",
+   "BIAzure"
   ],
   "BMinAluminium": [
    "BIAutumn",
@@ -645,7 +703,9 @@
    "BIGrayHaven",
    "a:bigcrater",
    "a:tree",
-   "BIHollows"
+   "BIHollows",
+   "BIEmber",
+   "BIAzure"
   ],
   "BWood": [
    "BIAutumn",
@@ -658,8 +718,7 @@
    "BIAutumn",
    "a:ruins",
    "a:grove",
-   "a:tree",
-   "a:caveveins"
+   "a:tree"
   ],
   "BVines": [
    "BIAutumn"
@@ -675,8 +734,7 @@
    "a:pit",
    "a:tree",
    "a:cavesphere",
-   "a:caveruins",
-   "a:caveveins"
+   "a:caveruins"
   ],
   "BCactus": [
    "BIAutumn"
@@ -689,11 +747,13 @@
   ],
   "BYellowCrystalLight": [
    "BIAutumn",
-   "BIMoon"
+   "BIMoon",
+   "BIAzure"
   ],
   "BYellowCrystalDense": [
    "BIAutumn",
-   "BIMoon"
+   "BIMoon",
+   "BIAzure"
   ],
   "BAutumnStraw": [
    "BIAutumn"
@@ -711,8 +771,7 @@
   "BMoonRock": [
    "BIMoon",
    "a:robot",
-   "a:cavesphere",
-   "a:caveveins"
+   "a:cavesphere"
   ],
   "BMoonSoil": [
    "BIMoon"
@@ -736,7 +795,8 @@
    "BIMars",
    "a:meadow",
    "BIHollows",
-   "BIGrayHaven"
+   "BIGrayHaven",
+   "BIAzure"
   ],
   "BPurpleLeaves": [
    "BIMoon",
@@ -757,12 +817,10 @@
    "a:pit",
    "a:tree",
    "a:cavesphere",
-   "a:caveruins",
-   "a:caveveins"
+   "a:caveruins"
   ],
   "BMoonLightDead": [
-   "BIMoon",
-   "a:caveveins"
+   "BIMoon"
   ],
   "BMoonLightColumn": [
    "BIMoon",
@@ -781,8 +839,7 @@
    "BIMoon"
   ],
   "BAcidRock": [
-   "BIAcidForest",
-   "a:caveveins"
+   "BIAcidForest"
   ],
   "BAcidSoil": [
    "BIAcidForest"
@@ -859,8 +916,7 @@
    "BIAcidForest"
   ],
   "BWinterRock": [
-   "BIWinterPeaks",
-   "a:caveveins"
+   "BIWinterPeaks"
   ],
   "BWinterSoil": [
    "BIWinterPeaks",
@@ -936,8 +992,7 @@
    "BIWinterPeaks"
   ],
   "BMarsRock": [
-   "BIMars",
-   "a:caveveins"
+   "BIMars"
   ],
   "BMarsSoil": [
    "BIMars"
@@ -953,13 +1008,11 @@
   ],
   "BMarsCraterRock": [
    "BIMars",
-   "BICometCinder",
-   "a:caveveins"
+   "BICometCinder"
   ],
   "BMarsBlueRock": [
    "BIMars",
-   "BICometCinder",
-   "a:caveveins"
+   "BICometCinder"
   ],
   "BMarsCactus": [
    "BIMars"
@@ -971,8 +1024,7 @@
    "BIMars"
   ],
   "BMarsRockFossil": [
-   "BIMars",
-   "a:caveveins"
+   "BIMars"
   ],
   "BStainOrange": [
    "BIMars",
@@ -996,8 +1048,7 @@
    "a:crater",
    "a:pinkcrater",
    "a:burned",
-   "a:cavesphere",
-   "a:caveveins"
+   "a:cavesphere"
   ],
   "BCoalHot": [
    "BICometCinder",
@@ -1008,8 +1059,7 @@
    "a:pinkcrater",
    "a:tree",
    "a:burned",
-   "a:cavesphere",
-   "a:caveveins"
+   "a:cavesphere"
   ],
   "BLavaRock": [
    "BICometCinder",
@@ -1022,7 +1072,8 @@
    "a:largepit",
    "a:volcano",
    "a:lavafall",
-   "a:cavelava"
+   "a:cavelava",
+   "a:caldera"
   ],
   "BShipHull": [
    "a:capsule",
@@ -1054,14 +1105,17 @@
    "a:bonus",
    "a:cavesphere",
    "a:caveruins",
-   "a:cavebonus"
+   "a:cavebonus",
+   "a:skyisland"
   ],
   "BAlienTreasure": [
    "a:pyramid",
    "a:ruins",
    "a:artifact",
    "a:cavesphere",
-   "a:caveruins"
+   "a:caveruins",
+   "a:caldera",
+   "a:summitruins"
   ],
   "BHardRockWall": [
    "a:ruins",
@@ -1125,7 +1179,9 @@
    "a:artifact",
    "a:cavesphere",
    "a:caveruins",
-   "a:cavebonus"
+   "a:cavebonus",
+   "a:caldera",
+   "a:summitruins"
   ],
   "BBlackLight": [
    "a:ruins",
@@ -1147,8 +1203,7 @@
   "BFrozenRock": [
    "a:ice",
    "a:cavesphere",
-   "a:cavefrozen",
-   "a:caveveins"
+   "a:cavefrozen"
   ],
   "BPlantSoil": [
    "a:grove",
@@ -1193,18 +1248,20 @@
    "a:cavegarden"
   ],
   "BArtiBomb": [
-   "a:crater"
+   "a:crater",
+   "a:caldera"
   ],
   "BStainRed": [
-   "a:meadow"
+   "a:meadow",
+   "a:caldera"
   ],
   "BBonusSmall": [
    "a:bonus",
-   "a:cavebonus"
+   "a:cavebonus",
+   "a:skyisland"
   ],
   "BPlantRock": [
    "a:cavesphere",
-   "a:caveveins",
    "a:cavecascade"
   ],
   "BAcidHerbCeil": [
@@ -1225,7 +1282,9 @@
    "a:ruins",
    "a:artifact",
    "a:cavesphere",
-   "a:caveruins"
+   "a:caveruins",
+   "a:caldera",
+   "a:summitruins"
   ],
   "BKubeInvisible": [
    "a:invisible"
@@ -1304,13 +1363,11 @@
   ],
   "BHollowsRoc": [
    "BIHollows",
-   "a:pillarhall",
-   "a:caveveins"
+   "a:pillarhall"
   ],
   "BHollowsRockEtherium": [
    "BIHollows",
-   "a:etheriumrift",
-   "a:caveveins"
+   "a:etheriumrift"
   ],
   "BHollowsPillar": [
    "BIHollows",
@@ -1369,6 +1426,125 @@
   ],
   "BStainPink": [
    "BIGrayHaven"
+  ],
+  "BEmberSoil": [
+   "BIEmber"
+  ],
+  "BEmberTuff": [
+   "BIEmber",
+   "a:caldera"
+  ],
+  "BEmberScoria": [
+   "BIEmber",
+   "a:caldera"
+  ],
+  "BEmberPumice": [
+   "BIEmber"
+  ],
+  "BEmberObsidian": [
+   "BIEmber",
+   "a:caldera"
+  ],
+  "BEmberMagma": [
+   "BIEmber",
+   "a:caldera"
+  ],
+  "BEmberFumarole": [
+   "BIEmber",
+   "a:caldera"
+  ],
+  "BEmberSulfur": [
+   "BIEmber",
+   "a:caldera"
+  ],
+  "BEmberSmoker": [
+   "BIEmber"
+  ],
+  "BEmberSalt": [
+   "BIEmber"
+  ],
+  "BEmberWood": [
+   "BIEmber"
+  ],
+  "BEmberLeaves": [
+   "BIEmber"
+  ],
+  "BEmberGrass": [
+   "BIEmber"
+  ],
+  "BEmberFlower": [
+   "BIEmber"
+  ],
+  "BAzureRock": [
+   "BIAzure",
+   "a:summitruins"
+  ],
+  "BAzureSoil": [
+   "BIAzure",
+   "a:skyisland",
+   "a:summitruins"
+  ],
+  "BAzureSand": [
+   "BIAzure"
+  ],
+  "BAzureTrunk": [
+   "BIAzure",
+   "a:skyisland"
+  ],
+  "BAzureLeaves": [
+   "BIAzure"
+  ],
+  "BAzureCottonLeaves": [
+   "BIAzure",
+   "a:skyisland"
+  ],
+  "BAzureCloud": [
+   "BIAzure",
+   "a:skyisland"
+  ],
+  "BAzureCloudHeart": [
+   "BIAzure",
+   "a:skyisland"
+  ],
+  "BAzureGrass": [
+   "BIAzure",
+   "a:skyisland",
+   "a:summitruins"
+  ],
+  "BAzureBellflower": [
+   "BIAzure"
+  ],
+  "BAzureCottonTuft": [
+   "BIAzure"
+  ],
+  "BStainAzure": [
+   "BIAzure",
+   "a:summitruins"
+  ],
+  "BAzureSoilCover": [
+   "BIAzure",
+   "a:skyisland"
+  ],
+  "BAzureWall": [
+   "a:summitruins"
+  ],
+  "BAzureWallSquare": [
+   "a:summitruins"
+  ],
+  "BAzureStairs": [
+   "a:summitruins"
+  ],
+  "BAzureStormCloud": [
+   "BIAzure"
+  ],
+  "BAzureStormHeart": [
+   "BIAzure"
+  ],
+  "BAzureCloudBell": [
+   "BIAzure"
+  ],
+  "BAzureCloudStar": [
+   "BIAzure"
   ]
  }
 }

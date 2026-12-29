@@ -65,17 +65,34 @@ class ExpOffline {
 	static var SEC(get, never) : String; static inline function get_SEC() return Lang.t("exp.sector");
 	/**
 	 * Los tipos de planeta del espacio y su parte, por mil (cambio del port: antes 100, 100, 80, 80, 50 y Gray Haven aparte, con su
-	 * propio azar; luego 215, 215, 150, 150, 100, 85 y 85 con los Treefonds). Con los planetas del 21/12 (Montes Azules, Abismos, Fragua: 50
-	 * cada uno, en su rama) Otono y Cumbres 18,5 %, Marte y Luna 12,5 %, Bosque acido 8 %, Gray Haven y los Treefonds 7,5 %: en una partida
-	 * ya empezada, los planetas aun sin visitar pueden cambiar de tipo en el mapa (los visitados se quedan con el suyo)
+	 * propio azar). Con los tres planetas del sector Beta (v1.2, el sector Beta no esta programado: van en la misma tabla): Otono y
+	 * Cumbres 18,5 %, Marte y Luna 12,5 %, Bosque acido 8 %, Gray Haven y los Treefonds 7,5 %, Monts Azur, Abysses y la Fournaise
+	 * 5 % cada uno. En una partida ya empezada, los planetas aun sin visitar pueden cambiar de tipo en el
+	 * mapa (los visitados se quedan con el suyo)
 	 */
-	static var BIOMES = ["BIAutumn", "BIWinterPeaks", "BIMars", "BIMoon", "BIAcidForest", "BIGrayHaven", "BIHollows", "BIAbyss"];
-	static var BWEIGHTS = [185, 185, 125, 125, 80, 75, 75, 50];
+	static var BIOMES = ["BIAutumn", "BIWinterPeaks", "BIMars", "BIMoon", "BIAcidForest", "BIGrayHaven", "BIHollows", "BIEmber", "BIAzure", "BIAbyss"];
+	static var BWEIGHTS = [185, 185, 125, 125, 80, 75, 75, 50, 50, 50];
 	/** sistemas del sector; los que sustituyen a uno desaparecido (Licenses) siguen con los ids SYSTEMS, SYSTEMS + 1... */
 	public static inline var SYSTEMS = 10;
 
 	/** multijugador: los sistemas de las galaxias de otros jugadores en el mapa tienen ids desde aqui (ForeignMap) */
 	public static inline var FOREIGN = 1000;
+	/**
+	 * multijugador: ids de los sistemas de otros jugadores en el mapa, de FOREIGN_FIRST a FOREIGN_FIRST + FOREIGN_SLOTS - 1, uno por
+	 * hueco (ForeignMap.slotOf, un primo de huecos). Los de antes (FOREIGN + el orden de la lista), que guardan aun unas partidas, no
+	 * caen en ninguno. El servidor no sabe cual es cual (depende de la lista que tiene el juego), solo que esta en ellos (ServerMap)
+	 */
+	public static inline var FOREIGN_FIRST = FOREIGN + 1000;
+	public static inline var FOREIGN_SLOTS = 99991;
+	/** lado (px) de una casilla del sector en el mapa (ExpRoom.GRID_WID) y de la vista de un sistema (ExpRoom), donde vuela la nave */
+	public static inline var CELL = 32;
+	public static inline var SOLAR_SIZE = 2200;
+
+	/**
+	 * la casilla del sector del k-esimo sistema de otros jugadores en el mapa (ForeignMap.inject): arriba a la izquierda, de 6 en 6
+	 * filas abajo; con muchos pasan de la altura del sector (el servidor lo mira con los que manda: ServerMap)
+	 */
+	public static function foreignSpot( k : Int ) : { x : Int, y : Int } return { x : 4 + (k % 6) * 4, y : 4 + Std.int(k / 6) * 5 };
 
 	/** nombre del sistema id en el idioma actual (StarNames: sale de la semilla del sector) */
 	public static function systemName( names : StarNames, id : Int ) : String {
@@ -198,6 +215,41 @@ class ExpOffline {
 	public static function system( d : ExpInfos, id : Int ) : ExpSystem {
 		for( s in d.systems ) if( s.id == id ) return s;
 		return null;
+	}
+
+	/**
+	 * Rejoindre (multijugador, anadido del port): al irse al planeta de otro jugador la nave sale, al despegar de alli, al sector de
+	 * su galaxia y fuera de cualquier sistema (joinSectorPos: el sistema del otro no esta en su mapa), y solo sigue donde estaba si
+	 * ya estaba en el sector. Lo hace el juego al irse (GalaxyApp.staffJoin) y el servidor igual, sin mensaje (ServerWorlds.staffJoin)
+	 */
+	public static function joinSector( uni : SaveData.UniInfo ) {
+		var pos = joinSectorPos(uni);
+		if( uni.pos == null || uni.pos.length < 3 || uni.pos[0] != 0 ) uni.ship = null;
+		uni.pos = pos;
+	}
+
+	/**
+	 * Rejoindre: donde sale la nave al despegar del planeta del otro, en el sector de su galaxia y fuera de cualquier sistema: donde
+	 * estaba en el sector, o junto al sistema en el que estaba; si no (en el de otro jugador), junto al de su planeta principal
+	 */
+	static function joinSectorPos( uni : SaveData.UniInfo ) : Array<Int> {
+		var pos = uni.pos;
+		if( pos != null && pos.length >= 3 && pos[0] == 0 ) return [0, pos[1], pos[2]];
+		var d = make(uni.seed, uni.start, null, null, null, uni.gone);
+		var s : ExpSystem = null;
+		if( pos != null && pos.length >= 2 ) {
+			if( pos[0] == 1 ) s = system(d, pos[1]);
+			else if( pos[0] == 2 ) {
+				var f = planet(d, pos[1]);
+				// una cometa: su id lleva el de su sistema (Comets.idOf)
+				s = f != null ? f.s : system(d, Std.int(pos[1] / 10));
+			}
+		}
+		if( s == null && uni.main != null ) {
+			var f = planet(d, uni.main);
+			if( f != null ) s = f.s;
+		}
+		return s == null ? [0, 30, 30] : [0, s.x, s.y];
 	}
 
 	/** el planeta id y su sistema (null si no esta en el sector) */

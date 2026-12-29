@@ -24,6 +24,10 @@ enum BlockProp {
 	PPlaceOver;
 	/** anadido del port: BFSideContact */
 	PSideContact;
+	/** anadido del port: BFCushion */
+	PCushion;
+	/** anadido del port: BFSoftLand */
+	PSoftLand;
 	/** anadido del port: BFUnderwater */
 	PUnderwater;
 	/** anadido del port: BFWaterproof */
@@ -74,6 +78,11 @@ class Block {
 	 * respaldo (la parte alta) esta en WALL_DX/WALL_DY[stair] desde el centro de su celda; el escalon, en el lado contrario
 	 */
 	public var stair : Int;
+	/**
+	 * Anadido del port: panneau en bois (BFSign, Sign): su puesto entre sus 8 bloques seguidos (-1: no lo es). 0..3 colgado de una
+	 * pared (con wall = el mismo giro), 4..7 sobre un pie con la espalda en WALL_DX/WALL_DY[sign - 4]. El primero es el del inventario
+	 */
+	public var sign : Int;
 
 	/**
 	 * dureza resuelta (la de DataGen.BLOCK_FAMILIES o el power propio del bloque, Block.resolveBlockFamily): un bloque se rompe en
@@ -127,6 +136,7 @@ class Block {
 		magnets = 7;
 		wall = -1;
 		stair = -1;
+		sign = -1;
 		blockFamily = FStandard;
 		blockFamilyFrom = FFDefault;
 		drop = this;
@@ -194,6 +204,26 @@ class Block {
 		return props.has(PSideContact);
 	}
 
+	/**
+	 * anadido del port: se atraviesa y amortigua la caida (BFCushion: el Corazon de nube de los Montes Azules). Dentro la caida no
+	 * acelera: cada bloque atravesado borra un bloque de altura de caida (HeroStats.cushionFall, ServerAnticheat)
+	 */
+	public inline function cushion() {
+		return props.has(PCushion);
+	}
+
+	/** anadido del port: electricidad estatica (BFShock): el dano y a cuantos bloques llega, 0 si no tiene (StaticField) */
+	public var shock(default, null) = 0.;
+	public var shockDist(default, null) = 0;
+
+	/** anadido del port: el pequeno rebote de una caida fuerte sobre un Amortiguador (BFSoftLand) */
+	public var bounce(default, null) = 0.;
+
+	/** anadido del port: caer encima no hace dano (BFSoftLand: el Amortiguador) */
+	public inline function softLand() {
+		return props.has(PSoftLand);
+	}
+
 	public inline function hasAnchor( a : BlockFace ) {
 		return anchors & Type.enumIndex(a) != 0;
 	}
@@ -210,6 +240,7 @@ class Block {
 		if( b == null ) return index == 0;
 		if( wall >= 0 && b.wall >= 0 && b.index - b.wall == index - wall ) return true;
 		if( stair >= 0 && b.stair >= 0 && b.index - b.stair == index - stair ) return true;
+		if( sign >= 0 && b.sign >= 0 && b.index - b.sign == index - sign ) return true;
 		return b == this || covered == b || uncover == b || flip == b || toggle == b;
 	}
 
@@ -227,11 +258,18 @@ class Block {
 		return all[index - stair + (turn & 3)];
 	}
 
+	/** panneau (BFSign): el de sus 8 bloques sobre un pie con la espalda en el giro turn (0..3); null si no es un panneau */
+	public function signPost( turn : Int ) : Block {
+		if( sign < 0 ) return null;
+		return all[index - sign + 4 + (turn & 3)];
+	}
+
 	public function toString() {
 		return index + "#" + Std.string(k);
 	}
 
 	public function getMain() {
+		if( sign > 0 ) return all[index - sign].getMain();
 		if( wall > 0 ) return all[index - wall].getMain();
 		if( stair > 0 ) return all[index - stair].getMain();
 		if( uncover != null ) return uncover.getMain();
@@ -242,6 +280,7 @@ class Block {
 
 	public function getDrop() {
 		if( !hasProp(PCanPick) ) return null;
+		if( sign > 0 ) return all[index - sign].getDrop();
 		if( wall > 0 ) return all[index - wall].getDrop();
 		if( stair > 0 ) return all[index - stair].getDrop();
 		if( uncover != null ) return uncover.getDrop();
@@ -422,6 +461,16 @@ class Block {
 					b.props.set(PPlaceOver);
 				case BFSideContact:
 					b.props.set(PSideContact);
+				case BFCushion:
+					b.props.set(PCushion);
+				case BFSoftLand(v):
+					b.props.set(PSoftLand);
+					b.bounce = v;
+				case BFShock(v, d):
+					b.shock = v;
+					b.shockDist = d;
+				case BFSign(t):
+					b.sign = t;
 				case BFUnderwater:
 					b.props.set(PUnderwater);
 				case BFWaterproof(w):

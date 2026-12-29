@@ -460,6 +460,50 @@ function theme(t, list, firstCol) {
 
 // bloques de "Tous les blocs" que no se ensenan: lo que corre de una cascada o de la lava (solo cuentan sus fuentes)
 var FLOWING = ["BCascadeFall", "BCascadeFall2", "BCascadeFall3", "BCascadeFall4", "BLava2", "BLava3", "BLava4", "BLava5"];
+// en que parte de los planetas sale cada anomalia (%), en los de tamano normal y en los grandes: el planeta seguido y, al lado, los
+// demas (media de los que pueden tenerla). No depende de la pestana del tamano
+var LAVA_ASH = ["a.volcano", "a.cavelava", "a.lavafall", "a.caldera", "a.burned", "a.crater", "a.bigcrater", "a.largepit"];
+function share(X, b, size, id) {
+	var c = X && X._idx[b + "|" + size], s = c && c.stats[id];
+	return !c ? null : s ? 100 * (s[9] != null ? s[9] / c.planetas : s[8]) : 0;
+}
+function pct(v) { return v == null ? "—" : v === 0 ? "·" : (v >= 10 ? nf0 : nf1).format(v) + " %"; }
+function oneIn(v) { return !v || v >= 35 ? null : "1 planète sur " + nf0.format(100 / v); }
+function rates() {
+	var f = state.focus, sizes = [2, 3].filter(function (z) { return R._idx[f + "|" + z]; });
+	if (!sizes.length) return null;
+	var others = R._biomes.filter(function (b) { return b !== f && !isComet(b); });
+	function rest(id, z) {
+		var l = others.map(function (b) { return share(R, b, z, id); }).filter(function (v) { return v > 0; });
+		return l.length ? l.reduce(function (a, b) { return a + b; }, 0) / l.length : 0;
+	}
+	var ids = idsOf(function (m) { return m.id.indexOf("a.") === 0 && sizes.some(function (z) { return share(R, f, z, m.id) > 0; }); });
+	var first = LAVA_ASH.filter(function (id) { return ids.indexOf(id) >= 0; });
+	var last = ids.filter(function (id) { return first.indexOf(id) < 0; }).sort(function (a, b) { return share(R, f, sizes[0], b) - share(R, f, sizes[0], a); });
+	function heat(v) { return v > 0 ? "background: rgba(var(--heat), " + (0.05 + 0.5 * Math.min(1, v / 100)).toFixed(2) + ")" : null; }
+	function row(id) {
+		var label = R._defs[id].nombre || id;
+		return el("tr", null, el("td", { text: label }), sizes.map(function (z) {
+			var v = share(R, f, z, id), old = REF ? share(REF, f, z, id) : null;
+			var td = el("td", { cls: "heat" + (v ? "" : " zero"), style: heat(v) }, pct(v), oneIn(v) ? el("span", { cls: "sub", style: "font-weight:400", text: oneIn(v) }) : null);
+			if (old != null && Math.abs(old - v) >= 0.05) td.appendChild(el("span", { cls: "sub", style: "font-weight:400", text: (v > old ? "▲ avant " : "▼ avant ") + pct(old) }));
+			return td;
+		}), others.length ? sizes.map(function (z, i) { var v = rest(id, z); return el("td", { cls: (i === 0 ? "gstart" : "") + (v ? "" : " zero"), text: pct(v) }); }) : null);
+	}
+	function group(title, list) {
+		return list.length ? [el("tr", { cls: "apart" }, el("td", { colspan: 1 + sizes.length * (others.length ? 2 : 1), style: "font-weight:650", text: title }))].concat(list.map(row)) : [];
+	}
+	function heads() { return sizes.map(function (z, i) { return el("th", { cls: i === 0 ? "gstart" : null, style: "text-align:right", text: z === 2 ? "Normale" : "Grande" }); }); }
+	return el("section", null, el("h2", { text: "Taux d'apparition des anomalies : " + name(f) }),
+		el("p", { cls: "note", text: "Part des planètes où l'anomalie apparaît au moins une fois, en taille normale et en grande. Mesuré sur " + sizes.map(function (z) {
+			return nf0.format(R._idx[f + "|" + z].planetas) + " planètes " + (z === 2 ? "normales" : "grandes"); }).join(" et ") +
+			". À droite, la moyenne des autres planètes qui peuvent l'avoir (« · » : aucune)." }),
+		el("div", { cls: "tablewrap" }, el("table", { cls: "overview" }, el("thead", null,
+			el("tr", null, el("th", { rowspan: 2, text: "Anomalie" }), el("th", { colspan: sizes.length, cls: "group gstart", text: name(f) }),
+				others.length ? el("th", { colspan: sizes.length, cls: "group gstart", text: "Autres planètes" }) : null),
+			el("tr", null, heads(), others.length ? heads() : null)),
+			el("tbody", null, group("Lave et cendre", first), group("Autres anomalies", last)))));
+}
 function shownBlock(id) { return id.indexOf("b.") === 0 && FLOWING.indexOf(id.substr(2)) < 0; }
 // bloques que solo se ensenan en algunos tipos de planeta (en los demas solo salen en alguna anomalia)
 var ONLY_IN = { "BYellowPlant": ["BIAcidForest"], "BBluePlant": ["BIAcidForest"] };
@@ -480,10 +524,10 @@ function annexTable(ids, list, count) {
 			var s = stat(R, b, id), r = REF ? stat(REF, b, id) : null;
 			if (s && hidden(id, b)) s = null;
 			var td = el("td", { cls: b === state.focus ? "fc" : null, title: s ? tipText(b, def.nombre || id, s) : null });
-			// count: en cuantos planetas (las anomalias), si no la media por planeta
-			var v = s ? (count ? presentIn(b, s).k : s[0]) : 0;
-			td.appendChild(el("span", { cls: v !== 0 ? "n" : "n zero", text: s ? (v === 0 ? "·" : count ? nf0.format(v) : fmt(v)) : "·" }));
-			if (r && count && s) { var rk = r[9] != null ? r[9] : null; if (rk != null && rk !== v) td.appendChild(el("span", { cls: "sub", text: (v > rk ? "▲ +" : "▼ ") + (v - rk) })); r = null; }
+			// count: en que parte de los planetas (las anomalias), si no la media por planeta
+			var v = s ? (count ? share(R, b, state.size, id) : s[0]) : 0;
+			td.appendChild(el("span", { cls: v !== 0 ? "n" : "n zero", text: s ? (v === 0 ? "·" : count ? pct(v) : fmt(v)) : "·" }));
+			if (r && count && s) { var rk = share(REF, b, state.size, id); if (rk != null && Math.abs(rk - v) >= 0.05) td.appendChild(el("span", { cls: "sub", text: (v > rk ? "▲ avant " : "▼ avant ") + pct(rk) })); r = null; }
 			if (state.range && s && s[2] > 0) td.appendChild(el("span", { cls: "sub", text: fmt(s[1]) + " à " + fmt(s[2]) }));
 			if (r && s) { var d = delta(s[0], r[0]); if (d !== "inchangé") td.appendChild(el("span", { cls: "sub", text: d })); }
 			return td;
@@ -556,7 +600,7 @@ function docAnnex() {
 		["Cascades et lave", "Seulement les sources, posées à la génération : l'eau ou la lave qui en coule n'est pas comptée."],
 		["Champiteintes", "Celles que fait pousser le biome (violettes dans les grottes de Rocaille sombre, vertes sur les arbres de Forêt acide, blanches sur Sommets enneigés, orange sur Sables arides, et les mortes). Celles que sème l'anomalie Prairie (au hasard, comme « fruits ») sont comptées à part et pas dans le total. Les marron du Tréfonds poussent dans ses grottes comme celles des autres biomes."],
 		["Grottes", "Les blocs d'air sous le sol (hauteur du terrain de chaque colonne)."],
-		["Moyenne, min, max", "Les nombres sont des moyennes par planète : 0,05 veut dire une planète sur vingt (sauf les anomalies une par une, comptées en planètes). « · » : aucune sur toutes les planètes mesurées de ce type et de cette taille. Survoler une case : médiane, plus petite et plus grande valeur avec leur graine, l'intervalle où se trouvent 8 planètes sur 10, et sur combien de planètes il y en a."],
+		["Moyenne, min, max", "Les nombres sont des moyennes par planète : 0,05 veut dire une planète sur vingt (sauf les anomalies, en part des planètes). « · » : aucune sur toutes les planètes mesurées de ce type et de cette taille. Survoler une case : médiane, plus petite et plus grande valeur avec leur graine, l'intervalle où se trouvent 8 planètes sur 10, et sur combien de planètes il y en a."],
 		["Plantes à citronox et à étherium", "Affichées seulement sur Forêt acide, où elles poussent. Ailleurs, les quelques-unes posées par des anomalies restent comptées dans les totaux de charges, mais pas montrées dans le détail."]
 	];
 	var d = el("details", null, el("summary", { text: "Comment c'est mesuré" }),
@@ -581,6 +625,8 @@ function render() {
 	if (planets.indexOf(state.focus) < 0) state.focus = planets.indexOf("BIHollows") >= 0 ? "BIHollows" : planets[0];
 	if (!R._biomes.some(function (b) { return !isComet(b) && R._idx[b + "|" + state.size]; })) state.size = R.casos[0].tamano;
 	app.appendChild(el("header", null, header()));
+	var rt = rates();
+	if (rt) app.appendChild(rt);
 	if (planetList().length > 1) app.appendChild(overview());
 	if (caseOf(R, state.focus)) app.appendChild(brief());
 	THEMES.forEach(function (t) { var s = theme(t); if (s) app.appendChild(s); });
@@ -588,8 +634,8 @@ function render() {
 	if (cs) app.appendChild(cs);
 	[annex("src", "Charges : d'où elles viennent", "Charges par planète apportées par chaque bloc (en cassant ou au synthétiseur).", idsOf(function (m) { return m.grupo === "Sources de charges"; })),
 		annex("ores", "Autres minerais et roches", "Nombre de blocs par planète.", idsOf(function (m) { return m.grupo === "Minerais et roches" && ["b.BHardRock", "b.BMinAluminium", "b.BMinIron"].indexOf(m.id) < 0; })),
-		annex("anom", "Anomalies une par une", "Nombre de planètes où l'anomalie est posée, sur les " + nf0.format((planetList().length ? caseOf(R, planetList()[0]).planetas : 0)) +
-			" mesurées par type à cette taille (« · » : sur aucune). Survoler une case pour la moyenne et la graine.", idsOf(function (m) { return m.id.indexOf("a.") === 0; }), null, true),
+		annex("anom", "Anomalies une par une", "Part des planètes de cette taille où l'anomalie est posée (« · » : aucune). Survoler une case pour la moyenne et la graine.",
+			idsOf(function (m) { return m.id.indexOf("a.") === 0; }), null, true),
 		annex("hexa", "Hexalite en détail", null, idsOf(function (m) { return m.grupo === "Hexalite"; })),
 		annex("cost", "Blocs qui demandent une charge pour être cassés", null, idsOf(function (m) { return m.grupo === "Coût en charges"; })),
 		annex("blocks", "Tous les blocs", "Nombre de blocs par planète, tous types confondus.", idsOf(function (m) { return shownBlock(m.id); })),
@@ -607,6 +653,8 @@ function readJson(f, cb) {
 }
 prepare(R);
 prepare(REF);
+// un informe de un solo tipo de planeta se abre en el
+if (R && R.meta && R._biomes.indexOf(R.meta.biomas) >= 0) state.focus = R.meta.biomas;
 render();
 </script>
 </body>

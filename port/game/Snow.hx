@@ -93,6 +93,12 @@ class Snow {
 	var roof = new Map<Int, Int>();
 	var roofAge = 0.;
 
+	/**
+	 * anadido del port: lluvia de ceniza (la Fournaise) en lugar de nieve: los mismos copos en gris, que caen a menos de la mitad
+	 * de velocidad, y solo 6 de cada 10. Lo pone GalaxyApp en cada imagen
+	 */
+	public var ash = false;
+
 	/** lo pone GalaxyApp en cada imagen; con true, update coloca los copos en la escena del mundo que nieva */
 	public var visible(default, set) = false;
 
@@ -203,11 +209,14 @@ class Snow {
 		// centro de la red: la camara o la zona (area)
 		var ax = area != null ? area.x : cx, ay = area != null ? area.y : cy, az = area != null ? area.z : cz;
 		var lx = gridSize(world.size);
+		var fall = ash ? 0.42 : 1.;
+		var cr = ash ? 0.36 : 1., cg = ash ? 0.33 : 1., cb = ash ? 0.31 : 1.;
 		for( i in 0...N ) {
+			if( ash && i % 5 >= 3 ) continue;
 			// posicion sin envolver (caida y balanceo) y despues envuelta alrededor del centro
 			var ux0 = bx[i] * lx + Math.sin(t * sf[i] + sp[i]) * 0.4;
 			var uy0 = by[i] * lx + Math.cos(t * sf[i] * 0.8 + sp[i]) * 0.4;
-			var uz0 = bz[i] - t * vs[i];
+			var uz0 = bz[i] - t * vs[i] * fall;
 			var wx = wrap(ux0, ax, lx), wy = wrap(uy0, ay, lx), wz = wrap(uz0, az, LZ);
 
 			var dx = wx - cx, dy = wy - cy, dz = wz - cz;
@@ -254,9 +263,9 @@ class Snow {
 				d[o + 3] = -fx;
 				d[o + 4] = -fy;
 				d[o + 5] = -fz;
-				d[o + 6] = 1;
-				d[o + 7] = 1;
-				d[o + 8] = 1;
+				d[o + 6] = cr;
+				d[o + 7] = cg;
+				d[o + 8] = cb;
 				d[o + 9] = a;
 				o += SnowPrim.STRIDE;
 			}

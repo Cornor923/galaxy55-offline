@@ -89,6 +89,9 @@ class ServerDb {
 	/** meta de la bienvenida de un jugador nuevo: WELCOME_KEY + su uid, "1" la espera (en el tutorial) y "0" ya dada (ServerWorlds.welcomeNew) */
 	public static inline var WELCOME_KEY = "welcome:";
 
+	/** meta del ultimo dia en que un jugador recibio un planeta cedido (CTransfer): TRANSFER_KEY + su uid, ServerStats.dayKey (ServerWorlds) */
+	public static inline var TRANSFER_KEY = "transfer:";
+
 	public function meta( k : String ) : Null<String> return store.meta(k);
 
 	public function setMeta( k : String, v : String ) store.setMeta(k, v);
@@ -176,6 +179,12 @@ class ServerDb {
 
 	/** guarda una cantina (data null = ya no existe) */
 	public function saveChest( gkey : String, ckey : String, data : Null<String> ) store.saveChest(gkey, ckey, data);
+
+	/** panneaux en bois con texto de un planeta (ServerSigns): clave "x,y,z" -> sus lineas en JSON */
+	public function loadSigns( gkey : String ) : Map<String, String> return store.loadSigns(gkey);
+
+	/** guarda el texto de un panneau (data null = ya no existe) */
+	public function saveSign( gkey : String, skey : String, data : Null<String> ) store.saveSign(gkey, skey, data);
 
 	/** contenedores del equipo dejado al morir en un planeta (DeathDrops.DeathDropInfo en JSON) */
 	public function loadLoot( gkey : String ) : Map<Int, String> return store.loadLoot(gkey);

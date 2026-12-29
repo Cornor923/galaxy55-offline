@@ -114,7 +114,11 @@ class DetailsGenerator extends BiomeGenerator {
 	 * plantas
 	 */
 	override function stageDecor() {
-		if( biomeName != "BIGrayHaven" && biomeName != "BIHollows" && biomeName != "BIAbyss" ) return;
+		if( biomeName == "BIAzure" ) {
+			azStageDecor();
+			return;
+		}
+		if( biomeName != "BIGrayHaven" && biomeName != "BIHollows" && biomeName != "BIEmber" && biomeName != "BIAbyss" ) return;
 		// Gray Haven : fuera de las cajas de las anomalias de la superficie ; los Treefonds : de las grutas y de la superficie (los
 		// racinieres salen arriba: ni en un crater ni en una piramide)
 		var stage = biomeName == "BIHollows" ? "Cave" : "Surface";
@@ -126,12 +130,33 @@ class DetailsGenerator extends BiomeGenerator {
 				for( dx in b[0] - 3...b[3] + 4 )
 					mask.set(real(p.x + dx) + real(p.y + dy) * size, 1);
 		}
-		if( biomeName == "BIHollows" ) hoDecor(mask) else if( biomeName == "BIAbyss" ) abDecor(mask) else ghDecor(mask);
+		if( biomeName == "BIHollows" ) hoDecor(mask) else if( biomeName == "BIEmber" ) emDecor(mask) else if( biomeName == "BIAbyss" ) abDecor(mask) else ghDecor(mask);
+	}
+
+	/**
+	 * Los Montes Azules: la vegetacion fuera de las cajas de las anomalias de la superficie y del aire (y 3 columnas alrededor), las
+	 * nubes fuera de las del aire (y 4 alrededor: la Invisible, el Islote celeste)
+	 */
+	function azStageDecor() {
+		var mask = haxe.io.Bytes.alloc(size * size), air = haxe.io.Bytes.alloc(size * size);
+		for( p in poses ) {
+			if( (p.stage != "Surface" && p.stage != "Air") || p.box == null ) continue;
+			var b = p.box;
+			for( dy in b[1] - 4...b[4] + 5 )
+				for( dx in b[0] - 4...b[3] + 5 ) {
+					var c = real(p.x + dx) + real(p.y + dy) * size;
+					var edge = dx < b[0] - 3 || dx > b[3] + 3 || dy < b[1] - 3 || dy > b[4] + 3;
+					if( !edge ) mask.set(c, 1);
+					if( p.stage == "Air" || p.id == "summitruins" ) air.set(c, 1);
+				}
+		}
+		azDecor(mask, air);
 	}
 
 	/**
 	 * Las estructuras de una etapa: en cada region, la primera (de la mas rara a la mas comun: Structures.active) que sale con su
-	 * azar de la region (stream(id + "/pick", rx, ry): 1 de p * 4, con la p del bioma: Structures.pOf), y se pone con el suyo (pose)
+	 * azar de la region (stream(id + "/pick", rx, ry): 1 de p * 4, con la p del bioma: Structures.pOf), y se pone con el suyo (pose).
+	 * Si solo guarda su turno (Structures.BLANK_IN y BLANK_SINCE), la region se queda vacia
 	 */
 	function placeStage( stage : StructureStage ) {
 		if( !hasStructures() ) return;
@@ -146,7 +171,7 @@ class DetailsGenerator extends BiomeGenerator {
 						found = e;
 						break;
 					}
-				if( found != null ) pose(found, rx, ry, rs);
+				if( found != null && !Structures.isBlank(found, biomeName, version) ) pose(found, rx, ry, rs);
 			}
 	}
 
@@ -292,6 +317,8 @@ class DetailsGenerator extends BiomeGenerator {
 		"BIGrayHaven" => [112., 112., 112.],
 		// los Treefonds: unos 200 cristales en un planeta normal (85 al principio: 150), mas que los otros planetas con grutas
 		"BIHollows" => [64., 64., 64.],
+		// los Montes Azules: unos 153 cristales en un planeta normal, como los Terres Rouges y Gray Haven (con 110: 174)
+		"BIAzure" => [125., 125., 125.],
 		"BIMars" => [46., 62., 81.],
 		"BIMoon" => [43., 43., 43.],
 		"BIAcidForest" => [43., 43., 43.],
@@ -438,6 +465,243 @@ class DetailsGenerator extends BiomeGenerator {
 		// la caja baja hasta el suelo: alli ya se identifica (GameView.updateAnomalies)
 		trackPoint(realDist(real(x + c) - trackX), realDist(real(y + c) - trackY), top + 1, top + 1);
 		return top + 1;
+	}
+
+	/**
+	 * Anadido del port: el Islote celeste de los Montes Azules. Un banco de nubes de 4 a 6 bolas (radio de 7 a 9) de 12 a 20 por
+	 * encima de lo mas alto de debajo y alrededor (entre 92 y 106). De dentro a fuera: un gran nucleo de Corazones de
+	 * nube, la nube a su alrededor (azCloudBank) y, posada en su lomo sin quitarle nada, una isla de tierra azul de radio 6 o 7 (de 3 de grueso en el
+	 * centro a 1 en el borde) con un arbol de algodon, algo de herbe bleue y de 3 a 5 cristales de hexalita (el botin raro esta en las ruinas: detSummitRuins).
+	 * Su origen (poseOrigin) es el centro, al pie: se identifica al pasar por debajo o a su lado, como la Invisible
+	 */
+	function detSkyIsland( x : Int, y : Int ) : Bool {
+		var top = 0;
+		for( dy in -14...15 )
+			for( dx in -14...15 ) {
+				var z = HEIGHT - 1;
+				while( z > top && get(x + dx, y + dy, z) == EMPTY )
+					z--;
+				if( z > top ) top = z;
+			}
+		var zc = top + 12 + rnd.random(9);
+		if( zc < 92 ) zc = 92 + rnd.random(8);
+		if( zc > 106 ) return false;
+		var cloud = alloc(BAzureCloud), heart = alloc(BAzureCloudHeart), soil = alloc(BAzureSoil);
+		var balls = azCloudBalls(x, y, zc, 4 + rnd.random(3), 7., 2.);
+		// la bola mayor, con sus corazones, en el centro: la isla queda justo encima
+		var mid = balls[0], big = azBiggest(balls);
+		if( big != mid ) {
+			var r = mid.r, ry = mid.ry, rz = mid.rz, rd = mid.rd;
+			mid.r = big.r; mid.ry = big.ry; mid.rz = big.rz; mid.rd = big.rd;
+			big.r = r; big.ry = ry; big.rz = rz; big.rd = rd;
+		}
+		// mas gruesa que las de las demas nubes, para que quepan todos con nube alrededor
+		if( mid.r < 9 ) mid.r = 9;
+		if( mid.ry < 8.5 ) mid.ry = 8.5;
+		if( mid.rz < 4.2 ) mid.rz = 4.2;
+		if( mid.rd < 3.2 ) mid.rd = 3.2;
+		azCloudBank(balls, cloud, heart);
+		// la isla: en cada columna, sobre la celda de nube mas alta
+		inline function cloudTop( px : Int, py : Int ) {
+			var z = HEIGHT - 2;
+			while( z > top && get(px, py, z) != cloud )
+				z--;
+			return z;
+		}
+		var r = 6 + rnd.random(2), ground = [];
+		circle(r, r, function(dx, dy) {
+			if( dx * dx + dy * dy >= r * r ) return; // sin las puntas sueltas del borde
+			var z = cloudTop(x + dx, y + dy);
+			if( z <= top ) return;
+			var d = Math.sqrt(dx * dx + dy * dy) / r;
+			var thick = 1 + Math.round(2 * Math.sqrt(Math.max(0, 1 - d * d)));
+			for( dz in 1...thick + 1 )
+				oset(x + dx, y + dy, z + dz, soil);
+			ground.push([dx, dy, z + thick]);
+		});
+		for( g in ground )
+			if( g[0] == 0 && g[1] == 0 ) azCottonTree(x, y, g[2] + 1, alloc(BAzureTrunk), alloc(BAzureCottonLeaves));
+		var grass = alloc(BAzureGrass);
+		for( g in ground )
+			if( rnd.random(100) < 30 ) oset(x + g[0], y + g[1], g[2] + 1, grass);
+		// algunos cristales de hexalita (uno mediano y de 2 a 4 pequenos), lejos del arbol y unos de otros
+		var spots = ground.filter(function(g) return g[0] * g[0] + g[1] * g[1] >= 4);
+		var small = alloc(BBonusSmall), medium = alloc(BBonusMedium), crystals = 3 + rnd.random(3);
+		for( i in 0...crystals ) {
+			if( spots.length == 0 ) break;
+			var g = spots[rnd.random(spots.length)];
+			set(x + g[0], y + g[1], g[2] + 1, i == 0 ? medium : small);
+			spots = spots.filter(function(o) return (o[0] - g[0]) * (o[0] - g[0]) + (o[1] - g[1]) * (o[1] - g[1]) >= 6);
+		}
+		azIslands.push("hexalita" + crystals);
+		poseOrigin = [real(x), real(y), top + 1];
+		// la caja baja hasta el suelo: alli ya se identifica (GameView.updateAnomalies)
+		trackPoint(realDist(real(x) - trackX), realDist(real(y) - trackY), top + 1, top + 1);
+		return true;
+	}
+
+	/**
+	 * Anadido del port: las ruinas de una cima de los Montes Azules, en un pico sin lago. Una terraza redonda (radio de 8 o 9), 6
+	 * por debajo de lo alto del pico: Carrelage azur en las cuatro alamedas y alrededor de la tarima, Mur azur a ras de suelo entre
+	 * ellas, con losas que faltan. Por dentro y por debajo, Roche azur; el borde, de 2 a 4 hiladas de Mur azur. Cuatro puertas de
+	 * dos columnas, unas enteras con su dintel, otras rotas; de cada una, un rellano y una escalera
+	 * azur pegada a la terraza, hasta la ladera. Entre ellas, restos de muro, una columna caida, y en el centro una tarima con el
+	 * bonus (azRuinsBonus). Las alturas siguen a los bloques
+	 */
+	function detSummitRuins( x : Int, y : Int, z : Int ) : Bool {
+		if( azPeaks == null ) return false;
+		var near = false;
+		for( k in azPeaks ) {
+			var dx = realDist(k.x - x), dy = realDist(k.y - y);
+			if( dx * dx + dy * dy <= 16 ) near = true;
+		}
+		if( !near ) return false;
+		if( azLakeList != null )
+			for( l in azLakeList ) {
+				var dx = realDist(l.x - x), dy = realDist(l.y - y), d = l.r + 14;
+				if( dx * dx + dy * dy < d * d ) return false;
+			}
+		// lo mas alto de alrededor es el centro
+		var cx = x, cy = y, top = z;
+		for( dy in -5...6 )
+			for( dx in -5...6 ) {
+				var h = height(x + dx, y + dy);
+				if( h > top ) {
+					top = h;
+					cx = x + dx;
+					cy = y + dy;
+				}
+			}
+		var R = 8 + rnd.random(2), floor = top - 6;
+		if( top < 84 || top > 114 ) return false;
+		// el borde no puede quedar muy lejos de la ladera ni metido en otro pico
+		for( i in 0...16 ) {
+			var a = i * Math.PI / 8;
+			var h = height(cx + Math.round(Math.cos(a) * R), cy + Math.round(Math.sin(a) * R));
+			if( floor - h > 10 || h - floor > 7 ) return false;
+		}
+		var wall = alloc(BAzureWall), tile = alloc(BAzureWallSquare), rock = alloc(BAzureRock);
+		var soil = alloc(BAzureSoil), grass = alloc(BAzureGrass);
+		var stairs = [alloc(BAzureStairs), alloc(BAzureStairsTurn1), alloc(BAzureStairsTurn2), alloc(BAzureStairsTurn3)];
+		/** una columna de la obra: b en su z, por debajo rows de muro y roca hasta la ladera, aire por encima */
+		inline function column( px : Int, py : Int, pz : Int, b : Int, rows : Int ) {
+			var h = height(px, py);
+			// h incluida: ahi puede haber un citronox viejo (azCitronox), que si no se quedaba en el aire
+			for( k in pz + 1...h + 1 ) set(px, py, k, EMPTY);
+			set(px, py, pz, b);
+			var k = pz - 1;
+			while( k > 0 && k >= h ) {
+				set(px, py, k, k >= pz - rows ? wall : rock);
+				k--;
+			}
+			// lo de arriba de la ladera, tambien de roca: ni tierra ni citronox debajo de la terraza
+			set(px, py, k, rock);
+			setHeight(px, py, pz + 1);
+		}
+		var ground = [];
+		for( dy in -R...R + 1 )
+			for( dx in -R...R + 1 ) {
+				var d = Math.sqrt(dx * dx + dy * dy);
+				if( d >= R + 0.4 ) continue;
+				var edge = d > R - 1.2;
+				var r = rnd.random(100);
+				// losas en las alamedas de las puertas y alrededor de la tarima, muro a ras de suelo en los cuatro cuartos
+				var paved = (dx >= -1 && dx <= 1) || (dy >= -1 && dy <= 1) || d < 4.6;
+				var b = r < (edge ? 22 : 8) ? rock : (r < (edge ? 30 : 15) ? soil : (paved ? tile : wall));
+				// el muro del borde, solo donde se ve: las columnas con una vecina fuera de la terraza
+				var ox = (dx < 0 ? -dx : dx) + 1, oy = (dy < 0 ? -dy : dy) + 1, out = (R + 0.4) * (R + 0.4);
+				var skin = ox * ox + dy * dy >= out || dx * dx + oy * oy >= out;
+				column(cx + dx, cy + dy, floor, b, skin ? 2 + rnd.random(3) : 0);
+				if( b == soil ) set(cx + dx, cy + dy, floor + 1, grass) else if( d > 3.2 && d < R - 2.6 ) ground.push([dx, dy, floor]);
+			}
+		// las cuatro puertas (hacia -y, +x, +y, -x: el giro de la escalera que sube hacia el centro) y sus escaleras
+		var gate = R - 2, whole = rnd.random(4);
+		for( g in 0...4 ) {
+			var ax = [0, 1, 0, -1][g], ay = [-1, 0, 1, 0][g], bx = ay == 0 ? 0 : 1, by = ax == 0 ? 0 : 1;
+			var full = g == whole || rnd.random(3) == 0;
+			for( side in [-2, 2] ) {
+				var px = cx + ax * gate + bx * side, py = cy + ay * gate + by * side;
+				set(px, py, floor, tile);
+				var tall = full ? 5 : 1 + rnd.random(5);
+				for( k in 1...tall + 1 ) set(px, py, floor + k, k == 1 || k == 5 ? tile : wall);
+			}
+			if( full ) {
+				for( side in -2...3 ) set(cx + ax * gate + bx * side, cy + ay * gate + by * side, floor + 6, wall);
+			}
+			// un rellano delante de la puerta y la escalera pegada a la terraza, hacia el lado en que antes llega a la ladera (la
+			// ladera baja tan deprisa como una escalera: recta, no la alcanzaba nunca)
+			var best = 0, turn = rnd.sign();
+			for( s in [turn, -turn] ) {
+				var n = 0;
+				while( n < 10 && height(cx + ax * (R + 1) + bx * s * (2 + n), cy + ay * (R + 1) + by * s * (2 + n)) <= floor - n ) n++;
+				if( s == turn || n < best ) {
+					best = n;
+					turn = s;
+				}
+			}
+			for( lane in 1...3 ) {
+				for( side in -1...2 )
+					column(cx + ax * (R + lane) + bx * side, cy + ay * (R + lane) + by * side, floor, rnd.random(100) < 15 ? rock : tile, 0);
+				// la escalera que baja hacia (bx, by) * turn sube hacia el rellano: el giro de la puerta de ese lado
+				var step = stairs[by != 0 ? (by * turn < 0 ? 0 : 2) : (bx * turn > 0 ? 1 : 3)];
+				for( k in 0...10 ) {
+					var px = cx + ax * (R + lane) + bx * turn * (2 + k), py = cy + ay * (R + lane) + by * turn * (2 + k), pz = floor - k;
+					if( height(px, py) > pz ) break;
+					column(px, py, pz, rnd.random(100) < 12 ? rock : step, 0);
+				}
+			}
+		}
+		// restos del muro entre las puertas y una columna caida
+		for( i in 0...48 ) {
+			var a = i * Math.PI / 24;
+			var dx = Math.round(Math.cos(a) * (R - 1)), dy = Math.round(Math.sin(a) * (R - 1));
+			if( (dx < 0 ? -dx : dx) <= 3 || (dy < 0 ? -dy : dy) <= 3 || rnd.random(100) < 45 ) continue;
+			for( k in 1...2 + rnd.random(3) ) set(cx + dx, cy + dy, floor + k, wall);
+		}
+		var fx = rnd.sign(), fy = rnd.sign();
+		for( k in 0...3 ) {
+			set(cx + fx * (2 + k), cy + fy * 5, floor + 1, k == 2 ? tile : wall);
+			for( g in ground.copy() ) if( g[0] == fx * (2 + k) && g[1] == fy * 5 ) ground.remove(g);
+		}
+		// la tarima: 5 de lado sin las esquinas, de losas con el borde de muro
+		for( dy in -2...3 )
+			for( dx in -2...3 )
+				if( dx * dx + dy * dy < 8 ) set(cx + dx, cy + dy, floor + 1, dx * dx + dy * dy < 3 ? tile : wall);
+		azRuinsBonus(cx, cy, floor, ground, soil);
+		poseOrigin = [real(cx), real(cy), floor + 1];
+		return true;
+	}
+
+	/**
+	 * El bonus de unas ruinas de cima: 20 % 7 u 8 champiteintes azules (en losas levantadas, sobre tierra), 40 % tres Gros cristaux
+	 * d'hexalite en triangulo alrededor de la tarima, 30 % un Coffret antique y 10 % una carga rosa, en medio de la tarima. ground:
+	 * las losas libres de la terraza (dx, dy, z)
+	 */
+	function azRuinsBonus( x : Int, y : Int, floor : Int, ground : Array<Array<Int>>, soil : Int ) {
+		var k = rnd.random(100);
+		if( k < 20 ) {
+			var stain = alloc(BStainAzure);
+			for( i in 0...7 + rnd.random(2) ) {
+				if( ground.length == 0 ) break;
+				var g = ground.splice(rnd.random(ground.length), 1)[0];
+				set(x + g[0], y + g[1], floor, soil);
+				set(x + g[0], y + g[1], floor + 1, stain);
+			}
+			azRuins.push("champiteintes");
+		} else if( k < 60 ) {
+			var large = alloc(BBonusLarge), a = rnd.rand() * Math.PI * 2;
+			for( i in 0...3 ) {
+				var dx = Math.round(4 * Math.cos(a + i * Math.PI * 2 / 3)), dy = Math.round(4 * Math.sin(a + i * Math.PI * 2 / 3));
+				set(x + dx, y + dy, floor + 1, large);
+			}
+			azRuins.push("hexalita");
+		} else if( k < 90 ) {
+			set(x, y, floor + 2, alloc(BAlienTreasure));
+			azRuins.push("cofre");
+		} else {
+			set(x, y, floor + 2, alloc(BPinkCharge));
+			azRuins.push("carga");
+		}
 	}
 
 	function detStrangePilars(x, y, z) {
@@ -1057,6 +1321,196 @@ class DetailsGenerator extends BiomeGenerator {
 		return true;
 	}
 
+	/**
+	 * Anadido del port: la caldera de la Fournaise (solo en BIEmber, p 3.75: con los sitios que no valen, ~1 planeta normal de cada
+	 * 8). Una cuenca hundida de 15 a 25 de radio en un llano (sin mar, cono ni desnivel de mas de 12 hasta 6 mas alla del borde: si
+	 * no cabe, el radio baja hasta 15), con una cresta de Tuf alrededor y paredes de Tuf casi verticales, una repisa a media
+	 * altura, estratos de Scories y vetas de Obsidienne. El fondo, de 6 a 10 por debajo del punto mas bajo del borde, es un lago de
+	 * Croute de magma con 4 o 5 pozos de lava (una fuente cada uno), una orilla de Tuf al pie de la pared con Fumerolles y Soufre, y
+	 * en el centro un islote de Obsidienne con el botin: Champiteintes rojas, cristales grandes de hexalita, un Coffret antique, una
+	 * bomba o una carga rosa. Las alturas siguen a los bloques (los cristales de hexalita y el decor caen en su sitio)
+	 */
+	function detCaldera( x : Int, y : Int, z : Int ) {
+		if( emConeOf == null || z <= waterLevel + 3 ) return false;
+		// el sitio: anillos cada vez mas anchos hasta el radio pedido o hasta dar con el mar, un cono o un desnivel de mas de 12;
+		// la caldera se queda en el ultimo anillo bueno (15 de radio como poco)
+		var want = 15 + rnd.random(11), R = 0, lo = z, hi = z, o = 6;
+		while( o <= Math.ceil(want * 1.1 + 6) ) {
+			var rlo = lo, rhi = hi, ok = true;
+			for( i in 0...32 ) {
+				var a = i * Math.PI / 16;
+				var cx = x + Math.round(Math.cos(a) * o), cy = y + Math.round(Math.sin(a) * o);
+				if( emConeOf.get(real(cx) + real(cy) * size) != 0 ) ok = false;
+				var h = height(cx, cy);
+				if( h < rlo ) rlo = h;
+				if( h > rhi ) rhi = h;
+			}
+			if( !ok || rlo <= waterLevel + 3 || rhi - rlo > 12 ) break;
+			lo = rlo;
+			hi = rhi;
+			R = Std.int(Math.min(want, (o - 6) / 1.1));
+			o += 3;
+		}
+		if( R < 15 ) return false;
+		var outer = R * 1.1 + 6;
+
+		var magma = alloc(BEmberMagma), obsidian = alloc(BEmberObsidian), scoria = alloc(BEmberScoria);
+		var fumarole = alloc(BEmberFumarole), sulfur = alloc(BEmberSulfur), lava = alloc(BLava);
+		// el fondo (bloque de arriba del lago), el islote y la pared (4 columnas)
+		var floor = lo - 1 - 6 - rnd.random(5);
+		var ri = 3 + rnd.random(3), itop = floor + 2 + rnd.random(2);
+		var wall = 4.0, shore = 1.6;
+		var strata = rnd.random(4), k = 5 + rnd.random(4), ph = rnd.rand() * Math.PI * 2;
+		initPerlin(6);
+		var ir = Math.ceil(outer);
+		var rim = haxe.io.Bytes.alloc((2 * ir + 1) * (2 * ir + 1));
+		for( dy in -ir...ir + 1 )
+			for( dx in -ir...ir + 1 ) {
+				var d = Math.sqrt(dx * dx + dy * dy);
+				if( d > outer ) continue;
+				var cx = real(x + dx), cy = real(y + dy);
+				var rn = R * (1 + 0.1 * perlin2D(cx, cy));
+				var h = height(cx, cy);
+				if( d >= rn ) {
+					// el reborde: la cresta, 3 de Tuf sobre el suelo, baja hacia fuera en 6 columnas, con ceniza en la mitad de fuera
+					var t = 1 - (d - rn) / 6;
+					var lip = t <= 0 ? 0 : Math.round(3 * t * t);
+					if( lip == 0 ) continue;
+					for( i in 0...lip ) set(cx, cy, h + i, ROCK);
+					if( t < 0.5 ) set(cx, cy, h + lip - 1, SOIL);
+					setHeight(cx, cy, h + lip);
+					continue;
+				}
+				var top : Int;
+				if( d < ri + 0.5 ) {
+					// el islote: Obsidienne del fondo hasta arriba, el borde un bloque mas bajo
+					top = d > ri - 1 ? itop - 1 : itop;
+					for( i in floor - 2...top + 1 ) set(cx, cy, i, obsidian);
+				} else if( d < rn - wall - shore ) {
+					// el lago
+					top = floor;
+					set(cx, cy, floor, magma);
+					for( i in floor - 3...floor ) if( get(cx, cy, i) == EMPTY || get(cx, cy, i) == SOIL ) set(cx, cy, i, ROCK);
+				} else if( d < rn - wall ) {
+					// la orilla, un bloque por encima del lago
+					top = floor + 1;
+					for( i in floor - 3...top + 1 ) set(cx, cy, i, ROCK);
+				} else {
+					// la pared: sube hasta la repisa (45 %), sigue llana y sube hasta la cresta del reborde (3 sobre el suelo: sin
+					// ella, el reborde era un parapeto alrededor del hueco)
+					var u = (d - (rn - wall)) / wall;
+					var f = u < 0.3 ? u / 0.3 * 0.45 : (u < 0.55 ? 0.45 : 0.45 + (u - 0.55) / 0.45 * 0.55);
+					top = floor + 1 + Math.round((h + 1 - floor) * f);
+					var ang = Math.atan2(dy, dx);
+					for( i in floor - 3...top + 1 ) {
+						var b = get(cx, cy, i);
+						if( i >= h - 2 && b == SOIL && f > 0.8 ) continue;
+						if( Math.sin(ang * k + ph + i * 0.7) > 0.93 ) set(cx, cy, i, obsidian);
+						else if( (i + strata) % 4 == 0 ) set(cx, cy, i, scoria);
+						else set(cx, cy, i, ROCK);
+					}
+					rim.set((dx + ir) + (dy + ir) * (2 * ir + 1), 1);
+				}
+				for( i in top + 1...h ) set(cx, cy, i, EMPTY);
+				setHeight(cx, cy, top + 1);
+			}
+
+		// 4 o 5 pozos de lava en el lago, separados: un hueco en la Croute, redondo e irregular (2 de radio, a veces con un lobulo de
+		// 1 a un lado, y recortado junto al islote o la orilla), con una sola fuente en medio, que lo llena al extenderse
+		// (addPropagate; ninguna celda a mas de 3 pasos de ella)
+		var pits = 4 + rnd.random(2), tries = 400, done = [];
+		while( pits > 0 && tries-- > 0 ) {
+			var a = rnd.rand() * Math.PI * 2, rr = ri + 2 + rnd.rand() * Math.max(0, R * 1.1 - wall - shore - ri - 3);
+			var px = x + Math.round(Math.cos(a) * rr), py = y + Math.round(Math.sin(a) * rr);
+			// repartidos: 8 entre dos fuentes, menos si no caben
+			var gap = 5 + Std.int(tries / 100);
+			if( Lambda.exists(done, o -> (px - o[0]) * (px - o[0]) + (py - o[1]) * (py - o[1]) < gap * gap) ) continue;
+			var lobe = rnd.random(2) == 0 ? [[1, 1], [1, -1], [-1, 1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]][rnd.random(8)] : null;
+			// primero, a un bloque de la orilla y del islote; si el lago es estrecho, hasta tocarlos
+			var loose = tries < 200, cells = [];
+			for( dy in -3...4 )
+				for( dx in -3...4 ) {
+					if( dx * dx + dy * dy > 4 && (lobe == null || (dx - lobe[0]) * (dx - lobe[0]) + (dy - lobe[1]) * (dy - lobe[1]) > 1) ) continue;
+					var ok = get(px + dx, py + dy, floor) == magma;
+					for( o in [[1, 0], [-1, 0], [0, 1], [0, -1]] ) {
+						var b = get(px + dx + o[0], py + dy + o[1], floor);
+						if( b == lava || b == EMPTY || (!loose && b != magma) ) ok = false;
+					}
+					if( ok ) cells.push([dx, dy]);
+				}
+			// lo que la fuente alcanza en 3 pasos: el resto se queda en Croute
+			var hole = [[0, 0]], i = 0;
+			while( i < hole.length ) {
+				var c = hole[i++];
+				if( c.length > 2 && c[2] == 3 ) continue;
+				for( e in cells )
+					if( Math.abs(e[0] - c[0]) + Math.abs(e[1] - c[1]) == 1 && !Lambda.exists(hole, h -> h[0] == e[0] && h[1] == e[1]) )
+						hole.push([e[0], e[1], (c.length > 2 ? c[2] : 0) + 1]);
+			}
+			if( hole.length < 8 || !Lambda.exists(cells, e -> e[0] == 0 && e[1] == 0) ) continue;
+			for( c in hole ) {
+				set(px + c[0], py + c[1], floor - 1, ROCK);
+				set(px + c[0], py + c[1], floor, c[0] == 0 && c[1] == 0 ? lava : EMPTY);
+			}
+			done.push([px, py]);
+			pits--;
+		}
+
+		// fumarolas en la orilla, con costras de azufre en la orilla y en la repisa
+		for( n in 0...3 + rnd.random(4) ) {
+			var a = rnd.rand() * Math.PI * 2;
+			var rr = R * 1.1;
+			while( rr > ri + 2 && height(x + Math.round(Math.cos(a) * rr), y + Math.round(Math.sin(a) * rr)) != floor + 2 ) rr -= 0.5;
+			var fx = x + Math.round(Math.cos(a) * rr), fy = y + Math.round(Math.sin(a) * rr);
+			if( get(fx, fy, floor + 1) != ROCK ) continue;
+			set(fx, fy, floor + 1, fumarole);
+			for( s in 0...4 + rnd.random(4) ) {
+				var sx = fx + rnd.random(7) - 3, sy = fy + rnd.random(7) - 3;
+				var sh = height(sx, sy);
+				if( sh > floor + 1 && get(sx, sy, sh - 1) == ROCK && get(sx, sy, sh) == EMPTY ) set(sx, sy, sh - 1, sulfur);
+			}
+		}
+		for( s in 0...10 + rnd.random(10) ) {
+			var dx = rnd.random(2 * ir + 1) - ir, dy = rnd.random(2 * ir + 1) - ir;
+			if( rim.get((dx + ir) + (dy + ir) * (2 * ir + 1)) == 0 ) continue;
+			var sh = height(x + dx, y + dy);
+			if( get(x + dx, y + dy, sh - 1) == ROCK ) set(x + dx, y + dy, sh - 1, sulfur);
+		}
+
+		// el botin, en la cima del islote: 7 u 8 Champiteintes rojas (30 %), 3 cristales grandes de hexalita en triangulo (30 %),
+		// un Coffret antique (20 %), una bomba (10 %) o una carga rosa (10 %)
+		function put( dx : Int, dy : Int, b : Int ) {
+			if( get(x + dx, y + dy, itop + 1) != EMPTY ) return false;
+			set(x + dx, y + dy, itop + 1, b);
+			setHeight(x + dx, y + dy, itop + 2);
+			return true;
+		}
+		var r = rnd.random(10);
+		if( r < 3 ) {
+			var cells = [for( dy in 1 - ri...ri ) for( dx in 1 - ri...ri ) if( dx * dx + dy * dy <= (ri - 1) * (ri - 1) ) [dx, dy]];
+			var stain = alloc(BStainRed), n = 7 + rnd.random(2);
+			while( n > 0 && cells.length > 0 ) {
+				var c = cells.splice(rnd.random(cells.length), 1)[0];
+				if( put(c[0], c[1], stain) ) n--;
+			}
+		} else if( r < 6 ) {
+			// las tres puntas de un triangulo centrado en la cima, tan abierto como deja el islote (a 2, 4 o 6 bloques unas de
+			// otras), girado al azar un cuarto de vuelta
+			var hexa = alloc(BBonusLarge), w = ri - 2, turn = rnd.random(4);
+			for( c in [[-w, -((w + 1) >> 1)], [w, -((w + 1) >> 1)], [0, w]] ) {
+				var dx = c[0], dy = c[1];
+				for( i in 0...turn ) {
+					var t = dx;
+					dx = -dy;
+					dy = t;
+				}
+				put(dx, dy, hexa);
+			}
+		} else
+			put(0, 0, alloc(r < 8 ? BAlienTreasure : (r == 8 ? BArtiBomb : BPinkCharge)));
+		return true;
+	}
+
 	function detIceberg(x,y,z) {
 		if( get(x,y,z)!=WATER )
 			return false;
@@ -1618,6 +2072,8 @@ class DetailsGenerator extends BiomeGenerator {
 		for(i in 0...5)
 			set(x+i*dx, y+i*dy,z, EMPTY);
 		var b = randomBlock([BCascadeSource, BLava]);
+		// la Fournaise: siempre de lava (el doble de fuentes de lava; la tirada se hace igual, para el azar de lo que sigue)
+		if( biomeName == "BIEmber" ) b = alloc(BLava);
 		poseLava = blocks[b].k == BLava;
 		set(x,y,z, b);
 		set(x-dx*4,y-dy*4, height(x-dx*4,y-dy*4), b);
@@ -1709,6 +2165,8 @@ class DetailsGenerator extends BiomeGenerator {
 			[BLavaRock, BLava],
 			[BPlantRock, BCascadeSource],
 		]);
+		// la Fournaise: siempre de lava (como detCascade)
+		if( biomeName == "BIEmber" ) blocks = [alloc(BLavaRock), alloc(BLava)];
 		poseLava = this.blocks[blocks[1]].k == BLava;
 		
 		var coords = [];
@@ -1757,6 +2215,8 @@ class DetailsGenerator extends BiomeGenerator {
 			[BLavaRock, BLava],
 			[BPlantRock, BCascadeSource],
 		]);
+		// la Fournaise: siempre de lava (como detCascade)
+		if( biomeName == "BIEmber" ) blocks = [alloc(BLavaRock), alloc(BLava)];
 		poseLava = this.blocks[blocks[1]].k == BLava;
 		
 		boxCentered( 3,3,1, function(dx,dy,dz) set(x+dx, y+dy, z+dz, blocks[0]) );

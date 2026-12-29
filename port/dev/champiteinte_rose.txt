@@ -5,7 +5,7 @@
 # uso: devrun.ps1 -Script port/dev/champiteinte_rose.txt -Extra "--lang=fr" -Timeout 600
 wait 3
 setlang fr
-newgame 4 izq izq
+newgame 4 der der der der der der
 waitfor planet 6000
 wait 40
 print biome

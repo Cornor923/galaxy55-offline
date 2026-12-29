@@ -55,7 +55,7 @@ typedef UpgradeCtx = { creative : Bool, freeLicenses : Bool };
  *   - keepMainPlanet: el planeta principal para el que se compro KEEP_MAIN
  * Se paga con la hexalita del inventario, descontada de una vez (los precios llegan a varios miles). Las mejoras:
  *   - STORAGE_SLOTS (niveles, 200 x nivel, 8): +2 casillas de bloques en el stockage por nivel, de 4 a 20 (dos filas de 10,
- *     como el inventario): StorageData.blockSlots
+ *     como el inventario): StorageData.blockSlots. Tambien +2 Conteneurs ESCorp a bordo por nivel, de 4 a 20: ShipChests.max
  *   - STORAGE_CHARGES (niveles, 300, sin tope): +24 amarillas, +12 azules y +2 rosas en el stockage por nivel (la hexalita ya no
  *     tiene limite): StorageData.chargeMax
  *   - LICENSES (niveles, 500 x nivel, 7): una licencia de exploracion mas por nivel, de 3 a 10 (11 planetas con el principal):
@@ -65,7 +65,8 @@ typedef UpgradeCtx = { creative : Bool, freeLicenses : Bool };
  *     todo y no apunta nada
  *   - KEEP_COMET (interruptor, 250): al morir o con Mayus+K en una cometa no se pierde el equipo (DeathDrops.fate)
  *   - KEEP_MAIN (interruptor, 500): lo mismo en el planeta principal, pero solo el que lo era al comprarla (keepMainPlanet): al
- *     cambiar de principal (Licenses.setMain) se pierde y hay que volver a comprarla. Sin principal no se puede comprar
+ *     cambiar de principal (Licenses.setMain) se pierde y hay que volver a comprarla. Sin principal no se puede comprar. En
+ *     multijugador vale para todos los que esten en el (ServerWorlds.sharedKeep)
  *   - BUOY (contador, 30): cada muerte o Mayus+K que habria dejado el equipo gasta una bouee y el equipo se queda. Se compran
  *     varias de una vez (COUNTER_BATCH)
  * Las tres ultimas no salen (ni se venden) sin la opcion de perder el equipo (SaveInfo.dropOnDeath, ServerOptions.deathDrop) ni

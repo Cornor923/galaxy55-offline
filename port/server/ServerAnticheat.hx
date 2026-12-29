@@ -33,6 +33,8 @@ class CheatTrack {
 	public var peakZ = 0.;
 	public var airTime = 0.;
 	public var airLog : Array<Float> = [];
+	/** en el aire: Corazones de nube (BFCushion) atravesados cayendo; no cuentan en la altura de la caida (HeroStats.cushionFall) */
+	public var cushion = 0.;
 	/** lo andado con el cuerpo dentro de bloques solidos */
 	public var embedded = 0.;
 	/** con los ojos bajo un liquido desde (-1: no), y si habia algo que cura cerca */
@@ -93,7 +95,7 @@ class CheatTrack {
 
 	public function new() {}
 
-	/** deja de contar (otro planeta, el hangar, la nave nodriza, el creativo): recuerda donde estaba en el planeta */
+	/** deja de contar (otro planeta, una cometa, el creativo): recuerda donde estaba en el planeta */
 	public function forget() {
 		if( has && !ship ) {
 			anchorX = x;
@@ -102,6 +104,7 @@ class CheatTrack {
 		has = false;
 		air = false;
 		airLog = [];
+		cushion = 0;
 		embedded = 0;
 		underSince = -1;
 		lethalAt = -1;
@@ -334,8 +337,12 @@ class ServerAnticheat {
 	/** tras un paso de mas de esto, no se mira si ve el bloque que rompe (no se sabe bien desde donde) */
 	static inline var SIGHT_STEP = 0.8;
 	static inline var MINE_MARGIN = 0.7;
-	/** segundos de minado que se pueden juntar (y un bloque entero, si tarda mas) */
-	static inline var MINE_BURST = 2.5;
+	/**
+	 * segundos de minado que se pueden juntar (y un bloque entero, si tarda mas). Lo minado durante un corte de la red llega de
+	 * golpe: con 2.5, a partir de ~3.6 s a su ritmo (2.5 / MINE_MARGIN) se rechazaban bloques que el juego ya habia quitado; con 4,
+	 * hasta ~5.7 s
+	 */
+	static inline var MINE_BURST = 4.;
 	/** una correccion que el juego no aplica se vuelve a mandar cada RESEND s; llega al estar a BACK bloques de alli */
 	static inline var RESEND = 1.5;
 	static inline var BACK = 3.;
@@ -354,8 +361,8 @@ class ServerAnticheat {
 	public static inline var WARN = 5.;
 	static inline var DECAY = 1.;
 
-	/** la hora (s); las pruebas la llevan ellas (NetTest.anticheatTest: minutos de juego en un momento) */
-	public static var clock : Void -> Float = haxe.Timer.stamp;
+	/** la hora (s, MonoClock: no salta con la del sistema); las pruebas la llevan ellas (NetTest.anticheatTest: minutos de juego en un momento) */
+	public static var clock : Void -> Float = MonoClock.now;
 
 	public var enabled = false;
 	var server : GameServer;
@@ -428,6 +435,19 @@ class ServerAnticheat {
 		return z < 0 || z >= WorldData.HEIGHT ? null : w.block(Math.floor(x), Math.floor(y), Std.int(z));
 	}
 
+	/**
+	 * anadido del port: los Corazones de nube (BFCushion) de la columna de x, y desde la celda de los pies en z0 (+ 0.1) hasta la
+	 * de z1, sin esta (contada en el estado anterior): lo atravesado bajando de z1 a z0
+	 */
+	static function cushionRun( w : WorldData, x : Float, y : Float, z0 : Float, z1 : Float ) : Int {
+		var n = 0;
+		for( z in Std.int(z0 + 0.1)...Std.int(z1 + 0.1) ) {
+			var b = cellAt(w, x, y, z);
+			if( b != null && b.cushion() ) n++;
+		}
+		return n;
+	}
+
 	/** puntos bajo los pies: los del juego (a 0.1 del centro) con margen, y mas lejos (0.35) */
 	static var FEET = [for( r in [0., 0.12, 0.35] ) for( k in 0...(r == 0 ? 1 : 8) ) { x : Math.cos(k * Math.PI / 4) * r, y : Math.sin(k * Math.PI / 4) * r }];
 
@@ -441,6 +461,16 @@ class ServerAnticheat {
 			for( f in FEET )
 				if( w.collidePoint(x + f.x, y + f.y, z - dz) ) return true;
 		return z < 1;
+	}
+
+	/** anadido del port: los pies sobre un Amortiguador (BFSoftLand): la caida no hace dano (GameView.doMove) */
+	static function softLanding( w : WorldData, x : Float, y : Float, z : Float ) : Bool {
+		for( dz in [0.05, 0.35, 0.6] )
+			for( f in FEET ) {
+				var b = cellAt(w, x + f.x, y + f.y, z - dz);
+				if( b != null && b.softLand() ) return true;
+			}
+		return false;
 	}
 
 	/**
@@ -568,13 +598,14 @@ class ServerAnticheat {
 
 	/**
 	 * un estado nuevo (CState): el que vale. p si es posible; si no, el de donde se le devuelve (los demas le ven alli); null si
-	 * no cuenta (lo que manda antes de aplicar una correccion)
+	 * no cuenta (lo que manda antes de aplicar una correccion). Del hangar y de la nave nodriza no llega ninguno (ServerWorlds.away):
+	 * no se olvida donde estaba, y al volver se sigue desde alli
 	 */
 	public function onState( s : Session, p : NetState ) : NetState {
 		if( !enabled ) return p;
 		var tr = track(s);
 		var inst = s.instance;
-		if( !watched(s) || inst == null || !inst.ready() || CometRules.isComet(inst.row.biome) || s.clientPlace != WNone ) {
+		if( !watched(s) || inst == null || !inst.ready() || CometRules.isComet(inst.row.biome) ) {
 			tr.forget();
 			if( s.creative ) tr.fromCreative = true;
 			return p;
@@ -752,14 +783,18 @@ class ServerAnticheat {
 			tr.freeZ = p.z;
 		}
 		var tuto = s.record.tuto != null;
+		// cayendo: los Corazones de nube atravesados desde el estado anterior (anadido del port)
+		if( tr.air && p.z < tr.z ) tr.cushion += cushionRun(w, p.x, p.y, p.z, tr.z);
 		if( supported(w, p.x, p.y, p.z) ) {
-			// aterriza: tras una caida que mata, la muerte debe llegar (no en un liquido; si en la arena movediza)
-			if( tr.air && !tuto && tr.peakZ - p.z >= lim.lethal && !softLiquid(cellAt(w, p.x, p.y, p.z + 0.1)) && now - tr.deathAt > 2 ) {
+			// aterriza: tras una caida que mata, la muerte debe llegar (no en un liquido; si en la arena movediza). La altura de la
+			// caida, sin los Corazones de nube atravesados
+			var fall = tr.air && softLanding(w, p.x, p.y, p.z) ? 0. : tr.peakZ - p.z - tr.cushion;
+			if( tr.air && !tuto && fall >= lim.lethal && !softLiquid(cellAt(w, p.x, p.y, p.z + 0.1)) && now - tr.deathAt > 2 ) {
 				tr.lethalAt = now;
-				tr.lethalFall = tr.peakZ - p.z;
+				tr.lethalFall = fall;
 			} else if( tr.air && !tuto && !softLiquid(cellAt(w, p.x, p.y, p.z + 0.1)) && now - tr.deathAt > 2 ) {
 				// una caida que no mata tambien hace dano (GameView.fallImpact)
-				var dmg = lim.fallHurt(tr.peakZ - p.z);
+				var dmg = lim.fallHurt(fall);
 				if( dmg > 0 ) hurt(tr, dmg, DFall, now, lim);
 			}
 			tr.air = false;
@@ -774,6 +809,7 @@ class ServerAnticheat {
 				tr.peakZ = Math.max(tr.z, p.z);
 				tr.airTime = 0;
 				tr.airLog = [0, p.z];
+				tr.cushion = 0;
 			} else
 				tr.airTime += gap;
 			if( p.z > tr.peakZ ) tr.peakZ = p.z;
@@ -796,6 +832,12 @@ class ServerAnticheat {
 				i -= 2;
 			}
 			if( i > 0 ) log.splice(0, i);
+			// en un Corazon de nube se baja despacio (HeroStats.cushionSink): no es flotar, la cuenta vuelve a empezar
+			var feetCell = cellAt(w, p.x, p.y, p.z + 0.1);
+			if( feetCell != null && feetCell.cushion() ) {
+				tr.airLog = [t, p.z];
+				old = null;
+			}
 			if( lim.hoverDrop > 0 && old != null && p.z > old - lim.hoverDrop )
 				return correct(s, tr, p, CheatChecks.HOVER, 2, HOVER_TIME, old - p.z, tr.groundX, tr.groundY, tr.groundZ);
 		}
@@ -803,11 +845,14 @@ class ServerAnticheat {
 		// algo que cura cerca lo borra todo
 		var feet = cellAt(w, p.x, p.y, p.z + 0.1);
 		var burn = DeathCause.damageOf(feet);
+		var cause : DeathCause = burn > 0 ? DeathCause.ofBlock(feet) : DeathCause.DShock;
+		// anadido del port: o al alcance de un Corazon de tormenta, un golpe cada StaticField.EVERY ticks
+		if( burn == 0 && !tuto ) burn = StaticField.at(w, p.x, p.y, p.z) * 10 / StaticField.EVERY;
 		if( burn > 0 && !tuto ) {
 			if( tr.burnRun++ == 0 ) tr.burnTime = 0 else tr.burnTime += gap;
 			var hits = Std.int(gameTime(tr.burnRun, tr.burnTime) / BURN_EVERY);
 			if( hits > tr.burnHits ) {
-				hurt(tr, burn * (hits - tr.burnHits), DeathCause.ofBlock(feet), now, lim);
+				hurt(tr, burn * (hits - tr.burnHits), cause, now, lim);
 				tr.burnHits = hits;
 			}
 		} else {
@@ -991,32 +1036,6 @@ class ServerAnticheat {
 		return false;
 	}
 
-	/**
-	 * la partida que manda (CSaveRecord), antes de tomar su sitio: en el planeta, el que ha visto el servidor (no uno inventado
-	 * para aparecer alli al volver; lo de un momento antes se deja, la partida sale con unas decimas de retraso); en el espacio o
-	 * en el hangar, el de antes. Empezar en su nave (-1) o estar en ella vale siempre (se aparece dentro)
-	 */
-	public function recordPlace( s : Session, info : SaveData.SaveInfo, old : SaveData.SaveInfo ) {
-		info.fly = false;
-		if( !watched(s) || info.px < 0 || info.pz >= WorldData.SHIP_Z - 1 ) return;
-		var tr = s.cheat;
-		if( s.instance == null || s.clientPlace != WNone ) {
-			info.px = old.px;
-			info.py = old.py;
-			info.pz = old.pz;
-			return;
-		}
-		var p = s.pos;
-		if( tr == null || !tr.has || tr.ship || p == null ) return;
-		var off = dist(info.px, info.py, p.x, p.y, s.instance.world.size);
-		if( off <= 4 && Math.abs(info.pz - p.z) <= 4 ) return;
-		// lejos de verdad (no unas decimas de retraso deprisa): inventado
-		if( off > TELEPORT * 2 ) flag(s, CheatChecks.SAVE, 1, off, 0);
-		info.px = p.x;
-		info.py = p.y;
-		info.pz = p.z;
-	}
-
 	// ---------------------------------------------------------------- cada tick
 
 	public function tick() {
@@ -1140,7 +1159,6 @@ class ServerAnticheat {
 		if( check == CheatChecks.SIGHT ) return "a hidden block " + na + " blocks away";
 		if( check == CheatChecks.FASTMINE ) return "a block in " + na + " ms (at least " + nb + ")";
 		if( check == CheatChecks.SHIP ) return "the ship jumps " + na + " blocks";
-		if( check == CheatChecks.SAVE ) return "saved place " + na + " blocks away";
 		return na + " " + nb;
 	}
 

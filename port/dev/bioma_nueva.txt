@@ -1,6 +1,7 @@
 # Nueva partida: el planeta creado es el del bioma elegido en el formulario (y el mapa de estrellas lo nombra igual)
 #   powershell -File port/dev/devrun.ps1 -Script port/dev/bioma_nueva.txt -Timeout 400
-# opciones del bioma: 0 Aleatorio, 1 Otono, 2 Luna, 3 Marte, 4 Cumbres nevadas, 5 Bosque acido, 6 Gray Haven, 7 Simas, 8 Abismos (estas tres solo se eligen)
+# opciones del bioma: 0 Aleatorio, 1 Otono, 2 Luna, 3 Marte, 4 Cumbres nevadas, 5 Bosque acido, 6 Gray Haven, 7 Simas, 8 Fournaise, 9 Montes Azules,
+# 10 Abismos (estas cinco solo se eligen)
 # en cada "bioma:" el mundo y la partida deben ser los de la linea "formulario:" anterior, con su suelo (BSoilCover, BMoonSoilCover...)
 wait 3
 # con las flechas, uno por uno

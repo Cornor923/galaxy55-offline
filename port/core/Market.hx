@@ -55,6 +55,8 @@ class Market {
 	static var NOT_TRADED = [
 		// cristales que sueltan cargas al romperlos: se encuentran, no se comercian (el rosa: el crater de Gray Haven)
 		"BYellowCrystalLight", "BBlueCrystalLight", "BPinkCrystal", "BGrayHavenEtherium", "BGrayHavenCitronox",
+		// el azufre de la Fournaise (cargas amarillas en el sintetizador, como el citronox)
+		"BEmberSulfur",
 		// la roca y la bomba antiguas y los fosiles (carga azul), el corazon negro (carga rosa) y la luz negra que se fabrica con
 		// el: se encuentran, no se comercian
 		"BAlienRock", "BMarsRockFossil", "BMarsCactusFossil", "BArtiBomb", "BBlackIceLight", "BBlackLight",
@@ -72,25 +74,33 @@ class Market {
 	 * eterium azul), lo que se fabrica con lo que se encuentra (vidrio, lumina) y otras cosas raras que hay que ir a buscar.
 	 */
 	static var NOT_SOLD = [
+		// la Fournaise: lo que solo se encuentra alli (el agua hirviente, la costra y la obsidiana de los volcanes, las fumarolas
+		// y los fumaderos, las plantas)
+		"BEmberWater", "BEmberMagma", "BEmberObsidian", "BEmberFumarole", "BEmberSmoker", "BEmberGrass", "BEmberFlower",
 		// suelo y roca
 		"BSoilCover", "BMoonSoilCover", "BMoonBrokenRock", "BPlantSoil", "BPlantRock",
-		"BMarsHardRock", "BFrozenRock", "BLavaRock", "BAcidWater", "BCoal", "BGrayHavenSoil", "BGrayHavenFloweringSoil", "BHollowsMoss", "BAbyssMoss",
-		"BHollowsRockEtherium", "BAbyssEtherium",
+		"BMarsHardRock", "BFrozenRock", "BLavaRock", "BAcidWater", "BCoal", "BGrayHavenSoil", "BGrayHavenFloweringSoil", "BHollowsMoss",
+		"BHollowsRockEtherium", "BAzureSoilCover", "BAbyssMoss", "BAbyssEtherium",
 		// plantas
 		"BHighHerb1", "BHighHerb2", "BHighHerb3", "BHighHerb4", "BHighHerb5", "BHighHerb6", "BAcidHerb1", "BAcidHerb2", "BAcidHerbCeil",
 		"BCavePlantCeil", "BMush", "BBigMushTrunk", "BBigMushHead", "BCoral1", "BCoral2", "BVines",
 		"BPinkFlower", "BAcidMush", "BLeavesCurtain", "BFreezerPlant", "BHealPlant", "BBlackIce",
 		"BGrayHavenBasicPlant", "BGrayHavenBasicPlantFlowering", "BGrayHavenTallPlant", "BGrayHavenTallPlantFlowering", "BGrayHavenLandCoral",
 		"BHollowsRoots", "BHollowsRootsGlow", "BHollowsBells", "BHollowsFern", "BHollowsStalactite", "BHollowsStalactite2",
-		"BHollowsStalagmite", "BHollowsStalagmite2", "BAbyssSeagrass", "BAbyssFlameCoral", "BAbyssSeaFan", "BAbyssAnemone",
+		"BHollowsStalagmite", "BHollowsStalagmite2",
+		"BAzureGrass", "BAzureBellflower", "BAzureCottonTuft", "BAzureCloudBell", "BAzureCloudStar",
+		// los Corazones de nube y de tormenta: se encuentran en el cielo de los Montes Azules
+		"BAzureCloudHeart", "BAzureStormHeart",
+		"BAbyssSeagrass", "BAbyssFlameCoral", "BAbyssSeaFan", "BAbyssAnemone",
 		"BAbyssCitronoxAnemone", "BAbyssStarfish", "BAbyssRubyCoral", "BAbyssChimney", "BAbyssSmoker", "BAbyssTubeWorms",
 		"BAbyssFishFossil", "BAbyssFishBones", "BAbyssBone", "BAbyssThreads",
 		// tintes en bruto y minerales
-		"BRawRed", "BRawPurple", "BRawWhite", "BRawOrange", "BRawGreen", "BRawBrown", "BRawPink", "BCoalHot",
+		"BRawRed", "BRawPurple", "BRawWhite", "BRawOrange", "BRawGreen", "BRawBrown", "BRawPink", "BRawAzure", "BCoalHot",
 		"BMinIron", "BMinAluminium", "BYellowCrystalDense", "BBlueCrystalDense", "BLava",
 		// construccion
 		"BWoodPlate", "BWoodWindow", "BWoodColumn", "BRockColumn", "BHardRockColumn", "BMoonRockColumn", "BMoonLightColumn",
 		"BVineColumn", "BStainEmpty", "BStainRed", "BGlass", "BIronFence", "BLight", "BIronLight", "BJumper", "BCascadeSource",
+		"BAzureDamper",
 		// la braise solidificada se fabrica (basalto, o hierro y lava): el robot la compra, no la vende
 		"BHeater",
 		// la fuente de aire se encuentra (los Abismos) y la campana de aire se fabrica con ella: el robot las compra, no las vende
@@ -99,10 +109,13 @@ class Market {
 		// cuesta picarla: comprados hechos, daba dinero)
 		"BRockWall", "BHardRockWall", "BMarsWall", "BWinterWall", "BAcidWall",
 		"BRockWallSquare", "BHardRockWallSquare", "BAcidWallSquare", "BWinterWallSquare", "BGrayHavenWall", "BGrayHavenWallSquare",
-		"BHollowsWall", "BHollowsWallSquare", "BAbyssWall", "BAbyssNacre", "BAbyssNacrePlate",
+		"BHollowsWall", "BHollowsWallSquare", "BEmberObsidianWall", "BEmberObsidianWallSquare", "BAzureWall", "BAzureWallSquare",
+		"BAbyssWall", "BAbyssNacre", "BAbyssNacrePlate",
 		// escaleras: como los muros, se fabrican con su material
 		"BWoodStairs", "BRockStairs", "BHardRockStairs", "BShipHullStairs", "BWinterStairs", "BAcidStairs", "BMarsStairs",
-		"BGrayHavenStairs", "BHollowsStairs", "BAbyssNacreStairs",
+		"BGrayHavenStairs", "BHollowsStairs", "BEmberPumiceStairs", "BEmberPumiceSlab", "BAzureStairs", "BAbyssNacreStairs",
+		// el panneau en bois: se fabrica con 2 bois
+		"BWoodSign",
 		// nave y aparatos
 		"BShipPlate", "BShipWire", "BShipTubes", "BShipGlass2", "BShipGlassBlack", "BShipLight", "BShipHull", "BShipGlass", "BShipDoor",
 		// las vitres de gema: la gema sale del Cofre de Kube, que el robot no vende
@@ -111,7 +124,7 @@ class Market {
 		// cajas de plantas: se fabrican con lo que se encuentra (la dryade en caja, como la calendula en caja)
 		"BAcidHerbBox", "BGlassBoxHighHerb1", "BGlassBoxHighHerb3", "BGlassBoxHighHerb5", "BGlassBoxAcidHerb1",
 		"BGlassBoxAcidHerbCeil", "BGlassBoxHealPlant", "BGlassBoxCavePlantCeil", "BGlassBoxHollowsStalactite", "BGlassBoxHollowsStalagmite",
-		"BGlassBoxHollowsFern", "BGlassBoxHollowsBells",
+		"BGlassBoxHollowsFern", "BGlassBoxHollowsBells", "BGlassBoxAzureBellflower", "BGlassBoxAzureCottonTuft", "BGlassBoxAzureCloudStar",
 		"BGlassBoxAbyssSeagrass", "BGlassBoxAbyssSeaFan", "BGlassBoxAbyssFlameCoral", "BGlassBoxAbyssAnemone",
 		"BGlassBoxAbyssTubeWorms", "BGlassBoxAbyssThreads", "BGlassBoxAbyssStarfish", "BGlassBoxAbyssClam",
 		// evento de Navidad (CalendarEvents): solo sale en el Sapin de Noel

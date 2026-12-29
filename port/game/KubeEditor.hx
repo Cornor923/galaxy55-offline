@@ -160,6 +160,10 @@ class KubeEditor extends Screen {
 	static inline var RX = 904;
 	static inline var RW = 360;
 	static inline var PV = 206;
+	/** lado de la imagen de la galeria (version web): el doble de la vista previa, nitida en las pantallas de alta densidad */
+	static inline var GALLERY = PV * 2;
+	/** ancho del boton Proposer a la galerie (version web con cuenta) */
+	static inline var GALLERY_BUTTON = 250;
 	static inline var PVY = 390;
 	/** formas cerradas cuyos lados el mundo pinta del derecho o del reves segun la cara (ver computeCover) */
 	static var ORIENTED = ["cube", "cube6", "box", "door", "column", "bigcolumn", "hanging", "pipe", "stairs"];
@@ -182,6 +186,10 @@ class KubeEditor extends Screen {
 		0x696A6A, 0x595652, 0x76428A, 0xAC3232, 0xD95763, 0xD77BBA, 0x8F974A, 0x8A6F30];
 
 	public var onClose : Void -> Void;
+	#if web
+	/** el boton Galerie: GalaxyApp abre la ventana de la galeria de Eternaltwin (KubeGalleryWindow) */
+	public var onGallery : Void -> Void;
+	#end
 	public var kube(default, null) : KubeData;
 	/** pagina del centro (MODEL o BLOCK); la lista de la izquierda y la columna derecha son de las dos */
 	public var page(default, null) = MODEL;
@@ -269,7 +277,12 @@ class KubeEditor extends Screen {
 
 	// color
 	var swatch : h2d.Graphics;
-	var hexText : h2d.Text;
+	var hexInput : h2d.TextInput;
+	/** se escribe en el codigo de color; el color de antes (Esc lo devuelve) y el primer clic, que lo elige todo */
+	var hexTyping = false;
+	var hexBefore = 0;
+	var hexHsv : Array<Float>;
+	var hexFresh = false;
 	var opacityText : h2d.Text;
 	var bars = new Array<h2d.Graphics>();
 	var kubeColors : h2d.Object;
@@ -326,6 +339,7 @@ class KubeEditor extends Screen {
 	var tabButtons = new Array<KButton>();
 	/** las dos listas se crean una vez dentro de una mascara: la rueda solo las desplaza (los iconos ya pintados se quedan) */
 	var listMask : h2d.Mask;
+	var listBar : ScrollBar;
 	var gameList : h2d.Object;
 	var mineList : h2d.Object;
 	var listInfo : h2d.Text;
@@ -361,6 +375,13 @@ class KubeEditor extends Screen {
 		pickColor(0xFF9BADB7);
 		setKube(blank(), false, false);
 		showTab(0);
+		#if web
+		// el estado de los kubes mandados a la galeria, en la lista Mis kubes
+		if( KubeGallery.enabled() ) {
+			KubeGallery.onChange = drawMine;
+			KubeGallery.refresh();
+		}
+		#end
 	}
 
 	/** bloques de la lista del juego: todos los que se ven, sin las variantes giradas o abiertas (salen con su bloque) */
@@ -369,7 +390,7 @@ class KubeEditor extends Screen {
 		if( b.index == 0 || b.type == BTInvisible || b.type == BTWater || b.propagate != null || b.k == BKubeEditor ) return false;
 		if( b.flip != null && b.flip.index < b.index ) return false;
 		if( b.toggle != null && b.toggle.index < b.index ) return false;
-		if( b.wall > 0 || b.stair > 0 ) return false;
+		if( b.wall > 0 || b.stair > 0 || b.sign > 0 ) return false;
 		// ni las plantas en caja de hierro o en cubo de cristal (BFInBox, como las agrupa Palette): de modelo no sirven, la planta
 		// de dentro no pasa al kube y solo queda la caja
 		if( b.k == BAcidHerbBox || b.inBox != null ) return false;
@@ -402,10 +423,29 @@ class KubeEditor extends Screen {
 			pageButtons.push(b);
 		}
 		// la ayuda y los mensajes (la ruta de un kube guardado es larga), a la derecha de las pestanas, en dos lineas si no caben
-		var hx = TX + 2 * 128 + 10;
+		var hx = TX + 2 * 128 + 10, hw = W - hx - 16;
+		#if web
+		// la galeria de Eternaltwin, arriba a la derecha (solo con cuenta)
+		if( KubeGallery.enabled() ) {
+			var g = new KButton(this, Lang.t("kube.gallery"), GALLERY_BUTTON, 34, 1.5);
+			g.setPosition(W - 16 - GALLERY_BUTTON, 14);
+			g.onClick = function() {
+				blurAll();
+				commitFloat();
+				if( onGallery != null ) onGallery();
+			};
+			hw -= GALLERY_BUTTON + 10;
+		}
+		#end
 		helpText = Theme.text(this, Lang.t("kube.help"), 1.1, Theme.DIM, hx, 14);
 		msgText = Theme.text(this, "", 1.2, Theme.ACCENT, hx, 14);
-		for( t in [helpText, msgText] ) t.maxWidth = (W - hx - 16) / t.scaleX;
+		for( t in [helpText, msgText] ) t.maxWidth = hw / t.scaleX;
+		// tres lineas como mucho (debajo empiezan las pestanas del centro): con el boton de la galeria, la ayuda un poco mas pequena
+		// si no cabe
+		if( helpText.textHeight > helpText.font.lineHeight * 3.5 ) {
+			helpText.setScale(0.95);
+			helpText.maxWidth = hw / helpText.scaleX;
+		}
 		msgText.visible = false;
 
 		modelRoot = new h2d.Object(this);
@@ -439,11 +479,20 @@ class KubeEditor extends Screen {
 	/** quita el foco de los campos de texto (nombre principal y los de cada idioma) */
 	function blurAll() {
 		if( typing ) nameInput.blur();
+		if( hexTyping ) hexInput.blur();
 		if( blockPage != null ) blockPage.blurInputs();
 	}
 
+	/**
+	 * cambio del port: Esc en un campo de texto del editor (nombre, nombres por idioma) solo deja el campo. h2d.TextInput soltaba
+	 * el foco al recibir la tecla y update, que ya no veia a nadie escribiendo, cerraba el editor con la misma pulsacion
+	 */
+	public static function keepEsc( t : h2d.TextInput ) {
+		t.onKeyDown = function(e : hxd.Event) if( e.keyCode == hxd.Key.ESCAPE ) e.cancel = true;
+	}
+
 	/** se escribe en un campo de texto: las teclas no van a las herramientas */
-	function isTyping() return typing || (blockPage != null && blockPage.typing());
+	function isTyping() return typing || hexTyping || (blockPage != null && blockPage.typing());
 
 	/** un cambio que se puede perder (KubeBlockPage) */
 	public function markChanged() changed();
@@ -462,12 +511,19 @@ class KubeEditor extends Screen {
 		area.cursor = Default;
 		area.propagateEvents = true;
 		// 0 = gesto lento del trackpad, ni arriba ni abajo (GalaxyApp.onWindowEvent)
-		area.onWheel = function(e : hxd.Event) if( e.wheelDelta != 0 ) scrollList(e.wheelDelta > 0 ? CELL : -CELL);
+		area.onWheel = function(e : hxd.Event) if( e.wheelDelta != 0 ) scrollList((e.wheelDelta > 0 ? CELL : -CELL) * ScrollBar.wheelMul());
 		listMask = new h2d.Mask(COLS * CELL, ROWS * CELL, this);
 		listMask.setPosition(LX, LY);
 		gameList = new h2d.Object(listMask);
 		mineList = new h2d.Object(listMask);
 		listInfo = Theme.text(this, "", 1.3, Theme.CYAN, LX, 672);
+		// la barra, en el margen del panel a la derecha de la lista; arrastrarla lleva la lista de golpe (sin el lisado de la rueda)
+		listBar = new ScrollBar(this, ROWS * CELL);
+		listBar.setPosition(LX + COLS * CELL, LY);
+		listBar.onScroll = function( p ) {
+			scrollTarget[tab] = p;
+			scrollPos[tab] = p;
+		};
 	}
 
 	function buildTools() {
@@ -555,7 +611,7 @@ class KubeEditor extends Screen {
 		var y0 = 574;
 		swatch = new h2d.Graphics(modelRoot);
 		swatch.setPosition(CX, y0);
-		hexText = Theme.text(modelRoot, "", 1.2, Theme.DIM, CX, y0 + 58);
+		buildHexInput(CX, y0 + 58);
 		var labels = ["kube.color.h", "kube.color.s", "kube.color.v", "kube.color.a"];
 		for( i in 0...4 ) {
 			Theme.text(modelRoot, Lang.t(labels[i]), 1.2, Theme.DIM, CX + 64, y0 + i * 24 + 2);
@@ -585,6 +641,52 @@ class KubeEditor extends Screen {
 		kubeColors.setPosition(CX + 128, 676);
 	}
 
+	/**
+	 * cambio del port: el codigo del color se escribe o se pega (#RRGGBB, RRGGBB, 0xRRGGBB o #RGB). Un codigo completo se ve al
+	 * momento; Intro o un clic fuera lo dejan, Esc vuelve al color de antes. Antes solo se leia
+	 */
+	function buildHexInput( x : Float, y : Float ) {
+		hexInput = new h2d.TextInput(Theme.font, modelRoot);
+		hexInput.setScale(1.2);
+		hexInput.textColor = Theme.CYAN;
+		hexInput.backgroundColor = 0x33000000;
+		hexInput.setPosition(x, y);
+		// el codigo mas ancho y el cursor detras: si no cabe justo, el campo se desplaza y el "#" ya no se ve
+		var digit = 0.;
+		for( c in "0123456789ABCDEF".split("") ) digit = Math.max(digit, hexInput.calcTextWidth(c));
+		hexInput.inputWidth = Math.ceil(hexInput.calcTextWidth("#") + 6 * digit + 3);
+		hexInput.onFocus = function(_) {
+			hexTyping = true;
+			hexFresh = true;
+			hexBefore = color;
+			hexHsv = [hue, sat, val, opacity];
+		};
+		// el primer clic elige todo el codigo: lo que se escribe o se pega lo reemplaza
+		hexInput.onClick = function(_) {
+			if( hexFresh && hexInput.selectionRange == null && hexInput.text != "" ) {
+				hexInput.selectionRange = { start : 0, length : hexInput.text.length };
+				hexInput.cursorIndex = hexInput.text.length;
+			}
+			hexFresh = false;
+		};
+		// Esc no lo suelta el campo (h2d.TextInput perderia el foco y el editor se cerraria con la misma tecla): update lo anula
+		hexInput.onKeyDown = function(e : hxd.Event) if( e.keyCode == hxd.Key.ESCAPE ) e.cancel = true;
+		hexInput.onChange = function() {
+			if( hexInput.text.length > 16 ) hexInput.text = hexInput.text.substr(0, 16);
+			var c = parseHex(hexInput.text);
+			if( c >= 0 ) setRgb(c);
+		};
+		hexInput.onFocusLost = function(_) {
+			hexTyping = false;
+			var c = parseHex(hexInput.text);
+			if( c >= 0 ) setRgb(c);
+			else if( StringTools.trim(hexInput.text) != "" ) message(Lang.t("kube.color.bad"), true);
+			// un codigo pegado mas largo dejaba el campo desplazado
+			@:privateAccess hexInput.scrollX = 0;
+			drawColor();
+		};
+	}
+
 	function buildSide() {
 		Theme.text(this, Lang.t("name"), 1.4, Theme.DIM, RX + 10, 72);
 		nameInput = new h2d.TextInput(Theme.font, this);
@@ -595,6 +697,7 @@ class KubeEditor extends Screen {
 		nameInput.y = 70;
 		nameInput.inputWidth = Std.int((RW - 100) / 1.6);
 		Theme.joinMarks(nameInput);
+		keepEsc(nameInput);
 		nameInput.onFocus = function(_) typing = true;
 		nameInput.onFocusLost = function(_) typing = false;
 		nameInput.onChange = function() {
@@ -752,7 +855,7 @@ class KubeEditor extends Screen {
 		// navegador: sin carpeta, los kubes se descargan y se importan (se quedan en este navegador, nunca en el servidor)
 		var save = new KButton(this, Lang.t("kube.save"), 114, 30, 1.4);
 		save.setPosition(RX, 634);
-		save.onClick = saveKube;
+		save.onClick = function() saveKube();
 		var download = new KButton(this, Lang.t("kube.download"), 114, 30, 1.4);
 		download.setPosition(RX + 123, 634);
 		download.onClick = downloadKube;
@@ -762,7 +865,7 @@ class KubeEditor extends Screen {
 		#else
 		var save = new KButton(this, Lang.t("kube.save"), 176, 30, 1.4);
 		save.setPosition(RX, 634);
-		save.onClick = saveKube;
+		save.onClick = function() saveKube();
 		var folder = new KButton(this, Lang.t("kube.folder"), 176, 30, 1.4);
 		folder.setPosition(RX + RW - 176, 634);
 		folder.onClick = openFolder;
@@ -1136,11 +1239,11 @@ class KubeEditor extends Screen {
 		cam.update();
 	}
 
-	function renderPreview() {
+	function renderPreview( clear = 0xFF101828, ?target : h3d.mat.Texture ) {
 		setupCamera();
 		var engine = h3d.Engine.getCurrent();
-		engine.pushTarget(previewTex);
-		engine.clear(0xFF101828, 1, 0);
+		engine.pushTarget(target != null ? target : previewTex);
+		engine.clear(clear, 1, 0);
 		scene.render(engine);
 		engine.popTarget();
 	}
@@ -1201,18 +1304,24 @@ class KubeEditor extends Screen {
 		if( zoomText.text != "" ) Theme.rect(zoomBack, zoomText.x - 6, PVY + PV - 20, w + 12, 20, 0x05070D, 0.75);
 	}
 
-	/** miniatura de la lista "Mis kubes": la vista de los iconos del inventario (desde +x, -y y arriba), del kube solo */
-	function thumbPixels() : hxd.Pixels {
+	/**
+	 * la vista de los iconos del inventario (desde +x, -y y arriba), del kube solo, en la vista previa (PV x PV); frame: con las
+	 * aristas del cubo de la casilla; target: otra textura (de otro tamano) en lugar de la vista previa; back: desde el otro lado y
+	 * desde abajo (las dos caras que no se ven y la de abajo), para el staff de la galeria
+	 */
+	function isoPixels( clear : Int, frame : Bool, ?target : h3d.mat.Texture, back = false ) : hxd.Pixels {
 		var y0 = yaw, p0 = pitch, t0 = tiles, z0 = zoomIndex, f0 = lookAt.clone();
-		yaw = -Math.PI / 4;
-		pitch = 0.53;
+		yaw = back ? Math.PI * 3 / 4 : -Math.PI / 4;
+		pitch = back ? -0.53 : 0.53;
 		zoomIndex = ZOOM1;
 		lookAt.set(0.5, 0.5, 0.5);
 		if( t0 != 1 ) {
 			tiles = 1;
 			rebuildPreview();
 		}
-		renderPreview();
+		cellBox.visible = frame;
+		renderPreview(clear, target);
+		cellBox.visible = true;
 		yaw = y0;
 		pitch = p0;
 		zoomIndex = z0;
@@ -1221,7 +1330,12 @@ class KubeEditor extends Screen {
 			tiles = t0;
 			rebuildPreview();
 		}
-		var full = previewTex.capturePixels();
+		return (target != null ? target : previewTex).capturePixels();
+	}
+
+	/** miniatura de la lista "Mis kubes" (isoPixels en 64 x 64) */
+	function thumbPixels() : hxd.Pixels {
+		var full = isoPixels(0xFF101828, true);
 		var out = hxd.Pixels.alloc(64, 64, BGRA);
 		var k = PV / 64;
 		for( y in 0...64 ) for( x in 0...64 ) out.setPixel(x, y, full.getPixel(Std.int(x * k), Std.int(y * k)));
@@ -1699,6 +1813,35 @@ class KubeEditor extends Screen {
 		drawColor();
 	}
 
+	/** #RRGGBB, RRGGBB, 0xRRGGBB o #RGB (con espacios alrededor) en 0xRRGGBB; -1 si no es un color */
+	static function parseHex( s : String ) : Int {
+		s = StringTools.trim(s);
+		if( StringTools.startsWith(s, "#") ) s = s.substr(1);
+		else if( StringTools.startsWith(s.toLowerCase(), "0x") ) s = s.substr(2);
+		if( s.length == 3 ) s = s.charAt(0) + s.charAt(0) + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2);
+		if( s.length != 6 ) return -1;
+		for( i in 0...6 ) if( "0123456789abcdefABCDEF".indexOf(s.charAt(i)) < 0 ) return -1;
+		return Std.parseInt("0x" + s);
+	}
+
+	/** el color de un codigo escrito, con la opacidad de ahora (opaco si estaba a 0: pintaria vacio) */
+	function setRgb( rgb : Int ) {
+		var a = color >>> 24;
+		var c = ((a == 0 ? 0xFF : a) << 24) | rgb;
+		if( c != color ) pickColor(c);
+	}
+
+	/** Esc en el codigo de color: el color que habia al entrar */
+	function cancelHex() {
+		hue = hexHsv[0];
+		sat = hexHsv[1];
+		val = hexHsv[2];
+		opacity = hexHsv[3];
+		color = hexBefore;
+		hexInput.text = "";
+		blurAll();
+	}
+
 	function setBar( i : Int, v : Float ) {
 		v = Math.max(0, Math.min(1, v));
 		switch( i ) {
@@ -1719,7 +1862,8 @@ class KubeEditor extends Screen {
 		Theme.rect(swatch, 26, 26, 26, 26, 0x363D4B);
 		Theme.rect(swatch, 0, 0, 52, 52, color & 0xFFFFFF, opacity);
 		Theme.rect(swatch, 0, 52, 52, 1, 0xFFFFFF, 0.2);
-		hexText.text = "#" + StringTools.hex(color & 0xFFFFFF, 6);
+		// lo que se esta escribiendo no se toca
+		if( !hexTyping ) hexInput.text = "#" + StringTools.hex(color & 0xFFFFFF, 6);
 		opacityText.text = Math.round(opacity * 100) + "%";
 		var vals = [hue, sat, val, opacity];
 		for( i in 0...4 ) {
@@ -1791,6 +1935,7 @@ class KubeEditor extends Screen {
 			it.onOut = function(_) {
 				g.clear();
 				Theme.rect(g, 1, 1, CELL - 2, CELL - 2, 0xFFFFFF, 0.05);
+				listHint();
 			};
 			// en la pagina Bloque, el clic da el ingrediente de la capa elegida de la receta
 			it.onClick = function(_) if( overList() ) {
@@ -1819,7 +1964,7 @@ class KubeEditor extends Screen {
 	function drawMine() {
 		if( mine == null ) return;
 		mineList.removeChildren();
-		function row( i : Int, label : String, thumb : h2d.Tile, current : Bool, hint : String, onClick : Void -> Void ) {
+		function row( i : Int, label : String, thumb : h2d.Tile, current : Bool, hint : String, onClick : Void -> Void, ?sub : String, subColor = 0 ) {
 			var r = new h2d.Object(mineList);
 			r.y = i * CELL;
 			var g = new h2d.Graphics(r);
@@ -1833,9 +1978,16 @@ class KubeEditor extends Screen {
 			}
 			var t = Theme.text(r, label, 1.4, thumb == null ? Theme.ACCENT : Theme.TEXT, thumb == null ? 14 : 60, 0);
 			t.y = Std.int((CELL - t.textHeight * t.scaleY) * 0.5);
+			// el estado en la galeria (version web), debajo del nombre
+			if( sub != null ) {
+				var st = Theme.text(r, sub, 1.1, subColor, t.x, 0);
+				t.y = Std.int((CELL - t.textHeight * t.scaleY - st.textHeight * st.scaleY - 2) * 0.5);
+				st.y = t.y + t.textHeight * t.scaleY + 2;
+			}
 			var it = new h2d.Interactive(COLS * CELL - 2, CELL - 2, r);
 			it.propagateEvents = true;
 			it.onOver = function(_) listInfo.text = hint;
+			it.onOut = function(_) listHint();
 			it.onClick = function(_) if( overList() ) onClick();
 		}
 		row(0, "+  " + Lang.t("kube.mine.new"), null, false, "", newKube);
@@ -1845,6 +1997,12 @@ class KubeEditor extends Screen {
 		}
 		for( i in 0...mine.length ) {
 			var m = mine[i];
+			var sub : String = null, subColor = 0;
+			#if web
+			var g = KubeGallery.get(EditorKubes.idOf(m.path));
+			sub = KubeGallery.shortLabel(g);
+			subColor = KubeGallery.colorOf(KubeGallery.stateOf(g));
+			#end
 			row(i + 1, m.name, m.thumb, kube != null && kube.file == m.path, new haxe.io.Path(m.path).file + ".kube", function() if( page == BLOCK ) blockPage.pickKube(m.path) else confirmLoss("file" + m.path, function() {
 				var k = KubeData.load(m.path);
 				if( k == null ) {
@@ -1853,7 +2011,7 @@ class KubeEditor extends Screen {
 				}
 				setKube(k, true, true);
 				message(StringTools.replace(Lang.t("kube.loaded"), "%n%", k.name));
-			}));
+			}), sub, subColor);
 		}
 	}
 
@@ -1869,7 +2027,23 @@ class KubeEditor extends Screen {
 	function scrollList( d : Float ) {
 		var max = Math.max(0, listHeight() - ROWS * CELL);
 		scrollTarget[tab] = Math.max(0, Math.min(max, scrollTarget[tab] + d));
-		if( listInfo.text == "" || d == 0 ) listInfo.text = max > 0 ? Lang.t("kube.list.scroll") : "";
+		if( listInfo.text == "" || d == 0 ) listHint();
+	}
+
+	/** el dedo en la pantalla tactil (GalaxyApp.touchScroller): la lista de kubes si el punto (de la escena) cae en ella */
+	public function touchList( x : Float, y : Float ) : Null<Float -> Void> {
+		if( x < LX || x >= LX + COLS * CELL + 12 || y < LY || y >= LY + ROWS * CELL || listHeight() <= ROWS * CELL ) return null;
+		var t = tab;
+		return function( dy ) {
+			var max = Math.max(0, listHeight() - ROWS * CELL);
+			scrollTarget[t] = Math.max(0, Math.min(max, scrollTarget[t] - dy));
+			scrollPos[t] = scrollTarget[t];
+		};
+	}
+
+	/** la linea de debajo de la lista: lo que hay bajo el raton y, si nada, la ayuda de la rueda (solo si la lista se desplaza) */
+	function listHint() {
+		listInfo.text = listHeight() > ROWS * CELL ? Lang.t("kube.list.scroll") : "";
 	}
 
 	function updateList( dt : Float ) {
@@ -1881,6 +2055,7 @@ class KubeEditor extends Screen {
 		list.y = -Math.round(p);
 		// las filas fuera de la mascara se esconden: sin eso seguirian recibiendo clics sobre las pestanas y el texto de abajo
 		for( c in list ) c.visible = c.y + list.y > -CELL && c.y + list.y < ROWS * CELL;
+		listBar.set(listHeight(), ROWS * CELL, p);
 	}
 
 
@@ -1900,7 +2075,8 @@ class KubeEditor extends Screen {
 		action();
 	}
 
-	public function saveKube() {
+	/** guarda el kube; forGallery: lo guarda la ventana de la galeria justo antes de mandarlo (sin el aviso de volver a mandarlo) */
+	public function saveKube( forGallery = false ) {
 		commitFloat();
 		if( StringTools.trim(kube.name) == "" ) {
 			kube.name = Lang.t("kube.newname");
@@ -1912,6 +2088,14 @@ class KubeEditor extends Screen {
 			deleteButton.enabled = true;
 			if( mine != null ) loadMine();
 			if( page == BLOCK ) blockPage.setKube();
+			#if web
+			// ya propuesto a la galeria y distinto de lo mandado: la galeria no lo tendra hasta que se vuelva a proponer
+			var g = KubeGallery.get(galleryFile());
+			if( !forGallery && g != null && !g.withdrawn && galleryHash() != g.hash ) {
+				message(Lang.t("kube.saved.gallery"), false, 8);
+				return;
+			}
+			#end
 			message(StringTools.replace(Lang.t(#if web "kube.saved.web" #else "kube.saved" #end), "%p%", new haxe.io.Path(path).file + ".kube"));
 		} catch( e : Dynamic ) {
 			message(StringTools.replace(Lang.t("kube.savefail"), "%e%", Std.string(e)), true);
@@ -1919,6 +2103,52 @@ class KubeEditor extends Screen {
 	}
 
 	#if web
+	/** el archivo del kube abierto, como lo conoce la galeria (EditorKubes.idOf); null si aun no esta guardado */
+	public function galleryFile() : Null<String> {
+		return kube.file == null ? null : EditorKubes.idOf(kube.file);
+	}
+
+	/** sha-256 del .kube guardado (el servidor da el de la version mandada); null si no esta guardado */
+	public function galleryHash() : Null<String> {
+		if( kube.file == null || !sys.FileSystem.exists(kube.file) ) return null;
+		return haxe.crypto.Sha256.make(sys.io.File.getBytes(kube.file)).toHex();
+	}
+
+	/** lo que se manda a la galeria: el .kube (guardado antes si tiene cambios) y su imagen; null si no se ha podido guardar */
+	public function galleryPayload() : Null<{ file : String, kube : haxe.io.Bytes, image : haxe.io.Bytes, back : haxe.io.Bytes }> {
+		commitFloat();
+		if( kube.file == null || dirty ) saveKube(true);
+		if( kube.file == null || dirty || !sys.FileSystem.exists(kube.file) ) return null;
+		// la imagen de la pagina (la vista de la miniatura) y, para el staff, la del otro lado y de abajo
+		return { file : galleryFile(), kube : sys.io.File.getBytes(kube.file), image : galleryPng(false), back : galleryPng(true) };
+	}
+
+	/**
+	 * Una imagen de la galeria, sin fondo, en GALLERY x GALLERY. Se pinta al doble y se reduce (cada pixel, la media de 4 pesada por
+	 * su alfa): los bordes del kube salen suavizados
+	 */
+	function galleryPng( back : Bool ) : haxe.io.Bytes {
+		var big = GALLERY * 2;
+		var tex = new h3d.mat.Texture(big, big, [Target]);
+		tex.depthBuffer = new h3d.mat.Texture(big, big, [Target], Depth24Stencil8);
+		var full = isoPixels(0, false, tex, back);
+		tex.depthBuffer.dispose();
+		tex.dispose();
+		var out = hxd.Pixels.alloc(GALLERY, GALLERY, BGRA);
+		for( y in 0...GALLERY ) for( x in 0...GALLERY ) {
+			var a = 0, r = 0, g = 0, b = 0;
+			for( d in 0...4 ) {
+				var c = full.getPixel(x * 2 + (d & 1), y * 2 + (d >> 1)), ca = (c >> 24) & 0xFF;
+				a += ca;
+				r += ((c >> 16) & 0xFF) * ca;
+				g += ((c >> 8) & 0xFF) * ca;
+				b += (c & 0xFF) * ca;
+			}
+			out.setPixel(x, y, a == 0 ? 0 : ((a + 2) >> 2) << 24 | Std.int(r / a) << 16 | Std.int(g / a) << 8 | Std.int(b / a));
+		}
+		return out.toPNG();
+	}
+
 	/** el .kube del kube abierto, al navegador (se guarda antes si tiene cambios) */
 	function downloadKube() {
 		if( kube.file == null || dirty ) saveKube();
@@ -1980,12 +2210,12 @@ class KubeEditor extends Screen {
 		if( onClose != null ) onClose();
 	}
 
-	public function message( s : String, warn = false ) {
+	public function message( s : String, warn = false, time = 4. ) {
 		msgText.text = s;
 		msgText.textColor = warn ? Theme.DANGER : Theme.ACCENT;
 		msgText.visible = true;
 		helpText.visible = false;
-		msgTime = 4;
+		msgTime = time;
 	}
 
 	// ---------------------------------------------------------------- cada imagen
@@ -1993,6 +2223,9 @@ class KubeEditor extends Screen {
 	/** la pantalla se quita al cambiar de idioma o al empezar una partida (GalaxyApp.clearUi): sus texturas con ella */
 	override function onRemove() {
 		super.onRemove();
+		#if web
+		if( KubeGallery.onChange == drawMine ) KubeGallery.onChange = null;
+		#end
 		previewTex.depthBuffer.dispose();
 		previewTex.dispose();
 		strip.dispose();
@@ -2071,7 +2304,9 @@ class KubeEditor extends Screen {
 			}
 			// Esc quita primero la linea, el bloque flotante o la seleccion
 			if( K.isPressed(K.ESCAPE) || (pad != null && pad.isPressed(pad.config.B)) ) if( !escape() ) close();
-		} else if( K.isPressed(K.ESCAPE) || K.isPressed(K.ENTER) || K.isPressed(K.NUMPAD_ENTER) )
+		} else if( hexTyping && K.isPressed(K.ESCAPE) )
+			cancelHex();
+		else if( K.isPressed(K.ESCAPE) || K.isPressed(K.ENTER) || K.isPressed(K.NUMPAD_ENTER) )
 			blurAll();
 
 		updateList(dt);
@@ -2109,6 +2344,7 @@ class KubeEditor extends Screen {
 			+ " foco " + [lookAt.x, lookAt.y, lookAt.z].map(v -> Math.round(v * 100) / 100).join(",") + " caras vista " + previewFaces()
 			+ " herramienta " + tool + " seleccion " + (sel == null ? "-" : sel.toString()) + " flotante " + (floating == null ? "-" : floating.toString() + (floatSnap ? " levantado" : " pegado"))
 			+ " portapapeles " + (clip == null ? "-" : clip.toString()) + " linea " + (lineTo == null ? "-" : lineFrom.join(",") + "->" + lineTo.join(","))
+			+ " color " + StringTools.hex(color, 8) + " codigo '" + hexInput.text + "'" + (hexTyping ? " escribiendo" : "")
 			+ " pagina " + (page == MODEL ? "modelo" : "bloque") + " | " + blockPage.devInfo();
 	}
 

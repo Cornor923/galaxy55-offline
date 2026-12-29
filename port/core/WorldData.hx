@@ -288,6 +288,9 @@ class WorldData {
 	/** la capa del mar ya esta quitada */
 	function seaDropEnd() {}
 
+	/** anadido del port: la bajada ha dejado en aire la celda key de la capa, un cambio de la partida (en editMap) que era mar */
+	function seaEditCleared( key : Int ) {}
+
 	/** el volumen de la nave unido a este mundo (World.ship); en los datos solos no hay */
 	function shipWorld() : WorldData return null;
 
@@ -308,6 +311,19 @@ class WorldData {
 		#else
 		for( p in 0...n ) cells.setUInt16(p << 1, src.get(p));
 		#end
+	}
+
+	/**
+	 * x o y de cualquier punto llevada a 0..size (anadido del port: el servidor, con lo que manda un cliente o lo guardado). El
+	 * planeta da la vuelta, pero voxel solo una vez: mas lejos leia fuera de las celdas (en Node, un RangeError en cada paso).
+	 * Lo que no es un numero finito, a 0
+	 */
+	public function wrapCoord( v : Float ) : Float {
+		if( !Math.isFinite(v) ) return 0;
+		v %= size;
+		if( v < 0 ) v += size;
+		// -1e-20 + size redondea a size
+		return v < size ? v : 0;
 	}
 
 	public inline function voxel( x : Int, y : Int, z : Int ) : Int {
@@ -419,8 +435,9 @@ class WorldData {
 		if( b.stair >= 0 ) return Stair.inside(b.stair, x - ix, y - iy, z - iz);
 		if( b.size == null ) return true;
 		var fz = z - iz;
-		// cambio del port: un tableau (BFOnWall) solo choca con su placa; los demas bloques parciales, con todo el ancho de la celda
-		if( b.wall >= 0 ) {
+		// cambio del port: un tableau (BFOnWall) solo choca con su placa, y un panneau (BFSign) con su tabla (y su pie); los demas
+		// bloques parciales, con todo el ancho de la celda
+		if( b.wall >= 0 || b.sign >= 0 ) {
 			var fx = x - ix, fy = y - iy;
 			if( fx < b.size.x1 || fx >= b.size.x2 || fy < b.size.y1 || fy >= b.size.y2 ) return false;
 		}
@@ -518,6 +535,23 @@ class WorldData {
 		return l;
 	}
 
+	/**
+	 * anadido del port: (x, y, z) esta dentro de la nave en su sitio de ahora, en su caja y con algo de ella debajo. Una partida
+	 * guardada dentro cuando la nave estaba en otro sitio (el propietario del planeta la ha movido pilotando) queda fuera
+	 */
+	public function inShip( x : Float, y : Float, z : Float ) : Bool {
+		var ship = shipWorld();
+		if( ship == null || z < SHIP_Z ) return false;
+		var lx = Std.int(shipLocal(x, shipDX)), ly = Std.int(shipLocal(y, shipDY));
+		if( lx >= ship.size || ly >= ship.size ) return false;
+		var lz = Std.int(z) - SHIP_Z;
+		while( lz >= 0 ) {
+			if( ship.block(lx, ly, lz) != null ) return true;
+			lz--;
+		}
+		return false;
+	}
+
 	function shipBlock( x : Int, y : Int, z : Int ) : Block {
 		var ship = shipWorld();
 		if( ship == null ) return null;
@@ -593,6 +627,14 @@ class WorldData {
 		registered = gen.blocks.length;
 	}
 
+	/** anadido del port: el id local de un BlockKind si el planeta ya lo tiene, sin darlo de alta (-1 si no lo tiene; Smoke) */
+	public function paletteId( k : BlockKind ) : Int {
+		var l = gen.blocks;
+		for( i in 0...l.length )
+			if( l[i] != null && l[i].k == k ) return i;
+		return -1;
+	}
+
 	/**
 	 * id local (de este planeta) de un bloque global; lo da de alta si el mundo no lo tenia. Un bloque que no es el de su BlockKind
 	 * (los de remplazo de SaveNames: nombre desconocido o kube del editor en aventura, con el BlockKind de BKubeMystery) va por su
@@ -639,6 +681,9 @@ class WorldData {
 		var t1 = haxe.Timer.stamp();
 		load.sea += t1 - t0;
 		if( savedEdits == null ) return;
+		// como lo que llega del servidor (NetSanitize.netEdits): sin celdas fuera de este mundo y con aire en vez de un bloque que no
+		// existe. Los de una partida guardada se ponian tal cual: una clave de mas de size * size columnas escribia fuera de cells
+		savedEdits = NetSanitize.netEdits(savedEdits, size);
 		var i = 0;
 		while( i + 1 < savedEdits.length ) {
 			var key = savedEdits[i], gi = savedEdits[i + 1];
@@ -646,6 +691,13 @@ class WorldData {
 			if( key < 0 ) continue;
 			var lvl = gi >> 16;
 			var b = (gi & 0xFFFF) == 0 ? null : Block.all[gi & 0xFFFF];
+			// anadido del port: el mar no sube por encima de su nivel (WorldProcess.updateFlood); uno guardado alli es el de una capa ya
+			// bajada que el servidor no volvia a guardar (seaEditCleared) y que volvia una capa por encima del mar: aire
+			// (por encima del nivel del generador no es el mar: el agua de un lago de cima, que se queda)
+			if( lvl == 0 && b != null && b == seaBlock && (key & (HEIGHT - 1)) > seaLevel && (key & (HEIGHT - 1)) <= gen.getWaterInfos().level ) {
+				b = null;
+				gi = 0;
+			}
 			noteGenerated(key);
 			setCell(key, localId(b));
 			editMap.set(key, gi);
@@ -779,6 +831,7 @@ class WorldData {
 		for( k in [for( k in editMap.keys() ) if( (k & (HEIGHT - 1)) == z && cell(k) == seaId ) k] ) {
 			editMap.set(k, 0);
 			waterLvl.remove(k);
+			seaEditCleared(k);
 		}
 		for( col in 0...cols ) {
 			var p = (col << ZBITS) | z;
@@ -797,7 +850,7 @@ class WorldData {
 		return ((wrapC(x) + wrapC(y) * size) << ZBITS) | z;
 	}
 
-	/** nivel del agua de la celda: 0 = fuente (llena), 1..7 = fluye (cada vez mas baja), 8 = cae */
+	/** nivel del agua de la celda: 0 = fuente (llena), 1..4 = fluye (cada vez mas baja), 9 = puesta, 11..18 = arroyo (WorldProcess) */
 	public function waterLevelAt( x : Int, y : Int, z : Int ) : Int {
 		if( z < 1 || z >= HEIGHT ) return 0;
 		var v = waterLvl.get(cellKey(x, y, z));

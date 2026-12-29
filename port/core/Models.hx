@@ -22,10 +22,12 @@ class Models {
 	static inline var STRIDE = 6;
 	static var cache = new Map<Int, ModelData>();
 
-	/** la malla de un bloque dibujado como modelo: la de su BFModel (MCross si no tiene), o la de su placa si es un tableau; un
-	    bloque reducido sin modelo, dentro de un cubo de cristal (la estrella de mar: BFInBox), tumbado */
+	/** la malla de un bloque dibujado como modelo: la de su BFModel (MCross si no tiene), la de su placa si es un tableau (o un
+	    panneau colgado) la del panneau de pie (Sign); un bloque
+	    reducido sin modelo, dentro de un cubo de cristal (la estrella de mar: BFInBox), tumbado */
 	public static function of( b : Block ) : ModelData {
 		if( b.wall >= 0 && b.size != null ) return Painting.model(b);
+		if( b.sign >= 4 ) return Sign.model(b);
 		if( b.type == BTReduced && b.model == null && b.size != null ) return lying(b);
 		return get(b.model != null ? b.model : MCross);
 	}

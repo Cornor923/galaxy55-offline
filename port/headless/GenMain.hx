@@ -7,7 +7,7 @@ import Common;
 	pequenos, asi que da el mismo valor en ambos targets.
 	En HashLink (haxe port/headless.hxml):
 	  hl port/out/gen.hl                                los casos de CASES, con el resumen de cada uno
-	  hl port/out/gen.hl SEMILLA BIOMA TAMANO [VERSION] [--events E1,E2]
+	  hl port/out/gen.hl SEMILLA BIOMA TAMANO [VERSION] [--events E1,E2] [--force ANOMALIA]
 	                                                    un solo caso (por defecto con Generator.VERSION y sin eventos) y su linea ref=
 	  hl port/out/gen.hl --check port/headless/gen_ref.txt
 	                                                    genera cada caso del fichero con su version (y sus eventos) y lo compara
@@ -109,6 +109,9 @@ class GenMain {
 
 	static function isComet( biome : String ) return StringTools.startsWith(biome, "BIComet");
 
+	/** la anomalia de --force (null: las de siempre) */
+	static var force : String = null;
+
 	/** el generador de un caso, como World: bloques reservados del bioma y startGenerate */
 	static function makeGen( seed : Int, biomeName : String, sizeChunks : Int, version : Int ) : gen.DetailsGenerator {
 		var biome : BiomeKind = Type.createEnum(BiomeKind, biomeName);
@@ -119,6 +122,7 @@ class GenMain {
 		#end
 		gen.version = version;
 		gen.events = events;
+		gen.forceStructure = force;
 		gen.reserveBlocks(biome);
 		gen.startGenerate(biome);
 		return gen;
@@ -175,6 +179,7 @@ class GenMain {
 					out('water=' + haxe.Json.stringify(gen.getWaterInfos()));
 					if( biomeName == "BIAbyss" ) out('tierra=' + Math.round(gen.abLandShare() * 1000) / 10 + "%");
 					if( biomeName == "BIHollows" ) out('entradas=' + gen.hoEntranceList.length + " " + [for( e in gen.hoEntranceList ) e.join(",")].join(" "));
+					if( biomeName == "BIAzure" ) out('nubes=' + gen.azCloudStats());
 					out('blocks=' + [for( k in 0...256 ) if( counts[k] > 0 ) blockName(gen, k) + ":" + counts[k]].join(" "));
 					out('time_ms=' + Std.int(dt * 1000));
 					out('ref=' + ref);
@@ -885,7 +890,8 @@ class GenMain {
 
 	/**
 	 * --registry: los tipos (group) de las estructuras del registro estan en las anomalias de kubindex.json (Base de datos
-	 * ESCorp) y en los mismos planetas, y que anomalias no tiene ninguna estructura (bonus y cavebonus: los cristales de hexalita, no son estructuras)
+	 * ESCorp) y en los mismos planetas, salvo los de las que ya no salen (Structures.isGone), y que anomalias no tiene ninguna estructura (bonus y
+	 * cavebonus: los cristales de hexalita, no son estructuras)
 	 */
 	static function registry() {
 		var o : Dynamic = haxe.Json.parse(sys.io.File.getContent("src/G55/fla/client/gfx/kubindex.json"));
@@ -897,7 +903,7 @@ class GenMain {
 			// biomes y notIn: solo planetas de verdad (el hangar, el bioma de prueba y las cometas no tienen estructuras)
 			for( b in (e.biomes == null ? [] : e.biomes).concat(e.notIn == null ? [] : e.notIn) )
 				if( !gen.Structures.isPlanet(b) ) missing.push(e.id + " en " + b + " (no es un planeta)");
-			if( e.group == null ) continue;
+			if( e.group == null || gen.Structures.isGone(e) ) continue;
 			for( g in (e.lavaGroup == null ? [e.group] : [e.group, e.lavaGroup]) ) {
 				groups.set(g, true);
 				if( ids.indexOf(g) < 0 && missing.indexOf(g) < 0 ) missing.push(g);
@@ -908,7 +914,8 @@ class GenMain {
 			if( !groups.exists(a.id) ) continue;
 			for( b in gen.Structures.PLANET_BIOMES ) {
 				var said = (a.biomes == null || (a.biomes : Array<Dynamic>).indexOf(b) >= 0) && (a.notIn == null || (a.notIn : Array<Dynamic>).indexOf(b) < 0);
-				var real = Lambda.exists(gen.Structures.ALL, e -> (e.group == a.id || e.lavaGroup == a.id) && gen.Structures.fits(e, b, gen.Generator.VERSION));
+				var real = Lambda.exists(gen.Structures.ALL, e -> (e.group == a.id || e.lavaGroup == a.id) && gen.Structures.fits(e, b, gen.Generator.VERSION)
+					&& !gen.Structures.isBlank(e, b, gen.Generator.VERSION));
 				if( said != real ) missing.push(a.id + " en " + b + (said ? " (la base de datos la anuncia, no sale)" : " (sale, la base de datos no la dice)"));
 			}
 		}
@@ -1064,8 +1071,8 @@ class GenMain {
 	/**
 	 * --mer [CASOS] (anadido del port, por los Treefonds): el agua del mar (el liquido del bioma) que toca el aire por debajo o
 	 * de lado, es decir que correria en cuanto el juego la despierte (una gruta abierta bajo el mar o al lado). Cuantas celdas
-	 * por planeta y la mas alta. No cuenta la que para una braise del generador. Por defecto 1-20 de tamano 2 de todos los biomas. Sale
-	 * con codigo 1 si hay alguna
+	 * por planeta y la mas alta. Nada que mirar si no es liquido (el hielo de Marte) ni la que para una braise del generador. Por defecto 1-20 de tamano 2 de
+	 * todos los biomas. Sale con codigo 1 si hay alguna
 	 */
 	static function sea( args : Array<String> ) {
 		var cases = parseCases(args, "1-20", "2");
@@ -1078,6 +1085,11 @@ class GenMain {
 			}
 			var w = worldBytes(g), size = g.size;
 			var water = 2;
+			// Marte: su "mar" es de hielo (BiomeData.water = BIce), macizo: no corre
+			if( !g.blocks[water].hasProp(PLiquid) ) {
+				out("OK    " + caseName(c) + " (sin mar liquido)");
+				continue;
+			}
 			inline function at( x : Int, y : Int, z : Int ) : Int {
 				x = x < 0 ? x + size : (x >= size ? x - size : x);
 				y = y < 0 ? y + size : (y >= size ? y - size : y);
@@ -1199,6 +1211,9 @@ class GenMain {
 					events = args[at + 1].split(",");
 					args.splice(at, 2);
 				}
+				// --force ANOMALIA: solo esa, en cada region donde quepa
+				var at = args.indexOf("--force");
+				if( at >= 3 && at + 1 < args.length ) force = args.splice(at, 2)[1];
 				if( args.length >= 3 )
 					runAll([{ seed : Std.parseInt(args[0]), biome : args[1], size : Std.parseInt(args[2]), version : args.length >= 4 ? Std.parseInt(args[3]) : null }]);
 				else

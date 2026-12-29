@@ -65,10 +65,10 @@ class Structures {
 	 * los planetas de verdad: solo ellos tienen estructuras y cristales de hexalita (bonus, DetailsGenerator.hasStructures). El
 	 * hangar (BIShed) no es un planeta (se construye con shipData), ni el bioma de prueba (BITest) ni las cometas (CometGenerator)
 	 */
-	public static var PLANET_BIOMES = ["BIAutumn", "BIMoon", "BIMars", "BIWinterPeaks", "BIAcidForest", "BIGrayHaven", "BIHollows", "BIAbyss"];
+	public static var PLANET_BIOMES = ["BIAutumn", "BIMoon", "BIMars", "BIWinterPeaks", "BIAcidForest", "BIGrayHaven", "BIHollows", "BIEmber", "BIAzure", "BIAbyss"];
 
 	/** biomas con grutas (los que guardan las celdas CAVE: saveCaveMask) */
-	static var CAVE_BIOMES = ["BIAutumn", "BIWinterPeaks", "BIMars", "BIGrayHaven", "BIHollows"];
+	static var CAVE_BIOMES = ["BIAutumn", "BIWinterPeaks", "BIMars", "BIGrayHaven", "BIHollows", "BIEmber", "BIAzure"];
 
 	/**
 	 * anadido del port: biomas sin nada fuera de las grutas (ni relieves, ni superficie, ni aire, ni eventos del calendario): los
@@ -84,9 +84,34 @@ class Structures {
 	 */
 	static var OCEAN_ONLY = ["BIAbyss"];
 	static var SURFACE_IN_OCEAN = ["invisible"];
-	/** anadido del port: la p de una estructura en un bioma, si no es la suya (los Treefonds: el doble de ruinas subterraneas) */
+	/**
+	 * anadido del port: la p de una estructura en un bioma, si no es la suya (los Treefonds: el doble de ruinas subterraneas; la
+	 * Fournaise: el doble de volcanes y de tierra quemada, y 1,5 veces mas crateres de meteorito; sus cascadas son siempre de lava. Una sola
+	 * estructura por region y las mas raras primero (active): al bajar su p, una estructura deja pasar a mas de las otras, y hace falta
+	 * bajarla un poco mas de la cuenta, 2.5 y no 3 para el doble de tierra quemada)
+	 */
 	static var P_IN : haxe.ds.Map<String, haxe.ds.Map<String, Float>> = [
 		"BIHollows" => ["cavebuilding" => 7.5],
+		"BIEmber" => ["volcano" => 7.5, "burned" => 2.5, "crater" => 6],
+	];
+
+	/**
+	 * anadido del port: lo que no sale en un bioma pero guarda su turno: si le toca la region, se queda vacia. Con notIn, su sitio
+	 * pasaria a las demas (una sola por region, las mas raras primero) y saldrian todas mas a menudo. La Fournaise: nada verde ni
+	 * florido (jardines y gruta de citronox, arboles, bosquets, praderas, calendulas)
+	 */
+	static var BLANK_IN : haxe.ds.Map<String, Array<String>> = [
+		"BIEmber" => ["cavefield", "caveceilplant", "cavetoxic", "caveheal", "caveceilcharges", "tree", "grove", "meadow", "heal"],
+	];
+
+	/**
+	 * anadido del port: lo que ya no sale en ningun planeta desde esa version del generador, guardando su turno como BLANK_IN: las
+	 * demas salen igual de a menudo, y los planetas de antes no cambian. Las vetas (Filons): una mancha de otra roca en la pared
+	 * de las grutas, sin interes. En kubindex.json solo queda su nombre (goneNames), para la tecla F en un planeta de antes
+	 */
+	static var BLANK_SINCE : haxe.ds.Map<String, Int> = [
+		"cavematerial" => 6,
+		"cavewall" => 6,
 	];
 
 	/**
@@ -115,7 +140,8 @@ class Structures {
 		def("cavecascade", "cavecascade", Cave, 1, (g, x, y, z) -> g.detCaveCascade(x, y, z), CAVE_BIOMES, null, null, null, "cavelava"),
 		def("caveceilcascade", "cavecascade", Cave, 1, (g, x, y, z) -> g.detCaveCeilCascade(x, y, z), CAVE_BIOMES, null, null, null, "cavelava"),
 		def("cavematerial", "caveveins", Cave, 3, (g, x, y, z) -> g.detCaveMaterial(x, y, z), CAVE_BIOMES),
-		def("cavefrozen", "cavefrozen", Cave, 6, (g, x, y, z) -> g.detCaveFrozen(x, y, z), CAVE_BIOMES),
+		// la Fournaise (anadido del port): nada helado en un planeta que hierve
+		def("cavefrozen", "cavefrozen", Cave, 6, (g, x, y, z) -> g.detCaveFrozen(x, y, z), CAVE_BIOMES, null, null, ["BIEmber"]),
 		def("cavetoxic", "cavegarden", Cave, 4, (g, x, y, z) -> g.detCaveToxicPlants(x, y, z), CAVE_BIOMES),
 		def("caveceilcharges", "cavecharges", Cave, 3, (g, x, y, z) -> g.detCaveCeilCharges(x, y, z), CAVE_BIOMES),
 		def("cavewall", "caveveins", Cave, 2, (g, x, y, z) -> g.detCaveWallDetails(x, y, z), CAVE_BIOMES),
@@ -131,6 +157,11 @@ class Structures {
 		def("crater", "crater", Surface, 10, (g, x, y, z) -> g.detSmallCrater(x, y, z)),
 		// anadido del port: el crater del cristal rosa, solo en Gray Haven (~1 planeta normal de cada 20)
 		def("pinkcrater", "pinkcrater", Surface, 20, (g, x, y, z) -> g.detPinkCrater(x, y, z), ["BIGrayHaven"]),
+		// anadido del port: la caldera, solo en la Fournaise: p 3.75, con los sitios que no valen (mar, conos, desnivel) ~1 planeta
+		// normal de cada 8 (121 de 1000; p 4 da 1 de 7 y p 4.5, 1 de 11: el azar de la region no es lineal en p)
+		def("caldera", "caldera", Surface, 3.75, (g, x, y, z) -> g.detCaldera(x, y, z), ["BIEmber"]),
+		// anadido del port: las ruinas de una cima, solo en los Montes Azules: ~12 % de los planetas normales, como la caldera
+		def("summitruins", "summitruins", Surface, 4.5, (g, x, y, z) -> g.detSummitRuins(x, y, z), ["BIAzure"]),
 		// anadido del port: los Abismos, con z el fondo (la primera celda de agua). La epave engloutie (la capsula estrellada del fondo
 		// del mar) en ~1 planeta normal de cada 100 y el temple marin en el 15 % (los dos solo caben en el fondo llano y hondo)
 		def("abysswreck", "abysswreck", Surface, 90, (g, x, y, z) -> g.abWreck(x, y, z), ["BIAbyss"]),
@@ -157,7 +188,7 @@ class Structures {
 		def("pyramid", "pyramid", Surface, 100, (g, x, y, z) -> g.detPyramid(x, y, z)),
 		def("tree", "tree", Surface, 6, (g, x, y, z) -> g.detTree(x, y, z)),
 		def("grove", "grove", Surface, 30, (g, x, y, z) -> g.detForest(x, y, z)),
-		def("ice", "ice", Surface, 40, (g, x, y, z) -> g.detIce(x, y, z)),
+		def("ice", "ice", Surface, 40, (g, x, y, z) -> g.detIce(x, y, z), null, null, null, ["BIEmber"]),
 		def("burned", "burned", Surface, 6, (g, x, y, z) -> g.detBurned(x, y, z)),
 		def("meadow", "meadow", Surface, 8, (g, x, y, z) -> g.detField(x, y, z)),
 		def("largepit", "largepit", Surface, 50, (g, x, y, z) -> g.detLargePit(x, y, z)),
@@ -167,6 +198,8 @@ class Structures {
 		def("heal", "heal", Surface, 5, (g, x, y, z) -> g.detHeal(x, y, z)),
 		// aire (la anomalia Invisible: ~1 planeta normal de cada 8, flotando sobre lo mas alto de debajo)
 		def("invisible", "invisible", Air, 8, (g, x, y, z) -> g.detInvisible(x, y) >= 0),
+		// anadido del port: el Islote celeste, solo en los Montes Azules: ~30 % de los planetas normales
+		def("skyisland", "skyisland", Air, 3, (g, x, y, z) -> g.detSkyIsland(x, y), ["BIAzure"]),
 		// eventos del calendario (CalendarEvents), en los planetas generados por primera vez mientras dura el evento (se quedan
 		// con el: SaveInfo.events): ~1 planeta de cada p, una sola vez (placeEvents)
 		def("christmastree", "christmastree", Surface, 5, (g, x, y, z) -> g.detChristmasTree(x, y, z), null, null, null, null, null, "christmas", 11),
@@ -190,7 +223,7 @@ class Structures {
 		var out = [];
 		for( e in ALL ) {
 			if( e.stage != stage || (only != null && e.id != only) || e.event != null ) continue;
-			if( !fits(e, biome, version) ) continue;
+			if( !fits(e, biome, version) || (only != null && isBlank(e, biome, version)) ) continue;
 			out.push(e);
 		}
 		out.sort(function(a, b) {
@@ -199,6 +232,16 @@ class Structures {
 		});
 		return out;
 	}
+
+	/** su turno deja la region vacia: en ese bioma (BLANK_IN) o en todos desde una version (BLANK_SINCE) */
+	public static function isBlank( e : StructureDef, biome : String, version : Int ) : Bool {
+		if( BLANK_SINCE.exists(e.id) && version >= BLANK_SINCE.get(e.id) ) return true;
+		var l = BLANK_IN.get(biome);
+		return l != null && l.indexOf(e.id) >= 0;
+	}
+
+	/** ya no sale en los planetas nuevos (BLANK_SINCE): su tipo no esta en la Base de datos ESCorp */
+	public static function isGone( e : StructureDef ) : Bool return BLANK_SINCE.exists(e.id);
 
 	/** la p de una estructura en un bioma (P_IN o la suya) y, con size, en un planeta de ese lado (P_LARGE) */
 	public static function pOf( e : StructureDef, biome : String, ?size : Int ) : Float {

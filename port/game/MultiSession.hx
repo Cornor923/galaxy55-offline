@@ -44,9 +44,36 @@ class MultiSession {
 	public var kubes = new Array<KubeCore.NetKube>();
 	/** lo ultimo dicho al servidor con CWhere (GalaxyApp.mpWhere): en una conexion nueva, nada */
 	public var whereSent : ClientPlace = WNone;
+	/**
+	 * el ultimo paso del tutorial dicho al servidor con CTuto (GalaxyApp.mpTuto), -1 si aun ninguno (una conexion nueva dice el de su
+	 * partida una vez) y de nuevo -1 sin tutorial; y cuando (haxe.Timer.stamp). Entre dos CTuto pasan TUTO_EVERY s como poco: el
+	 * servidor ignora los de mas (Session.tutoRate), y el paso que cuenta es siempre el ultimo, que se dice al cabo de ese tiempo
+	 */
+	public var tutoSent = -1;
+	public var tutoAt = -1e9;
+	public static inline var TUTO_EVERY = 0.3;
 	/** lo ultimo que ha mandado el servidor de cada cantina de tu nave en esta conexion (NetChest, clave "x,y,z" con z + SHIP_Z):
 	    la ventana en espera la ensena mientras llega su SChest, a bordo y en la nodriza */
 	public var shipChests = new Map<String, Protocol.BlockInventory>();
+	/**
+	 * el mapa de estrellas dicho al servidor con CMap (GalaxyApp.mpMap): lo ultimo mandado ("" en una conexion nueva: lo dice una vez al
+	 * abrir el mapa), cuando (haxe.Timer.stamp) y si la nave iba en marcha (al pararse lo dice ya). Mientras cambia, uno cada MAP_EVERY s
+	 * como mucho: el servidor ignora los de mas de unos pocos por segundo (ServerMap)
+	 */
+	public var mapSent = "";
+	public var mapAt = -1e9;
+	public var mapMoving = false;
+	public static inline var MAP_EVERY = 5.;
+	/** el sitio dentro de la nave nodriza llegando del mapa dicho con CMap (GalaxyApp.mpMother): el ultimo mandado y cuando, como mapSent */
+	public var motherSent = "";
+	public var motherAt = -1e9;
+	/**
+	 * la vida dicha al servidor con CLife (GalaxyApp.mpLife): la ultima mandada (-1 en una conexion nueva: la dice una vez en el planeta) y
+	 * cuando. Una cada LIFE_EVERY s como mucho; la que cuenta es la ultima, que se dice al cabo de ese tiempo
+	 */
+	public var lifeSent = -1;
+	public var lifeAt = -1e9;
+	public static inline var LIFE_EVERY = 0.5;
 	/** invisible para los demas (administrador en creativo): lo ultimo que ha dicho el servidor (SHidden) */
 	public var hidden(default, null) = false;
 	/** tu linea de entrada en el chat ya esta puesta (la primera lista de jugadores, SPlayers) */
@@ -80,7 +107,63 @@ class MultiSession {
 	var activeSent = -1e9;
 	public static inline var ACTIVE_EVERY = 5.;
 
+	/**
+	 * Base de datos ESCorp: lo que el servidor no ve (CKub, ServerKub.message). Lo visto y lo mirado, en orden y como mucho KUB_RATE
+	 * por segundo (el servidor ignora lo que pase de su limite); lo puesto y roto en el hangar, junto por ficha (kubHangar) y mandado
+	 * cada KUB_FLUSH s y al salir del hangar (kubFlush, antes de CWhere: fuera del hangar ya no se toma)
+	 */
+	var kubQueue = new Array<{ op : Kubindex.KubOp, key : String }>();
+	var kubHangar = new Map<String, Int>();
+	var kubSent = 0.;
+	var kubFlushed = 0.;
+	static inline var KUB_RATE = 4;
+	static inline var KUB_FLUSH = 10.;
+
 	function new() {}
+
+	/**
+	 * la Base de datos de aqui ha cambiado (Kubindex.onOp); hangar: se juega en el hangar. Lo puesto y roto fuera del hangar lo
+	 * cuenta el servidor
+	 */
+	public function kub( op : Kubindex.KubOp, key : String, hangar : Bool ) {
+		if( !isPlaying() || key.length > Msg.KUB_KEY_MAX ) return;
+		switch( op ) {
+		case KPlaced, KBroke:
+			if( !hangar ) return;
+			var k = (op : Int) + ":" + key;
+			kubHangar.set(k, (kubHangar.exists(k) ? kubHangar.get(k) : 0) + 1);
+		case KSeen, KViewed:
+			kubQueue.push({ op : op, key : key });
+		}
+	}
+
+	/** lo puesto y roto en el hangar, ya (al salir de el: GalaxyApp.mpWhere) */
+	public function kubFlush() {
+		kubFlushed = haxe.Timer.stamp();
+		if( !isPlaying() ) {
+			kubHangar = new Map();
+			return;
+		}
+		for( k => n in kubHangar ) {
+			var i = k.indexOf(":");
+			var left = n;
+			while( left > 0 ) {
+				var m = left < Msg.KUB_COUNT_MAX ? left : Msg.KUB_COUNT_MAX;
+				client.send(CKub(Std.parseInt(k.substr(0, i)), k.substr(i + 1), m));
+				left -= m;
+			}
+		}
+		kubHangar = new Map();
+	}
+
+	function kubPump() {
+		var now = haxe.Timer.stamp();
+		if( kubHangar.keys().hasNext() && now - kubFlushed >= KUB_FLUSH ) kubFlush();
+		if( kubQueue.length == 0 || now - kubSent < 1 / KUB_RATE ) return;
+		kubSent = now;
+		var q = kubQueue.shift();
+		client.send(CKub(q.op, q.key, 1));
+	}
 
 	/** el jugador ha hecho algo con el teclado, el raton o la pantalla (pump lo dice al servidor) */
 	public inline function noteInput() inputSeen = true;
@@ -103,13 +186,20 @@ class MultiSession {
 		// pruebas: --mpseed=N, la galaxia de los jugadores nuevos (la de siempre, para repetir un caso)
 		for( a in Sys.args() ) if( StringTools.startsWith(a, "--mpseed=") ) ServerWorlds.fixedSeed = Std.parseInt(a.substr(9));
 		m.server = new GameServer(dir);
-		m.server.hostSave = save;
-		m.server.adventureWorld = adventure;
-		// los kubes del editor del anfitrion (su carpeta) son los del servidor
-		m.server.loadKubes(KubeData.dir());
-		if( listenPort > 0 ) m.server.listen(bindHost, listenPort);
-		m.client = new NetClient(id, Settings.myPseudo(), "", 0, Handshake.pin(m.server.publicKey()));
-		m.client.connectLocal(m.server.connectLocal());
+		try {
+			m.server.hostSave = save;
+			m.server.adventureWorld = adventure;
+			// los kubes del editor del anfitrion (su carpeta) son los del servidor
+			m.server.loadKubes(KubeData.dir());
+			if( listenPort > 0 ) try m.server.listen(bindHost, listenPort) catch( e : Dynamic ) throw new PortUnavailable(listenPort, e);
+			m.client = new NetClient(id, Settings.myPseudo(), "", 0, Handshake.pin(m.server.publicKey()));
+			m.client.connectLocal(m.server.connectLocal());
+		} catch( e : Dynamic ) {
+			// el servidor que no llega a empezar se para (cambio del port): su base (monde.sqlite) seguia abierta hasta cerrar el
+			// juego y su carpeta no se podia borrar (GalaxyApp.hostSave)
+			try m.server.stop() catch( _ : Dynamic ) {}
+			throw e;
+		}
 		// el planeta que genera el juego del anfitrion lo toma su servidor (ServerWorlds.adoptTerrain): no se genera dos veces
 		WorldData.onGenerated = function( w ) if( m.server != null && Std.isOfType(w, World) ) m.server.worlds.adoptTerrain(w);
 		return m;
@@ -148,6 +238,7 @@ class MultiSession {
 			activeSent = haxe.Timer.stamp();
 			client.send(CActive);
 		}
+		if( client.isPlaying() ) kubPump();
 		while( client.events.length > 0 ) {
 			var e = client.events.shift();
 			var t1 = haxe.Timer.stamp();
@@ -215,7 +306,8 @@ class MultiSession {
 			case SNotice(key, args):
 				notices.push({ key : key, args : args });
 			case SForeign(l):
-				foreign = l;
+				// las galaxias que el mapa puede hacer (NetSanitize.foreign: un servidor roto u hostil)
+				foreign = NetSanitize.foreign(l);
 			case SMode(c):
 				creative = c;
 			case SKubeDef(i, k):
@@ -291,8 +383,8 @@ class MultiSession {
 		client.send(CTalk(chan, to, text));
 	}
 
-	/** salir: el cliente se despide (CBye, con lo que quedaba por mandar: el ultimo CSaveRecord) y, si hospedaba, el servidor lo
-	    lee todo, avisa a todos (RServerStop) y se para guardando el mundo (GameServer.stop: worlds.close) */
+	/** salir: el cliente se despide (CBye, con lo que quedaba por mandar: lo ultimo que dice el juego, GalaxyApp.mpSendLast) y, si
+	    hospedaba, el servidor lo lee todo, avisa a todos (RServerStop) y se para guardando el mundo (GameServer.stop: worlds.close) */
 	public function close() {
 		Clock.offset = 0;
 		if( client != null ) client.close();
@@ -314,4 +406,15 @@ class MultiSession {
 		var last = chat.length == 0 ? "-" : chat[chat.length - 1].name + ": " + chat[chat.length - 1].msg;
 		return 'mp ${isPlaying() ? "jugando" : "no"} yo=$myName papel=$role derechos=$grants creativo=$creative${hidden ? " invisible" : ""} servidor="$serverName" jugadores=[${ps.join(",")}] chat=${chat.length} ultimo=$last fin=$ended${server != null ? " escucha=" + (server.listening ? "si" : "no") : ""}';
 	}
+}
+
+/** el puerto para hospedar no se pudo abrir (MultiSession.host): lo usa otro programa u otra partida, o el sistema lo reserva */
+class PortUnavailable {
+	public var port(default, null) : Int;
+	public var cause(default, null) : Dynamic;
+	public function new( port : Int, cause : Dynamic ) {
+		this.port = port;
+		this.cause = cause;
+	}
+	public function toString() return "port " + port + " unavailable: " + Std.string(cause);
 }
