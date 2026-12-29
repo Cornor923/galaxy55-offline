@@ -673,6 +673,7 @@
     "BAzureStairs",
     "BAzureWallSquare",
     "BAbyssWall",
+    "BAbyssWallSquare",
     "BAbyssPearl",
     "BAbyssNacre",
     "BAbyssNacrePlate",
@@ -1777,6 +1778,9 @@
   "BAbyssWall": [
    "a:seatemple",
    "a:seastation"
+  ],
+  "BAbyssWallSquare": [
+   "a:seatemple"
   ],
   "BAbyssNacre": [
    "BIAbyss",

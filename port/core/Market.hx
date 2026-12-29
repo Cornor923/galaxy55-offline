@@ -110,7 +110,7 @@ class Market {
 		"BRockWall", "BHardRockWall", "BMarsWall", "BWinterWall", "BAcidWall",
 		"BRockWallSquare", "BHardRockWallSquare", "BAcidWallSquare", "BWinterWallSquare", "BGrayHavenWall", "BGrayHavenWallSquare",
 		"BHollowsWall", "BHollowsWallSquare", "BEmberObsidianWall", "BEmberObsidianWallSquare", "BAzureWall", "BAzureWallSquare",
-		"BAbyssWall", "BAbyssNacre", "BAbyssNacrePlate",
+		"BAbyssWall", "BAbyssWallSquare", "BAbyssNacre", "BAbyssNacrePlate",
 		// escaleras: como los muros, se fabrican con su material
 		"BWoodStairs", "BRockStairs", "BHardRockStairs", "BShipHullStairs", "BWinterStairs", "BAcidStairs", "BMarsStairs",
 		"BGrayHavenStairs", "BHollowsStairs", "BEmberPumiceStairs", "BEmberPumiceSlab", "BAzureStairs", "BAbyssNacreStairs",
