@@ -46830,6 +46830,349 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 		}
 		this.abRooms.push({ x : x, y : y, z : z, r : rad, rz : rz, low : low, kind : kind < 4 ? 0 : kind < 7 ? 1 : 2});
 	}
+	,abCitroCave: function(x,y) {
+		var _gthis = this;
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var r = 8 + (x1 & 1073741823) % 2;
+		var wide = r + 3;
+		var top = 128;
+		var high = 0;
+		var v = x;
+		if(x < 0) {
+			v = x + this.size;
+		}
+		if(v >= this.size) {
+			v -= this.size;
+		}
+		var v1 = y;
+		if(y < 0) {
+			v1 = y + this.size;
+		}
+		if(v1 >= this.size) {
+			v1 -= this.size;
+		}
+		if(flash_Memory.cur.b[v + v1 * this.size + this.outHeight] > this.waterLevel - 8) {
+			return -1;
+		}
+		var _g = 0;
+		var _g1 = this.abRooms;
+		while(_g < _g1.length) {
+			var o = _g1[_g];
+			++_g;
+			var tmp;
+			var d = o.x - x;
+			var half = this.size >> 1;
+			if(Math.abs(d <= -half ? d + this.size : d > half ? d - this.size : d) < wide + o.r + 2) {
+				var d1 = o.y - y;
+				var half1 = this.size >> 1;
+				tmp = Math.abs(d1 <= -half1 ? d1 + this.size : d1 > half1 ? d1 - this.size : d1) < wide + o.r + 2;
+			} else {
+				tmp = false;
+			}
+			if(tmp) {
+				return -1;
+			}
+		}
+		var _g = -wide;
+		var _g1 = wide + 1;
+		while(_g < _g1) {
+			var dy = _g++;
+			var _g2 = -wide;
+			var _g3 = wide + 1;
+			while(_g2 < _g3) {
+				var v = x + _g2++;
+				if(v < 0) {
+					v += this.size;
+				}
+				if(v >= this.size) {
+					v -= this.size;
+				}
+				var v1 = y + dy;
+				if(v1 < 0) {
+					v1 += this.size;
+				}
+				if(v1 >= this.size) {
+					v1 -= this.size;
+				}
+				var h = flash_Memory.cur.b[v + v1 * this.size + this.outHeight];
+				if(top >= h) {
+					top = h;
+				}
+				if(high < h) {
+					high = h;
+				}
+			}
+		}
+		var z = top - 4 - 5;
+		if(high > this.waterLevel - 6 || high - top > 8 || z - 3 < 6) {
+			return -1;
+		}
+		var dig = function(px,py,pz) {
+			var dig;
+			if(pz < 0) {
+				dig = 1;
+			} else if(pz >= 128) {
+				dig = 0;
+			} else {
+				var v = px;
+				if(px < 0) {
+					v = px + _gthis.size;
+				}
+				if(v >= _gthis.size) {
+					v -= _gthis.size;
+				}
+				var v1 = py;
+				if(py < 0) {
+					v1 = py + _gthis.size;
+				}
+				if(v1 >= _gthis.size) {
+					v1 -= _gthis.size;
+				}
+				dig = flash_Memory.cur.b[(v + v1 * _gthis.size << 7 | pz) + _gthis.outPos];
+			}
+			if(dig != 2) {
+				if(pz > 0 && pz < 128) {
+					var v = px;
+					if(px < 0) {
+						v = px + _gthis.size;
+					}
+					if(v >= _gthis.size) {
+						v -= _gthis.size;
+					}
+					var v1 = py;
+					if(py < 0) {
+						v1 = py + _gthis.size;
+					}
+					if(v1 >= _gthis.size) {
+						v1 -= _gthis.size;
+					}
+					var addr = v + v1 * _gthis.size << 7 | pz;
+					if(_gthis.tracking) {
+						_gthis.trackCell(addr,2);
+					}
+					flash_Memory.cur.b[addr + _gthis.outPos] = 2;
+				}
+			}
+		};
+		var ix = Math.ceil(r) | 0;
+		var iy = Math.ceil(r) | 0;
+		var iz = Math.ceil(5) | 0;
+		var _g = -ix;
+		var _g1 = ix + 1;
+		while(_g < _g1) {
+			var dx = _g++;
+			var _g2 = -iy;
+			var _g3 = iy + 1;
+			while(_g2 < _g3) {
+				var dy = _g2++;
+				var _g4 = -iz;
+				var _g5 = iz + 1;
+				while(_g4 < _g5) {
+					var dz = _g4++;
+					if(dx / r * (dx / r) + dy / r * (dy / r) + dz / 5 * (dz / 5) > 1) {
+						continue;
+					}
+					if(dz >= -3) {
+						dig(x + dx,y + dy,z + dz);
+					}
+				}
+			}
+		}
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var a = (x1 & 1073741823) % 10007 / 10007.0 * 6.28;
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var nooks = 2 + (x1 & 1073741823) % 2;
+		var _g = 0;
+		while(_g < nooks) {
+			var b = a + 1.4 + _g++ * 3.5 / nooks;
+			var _this = this.rnd;
+			var x1 = _this.state;
+			x1 ^= x1 << 13;
+			x1 ^= x1 >>> 17;
+			x1 ^= x1 << 5;
+			_this.state = x1;
+			var s = 4 + (x1 & 1073741823) % 2;
+			var _this1 = this.rnd;
+			var x2 = _this1.state;
+			x2 ^= x2 << 13;
+			x2 ^= x2 >>> 17;
+			x2 ^= x2 << 5;
+			_this1.state = x2;
+			var step = 1 + (x2 & 1073741823) % 2;
+			var cx = x + (Math.floor(Math.cos(b) * (wide - s) + 0.5) | 0);
+			var cy = y + (Math.floor(Math.sin(b) * (wide - s) + 0.5) | 0);
+			var ix = Math.ceil(s) | 0;
+			var iy = Math.ceil(s) | 0;
+			var iz = Math.ceil(4) | 0;
+			var _g1 = -ix;
+			var _g2 = ix + 1;
+			while(_g1 < _g2) {
+				var dx = _g1++;
+				var _g3 = -iy;
+				var _g4 = iy + 1;
+				while(_g3 < _g4) {
+					var dy = _g3++;
+					var _g5 = -iz;
+					var _g6 = iz + 1;
+					while(_g5 < _g6) {
+						var dz = _g5++;
+						if(dx / s * (dx / s) + dy / s * (dy / s) + dz / 4 * (dz / 4) > 1) {
+							continue;
+						}
+						if(dz >= step - 3) {
+							dig(cx + dx,cy + dy,z + dz);
+						}
+					}
+				}
+			}
+		}
+		var px = x + Math.cos(a) * r * 0.45;
+		var py = y + Math.sin(a) * r * 0.45;
+		var pz = z + 2;
+		while(true) {
+			var v = px | 0;
+			if(v < 0) {
+				v += this.size;
+			}
+			if(v >= this.size) {
+				v -= this.size;
+			}
+			var v1 = py | 0;
+			if(v1 < 0) {
+				v1 += this.size;
+			}
+			if(v1 >= this.size) {
+				v1 -= this.size;
+			}
+			if(!(pz <= flash_Memory.cur.b[v + v1 * this.size + this.outHeight] + 1 && pz < this.waterLevel - 3)) {
+				break;
+			}
+			if(8 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + (-2),(py | 0) + (-2),pz);
+			}
+			if(5 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + (-1),(py | 0) + (-2),pz);
+			}
+			if(4 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig(px | 0,(py | 0) + (-2),pz);
+			}
+			if(5 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + 1,(py | 0) + (-2),pz);
+			}
+			if(8 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + 2,(py | 0) + (-2),pz);
+			}
+			if(5 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + (-2),(py | 0) + (-1),pz);
+			}
+			if(2 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + (-1),(py | 0) + (-1),pz);
+			}
+			if(1 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig(px | 0,(py | 0) + (-1),pz);
+			}
+			if(2 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + 1,(py | 0) + (-1),pz);
+			}
+			if(5 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + 2,(py | 0) + (-1),pz);
+			}
+			if(4 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + (-2),py | 0,pz);
+			}
+			if(1 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + (-1),py | 0,pz);
+			}
+			if(0 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig(px | 0,py | 0,pz);
+			}
+			if(1 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + 1,py | 0,pz);
+			}
+			if(4 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + 2,py | 0,pz);
+			}
+			if(5 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + (-2),(py | 0) + 1,pz);
+			}
+			if(2 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + (-1),(py | 0) + 1,pz);
+			}
+			if(1 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig(px | 0,(py | 0) + 1,pz);
+			}
+			if(2 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + 1,(py | 0) + 1,pz);
+			}
+			if(5 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + 2,(py | 0) + 1,pz);
+			}
+			if(8 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + (-2),(py | 0) + 2,pz);
+			}
+			if(5 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + (-1),(py | 0) + 2,pz);
+			}
+			if(4 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig(px | 0,(py | 0) + 2,pz);
+			}
+			if(5 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + 1,(py | 0) + 2,pz);
+			}
+			if(8 <= ((pz & 1) == 0 ? 4 : 3)) {
+				dig((px | 0) + 2,(py | 0) + 2,pz);
+			}
+			px += Math.cos(a) * 0.4;
+			py += Math.sin(a) * 0.4;
+			++pz;
+		}
+		this.abRooms.push({ x : x, y : y, z : z, r : wide, rz : 5, low : 3, kind : 3});
+		this.abSites.push({ kind : "citrocave", x : px | 0, y : py | 0, z : pz, d : [1,0], side : 1});
+		return z - 3;
+	}
+	,abClear: function(x,y,r) {
+		var _g = 0;
+		var _g1 = this.abRooms;
+		while(_g < _g1.length) {
+			var o = _g1[_g];
+			++_g;
+			var tmp;
+			var tmp1;
+			if(o.kind == 3) {
+				var d = o.x - x;
+				var half = this.size >> 1;
+				tmp1 = Math.abs(d <= -half ? d + this.size : d > half ? d - this.size : d) < r + o.r + 3;
+			} else {
+				tmp1 = false;
+			}
+			if(tmp1) {
+				var d1 = o.y - y;
+				var half1 = this.size >> 1;
+				tmp = Math.abs(d1 <= -half1 ? d1 + this.size : d1 > half1 ? d1 - this.size : d1) < r + o.r + 3;
+			} else {
+				tmp = false;
+			}
+			if(tmp) {
+				return false;
+			}
+		}
+		return true;
+	}
 	,abFlood: function() {
 		var _g = 0;
 		var _g1 = this.size * this.size;
@@ -48676,7 +49019,7 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 			}
 			tmp = flash_Memory.cur.b[(v + v1 * this.size << 7 | z) + this.outPos];
 		}
-		if(tmp != 2 || z > this.waterLevel - 8 || z < 50 || !this.abRoom(x,y,z,[1,0],r + 2,r + 2)) {
+		if(tmp != 2 || z > this.waterLevel - 8 || z < 50 || !this.abRoom(x,y,z,[1,0],r + 2,r + 2) || !this.abClear(x,y,r)) {
 			return false;
 		}
 		var _this = this.rnd;
@@ -48967,7 +49310,7 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 			}
 			tmp = flash_Memory.cur.b[(v + v1 * this.size << 7 | z) + this.outPos];
 		}
-		if(tmp != 2 || z + 6 > this.waterLevel - 5 || !this.abRoom(x,y,z,[1,0],r - 3,r - 3)) {
+		if(tmp != 2 || z + 6 > this.waterLevel - 5 || !this.abRoom(x,y,z,[1,0],r - 3,r - 3) || !this.abClear(x,y,r)) {
 			return false;
 		}
 		var _this = this.rnd;
@@ -49264,6 +49607,927 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 		put(3,0,2,hull);
 		this.abSites.push({ kind : "station", x : x, y : y, z : z, d : d, side : side});
 		return true;
+	}
+	,abArch: function(x,y,z) {
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var a = 6 + (x1 & 1073741823) % 3;
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var h = 7 + (x1 & 1073741823) % 3;
+		var tmp;
+		if(z < 0) {
+			tmp = 1;
+		} else if(z >= 128) {
+			tmp = 0;
+		} else {
+			var v = x;
+			if(x < 0) {
+				v = x + this.size;
+			}
+			if(v >= this.size) {
+				v -= this.size;
+			}
+			var v1 = y;
+			if(y < 0) {
+				v1 = y + this.size;
+			}
+			if(v1 >= this.size) {
+				v1 -= this.size;
+			}
+			tmp = flash_Memory.cur.b[(v + v1 * this.size << 7 | z) + this.outPos];
+		}
+		if(tmp != 2 || z + h > this.waterLevel - 6) {
+			return false;
+		}
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var d = [[1,0],[-1,0],[0,1],[0,-1]][(x1 & 1073741823) % 4];
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var side = (x1 & 1073741823) % 2 * 2 - 1;
+		if(!this.abRoom(x,y,z,d,a + 2,3)) {
+			return false;
+		}
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var bend = (x1 & 1073741823) % 10007 / 10007.0 * 2.4;
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var p1 = (x1 & 1073741823) % 10007 / 10007.0 * 6.28;
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var p2 = (x1 & 1073741823) % 10007 / 10007.0 * 6.28;
+		var cells = [];
+		var _g = 0;
+		while(_g < 61) {
+			var i = _g++;
+			var t = Math.PI * i / 60;
+			var up = Math.sin(t);
+			var cu = -Math.cos(t) * a;
+			var cv = bend * (up - 0.5) + 0.5 * Math.sin(t * 3 + p1);
+			var ch = up * h - 0.5;
+			var r = 2.2 - 0.85 * up + 0.3 * Math.sin(t * 5 + p2);
+			var _g1 = Math.floor(ch - r) | 0;
+			var _g2 = (Math.ceil(ch + r) | 0) + 1;
+			while(_g1 < _g2) {
+				var w = _g1++;
+				var _g3 = Math.floor(cv - r) | 0;
+				var _g4 = (Math.ceil(cv + r) | 0) + 1;
+				while(_g3 < _g4) {
+					var v = _g3++;
+					var _g5 = Math.floor(cu - r) | 0;
+					var _g6 = (Math.ceil(cu + r) | 0) + 1;
+					while(_g5 < _g6) {
+						var u = _g5++;
+						if((u - cu) * (u - cu) + (v - cv) * (v - cv) + (w - ch) * (w - ch) > r * r) {
+							continue;
+						}
+						var px = x + (d[0] * u - d[1] * side * v);
+						var py = y + (d[1] * u + d[0] * side * v);
+						var z1 = z + w;
+						var tmp;
+						if(z1 < 0) {
+							tmp = 1;
+						} else if(z1 >= 128) {
+							tmp = 0;
+						} else {
+							var v1 = px;
+							if(px < 0) {
+								v1 = px + this.size;
+							}
+							if(v1 >= this.size) {
+								v1 -= this.size;
+							}
+							var v2 = py;
+							if(py < 0) {
+								v2 = py + this.size;
+							}
+							if(v2 >= this.size) {
+								v2 -= this.size;
+							}
+							tmp = flash_Memory.cur.b[(v1 + v2 * this.size << 7 | z1) + this.outPos];
+						}
+						if(tmp != 2) {
+							continue;
+						}
+						var z2 = z + w;
+						if(z2 > 0 && z2 < 128) {
+							var v3 = px;
+							if(px < 0) {
+								v3 = px + this.size;
+							}
+							if(v3 >= this.size) {
+								v3 -= this.size;
+							}
+							var v4 = py;
+							if(py < 0) {
+								v4 = py + this.size;
+							}
+							if(v4 >= this.size) {
+								v4 -= this.size;
+							}
+							var addr = v3 + v4 * this.size << 7 | z2;
+							if(this.tracking) {
+								this.trackCell(addr,5);
+							}
+							flash_Memory.cur.b[addr + this.outPos] = 5;
+						}
+						cells.push([px,py,z + w,i]);
+					}
+				}
+			}
+		}
+		var _g = [];
+		var _g1 = 0;
+		while(_g1 < cells.length) {
+			var c = cells[_g1];
+			++_g1;
+			var tmp;
+			var x1 = c[0];
+			var y1 = c[1];
+			var z1 = c[2];
+			var tmp1;
+			var tmp2;
+			var tmp3;
+			var tmp4;
+			var tmp5;
+			var tmp6;
+			if(z1 < 0) {
+				tmp6 = 1;
+			} else if(z1 >= 128) {
+				tmp6 = 0;
+			} else {
+				var v = x1 - 1;
+				if(v < 0) {
+					v += this.size;
+				}
+				if(v >= this.size) {
+					v -= this.size;
+				}
+				var v1 = y1;
+				if(y1 < 0) {
+					v1 = y1 + this.size;
+				}
+				if(v1 >= this.size) {
+					v1 -= this.size;
+				}
+				tmp6 = flash_Memory.cur.b[(v + v1 * this.size << 7 | z1) + this.outPos];
+			}
+			if(tmp6 != 2) {
+				var tmp7;
+				if(z1 < 0) {
+					tmp7 = 1;
+				} else if(z1 >= 128) {
+					tmp7 = 0;
+				} else {
+					var v2 = x1 + 1;
+					if(v2 < 0) {
+						v2 += this.size;
+					}
+					if(v2 >= this.size) {
+						v2 -= this.size;
+					}
+					var v3 = y1;
+					if(y1 < 0) {
+						v3 = y1 + this.size;
+					}
+					if(v3 >= this.size) {
+						v3 -= this.size;
+					}
+					tmp7 = flash_Memory.cur.b[(v2 + v3 * this.size << 7 | z1) + this.outPos];
+				}
+				tmp5 = tmp7 == 2;
+			} else {
+				tmp5 = true;
+			}
+			if(!tmp5) {
+				var tmp8;
+				if(z1 < 0) {
+					tmp8 = 1;
+				} else if(z1 >= 128) {
+					tmp8 = 0;
+				} else {
+					var v4 = x1;
+					if(x1 < 0) {
+						v4 = x1 + this.size;
+					}
+					if(v4 >= this.size) {
+						v4 -= this.size;
+					}
+					var v5 = y1 - 1;
+					if(v5 < 0) {
+						v5 += this.size;
+					}
+					if(v5 >= this.size) {
+						v5 -= this.size;
+					}
+					tmp8 = flash_Memory.cur.b[(v4 + v5 * this.size << 7 | z1) + this.outPos];
+				}
+				tmp4 = tmp8 == 2;
+			} else {
+				tmp4 = true;
+			}
+			if(!tmp4) {
+				var tmp9;
+				if(z1 < 0) {
+					tmp9 = 1;
+				} else if(z1 >= 128) {
+					tmp9 = 0;
+				} else {
+					var v6 = x1;
+					if(x1 < 0) {
+						v6 = x1 + this.size;
+					}
+					if(v6 >= this.size) {
+						v6 -= this.size;
+					}
+					var v7 = y1 + 1;
+					if(v7 < 0) {
+						v7 += this.size;
+					}
+					if(v7 >= this.size) {
+						v7 -= this.size;
+					}
+					tmp9 = flash_Memory.cur.b[(v6 + v7 * this.size << 7 | z1) + this.outPos];
+				}
+				tmp3 = tmp9 == 2;
+			} else {
+				tmp3 = true;
+			}
+			if(!tmp3) {
+				var z2 = z1 + 1;
+				var tmp10;
+				if(z2 < 0) {
+					tmp10 = 1;
+				} else if(z2 >= 128) {
+					tmp10 = 0;
+				} else {
+					var v8 = x1;
+					if(x1 < 0) {
+						v8 = x1 + this.size;
+					}
+					if(v8 >= this.size) {
+						v8 -= this.size;
+					}
+					var v9 = y1;
+					if(y1 < 0) {
+						v9 = y1 + this.size;
+					}
+					if(v9 >= this.size) {
+						v9 -= this.size;
+					}
+					tmp10 = flash_Memory.cur.b[(v8 + v9 * this.size << 7 | z2) + this.outPos];
+				}
+				tmp2 = tmp10 == 2;
+			} else {
+				tmp2 = true;
+			}
+			if(!tmp2) {
+				var z3 = z1 - 1;
+				var tmp11;
+				if(z3 < 0) {
+					tmp11 = 1;
+				} else if(z3 >= 128) {
+					tmp11 = 0;
+				} else {
+					var v10 = x1;
+					if(x1 < 0) {
+						v10 = x1 + this.size;
+					}
+					if(v10 >= this.size) {
+						v10 -= this.size;
+					}
+					var v11 = y1;
+					if(y1 < 0) {
+						v11 = y1 + this.size;
+					}
+					if(v11 >= this.size) {
+						v11 -= this.size;
+					}
+					tmp11 = flash_Memory.cur.b[(v10 + v11 * this.size << 7 | z3) + this.outPos];
+				}
+				tmp1 = tmp11 == 2;
+			} else {
+				tmp1 = true;
+			}
+			if(tmp1) {
+				var z4 = c[2] - 1;
+				var tmp12;
+				if(z4 < 0) {
+					tmp12 = 1;
+				} else if(z4 >= 128) {
+					tmp12 = 0;
+				} else {
+					var v12 = c[0];
+					if(v12 < 0) {
+						v12 += this.size;
+					}
+					if(v12 >= this.size) {
+						v12 -= this.size;
+					}
+					var v13 = c[1];
+					if(v13 < 0) {
+						v13 += this.size;
+					}
+					if(v13 >= this.size) {
+						v13 -= this.size;
+					}
+					tmp12 = flash_Memory.cur.b[(v12 + v13 * this.size << 7 | z4) + this.outPos];
+				}
+				tmp = tmp12 != 2;
+			} else {
+				tmp = false;
+			}
+			if(tmp) {
+				_g.push(c);
+			}
+		}
+		var moss = this.alloc(BlockKind.BAbyssMoss);
+		var gold = this.alloc(BlockKind.BCoral1);
+		var jade = this.alloc(BlockKind.BCoral2);
+		var ruby = this.alloc(BlockKind.BAbyssRubyCoral);
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var c = _g[_g1];
+			++_g1;
+			var tmp;
+			var z1 = c[2] + 1;
+			var tmp1;
+			if(z1 < 0) {
+				tmp1 = 1;
+			} else if(z1 >= 128) {
+				tmp1 = 0;
+			} else {
+				var v = c[0];
+				if(v < 0) {
+					v += this.size;
+				}
+				if(v >= this.size) {
+					v -= this.size;
+				}
+				var v1 = c[1];
+				if(v1 < 0) {
+					v1 += this.size;
+				}
+				if(v1 >= this.size) {
+					v1 -= this.size;
+				}
+				tmp1 = flash_Memory.cur.b[(v + v1 * this.size << 7 | z1) + this.outPos];
+			}
+			if(tmp1 == 2) {
+				var _this = this.rnd;
+				var x1 = _this.state;
+				x1 ^= x1 << 13;
+				x1 ^= x1 >>> 17;
+				x1 ^= x1 << 5;
+				_this.state = x1;
+				tmp = (x1 & 1073741823) % 8 > 0;
+			} else {
+				tmp = false;
+			}
+			if(tmp) {
+				var z2 = c[2];
+				if(z2 > 0 && z2 < 128) {
+					var v2 = c[0];
+					if(v2 < 0) {
+						v2 += this.size;
+					}
+					if(v2 >= this.size) {
+						v2 -= this.size;
+					}
+					var v3 = c[1];
+					if(v3 < 0) {
+						v3 += this.size;
+					}
+					if(v3 >= this.size) {
+						v3 -= this.size;
+					}
+					var addr = v2 + v3 * this.size << 7 | z2;
+					if(this.tracking) {
+						this.trackCell(addr,moss);
+					}
+					flash_Memory.cur.b[addr + this.outPos] = moss & 255;
+				}
+			}
+		}
+		var _g1 = 0;
+		while(_g1 < _g.length) {
+			var c = _g[_g1];
+			++_g1;
+			var tmp;
+			var tmp1;
+			var z1 = c[2];
+			var tmp2;
+			if(z1 < 0) {
+				tmp2 = 1;
+			} else if(z1 >= 128) {
+				tmp2 = 0;
+			} else {
+				var v = c[0];
+				if(v < 0) {
+					v += this.size;
+				}
+				if(v >= this.size) {
+					v -= this.size;
+				}
+				var v1 = c[1];
+				if(v1 < 0) {
+					v1 += this.size;
+				}
+				if(v1 >= this.size) {
+					v1 -= this.size;
+				}
+				tmp2 = flash_Memory.cur.b[(v + v1 * this.size << 7 | z1) + this.outPos];
+			}
+			if(tmp2 == 5) {
+				var z2 = c[2] + 1;
+				var tmp3;
+				if(z2 < 0) {
+					tmp3 = 1;
+				} else if(z2 >= 128) {
+					tmp3 = 0;
+				} else {
+					var v2 = c[0];
+					if(v2 < 0) {
+						v2 += this.size;
+					}
+					if(v2 >= this.size) {
+						v2 -= this.size;
+					}
+					var v3 = c[1];
+					if(v3 < 0) {
+						v3 += this.size;
+					}
+					if(v3 >= this.size) {
+						v3 -= this.size;
+					}
+					tmp3 = flash_Memory.cur.b[(v2 + v3 * this.size << 7 | z2) + this.outPos];
+				}
+				tmp1 = tmp3 == moss;
+			} else {
+				tmp1 = false;
+			}
+			if(tmp1) {
+				var _this = this.rnd;
+				var x1 = _this.state;
+				x1 ^= x1 << 13;
+				x1 ^= x1 >>> 17;
+				x1 ^= x1 << 5;
+				_this.state = x1;
+				tmp = (x1 & 1073741823) % 5 > 0;
+			} else {
+				tmp = false;
+			}
+			if(tmp) {
+				var z3 = c[2];
+				if(z3 > 0 && z3 < 128) {
+					var v4 = c[0];
+					if(v4 < 0) {
+						v4 += this.size;
+					}
+					if(v4 >= this.size) {
+						v4 -= this.size;
+					}
+					var v5 = c[1];
+					if(v5 < 0) {
+						v5 += this.size;
+					}
+					if(v5 >= this.size) {
+						v5 -= this.size;
+					}
+					var addr = v4 + v5 * this.size << 7 | z3;
+					if(this.tracking) {
+						this.trackCell(addr,moss);
+					}
+					flash_Memory.cur.b[addr + this.outPos] = moss & 255;
+				}
+			}
+		}
+		var colors = [gold,ruby,jade];
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var first = (x1 & 1073741823) % 3;
+		var _g1 = 0;
+		while(_g1 < 8) {
+			var i = _g1++;
+			var _g2 = [];
+			var _g3 = 0;
+			while(_g3 < _g.length) {
+				var c = _g[_g3];
+				++_g3;
+				if((c[3] * 8 / 61 | 0) == i) {
+					_g2.push(c);
+				}
+			}
+			if(_g2.length == 0) {
+				continue;
+			}
+			var _this = this.rnd;
+			var n = _g2.length;
+			var o;
+			if(n <= 0) {
+				o = 0;
+			} else {
+				var x1 = _this.state;
+				x1 ^= x1 << 13;
+				x1 ^= x1 >>> 17;
+				x1 ^= x1 << 5;
+				_this.state = x1;
+				o = (x1 & 1073741823) % n;
+			}
+			var o1 = _g2[o];
+			var b = colors[(first + i) % 3];
+			var n1 = 4;
+			var _g4 = 0;
+			while(_g4 < _g.length) {
+				var c1 = _g[_g4];
+				++_g4;
+				var d1 = c1[0] - o1[0];
+				var half = this.size >> 1;
+				var dx = d1 <= -half ? d1 + this.size : d1 > half ? d1 - this.size : d1;
+				var d2 = c1[1] - o1[1];
+				var half1 = this.size >> 1;
+				var dy = d2 <= -half1 ? d2 + this.size : d2 > half1 ? d2 - this.size : d2;
+				var dz = c1[2] - o1[2];
+				var tmp;
+				if(!(n1 == 0 || dx * dx + dy * dy + dz * dz > 4)) {
+					var _this1 = this.rnd;
+					var x2 = _this1.state;
+					x2 ^= x2 << 13;
+					x2 ^= x2 >>> 17;
+					x2 ^= x2 << 5;
+					_this1.state = x2;
+					tmp = (x2 & 1073741823) % 5 == 0;
+				} else {
+					tmp = true;
+				}
+				if(tmp) {
+					continue;
+				}
+				var z1 = c1[2];
+				if(z1 > 0 && z1 < 128) {
+					var v = c1[0];
+					if(v < 0) {
+						v += this.size;
+					}
+					if(v >= this.size) {
+						v -= this.size;
+					}
+					var v1 = c1[1];
+					if(v1 < 0) {
+						v1 += this.size;
+					}
+					if(v1 >= this.size) {
+						v1 -= this.size;
+					}
+					var addr = v + v1 * this.size << 7 | z1;
+					if(this.tracking) {
+						this.trackCell(addr,b);
+					}
+					flash_Memory.cur.b[addr + this.outPos] = b & 255;
+				}
+				--n1;
+			}
+		}
+		this.abSites.push({ kind : "arch", x : x, y : y, z : z, d : d, side : side, r : a});
+		return true;
+	}
+	,abRaft: function(x,y) {
+		var _gthis = this;
+		var _g = -7;
+		while(_g < 8) {
+			var dy = _g++;
+			var _g1 = -7;
+			while(_g1 < 8) {
+				var dx = _g1++;
+				var tmp;
+				var tmp1;
+				var z = this.waterLevel;
+				var tmp2;
+				if(z < 0) {
+					tmp2 = 1;
+				} else if(z >= 128) {
+					tmp2 = 0;
+				} else {
+					var v = x + dx;
+					if(v < 0) {
+						v += this.size;
+					}
+					if(v >= this.size) {
+						v -= this.size;
+					}
+					var v1 = y + dy;
+					if(v1 < 0) {
+						v1 += this.size;
+					}
+					if(v1 >= this.size) {
+						v1 -= this.size;
+					}
+					tmp2 = flash_Memory.cur.b[(v + v1 * this.size << 7 | z) + this.outPos];
+				}
+				if(tmp2 == 2) {
+					var z1 = this.waterLevel - 4;
+					var tmp3;
+					if(z1 < 0) {
+						tmp3 = 1;
+					} else if(z1 >= 128) {
+						tmp3 = 0;
+					} else {
+						var v2 = x + dx;
+						if(v2 < 0) {
+							v2 += this.size;
+						}
+						if(v2 >= this.size) {
+							v2 -= this.size;
+						}
+						var v3 = y + dy;
+						if(v3 < 0) {
+							v3 += this.size;
+						}
+						if(v3 >= this.size) {
+							v3 -= this.size;
+						}
+						tmp3 = flash_Memory.cur.b[(v2 + v3 * this.size << 7 | z1) + this.outPos];
+					}
+					tmp1 = tmp3 != 2;
+				} else {
+					tmp1 = true;
+				}
+				if(!tmp1) {
+					var z2 = this.waterLevel + 1;
+					var tmp4;
+					if(z2 < 0) {
+						tmp4 = 1;
+					} else if(z2 >= 128) {
+						tmp4 = 0;
+					} else {
+						var v4 = x + dx;
+						if(v4 < 0) {
+							v4 += this.size;
+						}
+						if(v4 >= this.size) {
+							v4 -= this.size;
+						}
+						var v5 = y + dy;
+						if(v5 < 0) {
+							v5 += this.size;
+						}
+						if(v5 >= this.size) {
+							v5 -= this.size;
+						}
+						tmp4 = flash_Memory.cur.b[(v4 + v5 * this.size << 7 | z2) + this.outPos];
+					}
+					tmp = tmp4 != 0;
+				} else {
+					tmp = true;
+				}
+				if(tmp) {
+					return -1;
+				}
+			}
+		}
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var d = [[1,0],[-1,0],[0,1],[0,-1]][(x1 & 1073741823) % 4];
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var side = (x1 & 1073741823) % 2 * 2 - 1;
+		var z = this.waterLevel;
+		var plank = this.alloc(BlockKind.BWoodPlank);
+		var post = this.alloc(BlockKind.BWoodColumn);
+		var lamp = this.alloc(BlockKind.BLamp);
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var l = 5 + (x1 & 1073741823) % 2;
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var w = 4 + (x1 & 1073741823) % 2;
+		var gone = [];
+		var put = function(u,v,h,b) {
+			var z1 = z + h;
+			if(z1 > 0 && z1 < 128) {
+				var v1 = x + (d[0] * (u - (l >> 1)) - d[1] * side * (v - (w >> 1)));
+				if(v1 < 0) {
+					v1 += _gthis.size;
+				}
+				if(v1 >= _gthis.size) {
+					v1 -= _gthis.size;
+				}
+				var v2 = y + (d[1] * (u - (l >> 1)) + d[0] * side * (v - (w >> 1)));
+				if(v2 < 0) {
+					v2 += _gthis.size;
+				}
+				if(v2 >= _gthis.size) {
+					v2 -= _gthis.size;
+				}
+				var addr = v1 + v2 * _gthis.size << 7 | z1;
+				if(_gthis.tracking) {
+					_gthis.trackCell(addr,b);
+				}
+				flash_Memory.cur.b[addr + _gthis.outPos] = b & 255;
+			}
+		};
+		var _g = 0;
+		while(_g < 20) {
+			++_g;
+			if(gone.length == 3) {
+				break;
+			}
+			var _this = this.rnd;
+			var u;
+			if(l <= 0) {
+				u = 0;
+			} else {
+				var x1 = _this.state;
+				x1 ^= x1 << 13;
+				x1 ^= x1 >>> 17;
+				x1 ^= x1 << 5;
+				_this.state = x1;
+				u = (x1 & 1073741823) % l;
+			}
+			var _this1 = this.rnd;
+			var v;
+			if(w <= 0) {
+				v = 0;
+			} else {
+				var x2 = _this1.state;
+				x2 ^= x2 << 13;
+				x2 ^= x2 >>> 17;
+				x2 ^= x2 << 5;
+				_this1.state = x2;
+				v = (x2 & 1073741823) % w;
+			}
+			var free = (u == 0 || u == l - 1) != (v == 0 || v == w - 1);
+			var _g1 = 0;
+			while(_g1 < gone.length) {
+				var g = gone[_g1];
+				++_g1;
+				if(Math.abs(g[0] - u) < 2 && Math.abs(g[1] - v) < 2) {
+					free = false;
+				}
+			}
+			if(free) {
+				gone.push([u,v]);
+			}
+		}
+		var _g = 0;
+		var _g1 = w;
+		while(_g < _g1) {
+			var v = _g++;
+			var _g2 = 0;
+			var _g3 = l;
+			while(_g2 < _g3) {
+				var u = _g2++;
+				var hole = false;
+				var _g4 = 0;
+				while(_g4 < gone.length) {
+					var g = gone[_g4];
+					++_g4;
+					if(g[0] == u && g[1] == v) {
+						hole = true;
+					}
+				}
+				if(!hole) {
+					put(u,v,0,plank);
+				}
+			}
+		}
+		put(0,0,1,post);
+		put(0,0,2,post);
+		put(0,0,3,post);
+		put(0,0,4,lamp);
+		var _this = this.rnd;
+		var x1 = _this.state;
+		x1 ^= x1 << 13;
+		x1 ^= x1 >>> 17;
+		x1 ^= x1 << 5;
+		_this.state = x1;
+		var broken = (x1 & 1073741823) % 3;
+		var c_0 = l - 1;
+		var _g = 0;
+		var _g1 = 0 == broken ? 1 : 2;
+		while(_g < _g1) put(c_0,0,_g++ + 1,post);
+		var c_1 = w - 1;
+		var _g = 0;
+		var _g1 = 1 == broken ? 1 : 2;
+		while(_g < _g1) put(0,c_1,_g++ + 1,post);
+		var c_0 = l - 1;
+		var c_1 = w - 1;
+		var _g = 0;
+		var _g1 = 2 == broken ? 1 : 2;
+		while(_g < _g1) put(c_0,c_1,_g++ + 1,post);
+		var drift = [];
+		var _g = 0;
+		while(_g < 60) {
+			++_g;
+			if(drift.length == 3) {
+				break;
+			}
+			var _this = this.rnd;
+			var n = l + 6;
+			var u;
+			if(n <= 0) {
+				u = 0;
+			} else {
+				var x1 = _this.state;
+				x1 ^= x1 << 13;
+				x1 ^= x1 >>> 17;
+				x1 ^= x1 << 5;
+				_this.state = x1;
+				u = (x1 & 1073741823) % n;
+			}
+			var u1 = u - 3;
+			var _this1 = this.rnd;
+			var n1 = w + 6;
+			var v;
+			if(n1 <= 0) {
+				v = 0;
+			} else {
+				var x2 = _this1.state;
+				x2 ^= x2 << 13;
+				x2 ^= x2 >>> 17;
+				x2 ^= x2 << 5;
+				_this1.state = x2;
+				v = (x2 & 1073741823) % n1;
+			}
+			var v1 = v - 3;
+			if(u1 >= -1 && u1 <= l && v1 >= -1 && v1 <= w) {
+				continue;
+			}
+			var near = false;
+			var _g1 = 0;
+			while(_g1 < drift.length) {
+				var o = drift[_g1];
+				++_g1;
+				if(Math.abs(o[0] - u1) < 4 && Math.abs(o[1] - v1) < 4) {
+					near = true;
+				}
+			}
+			if(near) {
+				continue;
+			}
+			drift.push([u1,v1]);
+			put(u1,v1,0,plank);
+			var _this2 = this.rnd;
+			var x3 = _this2.state;
+			x3 ^= x3 << 13;
+			x3 ^= x3 >>> 17;
+			x3 ^= x3 << 5;
+			_this2.state = x3;
+			if((x3 & 1073741823) % 2 == 0) {
+				put(u1 < -1 ? u1 - 1 : u1 > l ? u1 + 1 : u1,u1 < -1 || u1 > l ? v1 : v1 < 0 ? v1 - 1 : v1 + 1,0,plank);
+			}
+		}
+		return z;
 	}
 	,abDecor: function(blocked) {
 		this.ghBlocked = blocked;
@@ -49911,7 +51175,7 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 				x2 ^= x2 >>> 17;
 				x2 ^= x2 << 5;
 				_this1.state = x2;
-				var main = (x2 & 1073741823) % 5 < 3 ? gold : jade;
+				var main = (x2 & 1073741823) % 10007 / 10007.0 < 0.66 ? gold : jade;
 				var other = main == gold ? jade : gold;
 				var _this2 = this.rnd;
 				var x3 = _this2.state;
@@ -49919,7 +51183,7 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 				x3 ^= x3 >>> 17;
 				x3 ^= x3 << 5;
 				_this2.state = x3;
-				var n = 5 + (x3 & 1073741823) % 5;
+				var n = 4 + ((x3 & 1073741823) % 10007 / 10007.0 * 4.75 | 0);
 				var rubies = 2;
 				var _g5 = 0;
 				while(_g5 < 80) {
@@ -52306,133 +53570,111 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 				hang(5);
 				put(3,anemone);
 				break;
-			default:
-				if(wall.length > 0) {
-					var _this6 = _gthis.rnd;
-					var n1 = wall.length;
-					var c;
-					if(n1 <= 0) {
-						c = 0;
+			case 3:
+				var _g12 = 0;
+				while(_g12 < floor[0].length) {
+					var p5 = floor[0][_g12];
+					++_g12;
+					var tmp20;
+					var z11 = p5[2] - 1;
+					var tmp21;
+					if(z11 < 0) {
+						tmp21 = 1;
+					} else if(z11 >= 128) {
+						tmp21 = 0;
 					} else {
+						var v35 = p5[0];
+						if(v35 < 0) {
+							v35 += this.size;
+						}
+						if(v35 >= this.size) {
+							v35 -= this.size;
+						}
+						var v36 = p5[1];
+						if(v36 < 0) {
+							v36 += this.size;
+						}
+						if(v36 >= this.size) {
+							v36 -= this.size;
+						}
+						tmp21 = flash_Memory.cur.b[(v35 + v36 * this.size << 7 | z11) + this.outPos];
+					}
+					if(tmp21 == 5) {
+						var _this6 = this.rnd;
 						var x7 = _this6.state;
 						x7 ^= x7 << 13;
 						x7 ^= x7 >>> 17;
 						x7 ^= x7 << 5;
 						_this6.state = x7;
-						c = (x7 & 1073741823) % n1;
+						tmp20 = (x7 & 1073741823) % 10007 / 10007.0 < 0.8;
+					} else {
+						tmp20 = false;
+					}
+					if(tmp20) {
+						var z12 = p5[2] - 1;
+						if(z12 > 0 && z12 < 128) {
+							var v37 = p5[0];
+							if(v37 < 0) {
+								v37 += this.size;
+							}
+							if(v37 >= this.size) {
+								v37 -= this.size;
+							}
+							var v38 = p5[1];
+							if(v38 < 0) {
+								v38 += this.size;
+							}
+							if(v38 >= this.size) {
+								v38 -= this.size;
+							}
+							var addr3 = v37 + v38 * this.size << 7 | z12;
+							if(this.tracking) {
+								this.trackCell(addr3,moss);
+							}
+							flash_Memory.cur.b[addr3 + this.outPos] = moss & 255;
+						}
+					}
+				}
+				hang(4);
+				put(36,this.alloc(BlockKind.BAbyssCitronoxAnemone));
+				put(6,fan);
+				break;
+			default:
+				if(wall.length > 0) {
+					var _this7 = _gthis.rnd;
+					var n1 = wall.length;
+					var c;
+					if(n1 <= 0) {
+						c = 0;
+					} else {
+						var x8 = _this7.state;
+						x8 ^= x8 << 13;
+						x8 ^= x8 >>> 17;
+						x8 ^= x8 << 5;
+						_this7.state = x8;
+						c = (x8 & 1073741823) % n1;
 					}
 					var c1 = wall[c];
-					var _g12 = 0;
-					while(_g12 < wall.length) {
-						var p5 = wall[_g12];
-						++_g12;
-						var d = p5[0] - c1[0];
-						var half = this.size >> 1;
-						var dx1 = d <= -half ? d + this.size : d > half ? d - this.size : d;
-						var d1 = p5[1] - c1[1];
-						var half1 = this.size >> 1;
-						var dy1 = d1 <= -half1 ? d1 + this.size : d1 > half1 ? d1 - this.size : d1;
-						var dz = p5[2] - c1[2];
-						var tmp20;
-						var tmp21;
-						if(dx1 * dx1 + dy1 * dy1 + dz * dz < 6) {
-							var z11 = p5[2];
-							var tmp22;
-							if(z11 < 0) {
-								tmp22 = 1;
-							} else if(z11 >= 128) {
-								tmp22 = 0;
-							} else {
-								var v35 = p5[0];
-								if(v35 < 0) {
-									v35 += this.size;
-								}
-								if(v35 >= this.size) {
-									v35 -= this.size;
-								}
-								var v36 = p5[1];
-								if(v36 < 0) {
-									v36 += this.size;
-								}
-								if(v36 >= this.size) {
-									v36 -= this.size;
-								}
-								tmp22 = flash_Memory.cur.b[(v35 + v36 * this.size << 7 | z11) + this.outPos];
-							}
-							tmp21 = tmp22 == 5;
-						} else {
-							tmp21 = false;
-						}
-						if(tmp21) {
-							var _this7 = this.rnd;
-							var x8 = _this7.state;
-							x8 ^= x8 << 13;
-							x8 ^= x8 >>> 17;
-							x8 ^= x8 << 5;
-							_this7.state = x8;
-							tmp20 = (x8 & 1073741823) % 5 > 0;
-						} else {
-							tmp20 = false;
-						}
-						if(tmp20) {
-							var z12 = p5[2];
-							if(z12 > 0 && z12 < 128) {
-								var v37 = p5[0];
-								if(v37 < 0) {
-									v37 += this.size;
-								}
-								if(v37 >= this.size) {
-									v37 -= this.size;
-								}
-								var v38 = p5[1];
-								if(v38 < 0) {
-									v38 += this.size;
-								}
-								if(v38 >= this.size) {
-									v38 -= this.size;
-								}
-								var addr3 = v37 + v38 * this.size << 7 | z12;
-								if(this.tracking) {
-									this.trackCell(addr3,nacre);
-								}
-								flash_Memory.cur.b[addr3 + this.outPos] = nacre & 255;
-							}
-						}
-					}
-					var _this8 = _gthis.rnd;
-					var n2 = wall.length;
-					var c2;
-					if(n2 <= 0) {
-						c2 = 0;
-					} else {
-						var x9 = _this8.state;
-						x9 ^= x9 << 13;
-						x9 ^= x9 >>> 17;
-						x9 ^= x9 << 5;
-						_this8.state = x9;
-						c2 = (x9 & 1073741823) % n2;
-					}
-					var c3 = wall[c2];
 					var _g13 = 0;
 					while(_g13 < wall.length) {
 						var p6 = wall[_g13];
 						++_g13;
-						var d2 = p6[0] - c3[0];
-						var half2 = this.size >> 1;
-						var dx2 = d2 <= -half2 ? d2 + this.size : d2 > half2 ? d2 - this.size : d2;
-						var d3 = p6[1] - c3[1];
-						var half3 = this.size >> 1;
-						var dy2 = d3 <= -half3 ? d3 + this.size : d3 > half3 ? d3 - this.size : d3;
-						var dz1 = p6[2] - c3[2];
+						var d = p6[0] - c1[0];
+						var half = this.size >> 1;
+						var dx1 = d <= -half ? d + this.size : d > half ? d - this.size : d;
+						var d1 = p6[1] - c1[1];
+						var half1 = this.size >> 1;
+						var dy1 = d1 <= -half1 ? d1 + this.size : d1 > half1 ? d1 - this.size : d1;
+						var dz = p6[2] - c1[2];
+						var tmp22;
 						var tmp23;
-						var tmp24;
-						if(dx2 * dx2 + dy2 * dy2 + dz1 * dz1 < 6) {
+						if(dx1 * dx1 + dy1 * dy1 + dz * dz < 6) {
 							var z13 = p6[2];
-							var tmp25;
+							var tmp24;
 							if(z13 < 0) {
-								tmp25 = 1;
+								tmp24 = 1;
 							} else if(z13 >= 128) {
-								tmp25 = 0;
+								tmp24 = 0;
 							} else {
 								var v39 = p6[0];
 								if(v39 < 0) {
@@ -52448,24 +53690,24 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 								if(v40 >= this.size) {
 									v40 -= this.size;
 								}
-								tmp25 = flash_Memory.cur.b[(v39 + v40 * this.size << 7 | z13) + this.outPos];
+								tmp24 = flash_Memory.cur.b[(v39 + v40 * this.size << 7 | z13) + this.outPos];
 							}
-							tmp24 = tmp25 == 5;
-						} else {
-							tmp24 = false;
-						}
-						if(tmp24) {
-							var _this9 = this.rnd;
-							var x10 = _this9.state;
-							x10 ^= x10 << 13;
-							x10 ^= x10 >>> 17;
-							x10 ^= x10 << 5;
-							_this9.state = x10;
-							tmp23 = (x10 & 1073741823) % 5 > 0;
+							tmp23 = tmp24 == 5;
 						} else {
 							tmp23 = false;
 						}
 						if(tmp23) {
+							var _this8 = this.rnd;
+							var x9 = _this8.state;
+							x9 ^= x9 << 13;
+							x9 ^= x9 >>> 17;
+							x9 ^= x9 << 5;
+							_this8.state = x9;
+							tmp22 = (x9 & 1073741823) % 5 > 0;
+						} else {
+							tmp22 = false;
+						}
+						if(tmp22) {
 							var z14 = p6[2];
 							if(z14 > 0 && z14 < 128) {
 								var v41 = p6[0];
@@ -52490,40 +53732,40 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 							}
 						}
 					}
-					var _this10 = _gthis.rnd;
-					var n3 = wall.length;
-					var c4;
-					if(n3 <= 0) {
-						c4 = 0;
+					var _this9 = _gthis.rnd;
+					var n2 = wall.length;
+					var c2;
+					if(n2 <= 0) {
+						c2 = 0;
 					} else {
-						var x11 = _this10.state;
-						x11 ^= x11 << 13;
-						x11 ^= x11 >>> 17;
-						x11 ^= x11 << 5;
-						_this10.state = x11;
-						c4 = (x11 & 1073741823) % n3;
+						var x10 = _this9.state;
+						x10 ^= x10 << 13;
+						x10 ^= x10 >>> 17;
+						x10 ^= x10 << 5;
+						_this9.state = x10;
+						c2 = (x10 & 1073741823) % n2;
 					}
-					var c5 = wall[c4];
+					var c3 = wall[c2];
 					var _g14 = 0;
 					while(_g14 < wall.length) {
 						var p7 = wall[_g14];
 						++_g14;
-						var d4 = p7[0] - c5[0];
-						var half4 = this.size >> 1;
-						var dx3 = d4 <= -half4 ? d4 + this.size : d4 > half4 ? d4 - this.size : d4;
-						var d5 = p7[1] - c5[1];
-						var half5 = this.size >> 1;
-						var dy3 = d5 <= -half5 ? d5 + this.size : d5 > half5 ? d5 - this.size : d5;
-						var dz2 = p7[2] - c5[2];
+						var d2 = p7[0] - c3[0];
+						var half2 = this.size >> 1;
+						var dx2 = d2 <= -half2 ? d2 + this.size : d2 > half2 ? d2 - this.size : d2;
+						var d3 = p7[1] - c3[1];
+						var half3 = this.size >> 1;
+						var dy2 = d3 <= -half3 ? d3 + this.size : d3 > half3 ? d3 - this.size : d3;
+						var dz1 = p7[2] - c3[2];
+						var tmp25;
 						var tmp26;
-						var tmp27;
-						if(dx3 * dx3 + dy3 * dy3 + dz2 * dz2 < 6) {
+						if(dx2 * dx2 + dy2 * dy2 + dz1 * dz1 < 6) {
 							var z15 = p7[2];
-							var tmp28;
+							var tmp27;
 							if(z15 < 0) {
-								tmp28 = 1;
+								tmp27 = 1;
 							} else if(z15 >= 128) {
-								tmp28 = 0;
+								tmp27 = 0;
 							} else {
 								var v43 = p7[0];
 								if(v43 < 0) {
@@ -52539,24 +53781,24 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 								if(v44 >= this.size) {
 									v44 -= this.size;
 								}
-								tmp28 = flash_Memory.cur.b[(v43 + v44 * this.size << 7 | z15) + this.outPos];
+								tmp27 = flash_Memory.cur.b[(v43 + v44 * this.size << 7 | z15) + this.outPos];
 							}
-							tmp27 = tmp28 == 5;
-						} else {
-							tmp27 = false;
-						}
-						if(tmp27) {
-							var _this11 = this.rnd;
-							var x12 = _this11.state;
-							x12 ^= x12 << 13;
-							x12 ^= x12 >>> 17;
-							x12 ^= x12 << 5;
-							_this11.state = x12;
-							tmp26 = (x12 & 1073741823) % 5 > 0;
+							tmp26 = tmp27 == 5;
 						} else {
 							tmp26 = false;
 						}
 						if(tmp26) {
+							var _this10 = this.rnd;
+							var x11 = _this10.state;
+							x11 ^= x11 << 13;
+							x11 ^= x11 >>> 17;
+							x11 ^= x11 << 5;
+							_this10.state = x11;
+							tmp25 = (x11 & 1073741823) % 5 > 0;
+						} else {
+							tmp25 = false;
+						}
+						if(tmp25) {
 							var z16 = p7[2];
 							if(z16 > 0 && z16 < 128) {
 								var v45 = p7[0];
@@ -52578,6 +53820,97 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 									this.trackCell(addr5,nacre);
 								}
 								flash_Memory.cur.b[addr5 + this.outPos] = nacre & 255;
+							}
+						}
+					}
+					var _this11 = _gthis.rnd;
+					var n3 = wall.length;
+					var c4;
+					if(n3 <= 0) {
+						c4 = 0;
+					} else {
+						var x12 = _this11.state;
+						x12 ^= x12 << 13;
+						x12 ^= x12 >>> 17;
+						x12 ^= x12 << 5;
+						_this11.state = x12;
+						c4 = (x12 & 1073741823) % n3;
+					}
+					var c5 = wall[c4];
+					var _g15 = 0;
+					while(_g15 < wall.length) {
+						var p8 = wall[_g15];
+						++_g15;
+						var d4 = p8[0] - c5[0];
+						var half4 = this.size >> 1;
+						var dx3 = d4 <= -half4 ? d4 + this.size : d4 > half4 ? d4 - this.size : d4;
+						var d5 = p8[1] - c5[1];
+						var half5 = this.size >> 1;
+						var dy3 = d5 <= -half5 ? d5 + this.size : d5 > half5 ? d5 - this.size : d5;
+						var dz2 = p8[2] - c5[2];
+						var tmp28;
+						var tmp29;
+						if(dx3 * dx3 + dy3 * dy3 + dz2 * dz2 < 6) {
+							var z17 = p8[2];
+							var tmp30;
+							if(z17 < 0) {
+								tmp30 = 1;
+							} else if(z17 >= 128) {
+								tmp30 = 0;
+							} else {
+								var v47 = p8[0];
+								if(v47 < 0) {
+									v47 += this.size;
+								}
+								if(v47 >= this.size) {
+									v47 -= this.size;
+								}
+								var v48 = p8[1];
+								if(v48 < 0) {
+									v48 += this.size;
+								}
+								if(v48 >= this.size) {
+									v48 -= this.size;
+								}
+								tmp30 = flash_Memory.cur.b[(v47 + v48 * this.size << 7 | z17) + this.outPos];
+							}
+							tmp29 = tmp30 == 5;
+						} else {
+							tmp29 = false;
+						}
+						if(tmp29) {
+							var _this12 = this.rnd;
+							var x13 = _this12.state;
+							x13 ^= x13 << 13;
+							x13 ^= x13 >>> 17;
+							x13 ^= x13 << 5;
+							_this12.state = x13;
+							tmp28 = (x13 & 1073741823) % 5 > 0;
+						} else {
+							tmp28 = false;
+						}
+						if(tmp28) {
+							var z18 = p8[2];
+							if(z18 > 0 && z18 < 128) {
+								var v49 = p8[0];
+								if(v49 < 0) {
+									v49 += this.size;
+								}
+								if(v49 >= this.size) {
+									v49 -= this.size;
+								}
+								var v50 = p8[1];
+								if(v50 < 0) {
+									v50 += this.size;
+								}
+								if(v50 >= this.size) {
+									v50 -= this.size;
+								}
+								var addr6 = v49 + v50 * this.size << 7 | z18;
+								if(this.tracking) {
+									this.trackCell(addr6,nacre);
+								}
+								flash_Memory.cur.b[addr6 + this.outPos] = nacre & 255;
 							}
 						}
 					}
@@ -55630,168 +56963,325 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 			var s = [_g1[_g]];
 			++_g;
 			switch(s[0].kind) {
-			case "bluehole":
+			case "arch":
+				this.abVent(s[0].x,s[0].y,s[0].z,4);
+				this.abVentNear(s[0].x,s[0].y,9);
 				var threads = this.alloc(BlockKind.BAbyssThreads);
+				var hung = [];
 				var _g2 = 0;
-				var _g3 = s[0].cells.length;
-				while(_g2 < _g3) {
-					var c = s[0].cells[_g2++];
+				while(_g2 < 200) {
+					++_g2;
+					if(hung.length == 3) {
+						break;
+					}
 					var _this = this.rnd;
-					var x = _this.state;
-					x ^= x << 13;
-					x ^= x >>> 17;
-					x ^= x << 5;
-					_this.state = x;
-					var q = (x & 1073741823) % 10007 / 10007.0;
-					var z = c[2];
-					var tmp;
-					if(z < 0) {
-						tmp = 1;
-					} else if(z >= 128) {
-						tmp = 0;
+					var n = s[0].r * 2 + 1;
+					var u;
+					if(n <= 0) {
+						u = 0;
 					} else {
-						var v = c[0];
-						if(v < 0) {
-							v += this.size;
-						}
-						if(v >= this.size) {
-							v -= this.size;
-						}
-						var v1 = c[1];
-						if(v1 < 0) {
-							v1 += this.size;
-						}
-						if(v1 >= this.size) {
-							v1 -= this.size;
-						}
-						tmp = flash_Memory.cur.b[(v + v1 * this.size << 7 | z) + this.outPos];
+						var x = _this.state;
+						x ^= x << 13;
+						x ^= x >>> 17;
+						x ^= x << 5;
+						_this.state = x;
+						u = (x & 1073741823) % n;
 					}
-					if(tmp == 2 && q < 0.42) {
-						var z1 = c[2];
-						var v2 = q < 0.07 ? anemone : q < 0.2 ? fan : q < 0.3 ? flame : grass;
-						if(z1 > 0 && z1 < 128) {
-							var v3 = c[0];
-							if(v3 < 0) {
-								v3 += this.size;
-							}
-							if(v3 >= this.size) {
-								v3 -= this.size;
-							}
-							var v4 = c[1];
-							if(v4 < 0) {
-								v4 += this.size;
-							}
-							if(v4 >= this.size) {
-								v4 -= this.size;
-							}
-							var addr = v3 + v4 * this.size << 7 | z1;
-							if(this.tracking) {
-								this.trackCell(addr,v2);
-							}
-							flash_Memory.cur.b[addr + this.outPos] = v2 & 255;
-						}
-					}
-					var tmp1;
+					var u1 = u - s[0].r;
 					var _this1 = this.rnd;
 					var x1 = _this1.state;
 					x1 ^= x1 << 13;
 					x1 ^= x1 >>> 17;
 					x1 ^= x1 << 5;
 					_this1.state = x1;
-					if((x1 & 1073741823) % 9 == 0) {
-						var x2 = c[0];
-						var y = c[1];
-						var z2 = c[2] - 3;
-						var z3 = z2 + 1;
-						var b;
-						if(z3 < 0) {
-							b = 1;
-						} else if(z3 >= 128) {
-							b = 0;
-						} else {
-							var v5 = x2;
-							if(x2 < 0) {
-								v5 = x2 + this.size;
-							}
-							if(v5 >= this.size) {
-								v5 -= this.size;
-							}
-							var v6 = y;
-							if(y < 0) {
-								v6 = y + this.size;
-							}
-							if(v6 >= this.size) {
-								v6 -= this.size;
-							}
-							b = flash_Memory.cur.b[(v5 + v6 * this.size << 7 | z3) + this.outPos];
-						}
-						var tmp2;
-						if(z2 < 0) {
-							tmp2 = 1;
-						} else if(z2 >= 128) {
-							tmp2 = 0;
-						} else {
-							var v7 = x2;
-							if(x2 < 0) {
-								v7 = x2 + this.size;
-							}
-							if(v7 >= this.size) {
-								v7 -= this.size;
-							}
-							var v8 = y;
-							if(y < 0) {
-								v8 = y + this.size;
-							}
-							if(v8 >= this.size) {
-								v8 -= this.size;
-							}
-							tmp2 = flash_Memory.cur.b[(v7 + v8 * this.size << 7 | z2) + this.outPos];
-						}
-						tmp1 = tmp2 == 2 && (b == 5 || b == this.abSand || b == 6);
-					} else {
-						tmp1 = false;
+					var v = (x1 & 1073741823) % 5 - 2;
+					var near = false;
+					var _g3 = 0;
+					while(_g3 < hung.length) if(Math.abs(hung[_g3++] - u1) < 4) {
+						near = true;
 					}
-					if(tmp1) {
-						var z4 = c[2] - 3;
-						if(z4 > 0 && z4 < 128) {
-							var v9 = c[0];
-							if(v9 < 0) {
-								v9 += this.size;
+					if(near) {
+						continue;
+					}
+					var d = s[0].d;
+					var px = s[0].x + (d[0] * u1 - d[1] * s[0].side * v);
+					var d1 = s[0].d;
+					var py = s[0].y + (d1[1] * u1 + d1[0] * s[0].side * v);
+					var pz = s[0].z + 3;
+					while(true) {
+						var tmp;
+						if(pz < this.waterLevel - 2) {
+							var z = pz + 1;
+							var tmp1;
+							if(z < 0) {
+								tmp1 = 1;
+							} else if(z >= 128) {
+								tmp1 = 0;
+							} else {
+								var v1 = px;
+								if(px < 0) {
+									v1 = px + this.size;
+								}
+								if(v1 >= this.size) {
+									v1 -= this.size;
+								}
+								var v2 = py;
+								if(py < 0) {
+									v2 = py + this.size;
+								}
+								if(v2 >= this.size) {
+									v2 -= this.size;
+								}
+								tmp1 = flash_Memory.cur.b[(v1 + v2 * this.size << 7 | z) + this.outPos];
 							}
-							if(v9 >= this.size) {
-								v9 -= this.size;
+							tmp = tmp1 == 2;
+						} else {
+							tmp = false;
+						}
+						if(!tmp) {
+							break;
+						}
+						++pz;
+					}
+					var z1 = pz + 1;
+					var b;
+					if(z1 < 0) {
+						b = 1;
+					} else if(z1 >= 128) {
+						b = 0;
+					} else {
+						var v3 = px;
+						if(px < 0) {
+							v3 = px + this.size;
+						}
+						if(v3 >= this.size) {
+							v3 -= this.size;
+						}
+						var v4 = py;
+						if(py < 0) {
+							v4 = py + this.size;
+						}
+						if(v4 >= this.size) {
+							v4 -= this.size;
+						}
+						b = flash_Memory.cur.b[(v3 + v4 * this.size << 7 | z1) + this.outPos];
+					}
+					var tmp2;
+					if(pz < 0) {
+						tmp2 = 1;
+					} else if(pz >= 128) {
+						tmp2 = 0;
+					} else {
+						var v5 = px;
+						if(px < 0) {
+							v5 = px + this.size;
+						}
+						if(v5 >= this.size) {
+							v5 -= this.size;
+						}
+						var v6 = py;
+						if(py < 0) {
+							v6 = py + this.size;
+						}
+						if(v6 >= this.size) {
+							v6 -= this.size;
+						}
+						tmp2 = flash_Memory.cur.b[(v5 + v6 * this.size << 7 | pz) + this.outPos];
+					}
+					if(!(tmp2 == 2 && (b == 5 || b == this.abSand || b == 6))) {
+						continue;
+					}
+					if(pz > 0 && pz < 128) {
+						var v7 = px;
+						if(px < 0) {
+							v7 = px + this.size;
+						}
+						if(v7 >= this.size) {
+							v7 -= this.size;
+						}
+						var v8 = py;
+						if(py < 0) {
+							v8 = py + this.size;
+						}
+						if(v8 >= this.size) {
+							v8 -= this.size;
+						}
+						var addr = v7 + v8 * this.size << 7 | pz;
+						if(this.tracking) {
+							this.trackCell(addr,threads);
+						}
+						flash_Memory.cur.b[addr + this.outPos] = threads & 255;
+					}
+					hung.push(u1);
+				}
+				grow(s[0],7,s[0].r,2,flame);
+				grow(s[0],7,s[0].r,2,fan);
+				grow(s[0],4,s[0].r + 2,4,anemone);
+				grow(s[0],9,s[0].r + 3,6,grass);
+				grow(s[0],3,s[0].r + 3,6,star);
+				break;
+			case "bluehole":
+				var threads1 = this.alloc(BlockKind.BAbyssThreads);
+				var _g4 = 0;
+				var _g5 = s[0].cells.length;
+				while(_g4 < _g5) {
+					var c = s[0].cells[_g4++];
+					var _this2 = this.rnd;
+					var x2 = _this2.state;
+					x2 ^= x2 << 13;
+					x2 ^= x2 >>> 17;
+					x2 ^= x2 << 5;
+					_this2.state = x2;
+					var q = (x2 & 1073741823) % 10007 / 10007.0;
+					var z2 = c[2];
+					var tmp3;
+					if(z2 < 0) {
+						tmp3 = 1;
+					} else if(z2 >= 128) {
+						tmp3 = 0;
+					} else {
+						var v9 = c[0];
+						if(v9 < 0) {
+							v9 += this.size;
+						}
+						if(v9 >= this.size) {
+							v9 -= this.size;
+						}
+						var v10 = c[1];
+						if(v10 < 0) {
+							v10 += this.size;
+						}
+						if(v10 >= this.size) {
+							v10 -= this.size;
+						}
+						tmp3 = flash_Memory.cur.b[(v9 + v10 * this.size << 7 | z2) + this.outPos];
+					}
+					if(tmp3 == 2 && q < 0.42) {
+						var z3 = c[2];
+						var v11 = q < 0.07 ? anemone : q < 0.2 ? fan : q < 0.3 ? flame : grass;
+						if(z3 > 0 && z3 < 128) {
+							var v12 = c[0];
+							if(v12 < 0) {
+								v12 += this.size;
 							}
-							var v10 = c[1];
-							if(v10 < 0) {
-								v10 += this.size;
+							if(v12 >= this.size) {
+								v12 -= this.size;
 							}
-							if(v10 >= this.size) {
-								v10 -= this.size;
+							var v13 = c[1];
+							if(v13 < 0) {
+								v13 += this.size;
 							}
-							var addr1 = v9 + v10 * this.size << 7 | z4;
+							if(v13 >= this.size) {
+								v13 -= this.size;
+							}
+							var addr1 = v12 + v13 * this.size << 7 | z3;
 							if(this.tracking) {
-								this.trackCell(addr1,threads);
+								this.trackCell(addr1,v11);
 							}
-							flash_Memory.cur.b[addr1 + this.outPos] = threads & 255;
+							flash_Memory.cur.b[addr1 + this.outPos] = v11 & 255;
+						}
+					}
+					var tmp4;
+					var _this3 = this.rnd;
+					var x3 = _this3.state;
+					x3 ^= x3 << 13;
+					x3 ^= x3 >>> 17;
+					x3 ^= x3 << 5;
+					_this3.state = x3;
+					if((x3 & 1073741823) % 9 == 0) {
+						var x4 = c[0];
+						var y = c[1];
+						var z4 = c[2] - 3;
+						var z5 = z4 + 1;
+						var b1;
+						if(z5 < 0) {
+							b1 = 1;
+						} else if(z5 >= 128) {
+							b1 = 0;
+						} else {
+							var v14 = x4;
+							if(x4 < 0) {
+								v14 = x4 + this.size;
+							}
+							if(v14 >= this.size) {
+								v14 -= this.size;
+							}
+							var v15 = y;
+							if(y < 0) {
+								v15 = y + this.size;
+							}
+							if(v15 >= this.size) {
+								v15 -= this.size;
+							}
+							b1 = flash_Memory.cur.b[(v14 + v15 * this.size << 7 | z5) + this.outPos];
+						}
+						var tmp5;
+						if(z4 < 0) {
+							tmp5 = 1;
+						} else if(z4 >= 128) {
+							tmp5 = 0;
+						} else {
+							var v16 = x4;
+							if(x4 < 0) {
+								v16 = x4 + this.size;
+							}
+							if(v16 >= this.size) {
+								v16 -= this.size;
+							}
+							var v17 = y;
+							if(y < 0) {
+								v17 = y + this.size;
+							}
+							if(v17 >= this.size) {
+								v17 -= this.size;
+							}
+							tmp5 = flash_Memory.cur.b[(v16 + v17 * this.size << 7 | z4) + this.outPos];
+						}
+						tmp4 = tmp5 == 2 && (b1 == 5 || b1 == this.abSand || b1 == 6);
+					} else {
+						tmp4 = false;
+					}
+					if(tmp4) {
+						var z6 = c[2] - 3;
+						if(z6 > 0 && z6 < 128) {
+							var v18 = c[0];
+							if(v18 < 0) {
+								v18 += this.size;
+							}
+							if(v18 >= this.size) {
+								v18 -= this.size;
+							}
+							var v19 = c[1];
+							if(v19 < 0) {
+								v19 += this.size;
+							}
+							if(v19 >= this.size) {
+								v19 -= this.size;
+							}
+							var addr2 = v18 + v19 * this.size << 7 | z6;
+							if(this.tracking) {
+								this.trackCell(addr2,threads1);
+							}
+							flash_Memory.cur.b[addr2 + this.outPos] = threads1 & 255;
 						}
 					}
 				}
-				var _g4 = 0;
-				while(_g4 < 80) {
-					++_g4;
+				var _g6 = 0;
+				while(_g6 < 80) {
+					++_g6;
 					var s1 = s[0].cells;
-					var _this2 = this.rnd;
-					var n = s[0].cells.length;
+					var _this4 = this.rnd;
+					var n1 = s[0].cells.length;
 					var c1;
-					if(n <= 0) {
+					if(n1 <= 0) {
 						c1 = 0;
 					} else {
-						var x3 = _this2.state;
-						x3 ^= x3 << 13;
-						x3 ^= x3 >>> 17;
-						x3 ^= x3 << 5;
-						_this2.state = x3;
-						c1 = (x3 & 1073741823) % n;
+						var x5 = _this4.state;
+						x5 ^= x5 << 13;
+						x5 ^= x5 >>> 17;
+						x5 ^= x5 << 5;
+						_this4.state = x5;
+						c1 = (x5 & 1073741823) % n1;
 					}
 					var c2 = s1[c1];
 					if(c2 != null && c2[2] < s[0].z + 34 && c2[2] > s[0].z + 12 && this.abVent(c2[0],c2[1],c2[2],4)) {
@@ -55919,24 +57409,24 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 						}
 					};
 				})(s);
-				var _g5 = 0;
-				while(_g5 < 20) {
-					++_g5;
+				var _g7 = 0;
+				while(_g7 < 20) {
+					++_g7;
 					var s2 = s[0].x;
-					var _this3 = this.rnd;
-					var x4 = _this3.state;
-					x4 ^= x4 << 13;
-					x4 ^= x4 >>> 17;
-					x4 ^= x4 << 5;
-					_this3.state = x4;
+					var _this5 = this.rnd;
+					var x6 = _this5.state;
+					x6 ^= x6 << 13;
+					x6 ^= x6 >>> 17;
+					x6 ^= x6 << 5;
+					_this5.state = x6;
 					var s3 = s[0].y;
-					var _this4 = this.rnd;
-					var x5 = _this4.state;
-					x5 ^= x5 << 13;
-					x5 ^= x5 >>> 17;
-					x5 ^= x5 << 5;
-					_this4.state = x5;
-					if(this.abVent(s2 + (x4 & 1073741823) % 7 - 3,s3 + (x5 & 1073741823) % 7 - 3,s[0].z,4)) {
+					var _this6 = this.rnd;
+					var x7 = _this6.state;
+					x7 ^= x7 << 13;
+					x7 ^= x7 >>> 17;
+					x7 ^= x7 << 5;
+					_this6.state = x7;
+					if(this.abVent(s2 + (x6 & 1073741823) % 7 - 3,s3 + (x7 & 1073741823) % 7 - 3,s[0].z,4)) {
 						break;
 					}
 				}
@@ -55970,479 +57460,483 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 						return star;
 					};
 				})());
-				var n1 = 4;
-				var _g6 = 0;
-				while(_g6 < 400) {
-					++_g6;
-					if(n1 == 0) {
+				var n2 = 4;
+				var _g8 = 0;
+				while(_g8 < 400) {
+					++_g8;
+					if(n2 == 0) {
 						break;
 					}
 					var s4 = s[0].x;
-					var _this5 = this.rnd;
-					var n2 = s[0].r * 2 + 13;
-					var px;
-					if(n2 <= 0) {
-						px = 0;
-					} else {
-						var x6 = _this5.state;
-						x6 ^= x6 << 13;
-						x6 ^= x6 >>> 17;
-						x6 ^= x6 << 5;
-						_this5.state = x6;
-						px = (x6 & 1073741823) % n2;
-					}
-					var px1 = s4 + px - s[0].r - 6;
-					var s5 = s[0].y;
-					var _this6 = this.rnd;
-					var n3 = s[0].r * 2 + 13;
-					var py;
-					if(n3 <= 0) {
-						py = 0;
-					} else {
-						var x7 = _this6.state;
-						x7 ^= x7 << 13;
-						x7 ^= x7 >>> 17;
-						x7 ^= x7 << 5;
-						_this6.state = x7;
-						py = (x7 & 1073741823) % n3;
-					}
-					var py1 = s5 + py - s[0].r - 6;
-					var s6 = s[0].z;
 					var _this7 = this.rnd;
-					var x8 = _this7.state;
-					x8 ^= x8 << 13;
-					x8 ^= x8 >>> 17;
-					x8 ^= x8 << 5;
-					_this7.state = x8;
-					var pz = s6 + (x8 & 1073741823) % 12;
-					var tmp3;
-					var tmp4;
-					if(pz < 0) {
-						tmp4 = 1;
-					} else if(pz >= 128) {
-						tmp4 = 0;
+					var n3 = s[0].r * 2 + 13;
+					var px1;
+					if(n3 <= 0) {
+						px1 = 0;
 					} else {
-						var v11 = px1;
-						if(px1 < 0) {
-							v11 = px1 + this.size;
-						}
-						if(v11 >= this.size) {
-							v11 -= this.size;
-						}
-						var v12 = py1;
-						if(py1 < 0) {
-							v12 = py1 + this.size;
-						}
-						if(v12 >= this.size) {
-							v12 -= this.size;
-						}
-						tmp4 = flash_Memory.cur.b[(v11 + v12 * this.size << 7 | pz) + this.outPos];
+						var x8 = _this7.state;
+						x8 ^= x8 << 13;
+						x8 ^= x8 >>> 17;
+						x8 ^= x8 << 5;
+						_this7.state = x8;
+						px1 = (x8 & 1073741823) % n3;
 					}
-					if(tmp4 == 5) {
-						var tmp5;
-						var tmp6;
-						var tmp7;
+					var px2 = s4 + px1 - s[0].r - 6;
+					var s5 = s[0].y;
+					var _this8 = this.rnd;
+					var n4 = s[0].r * 2 + 13;
+					var py1;
+					if(n4 <= 0) {
+						py1 = 0;
+					} else {
+						var x9 = _this8.state;
+						x9 ^= x9 << 13;
+						x9 ^= x9 >>> 17;
+						x9 ^= x9 << 5;
+						_this8.state = x9;
+						py1 = (x9 & 1073741823) % n4;
+					}
+					var py2 = s5 + py1 - s[0].r - 6;
+					var s6 = s[0].z;
+					var _this9 = this.rnd;
+					var x10 = _this9.state;
+					x10 ^= x10 << 13;
+					x10 ^= x10 >>> 17;
+					x10 ^= x10 << 5;
+					_this9.state = x10;
+					var pz1 = s6 + (x10 & 1073741823) % 12;
+					var tmp6;
+					var tmp7;
+					if(pz1 < 0) {
+						tmp7 = 1;
+					} else if(pz1 >= 128) {
+						tmp7 = 0;
+					} else {
+						var v20 = px2;
+						if(px2 < 0) {
+							v20 = px2 + this.size;
+						}
+						if(v20 >= this.size) {
+							v20 -= this.size;
+						}
+						var v21 = py2;
+						if(py2 < 0) {
+							v21 = py2 + this.size;
+						}
+						if(v21 >= this.size) {
+							v21 -= this.size;
+						}
+						tmp7 = flash_Memory.cur.b[(v20 + v21 * this.size << 7 | pz1) + this.outPos];
+					}
+					if(tmp7 == 5) {
 						var tmp8;
 						var tmp9;
 						var tmp10;
-						if(pz < 0) {
-							tmp10 = 1;
-						} else if(pz >= 128) {
-							tmp10 = 0;
+						var tmp11;
+						var tmp12;
+						var tmp13;
+						if(pz1 < 0) {
+							tmp13 = 1;
+						} else if(pz1 >= 128) {
+							tmp13 = 0;
 						} else {
-							var v13 = px1 - 1;
-							if(v13 < 0) {
-								v13 += this.size;
+							var v22 = px2 - 1;
+							if(v22 < 0) {
+								v22 += this.size;
 							}
-							if(v13 >= this.size) {
-								v13 -= this.size;
+							if(v22 >= this.size) {
+								v22 -= this.size;
 							}
-							var v14 = py1;
-							if(py1 < 0) {
-								v14 = py1 + this.size;
+							var v23 = py2;
+							if(py2 < 0) {
+								v23 = py2 + this.size;
 							}
-							if(v14 >= this.size) {
-								v14 -= this.size;
+							if(v23 >= this.size) {
+								v23 -= this.size;
 							}
-							tmp10 = flash_Memory.cur.b[(v13 + v14 * this.size << 7 | pz) + this.outPos];
+							tmp13 = flash_Memory.cur.b[(v22 + v23 * this.size << 7 | pz1) + this.outPos];
 						}
-						if(tmp10 != 2) {
-							var tmp11;
-							if(pz < 0) {
-								tmp11 = 1;
-							} else if(pz >= 128) {
-								tmp11 = 0;
-							} else {
-								var v15 = px1 + 1;
-								if(v15 < 0) {
-									v15 += this.size;
-								}
-								if(v15 >= this.size) {
-									v15 -= this.size;
-								}
-								var v16 = py1;
-								if(py1 < 0) {
-									v16 = py1 + this.size;
-								}
-								if(v16 >= this.size) {
-									v16 -= this.size;
-								}
-								tmp11 = flash_Memory.cur.b[(v15 + v16 * this.size << 7 | pz) + this.outPos];
-							}
-							tmp9 = tmp11 == 2;
-						} else {
-							tmp9 = true;
-						}
-						if(!tmp9) {
-							var tmp12;
-							if(pz < 0) {
-								tmp12 = 1;
-							} else if(pz >= 128) {
-								tmp12 = 0;
-							} else {
-								var v17 = px1;
-								if(px1 < 0) {
-									v17 = px1 + this.size;
-								}
-								if(v17 >= this.size) {
-									v17 -= this.size;
-								}
-								var v18 = py1 - 1;
-								if(v18 < 0) {
-									v18 += this.size;
-								}
-								if(v18 >= this.size) {
-									v18 -= this.size;
-								}
-								tmp12 = flash_Memory.cur.b[(v17 + v18 * this.size << 7 | pz) + this.outPos];
-							}
-							tmp8 = tmp12 == 2;
-						} else {
-							tmp8 = true;
-						}
-						if(!tmp8) {
-							var tmp13;
-							if(pz < 0) {
-								tmp13 = 1;
-							} else if(pz >= 128) {
-								tmp13 = 0;
-							} else {
-								var v19 = px1;
-								if(px1 < 0) {
-									v19 = px1 + this.size;
-								}
-								if(v19 >= this.size) {
-									v19 -= this.size;
-								}
-								var v20 = py1 + 1;
-								if(v20 < 0) {
-									v20 += this.size;
-								}
-								if(v20 >= this.size) {
-									v20 -= this.size;
-								}
-								tmp13 = flash_Memory.cur.b[(v19 + v20 * this.size << 7 | pz) + this.outPos];
-							}
-							tmp7 = tmp13 == 2;
-						} else {
-							tmp7 = true;
-						}
-						if(!tmp7) {
-							var z5 = pz + 1;
+						if(tmp13 != 2) {
 							var tmp14;
-							if(z5 < 0) {
+							if(pz1 < 0) {
 								tmp14 = 1;
-							} else if(z5 >= 128) {
+							} else if(pz1 >= 128) {
 								tmp14 = 0;
 							} else {
-								var v21 = px1;
-								if(px1 < 0) {
-									v21 = px1 + this.size;
-								}
-								if(v21 >= this.size) {
-									v21 -= this.size;
-								}
-								var v22 = py1;
-								if(py1 < 0) {
-									v22 = py1 + this.size;
-								}
-								if(v22 >= this.size) {
-									v22 -= this.size;
-								}
-								tmp14 = flash_Memory.cur.b[(v21 + v22 * this.size << 7 | z5) + this.outPos];
-							}
-							tmp6 = tmp14 == 2;
-						} else {
-							tmp6 = true;
-						}
-						if(!tmp6) {
-							var z6 = pz - 1;
-							var tmp15;
-							if(z6 < 0) {
-								tmp15 = 1;
-							} else if(z6 >= 128) {
-								tmp15 = 0;
-							} else {
-								var v23 = px1;
-								if(px1 < 0) {
-									v23 = px1 + this.size;
-								}
-								if(v23 >= this.size) {
-									v23 -= this.size;
-								}
-								var v24 = py1;
-								if(py1 < 0) {
-									v24 = py1 + this.size;
+								var v24 = px2 + 1;
+								if(v24 < 0) {
+									v24 += this.size;
 								}
 								if(v24 >= this.size) {
 									v24 -= this.size;
 								}
-								tmp15 = flash_Memory.cur.b[(v23 + v24 * this.size << 7 | z6) + this.outPos];
+								var v25 = py2;
+								if(py2 < 0) {
+									v25 = py2 + this.size;
+								}
+								if(v25 >= this.size) {
+									v25 -= this.size;
+								}
+								tmp14 = flash_Memory.cur.b[(v24 + v25 * this.size << 7 | pz1) + this.outPos];
 							}
-							tmp5 = tmp15 == 2;
+							tmp12 = tmp14 == 2;
 						} else {
-							tmp5 = true;
+							tmp12 = true;
 						}
-						tmp3 = !tmp5;
+						if(!tmp12) {
+							var tmp15;
+							if(pz1 < 0) {
+								tmp15 = 1;
+							} else if(pz1 >= 128) {
+								tmp15 = 0;
+							} else {
+								var v26 = px2;
+								if(px2 < 0) {
+									v26 = px2 + this.size;
+								}
+								if(v26 >= this.size) {
+									v26 -= this.size;
+								}
+								var v27 = py2 - 1;
+								if(v27 < 0) {
+									v27 += this.size;
+								}
+								if(v27 >= this.size) {
+									v27 -= this.size;
+								}
+								tmp15 = flash_Memory.cur.b[(v26 + v27 * this.size << 7 | pz1) + this.outPos];
+							}
+							tmp11 = tmp15 == 2;
+						} else {
+							tmp11 = true;
+						}
+						if(!tmp11) {
+							var tmp16;
+							if(pz1 < 0) {
+								tmp16 = 1;
+							} else if(pz1 >= 128) {
+								tmp16 = 0;
+							} else {
+								var v28 = px2;
+								if(px2 < 0) {
+									v28 = px2 + this.size;
+								}
+								if(v28 >= this.size) {
+									v28 -= this.size;
+								}
+								var v29 = py2 + 1;
+								if(v29 < 0) {
+									v29 += this.size;
+								}
+								if(v29 >= this.size) {
+									v29 -= this.size;
+								}
+								tmp16 = flash_Memory.cur.b[(v28 + v29 * this.size << 7 | pz1) + this.outPos];
+							}
+							tmp10 = tmp16 == 2;
+						} else {
+							tmp10 = true;
+						}
+						if(!tmp10) {
+							var z7 = pz1 + 1;
+							var tmp17;
+							if(z7 < 0) {
+								tmp17 = 1;
+							} else if(z7 >= 128) {
+								tmp17 = 0;
+							} else {
+								var v30 = px2;
+								if(px2 < 0) {
+									v30 = px2 + this.size;
+								}
+								if(v30 >= this.size) {
+									v30 -= this.size;
+								}
+								var v31 = py2;
+								if(py2 < 0) {
+									v31 = py2 + this.size;
+								}
+								if(v31 >= this.size) {
+									v31 -= this.size;
+								}
+								tmp17 = flash_Memory.cur.b[(v30 + v31 * this.size << 7 | z7) + this.outPos];
+							}
+							tmp9 = tmp17 == 2;
+						} else {
+							tmp9 = true;
+						}
+						if(!tmp9) {
+							var z8 = pz1 - 1;
+							var tmp18;
+							if(z8 < 0) {
+								tmp18 = 1;
+							} else if(z8 >= 128) {
+								tmp18 = 0;
+							} else {
+								var v32 = px2;
+								if(px2 < 0) {
+									v32 = px2 + this.size;
+								}
+								if(v32 >= this.size) {
+									v32 -= this.size;
+								}
+								var v33 = py2;
+								if(py2 < 0) {
+									v33 = py2 + this.size;
+								}
+								if(v33 >= this.size) {
+									v33 -= this.size;
+								}
+								tmp18 = flash_Memory.cur.b[(v32 + v33 * this.size << 7 | z8) + this.outPos];
+							}
+							tmp8 = tmp18 == 2;
+						} else {
+							tmp8 = true;
+						}
+						tmp6 = !tmp8;
 					} else {
-						tmp3 = true;
+						tmp6 = true;
 					}
-					if(tmp3) {
+					if(tmp6) {
 						continue;
 					}
-					var v25 = this.alloc(BlockKind.BAbyssEtherium);
-					if(pz > 0 && pz < 128) {
-						var v26 = px1;
-						if(px1 < 0) {
-							v26 = px1 + this.size;
+					var v34 = this.alloc(BlockKind.BAbyssEtherium);
+					if(pz1 > 0 && pz1 < 128) {
+						var v35 = px2;
+						if(px2 < 0) {
+							v35 = px2 + this.size;
 						}
-						if(v26 >= this.size) {
-							v26 -= this.size;
+						if(v35 >= this.size) {
+							v35 -= this.size;
 						}
-						var v27 = py1;
-						if(py1 < 0) {
-							v27 = py1 + this.size;
+						var v36 = py2;
+						if(py2 < 0) {
+							v36 = py2 + this.size;
 						}
-						if(v27 >= this.size) {
-							v27 -= this.size;
+						if(v36 >= this.size) {
+							v36 -= this.size;
 						}
-						var addr2 = v26 + v27 * this.size << 7 | pz;
+						var addr3 = v35 + v36 * this.size << 7 | pz1;
 						if(this.tracking) {
-							this.trackCell(addr2,v25);
+							this.trackCell(addr3,v34);
 						}
-						flash_Memory.cur.b[addr2 + this.outPos] = v25 & 255;
+						flash_Memory.cur.b[addr3 + this.outPos] = v34 & 255;
 					}
-					--n1;
+					--n2;
 				}
 				break;
+			case "citrocave":
+				grow(s[0],6,4,4,citro);
+				this.abVentNear(s[0].x,s[0].y,6);
+				break;
 			case "pyramid":
-				var x9 = s[0].x;
+				var x11 = s[0].x;
 				var y1 = s[0].y;
-				var z7 = s[0].z + 2;
-				var tmp16;
-				if(z7 < 0) {
-					tmp16 = 1;
-				} else if(z7 >= 128) {
-					tmp16 = 0;
+				var z9 = s[0].z + 2;
+				var tmp19;
+				if(z9 < 0) {
+					tmp19 = 1;
+				} else if(z9 >= 128) {
+					tmp19 = 0;
 				} else {
-					var v28 = x9;
-					if(x9 < 0) {
-						v28 = x9 + this.size;
-					}
-					if(v28 >= this.size) {
-						v28 -= this.size;
-					}
-					var v29 = y1;
-					if(y1 < 0) {
-						v29 = y1 + this.size;
-					}
-					if(v29 >= this.size) {
-						v29 -= this.size;
-					}
-					tmp16 = flash_Memory.cur.b[(v28 + v29 * this.size << 7 | z7) + this.outPos];
-				}
-				if(tmp16 == 2) {
-					var x10 = s[0].x;
-					var y2 = s[0].y;
-					var z8 = s[0].z + 2;
-					if(z8 > 0 && z8 < 128) {
-						var v30 = x10;
-						if(x10 < 0) {
-							v30 = x10 + this.size;
-						}
-						if(v30 >= this.size) {
-							v30 -= this.size;
-						}
-						var v31 = y2;
-						if(y2 < 0) {
-							v31 = y2 + this.size;
-						}
-						if(v31 >= this.size) {
-							v31 -= this.size;
-						}
-						var addr3 = v30 + v31 * this.size << 7 | z8;
-						if(this.tracking) {
-							this.trackCell(addr3,chest);
-						}
-						flash_Memory.cur.b[addr3 + this.outPos] = chest & 255;
-					}
-				}
-				var x11 = s[0].x + (-1);
-				var y3 = s[0].y + (-1);
-				var z9 = s[0].z + 3;
-				var v32 = this.alloc(BlockKind.BBonusMedium);
-				if(z9 > 0 && z9 < 128) {
-					var v33 = x11;
+					var v37 = x11;
 					if(x11 < 0) {
-						v33 = x11 + this.size;
-					}
-					if(v33 >= this.size) {
-						v33 -= this.size;
-					}
-					var v34 = y3;
-					if(y3 < 0) {
-						v34 = y3 + this.size;
-					}
-					if(v34 >= this.size) {
-						v34 -= this.size;
-					}
-					var addr4 = v33 + v34 * this.size << 7 | z9;
-					if(this.tracking) {
-						this.trackCell(addr4,v32);
-					}
-					flash_Memory.cur.b[addr4 + this.outPos] = v32 & 255;
-				}
-				var x12 = s[0].x + 1;
-				var y4 = s[0].y + (-1);
-				var z10 = s[0].z + 3;
-				var v35 = this.alloc(BlockKind.BBonusMedium);
-				if(z10 > 0 && z10 < 128) {
-					var v36 = x12;
-					if(x12 < 0) {
-						v36 = x12 + this.size;
-					}
-					if(v36 >= this.size) {
-						v36 -= this.size;
-					}
-					var v37 = y4;
-					if(y4 < 0) {
-						v37 = y4 + this.size;
+						v37 = x11 + this.size;
 					}
 					if(v37 >= this.size) {
 						v37 -= this.size;
 					}
-					var addr5 = v36 + v37 * this.size << 7 | z10;
-					if(this.tracking) {
-						this.trackCell(addr5,v35);
+					var v38 = y1;
+					if(y1 < 0) {
+						v38 = y1 + this.size;
 					}
-					flash_Memory.cur.b[addr5 + this.outPos] = v35 & 255;
+					if(v38 >= this.size) {
+						v38 -= this.size;
+					}
+					tmp19 = flash_Memory.cur.b[(v37 + v38 * this.size << 7 | z9) + this.outPos];
+				}
+				if(tmp19 == 2) {
+					var x12 = s[0].x;
+					var y2 = s[0].y;
+					var z10 = s[0].z + 2;
+					if(z10 > 0 && z10 < 128) {
+						var v39 = x12;
+						if(x12 < 0) {
+							v39 = x12 + this.size;
+						}
+						if(v39 >= this.size) {
+							v39 -= this.size;
+						}
+						var v40 = y2;
+						if(y2 < 0) {
+							v40 = y2 + this.size;
+						}
+						if(v40 >= this.size) {
+							v40 -= this.size;
+						}
+						var addr4 = v39 + v40 * this.size << 7 | z10;
+						if(this.tracking) {
+							this.trackCell(addr4,chest);
+						}
+						flash_Memory.cur.b[addr4 + this.outPos] = chest & 255;
+					}
 				}
 				var x13 = s[0].x + (-1);
-				var y5 = s[0].y + 1;
+				var y3 = s[0].y + (-1);
 				var z11 = s[0].z + 3;
-				var v38 = this.alloc(BlockKind.BBonusMedium);
-				if(z11 > 0 && z11 < 128) {
-					var v39 = x13;
-					if(x13 < 0) {
-						v39 = x13 + this.size;
-					}
-					if(v39 >= this.size) {
-						v39 -= this.size;
-					}
-					var v40 = y5;
-					if(y5 < 0) {
-						v40 = y5 + this.size;
-					}
-					if(v40 >= this.size) {
-						v40 -= this.size;
-					}
-					var addr6 = v39 + v40 * this.size << 7 | z11;
-					if(this.tracking) {
-						this.trackCell(addr6,v38);
-					}
-					flash_Memory.cur.b[addr6 + this.outPos] = v38 & 255;
-				}
-				var x14 = s[0].x + 1;
-				var y6 = s[0].y + 1;
-				var z12 = s[0].z + 3;
 				var v41 = this.alloc(BlockKind.BBonusMedium);
-				if(z12 > 0 && z12 < 128) {
-					var v42 = x14;
-					if(x14 < 0) {
-						v42 = x14 + this.size;
+				if(z11 > 0 && z11 < 128) {
+					var v42 = x13;
+					if(x13 < 0) {
+						v42 = x13 + this.size;
 					}
 					if(v42 >= this.size) {
 						v42 -= this.size;
 					}
-					var v43 = y6;
-					if(y6 < 0) {
-						v43 = y6 + this.size;
+					var v43 = y3;
+					if(y3 < 0) {
+						v43 = y3 + this.size;
 					}
 					if(v43 >= this.size) {
 						v43 -= this.size;
 					}
-					var addr7 = v42 + v43 * this.size << 7 | z12;
+					var addr5 = v42 + v43 * this.size << 7 | z11;
 					if(this.tracking) {
-						this.trackCell(addr7,v41);
+						this.trackCell(addr5,v41);
 					}
-					flash_Memory.cur.b[addr7 + this.outPos] = v41 & 255;
+					flash_Memory.cur.b[addr5 + this.outPos] = v41 & 255;
 				}
-				var _g7 = 0;
-				while(_g7 < 60) {
-					++_g7;
+				var x14 = s[0].x + 1;
+				var y4 = s[0].y + (-1);
+				var z12 = s[0].z + 3;
+				var v44 = this.alloc(BlockKind.BBonusMedium);
+				if(z12 > 0 && z12 < 128) {
+					var v45 = x14;
+					if(x14 < 0) {
+						v45 = x14 + this.size;
+					}
+					if(v45 >= this.size) {
+						v45 -= this.size;
+					}
+					var v46 = y4;
+					if(y4 < 0) {
+						v46 = y4 + this.size;
+					}
+					if(v46 >= this.size) {
+						v46 -= this.size;
+					}
+					var addr6 = v45 + v46 * this.size << 7 | z12;
+					if(this.tracking) {
+						this.trackCell(addr6,v44);
+					}
+					flash_Memory.cur.b[addr6 + this.outPos] = v44 & 255;
+				}
+				var x15 = s[0].x + (-1);
+				var y5 = s[0].y + 1;
+				var z13 = s[0].z + 3;
+				var v47 = this.alloc(BlockKind.BBonusMedium);
+				if(z13 > 0 && z13 < 128) {
+					var v48 = x15;
+					if(x15 < 0) {
+						v48 = x15 + this.size;
+					}
+					if(v48 >= this.size) {
+						v48 -= this.size;
+					}
+					var v49 = y5;
+					if(y5 < 0) {
+						v49 = y5 + this.size;
+					}
+					if(v49 >= this.size) {
+						v49 -= this.size;
+					}
+					var addr7 = v48 + v49 * this.size << 7 | z13;
+					if(this.tracking) {
+						this.trackCell(addr7,v47);
+					}
+					flash_Memory.cur.b[addr7 + this.outPos] = v47 & 255;
+				}
+				var x16 = s[0].x + 1;
+				var y6 = s[0].y + 1;
+				var z14 = s[0].z + 3;
+				var v50 = this.alloc(BlockKind.BBonusMedium);
+				if(z14 > 0 && z14 < 128) {
+					var v51 = x16;
+					if(x16 < 0) {
+						v51 = x16 + this.size;
+					}
+					if(v51 >= this.size) {
+						v51 -= this.size;
+					}
+					var v52 = y6;
+					if(y6 < 0) {
+						v52 = y6 + this.size;
+					}
+					if(v52 >= this.size) {
+						v52 -= this.size;
+					}
+					var addr8 = v51 + v52 * this.size << 7 | z14;
+					if(this.tracking) {
+						this.trackCell(addr8,v50);
+					}
+					flash_Memory.cur.b[addr8 + this.outPos] = v50 & 255;
+				}
+				var _g9 = 0;
+				while(_g9 < 60) {
+					++_g9;
 					var s7 = s[0].x;
-					var _this8 = this.rnd;
-					var x15 = _this8.state;
-					x15 ^= x15 << 13;
-					x15 ^= x15 >>> 17;
-					x15 ^= x15 << 5;
-					_this8.state = x15;
-					var px2 = s7 + (x15 & 1073741823) % 9 - 4;
+					var _this10 = this.rnd;
+					var x17 = _this10.state;
+					x17 ^= x17 << 13;
+					x17 ^= x17 >>> 17;
+					x17 ^= x17 << 5;
+					_this10.state = x17;
+					var px3 = s7 + (x17 & 1073741823) % 9 - 4;
 					var s8 = s[0].y;
-					var _this9 = this.rnd;
-					var x16 = _this9.state;
-					x16 ^= x16 << 13;
-					x16 ^= x16 >>> 17;
-					x16 ^= x16 << 5;
-					_this9.state = x16;
-					var py2 = s8 + (x16 & 1073741823) % 9 - 4;
+					var _this11 = this.rnd;
+					var x18 = _this11.state;
+					x18 ^= x18 << 13;
+					x18 ^= x18 >>> 17;
+					x18 ^= x18 << 5;
+					_this11.state = x18;
+					var py3 = s8 + (x18 & 1073741823) % 9 - 4;
 					var h = s[0].z + 3;
 					while(true) {
-						var tmp17;
+						var tmp20;
 						if(h > 1) {
-							var z13 = h - 1;
-							var tmp18;
-							if(z13 < 0) {
-								tmp18 = 1;
-							} else if(z13 >= 128) {
-								tmp18 = 0;
+							var z15 = h - 1;
+							var tmp21;
+							if(z15 < 0) {
+								tmp21 = 1;
+							} else if(z15 >= 128) {
+								tmp21 = 0;
 							} else {
-								var v44 = px2;
-								if(px2 < 0) {
-									v44 = px2 + this.size;
+								var v53 = px3;
+								if(px3 < 0) {
+									v53 = px3 + this.size;
 								}
-								if(v44 >= this.size) {
-									v44 -= this.size;
+								if(v53 >= this.size) {
+									v53 -= this.size;
 								}
-								var v45 = py2;
-								if(py2 < 0) {
-									v45 = py2 + this.size;
+								var v54 = py3;
+								if(py3 < 0) {
+									v54 = py3 + this.size;
 								}
-								if(v45 >= this.size) {
-									v45 -= this.size;
+								if(v54 >= this.size) {
+									v54 -= this.size;
 								}
-								tmp18 = flash_Memory.cur.b[(v44 + v45 * this.size << 7 | z13) + this.outPos];
+								tmp21 = flash_Memory.cur.b[(v53 + v54 * this.size << 7 | z15) + this.outPos];
 							}
-							tmp17 = tmp18 == 2;
+							tmp20 = tmp21 == 2;
 						} else {
-							tmp17 = false;
+							tmp20 = false;
 						}
-						if(!tmp17) {
+						if(!tmp20) {
 							break;
 						}
 						--h;
 					}
-					if(this.abVent(px2,py2,h,4)) {
+					if(this.abVent(px3,py3,h,4)) {
 						break;
 					}
 				}
@@ -56454,1517 +57948,1517 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 				break;
 			case "station":
 				var hz = s[0].z - 1;
-				var _g8 = -3;
-				while(_g8 < 4) {
-					var w = _g8++;
-					var _g9 = -3;
-					while(_g9 < 4) {
-						var v46 = _g9++;
-						var _g10 = -3;
-						while(_g10 < 4) {
-							var u = _g10++;
-							var tmp19;
-							if(u * u + v46 * v46 + w * w < 16) {
-								var x17 = s[0].x + u;
-								var y7 = s[0].y + v46;
-								var z14 = hz + w;
-								var tmp20;
-								if(z14 < 0) {
-									tmp20 = 1;
-								} else if(z14 >= 128) {
-									tmp20 = 0;
+				var _g10 = -3;
+				while(_g10 < 4) {
+					var w = _g10++;
+					var _g11 = -3;
+					while(_g11 < 4) {
+						var v55 = _g11++;
+						var _g12 = -3;
+						while(_g12 < 4) {
+							var u2 = _g12++;
+							var tmp22;
+							if(u2 * u2 + v55 * v55 + w * w < 16) {
+								var x19 = s[0].x + u2;
+								var y7 = s[0].y + v55;
+								var z16 = hz + w;
+								var tmp23;
+								if(z16 < 0) {
+									tmp23 = 1;
+								} else if(z16 >= 128) {
+									tmp23 = 0;
 								} else {
-									var v47 = x17;
-									if(x17 < 0) {
-										v47 = x17 + this.size;
+									var v56 = x19;
+									if(x19 < 0) {
+										v56 = x19 + this.size;
 									}
-									if(v47 >= this.size) {
-										v47 -= this.size;
+									if(v56 >= this.size) {
+										v56 -= this.size;
 									}
-									var v48 = y7;
+									var v57 = y7;
 									if(y7 < 0) {
-										v48 = y7 + this.size;
+										v57 = y7 + this.size;
 									}
-									if(v48 >= this.size) {
-										v48 -= this.size;
+									if(v57 >= this.size) {
+										v57 -= this.size;
 									}
-									tmp20 = flash_Memory.cur.b[(v47 + v48 * this.size << 7 | z14) + this.outPos];
+									tmp23 = flash_Memory.cur.b[(v56 + v57 * this.size << 7 | z16) + this.outPos];
 								}
-								tmp19 = tmp20 == 2;
+								tmp22 = tmp23 == 2;
 							} else {
-								tmp19 = false;
+								tmp22 = false;
 							}
-							if(tmp19) {
-								var x18 = s[0].x + u;
-								var y8 = s[0].y + v46;
-								var z15 = hz + w;
-								var v49 = this.abSand;
-								if(z15 > 0 && z15 < 128) {
-									var v50 = x18;
-									if(x18 < 0) {
-										v50 = x18 + this.size;
+							if(tmp22) {
+								var x20 = s[0].x + u2;
+								var y8 = s[0].y + v55;
+								var z17 = hz + w;
+								var v58 = this.abSand;
+								if(z17 > 0 && z17 < 128) {
+									var v59 = x20;
+									if(x20 < 0) {
+										v59 = x20 + this.size;
 									}
-									if(v50 >= this.size) {
-										v50 -= this.size;
+									if(v59 >= this.size) {
+										v59 -= this.size;
 									}
-									var v51 = y8;
+									var v60 = y8;
 									if(y8 < 0) {
-										v51 = y8 + this.size;
+										v60 = y8 + this.size;
 									}
-									if(v51 >= this.size) {
-										v51 -= this.size;
+									if(v60 >= this.size) {
+										v60 -= this.size;
 									}
-									var addr8 = v50 + v51 * this.size << 7 | z15;
+									var addr9 = v59 + v60 * this.size << 7 | z17;
 									if(this.tracking) {
-										this.trackCell(addr8,v49);
+										this.trackCell(addr9,v58);
 									}
-									flash_Memory.cur.b[addr8 + this.outPos] = v49 & 255;
+									flash_Memory.cur.b[addr9 + this.outPos] = v58 & 255;
 								}
 							}
 						}
 					}
 				}
-				var d = s[0].d;
-				var x19 = s[0].x + (d[0] * 3 - d[1] * s[0].side * 0);
-				var d1 = s[0].d;
-				var y9 = s[0].y + (d1[1] * 3 + d1[0] * s[0].side * 0);
-				var z16 = s[0].z;
-				if(z16 > 0 && z16 < 128) {
-					var v52 = x19;
-					if(x19 < 0) {
-						v52 = x19 + this.size;
-					}
-					if(v52 >= this.size) {
-						v52 -= this.size;
-					}
-					var v53 = y9;
-					if(y9 < 0) {
-						v53 = y9 + this.size;
-					}
-					if(v53 >= this.size) {
-						v53 -= this.size;
-					}
-					var addr9 = v52 + v53 * this.size << 7 | z16;
-					if(this.tracking) {
-						this.trackCell(addr9,0);
-					}
-					flash_Memory.cur.b[addr9 + this.outPos] = 0;
-				}
 				var d2 = s[0].d;
-				var x20 = s[0].x + (d2[0] * 3 - d2[1] * s[0].side * 0);
+				var x21 = s[0].x + (d2[0] * 3 - d2[1] * s[0].side * 0);
 				var d3 = s[0].d;
-				var y10 = s[0].y + (d3[1] * 3 + d3[0] * s[0].side * 0);
-				var z17 = s[0].z + 1;
-				if(z17 > 0 && z17 < 128) {
-					var v54 = x20;
-					if(x20 < 0) {
-						v54 = x20 + this.size;
+				var y9 = s[0].y + (d3[1] * 3 + d3[0] * s[0].side * 0);
+				var z18 = s[0].z;
+				if(z18 > 0 && z18 < 128) {
+					var v61 = x21;
+					if(x21 < 0) {
+						v61 = x21 + this.size;
 					}
-					if(v54 >= this.size) {
-						v54 -= this.size;
+					if(v61 >= this.size) {
+						v61 -= this.size;
 					}
-					var v55 = y10;
-					if(y10 < 0) {
-						v55 = y10 + this.size;
+					var v62 = y9;
+					if(y9 < 0) {
+						v62 = y9 + this.size;
 					}
-					if(v55 >= this.size) {
-						v55 -= this.size;
+					if(v62 >= this.size) {
+						v62 -= this.size;
 					}
-					var addr10 = v54 + v55 * this.size << 7 | z17;
+					var addr10 = v61 + v62 * this.size << 7 | z18;
 					if(this.tracking) {
 						this.trackCell(addr10,0);
 					}
 					flash_Memory.cur.b[addr10 + this.outPos] = 0;
 				}
 				var d4 = s[0].d;
-				var x21 = s[0].x + (d4[0] * -1 - d4[1] * s[0].side * -2);
+				var x22 = s[0].x + (d4[0] * 3 - d4[1] * s[0].side * 0);
 				var d5 = s[0].d;
-				var y11 = s[0].y + (d5[1] * -1 + d5[0] * s[0].side * -2);
-				var z18 = s[0].z;
-				if(z18 > 0 && z18 < 128) {
-					var v56 = x21;
-					if(x21 < 0) {
-						v56 = x21 + this.size;
+				var y10 = s[0].y + (d5[1] * 3 + d5[0] * s[0].side * 0);
+				var z19 = s[0].z + 1;
+				if(z19 > 0 && z19 < 128) {
+					var v63 = x22;
+					if(x22 < 0) {
+						v63 = x22 + this.size;
 					}
-					if(v56 >= this.size) {
-						v56 -= this.size;
+					if(v63 >= this.size) {
+						v63 -= this.size;
 					}
-					var v57 = y11;
-					if(y11 < 0) {
-						v57 = y11 + this.size;
+					var v64 = y10;
+					if(y10 < 0) {
+						v64 = y10 + this.size;
 					}
-					if(v57 >= this.size) {
-						v57 -= this.size;
+					if(v64 >= this.size) {
+						v64 -= this.size;
 					}
-					var addr11 = v56 + v57 * this.size << 7 | z18;
+					var addr11 = v63 + v64 * this.size << 7 | z19;
 					if(this.tracking) {
 						this.trackCell(addr11,0);
 					}
 					flash_Memory.cur.b[addr11 + this.outPos] = 0;
 				}
 				var d6 = s[0].d;
-				var x22 = s[0].x + (d6[0] * 0 - d6[1] * s[0].side * -2);
+				var x23 = s[0].x + (d6[0] * -1 - d6[1] * s[0].side * -2);
 				var d7 = s[0].d;
-				var y12 = s[0].y + (d7[1] * 0 + d7[0] * s[0].side * -2);
-				var z19 = s[0].z;
-				if(z19 > 0 && z19 < 128) {
-					var v58 = x22;
-					if(x22 < 0) {
-						v58 = x22 + this.size;
+				var y11 = s[0].y + (d7[1] * -1 + d7[0] * s[0].side * -2);
+				var z20 = s[0].z;
+				if(z20 > 0 && z20 < 128) {
+					var v65 = x23;
+					if(x23 < 0) {
+						v65 = x23 + this.size;
 					}
-					if(v58 >= this.size) {
-						v58 -= this.size;
+					if(v65 >= this.size) {
+						v65 -= this.size;
 					}
-					var v59 = y12;
-					if(y12 < 0) {
-						v59 = y12 + this.size;
+					var v66 = y11;
+					if(y11 < 0) {
+						v66 = y11 + this.size;
 					}
-					if(v59 >= this.size) {
-						v59 -= this.size;
+					if(v66 >= this.size) {
+						v66 -= this.size;
 					}
-					var addr12 = v58 + v59 * this.size << 7 | z19;
+					var addr12 = v65 + v66 * this.size << 7 | z20;
 					if(this.tracking) {
 						this.trackCell(addr12,0);
 					}
 					flash_Memory.cur.b[addr12 + this.outPos] = 0;
 				}
 				var d8 = s[0].d;
-				var x23 = s[0].x + (d8[0] - d8[1] * s[0].side * -2);
+				var x24 = s[0].x + (d8[0] * 0 - d8[1] * s[0].side * -2);
 				var d9 = s[0].d;
-				var y13 = s[0].y + (d9[1] + d9[0] * s[0].side * -2);
-				var z20 = s[0].z;
-				if(z20 > 0 && z20 < 128) {
-					var v60 = x23;
-					if(x23 < 0) {
-						v60 = x23 + this.size;
+				var y12 = s[0].y + (d9[1] * 0 + d9[0] * s[0].side * -2);
+				var z21 = s[0].z;
+				if(z21 > 0 && z21 < 128) {
+					var v67 = x24;
+					if(x24 < 0) {
+						v67 = x24 + this.size;
 					}
-					if(v60 >= this.size) {
-						v60 -= this.size;
+					if(v67 >= this.size) {
+						v67 -= this.size;
 					}
-					var v61 = y13;
-					if(y13 < 0) {
-						v61 = y13 + this.size;
+					var v68 = y12;
+					if(y12 < 0) {
+						v68 = y12 + this.size;
 					}
-					if(v61 >= this.size) {
-						v61 -= this.size;
+					if(v68 >= this.size) {
+						v68 -= this.size;
 					}
-					var addr13 = v60 + v61 * this.size << 7 | z20;
+					var addr13 = v67 + v68 * this.size << 7 | z21;
 					if(this.tracking) {
 						this.trackCell(addr13,0);
 					}
 					flash_Memory.cur.b[addr13 + this.outPos] = 0;
 				}
 				var d10 = s[0].d;
-				var x24 = s[0].x + (d10[0] * -2 - d10[1] * s[0].side * -1);
+				var x25 = s[0].x + (d10[0] - d10[1] * s[0].side * -2);
 				var d11 = s[0].d;
-				var y14 = s[0].y + (d11[1] * -2 + d11[0] * s[0].side * -1);
-				var z21 = s[0].z;
-				if(z21 > 0 && z21 < 128) {
-					var v62 = x24;
-					if(x24 < 0) {
-						v62 = x24 + this.size;
+				var y13 = s[0].y + (d11[1] + d11[0] * s[0].side * -2);
+				var z22 = s[0].z;
+				if(z22 > 0 && z22 < 128) {
+					var v69 = x25;
+					if(x25 < 0) {
+						v69 = x25 + this.size;
 					}
-					if(v62 >= this.size) {
-						v62 -= this.size;
+					if(v69 >= this.size) {
+						v69 -= this.size;
 					}
-					var v63 = y14;
-					if(y14 < 0) {
-						v63 = y14 + this.size;
+					var v70 = y13;
+					if(y13 < 0) {
+						v70 = y13 + this.size;
 					}
-					if(v63 >= this.size) {
-						v63 -= this.size;
+					if(v70 >= this.size) {
+						v70 -= this.size;
 					}
-					var addr14 = v62 + v63 * this.size << 7 | z21;
+					var addr14 = v69 + v70 * this.size << 7 | z22;
 					if(this.tracking) {
 						this.trackCell(addr14,0);
 					}
 					flash_Memory.cur.b[addr14 + this.outPos] = 0;
 				}
 				var d12 = s[0].d;
-				var x25 = s[0].x + (d12[0] * -1 - d12[1] * s[0].side * -1);
+				var x26 = s[0].x + (d12[0] * -2 - d12[1] * s[0].side * -1);
 				var d13 = s[0].d;
-				var y15 = s[0].y + (d13[1] * -1 + d13[0] * s[0].side * -1);
-				var z22 = s[0].z;
-				if(z22 > 0 && z22 < 128) {
-					var v64 = x25;
-					if(x25 < 0) {
-						v64 = x25 + this.size;
+				var y14 = s[0].y + (d13[1] * -2 + d13[0] * s[0].side * -1);
+				var z23 = s[0].z;
+				if(z23 > 0 && z23 < 128) {
+					var v71 = x26;
+					if(x26 < 0) {
+						v71 = x26 + this.size;
 					}
-					if(v64 >= this.size) {
-						v64 -= this.size;
+					if(v71 >= this.size) {
+						v71 -= this.size;
 					}
-					var v65 = y15;
-					if(y15 < 0) {
-						v65 = y15 + this.size;
+					var v72 = y14;
+					if(y14 < 0) {
+						v72 = y14 + this.size;
 					}
-					if(v65 >= this.size) {
-						v65 -= this.size;
+					if(v72 >= this.size) {
+						v72 -= this.size;
 					}
-					var addr15 = v64 + v65 * this.size << 7 | z22;
+					var addr15 = v71 + v72 * this.size << 7 | z23;
 					if(this.tracking) {
 						this.trackCell(addr15,0);
 					}
 					flash_Memory.cur.b[addr15 + this.outPos] = 0;
 				}
 				var d14 = s[0].d;
-				var x26 = s[0].x + (d14[0] * 0 - d14[1] * s[0].side * -1);
+				var x27 = s[0].x + (d14[0] * -1 - d14[1] * s[0].side * -1);
 				var d15 = s[0].d;
-				var y16 = s[0].y + (d15[1] * 0 + d15[0] * s[0].side * -1);
-				var z23 = s[0].z;
-				if(z23 > 0 && z23 < 128) {
-					var v66 = x26;
-					if(x26 < 0) {
-						v66 = x26 + this.size;
+				var y15 = s[0].y + (d15[1] * -1 + d15[0] * s[0].side * -1);
+				var z24 = s[0].z;
+				if(z24 > 0 && z24 < 128) {
+					var v73 = x27;
+					if(x27 < 0) {
+						v73 = x27 + this.size;
 					}
-					if(v66 >= this.size) {
-						v66 -= this.size;
+					if(v73 >= this.size) {
+						v73 -= this.size;
 					}
-					var v67 = y16;
-					if(y16 < 0) {
-						v67 = y16 + this.size;
+					var v74 = y15;
+					if(y15 < 0) {
+						v74 = y15 + this.size;
 					}
-					if(v67 >= this.size) {
-						v67 -= this.size;
+					if(v74 >= this.size) {
+						v74 -= this.size;
 					}
-					var addr16 = v66 + v67 * this.size << 7 | z23;
+					var addr16 = v73 + v74 * this.size << 7 | z24;
 					if(this.tracking) {
 						this.trackCell(addr16,0);
 					}
 					flash_Memory.cur.b[addr16 + this.outPos] = 0;
 				}
 				var d16 = s[0].d;
-				var x27 = s[0].x + (d16[0] - d16[1] * s[0].side * -1);
+				var x28 = s[0].x + (d16[0] * 0 - d16[1] * s[0].side * -1);
 				var d17 = s[0].d;
-				var y17 = s[0].y + (d17[1] + d17[0] * s[0].side * -1);
-				var z24 = s[0].z;
-				if(z24 > 0 && z24 < 128) {
-					var v68 = x27;
-					if(x27 < 0) {
-						v68 = x27 + this.size;
+				var y16 = s[0].y + (d17[1] * 0 + d17[0] * s[0].side * -1);
+				var z25 = s[0].z;
+				if(z25 > 0 && z25 < 128) {
+					var v75 = x28;
+					if(x28 < 0) {
+						v75 = x28 + this.size;
 					}
-					if(v68 >= this.size) {
-						v68 -= this.size;
+					if(v75 >= this.size) {
+						v75 -= this.size;
 					}
-					var v69 = y17;
-					if(y17 < 0) {
-						v69 = y17 + this.size;
+					var v76 = y16;
+					if(y16 < 0) {
+						v76 = y16 + this.size;
 					}
-					if(v69 >= this.size) {
-						v69 -= this.size;
+					if(v76 >= this.size) {
+						v76 -= this.size;
 					}
-					var addr17 = v68 + v69 * this.size << 7 | z24;
+					var addr17 = v75 + v76 * this.size << 7 | z25;
 					if(this.tracking) {
 						this.trackCell(addr17,0);
 					}
 					flash_Memory.cur.b[addr17 + this.outPos] = 0;
 				}
 				var d18 = s[0].d;
-				var x28 = s[0].x + (d18[0] * 2 - d18[1] * s[0].side * -1);
+				var x29 = s[0].x + (d18[0] - d18[1] * s[0].side * -1);
 				var d19 = s[0].d;
-				var y18 = s[0].y + (d19[1] * 2 + d19[0] * s[0].side * -1);
-				var z25 = s[0].z;
-				if(z25 > 0 && z25 < 128) {
-					var v70 = x28;
-					if(x28 < 0) {
-						v70 = x28 + this.size;
+				var y17 = s[0].y + (d19[1] + d19[0] * s[0].side * -1);
+				var z26 = s[0].z;
+				if(z26 > 0 && z26 < 128) {
+					var v77 = x29;
+					if(x29 < 0) {
+						v77 = x29 + this.size;
 					}
-					if(v70 >= this.size) {
-						v70 -= this.size;
+					if(v77 >= this.size) {
+						v77 -= this.size;
 					}
-					var v71 = y18;
-					if(y18 < 0) {
-						v71 = y18 + this.size;
+					var v78 = y17;
+					if(y17 < 0) {
+						v78 = y17 + this.size;
 					}
-					if(v71 >= this.size) {
-						v71 -= this.size;
+					if(v78 >= this.size) {
+						v78 -= this.size;
 					}
-					var addr18 = v70 + v71 * this.size << 7 | z25;
+					var addr18 = v77 + v78 * this.size << 7 | z26;
 					if(this.tracking) {
 						this.trackCell(addr18,0);
 					}
 					flash_Memory.cur.b[addr18 + this.outPos] = 0;
 				}
 				var d20 = s[0].d;
-				var x29 = s[0].x + (d20[0] * -2 - d20[1] * s[0].side * 0);
+				var x30 = s[0].x + (d20[0] * 2 - d20[1] * s[0].side * -1);
 				var d21 = s[0].d;
-				var y19 = s[0].y + (d21[1] * -2 + d21[0] * s[0].side * 0);
-				var z26 = s[0].z;
-				if(z26 > 0 && z26 < 128) {
-					var v72 = x29;
-					if(x29 < 0) {
-						v72 = x29 + this.size;
+				var y18 = s[0].y + (d21[1] * 2 + d21[0] * s[0].side * -1);
+				var z27 = s[0].z;
+				if(z27 > 0 && z27 < 128) {
+					var v79 = x30;
+					if(x30 < 0) {
+						v79 = x30 + this.size;
 					}
-					if(v72 >= this.size) {
-						v72 -= this.size;
+					if(v79 >= this.size) {
+						v79 -= this.size;
 					}
-					var v73 = y19;
-					if(y19 < 0) {
-						v73 = y19 + this.size;
+					var v80 = y18;
+					if(y18 < 0) {
+						v80 = y18 + this.size;
 					}
-					if(v73 >= this.size) {
-						v73 -= this.size;
+					if(v80 >= this.size) {
+						v80 -= this.size;
 					}
-					var addr19 = v72 + v73 * this.size << 7 | z26;
+					var addr19 = v79 + v80 * this.size << 7 | z27;
 					if(this.tracking) {
 						this.trackCell(addr19,0);
 					}
 					flash_Memory.cur.b[addr19 + this.outPos] = 0;
 				}
 				var d22 = s[0].d;
-				var x30 = s[0].x + (d22[0] * -1 - d22[1] * s[0].side * 0);
+				var x31 = s[0].x + (d22[0] * -2 - d22[1] * s[0].side * 0);
 				var d23 = s[0].d;
-				var y20 = s[0].y + (d23[1] * -1 + d23[0] * s[0].side * 0);
-				var z27 = s[0].z;
-				if(z27 > 0 && z27 < 128) {
-					var v74 = x30;
-					if(x30 < 0) {
-						v74 = x30 + this.size;
+				var y19 = s[0].y + (d23[1] * -2 + d23[0] * s[0].side * 0);
+				var z28 = s[0].z;
+				if(z28 > 0 && z28 < 128) {
+					var v81 = x31;
+					if(x31 < 0) {
+						v81 = x31 + this.size;
 					}
-					if(v74 >= this.size) {
-						v74 -= this.size;
+					if(v81 >= this.size) {
+						v81 -= this.size;
 					}
-					var v75 = y20;
-					if(y20 < 0) {
-						v75 = y20 + this.size;
+					var v82 = y19;
+					if(y19 < 0) {
+						v82 = y19 + this.size;
 					}
-					if(v75 >= this.size) {
-						v75 -= this.size;
+					if(v82 >= this.size) {
+						v82 -= this.size;
 					}
-					var addr20 = v74 + v75 * this.size << 7 | z27;
+					var addr20 = v81 + v82 * this.size << 7 | z28;
 					if(this.tracking) {
 						this.trackCell(addr20,0);
 					}
 					flash_Memory.cur.b[addr20 + this.outPos] = 0;
 				}
 				var d24 = s[0].d;
-				var x31 = s[0].x + (d24[0] * 0 - d24[1] * s[0].side * 0);
+				var x32 = s[0].x + (d24[0] * -1 - d24[1] * s[0].side * 0);
 				var d25 = s[0].d;
-				var y21 = s[0].y + (d25[1] * 0 + d25[0] * s[0].side * 0);
-				var z28 = s[0].z;
-				if(z28 > 0 && z28 < 128) {
-					var v76 = x31;
-					if(x31 < 0) {
-						v76 = x31 + this.size;
+				var y20 = s[0].y + (d25[1] * -1 + d25[0] * s[0].side * 0);
+				var z29 = s[0].z;
+				if(z29 > 0 && z29 < 128) {
+					var v83 = x32;
+					if(x32 < 0) {
+						v83 = x32 + this.size;
 					}
-					if(v76 >= this.size) {
-						v76 -= this.size;
+					if(v83 >= this.size) {
+						v83 -= this.size;
 					}
-					var v77 = y21;
-					if(y21 < 0) {
-						v77 = y21 + this.size;
+					var v84 = y20;
+					if(y20 < 0) {
+						v84 = y20 + this.size;
 					}
-					if(v77 >= this.size) {
-						v77 -= this.size;
+					if(v84 >= this.size) {
+						v84 -= this.size;
 					}
-					var addr21 = v76 + v77 * this.size << 7 | z28;
+					var addr21 = v83 + v84 * this.size << 7 | z29;
 					if(this.tracking) {
 						this.trackCell(addr21,0);
 					}
 					flash_Memory.cur.b[addr21 + this.outPos] = 0;
 				}
 				var d26 = s[0].d;
-				var x32 = s[0].x + (d26[0] - d26[1] * s[0].side * 0);
+				var x33 = s[0].x + (d26[0] * 0 - d26[1] * s[0].side * 0);
 				var d27 = s[0].d;
-				var y22 = s[0].y + (d27[1] + d27[0] * s[0].side * 0);
-				var z29 = s[0].z;
-				if(z29 > 0 && z29 < 128) {
-					var v78 = x32;
-					if(x32 < 0) {
-						v78 = x32 + this.size;
+				var y21 = s[0].y + (d27[1] * 0 + d27[0] * s[0].side * 0);
+				var z30 = s[0].z;
+				if(z30 > 0 && z30 < 128) {
+					var v85 = x33;
+					if(x33 < 0) {
+						v85 = x33 + this.size;
 					}
-					if(v78 >= this.size) {
-						v78 -= this.size;
+					if(v85 >= this.size) {
+						v85 -= this.size;
 					}
-					var v79 = y22;
-					if(y22 < 0) {
-						v79 = y22 + this.size;
+					var v86 = y21;
+					if(y21 < 0) {
+						v86 = y21 + this.size;
 					}
-					if(v79 >= this.size) {
-						v79 -= this.size;
+					if(v86 >= this.size) {
+						v86 -= this.size;
 					}
-					var addr22 = v78 + v79 * this.size << 7 | z29;
+					var addr22 = v85 + v86 * this.size << 7 | z30;
 					if(this.tracking) {
 						this.trackCell(addr22,0);
 					}
 					flash_Memory.cur.b[addr22 + this.outPos] = 0;
 				}
 				var d28 = s[0].d;
-				var x33 = s[0].x + (d28[0] * 2 - d28[1] * s[0].side * 0);
+				var x34 = s[0].x + (d28[0] - d28[1] * s[0].side * 0);
 				var d29 = s[0].d;
-				var y23 = s[0].y + (d29[1] * 2 + d29[0] * s[0].side * 0);
-				var z30 = s[0].z;
-				if(z30 > 0 && z30 < 128) {
-					var v80 = x33;
-					if(x33 < 0) {
-						v80 = x33 + this.size;
+				var y22 = s[0].y + (d29[1] + d29[0] * s[0].side * 0);
+				var z31 = s[0].z;
+				if(z31 > 0 && z31 < 128) {
+					var v87 = x34;
+					if(x34 < 0) {
+						v87 = x34 + this.size;
 					}
-					if(v80 >= this.size) {
-						v80 -= this.size;
+					if(v87 >= this.size) {
+						v87 -= this.size;
 					}
-					var v81 = y23;
-					if(y23 < 0) {
-						v81 = y23 + this.size;
+					var v88 = y22;
+					if(y22 < 0) {
+						v88 = y22 + this.size;
 					}
-					if(v81 >= this.size) {
-						v81 -= this.size;
+					if(v88 >= this.size) {
+						v88 -= this.size;
 					}
-					var addr23 = v80 + v81 * this.size << 7 | z30;
+					var addr23 = v87 + v88 * this.size << 7 | z31;
 					if(this.tracking) {
 						this.trackCell(addr23,0);
 					}
 					flash_Memory.cur.b[addr23 + this.outPos] = 0;
 				}
 				var d30 = s[0].d;
-				var x34 = s[0].x + (d30[0] * -2 - d30[1] * s[0].side);
+				var x35 = s[0].x + (d30[0] * 2 - d30[1] * s[0].side * 0);
 				var d31 = s[0].d;
-				var y24 = s[0].y + (d31[1] * -2 + d31[0] * s[0].side);
-				var z31 = s[0].z;
-				if(z31 > 0 && z31 < 128) {
-					var v82 = x34;
-					if(x34 < 0) {
-						v82 = x34 + this.size;
+				var y23 = s[0].y + (d31[1] * 2 + d31[0] * s[0].side * 0);
+				var z32 = s[0].z;
+				if(z32 > 0 && z32 < 128) {
+					var v89 = x35;
+					if(x35 < 0) {
+						v89 = x35 + this.size;
 					}
-					if(v82 >= this.size) {
-						v82 -= this.size;
+					if(v89 >= this.size) {
+						v89 -= this.size;
 					}
-					var v83 = y24;
-					if(y24 < 0) {
-						v83 = y24 + this.size;
+					var v90 = y23;
+					if(y23 < 0) {
+						v90 = y23 + this.size;
 					}
-					if(v83 >= this.size) {
-						v83 -= this.size;
+					if(v90 >= this.size) {
+						v90 -= this.size;
 					}
-					var addr24 = v82 + v83 * this.size << 7 | z31;
+					var addr24 = v89 + v90 * this.size << 7 | z32;
 					if(this.tracking) {
 						this.trackCell(addr24,0);
 					}
 					flash_Memory.cur.b[addr24 + this.outPos] = 0;
 				}
 				var d32 = s[0].d;
-				var x35 = s[0].x + (d32[0] * -1 - d32[1] * s[0].side);
+				var x36 = s[0].x + (d32[0] * -2 - d32[1] * s[0].side);
 				var d33 = s[0].d;
-				var y25 = s[0].y + (d33[1] * -1 + d33[0] * s[0].side);
-				var z32 = s[0].z;
-				if(z32 > 0 && z32 < 128) {
-					var v84 = x35;
-					if(x35 < 0) {
-						v84 = x35 + this.size;
+				var y24 = s[0].y + (d33[1] * -2 + d33[0] * s[0].side);
+				var z33 = s[0].z;
+				if(z33 > 0 && z33 < 128) {
+					var v91 = x36;
+					if(x36 < 0) {
+						v91 = x36 + this.size;
 					}
-					if(v84 >= this.size) {
-						v84 -= this.size;
+					if(v91 >= this.size) {
+						v91 -= this.size;
 					}
-					var v85 = y25;
-					if(y25 < 0) {
-						v85 = y25 + this.size;
+					var v92 = y24;
+					if(y24 < 0) {
+						v92 = y24 + this.size;
 					}
-					if(v85 >= this.size) {
-						v85 -= this.size;
+					if(v92 >= this.size) {
+						v92 -= this.size;
 					}
-					var addr25 = v84 + v85 * this.size << 7 | z32;
+					var addr25 = v91 + v92 * this.size << 7 | z33;
 					if(this.tracking) {
 						this.trackCell(addr25,0);
 					}
 					flash_Memory.cur.b[addr25 + this.outPos] = 0;
 				}
 				var d34 = s[0].d;
-				var x36 = s[0].x + (d34[0] * 0 - d34[1] * s[0].side);
+				var x37 = s[0].x + (d34[0] * -1 - d34[1] * s[0].side);
 				var d35 = s[0].d;
-				var y26 = s[0].y + (d35[1] * 0 + d35[0] * s[0].side);
-				var z33 = s[0].z;
-				if(z33 > 0 && z33 < 128) {
-					var v86 = x36;
-					if(x36 < 0) {
-						v86 = x36 + this.size;
+				var y25 = s[0].y + (d35[1] * -1 + d35[0] * s[0].side);
+				var z34 = s[0].z;
+				if(z34 > 0 && z34 < 128) {
+					var v93 = x37;
+					if(x37 < 0) {
+						v93 = x37 + this.size;
 					}
-					if(v86 >= this.size) {
-						v86 -= this.size;
+					if(v93 >= this.size) {
+						v93 -= this.size;
 					}
-					var v87 = y26;
-					if(y26 < 0) {
-						v87 = y26 + this.size;
+					var v94 = y25;
+					if(y25 < 0) {
+						v94 = y25 + this.size;
 					}
-					if(v87 >= this.size) {
-						v87 -= this.size;
+					if(v94 >= this.size) {
+						v94 -= this.size;
 					}
-					var addr26 = v86 + v87 * this.size << 7 | z33;
+					var addr26 = v93 + v94 * this.size << 7 | z34;
 					if(this.tracking) {
 						this.trackCell(addr26,0);
 					}
 					flash_Memory.cur.b[addr26 + this.outPos] = 0;
 				}
 				var d36 = s[0].d;
-				var x37 = s[0].x + (d36[0] - d36[1] * s[0].side);
+				var x38 = s[0].x + (d36[0] * 0 - d36[1] * s[0].side);
 				var d37 = s[0].d;
-				var y27 = s[0].y + (d37[1] + d37[0] * s[0].side);
-				var z34 = s[0].z;
-				if(z34 > 0 && z34 < 128) {
-					var v88 = x37;
-					if(x37 < 0) {
-						v88 = x37 + this.size;
+				var y26 = s[0].y + (d37[1] * 0 + d37[0] * s[0].side);
+				var z35 = s[0].z;
+				if(z35 > 0 && z35 < 128) {
+					var v95 = x38;
+					if(x38 < 0) {
+						v95 = x38 + this.size;
 					}
-					if(v88 >= this.size) {
-						v88 -= this.size;
+					if(v95 >= this.size) {
+						v95 -= this.size;
 					}
-					var v89 = y27;
-					if(y27 < 0) {
-						v89 = y27 + this.size;
+					var v96 = y26;
+					if(y26 < 0) {
+						v96 = y26 + this.size;
 					}
-					if(v89 >= this.size) {
-						v89 -= this.size;
+					if(v96 >= this.size) {
+						v96 -= this.size;
 					}
-					var addr27 = v88 + v89 * this.size << 7 | z34;
+					var addr27 = v95 + v96 * this.size << 7 | z35;
 					if(this.tracking) {
 						this.trackCell(addr27,0);
 					}
 					flash_Memory.cur.b[addr27 + this.outPos] = 0;
 				}
 				var d38 = s[0].d;
-				var x38 = s[0].x + (d38[0] * 2 - d38[1] * s[0].side);
+				var x39 = s[0].x + (d38[0] - d38[1] * s[0].side);
 				var d39 = s[0].d;
-				var y28 = s[0].y + (d39[1] * 2 + d39[0] * s[0].side);
-				var z35 = s[0].z;
-				if(z35 > 0 && z35 < 128) {
-					var v90 = x38;
-					if(x38 < 0) {
-						v90 = x38 + this.size;
+				var y27 = s[0].y + (d39[1] + d39[0] * s[0].side);
+				var z36 = s[0].z;
+				if(z36 > 0 && z36 < 128) {
+					var v97 = x39;
+					if(x39 < 0) {
+						v97 = x39 + this.size;
 					}
-					if(v90 >= this.size) {
-						v90 -= this.size;
+					if(v97 >= this.size) {
+						v97 -= this.size;
 					}
-					var v91 = y28;
-					if(y28 < 0) {
-						v91 = y28 + this.size;
+					var v98 = y27;
+					if(y27 < 0) {
+						v98 = y27 + this.size;
 					}
-					if(v91 >= this.size) {
-						v91 -= this.size;
+					if(v98 >= this.size) {
+						v98 -= this.size;
 					}
-					var addr28 = v90 + v91 * this.size << 7 | z35;
+					var addr28 = v97 + v98 * this.size << 7 | z36;
 					if(this.tracking) {
 						this.trackCell(addr28,0);
 					}
 					flash_Memory.cur.b[addr28 + this.outPos] = 0;
 				}
 				var d40 = s[0].d;
-				var x39 = s[0].x + (d40[0] * -1 - d40[1] * s[0].side * 2);
+				var x40 = s[0].x + (d40[0] * 2 - d40[1] * s[0].side);
 				var d41 = s[0].d;
-				var y29 = s[0].y + (d41[1] * -1 + d41[0] * s[0].side * 2);
-				var z36 = s[0].z;
-				if(z36 > 0 && z36 < 128) {
-					var v92 = x39;
-					if(x39 < 0) {
-						v92 = x39 + this.size;
+				var y28 = s[0].y + (d41[1] * 2 + d41[0] * s[0].side);
+				var z37 = s[0].z;
+				if(z37 > 0 && z37 < 128) {
+					var v99 = x40;
+					if(x40 < 0) {
+						v99 = x40 + this.size;
 					}
-					if(v92 >= this.size) {
-						v92 -= this.size;
+					if(v99 >= this.size) {
+						v99 -= this.size;
 					}
-					var v93 = y29;
-					if(y29 < 0) {
-						v93 = y29 + this.size;
+					var v100 = y28;
+					if(y28 < 0) {
+						v100 = y28 + this.size;
 					}
-					if(v93 >= this.size) {
-						v93 -= this.size;
+					if(v100 >= this.size) {
+						v100 -= this.size;
 					}
-					var addr29 = v92 + v93 * this.size << 7 | z36;
+					var addr29 = v99 + v100 * this.size << 7 | z37;
 					if(this.tracking) {
 						this.trackCell(addr29,0);
 					}
 					flash_Memory.cur.b[addr29 + this.outPos] = 0;
 				}
 				var d42 = s[0].d;
-				var x40 = s[0].x + (d42[0] * 0 - d42[1] * s[0].side * 2);
+				var x41 = s[0].x + (d42[0] * -1 - d42[1] * s[0].side * 2);
 				var d43 = s[0].d;
-				var y30 = s[0].y + (d43[1] * 0 + d43[0] * s[0].side * 2);
-				var z37 = s[0].z;
-				if(z37 > 0 && z37 < 128) {
-					var v94 = x40;
-					if(x40 < 0) {
-						v94 = x40 + this.size;
+				var y29 = s[0].y + (d43[1] * -1 + d43[0] * s[0].side * 2);
+				var z38 = s[0].z;
+				if(z38 > 0 && z38 < 128) {
+					var v101 = x41;
+					if(x41 < 0) {
+						v101 = x41 + this.size;
 					}
-					if(v94 >= this.size) {
-						v94 -= this.size;
+					if(v101 >= this.size) {
+						v101 -= this.size;
 					}
-					var v95 = y30;
-					if(y30 < 0) {
-						v95 = y30 + this.size;
+					var v102 = y29;
+					if(y29 < 0) {
+						v102 = y29 + this.size;
 					}
-					if(v95 >= this.size) {
-						v95 -= this.size;
+					if(v102 >= this.size) {
+						v102 -= this.size;
 					}
-					var addr30 = v94 + v95 * this.size << 7 | z37;
+					var addr30 = v101 + v102 * this.size << 7 | z38;
 					if(this.tracking) {
 						this.trackCell(addr30,0);
 					}
 					flash_Memory.cur.b[addr30 + this.outPos] = 0;
 				}
 				var d44 = s[0].d;
-				var x41 = s[0].x + (d44[0] - d44[1] * s[0].side * 2);
+				var x42 = s[0].x + (d44[0] * 0 - d44[1] * s[0].side * 2);
 				var d45 = s[0].d;
-				var y31 = s[0].y + (d45[1] + d45[0] * s[0].side * 2);
-				var z38 = s[0].z;
-				if(z38 > 0 && z38 < 128) {
-					var v96 = x41;
-					if(x41 < 0) {
-						v96 = x41 + this.size;
+				var y30 = s[0].y + (d45[1] * 0 + d45[0] * s[0].side * 2);
+				var z39 = s[0].z;
+				if(z39 > 0 && z39 < 128) {
+					var v103 = x42;
+					if(x42 < 0) {
+						v103 = x42 + this.size;
 					}
-					if(v96 >= this.size) {
-						v96 -= this.size;
+					if(v103 >= this.size) {
+						v103 -= this.size;
 					}
-					var v97 = y31;
-					if(y31 < 0) {
-						v97 = y31 + this.size;
+					var v104 = y30;
+					if(y30 < 0) {
+						v104 = y30 + this.size;
 					}
-					if(v97 >= this.size) {
-						v97 -= this.size;
+					if(v104 >= this.size) {
+						v104 -= this.size;
 					}
-					var addr31 = v96 + v97 * this.size << 7 | z38;
+					var addr31 = v103 + v104 * this.size << 7 | z39;
 					if(this.tracking) {
 						this.trackCell(addr31,0);
 					}
 					flash_Memory.cur.b[addr31 + this.outPos] = 0;
 				}
 				var d46 = s[0].d;
-				var x42 = s[0].x + (d46[0] * -1 - d46[1] * s[0].side * -2);
+				var x43 = s[0].x + (d46[0] - d46[1] * s[0].side * 2);
 				var d47 = s[0].d;
-				var y32 = s[0].y + (d47[1] * -1 + d47[0] * s[0].side * -2);
-				var z39 = s[0].z + 1;
-				if(z39 > 0 && z39 < 128) {
-					var v98 = x42;
-					if(x42 < 0) {
-						v98 = x42 + this.size;
+				var y31 = s[0].y + (d47[1] + d47[0] * s[0].side * 2);
+				var z40 = s[0].z;
+				if(z40 > 0 && z40 < 128) {
+					var v105 = x43;
+					if(x43 < 0) {
+						v105 = x43 + this.size;
 					}
-					if(v98 >= this.size) {
-						v98 -= this.size;
+					if(v105 >= this.size) {
+						v105 -= this.size;
 					}
-					var v99 = y32;
-					if(y32 < 0) {
-						v99 = y32 + this.size;
+					var v106 = y31;
+					if(y31 < 0) {
+						v106 = y31 + this.size;
 					}
-					if(v99 >= this.size) {
-						v99 -= this.size;
+					if(v106 >= this.size) {
+						v106 -= this.size;
 					}
-					var addr32 = v98 + v99 * this.size << 7 | z39;
+					var addr32 = v105 + v106 * this.size << 7 | z40;
 					if(this.tracking) {
 						this.trackCell(addr32,0);
 					}
 					flash_Memory.cur.b[addr32 + this.outPos] = 0;
 				}
 				var d48 = s[0].d;
-				var x43 = s[0].x + (d48[0] * 0 - d48[1] * s[0].side * -2);
+				var x44 = s[0].x + (d48[0] * -1 - d48[1] * s[0].side * -2);
 				var d49 = s[0].d;
-				var y33 = s[0].y + (d49[1] * 0 + d49[0] * s[0].side * -2);
-				var z40 = s[0].z + 1;
-				if(z40 > 0 && z40 < 128) {
-					var v100 = x43;
-					if(x43 < 0) {
-						v100 = x43 + this.size;
+				var y32 = s[0].y + (d49[1] * -1 + d49[0] * s[0].side * -2);
+				var z41 = s[0].z + 1;
+				if(z41 > 0 && z41 < 128) {
+					var v107 = x44;
+					if(x44 < 0) {
+						v107 = x44 + this.size;
 					}
-					if(v100 >= this.size) {
-						v100 -= this.size;
+					if(v107 >= this.size) {
+						v107 -= this.size;
 					}
-					var v101 = y33;
-					if(y33 < 0) {
-						v101 = y33 + this.size;
+					var v108 = y32;
+					if(y32 < 0) {
+						v108 = y32 + this.size;
 					}
-					if(v101 >= this.size) {
-						v101 -= this.size;
+					if(v108 >= this.size) {
+						v108 -= this.size;
 					}
-					var addr33 = v100 + v101 * this.size << 7 | z40;
+					var addr33 = v107 + v108 * this.size << 7 | z41;
 					if(this.tracking) {
 						this.trackCell(addr33,0);
 					}
 					flash_Memory.cur.b[addr33 + this.outPos] = 0;
 				}
 				var d50 = s[0].d;
-				var x44 = s[0].x + (d50[0] - d50[1] * s[0].side * -2);
+				var x45 = s[0].x + (d50[0] * 0 - d50[1] * s[0].side * -2);
 				var d51 = s[0].d;
-				var y34 = s[0].y + (d51[1] + d51[0] * s[0].side * -2);
-				var z41 = s[0].z + 1;
-				if(z41 > 0 && z41 < 128) {
-					var v102 = x44;
-					if(x44 < 0) {
-						v102 = x44 + this.size;
+				var y33 = s[0].y + (d51[1] * 0 + d51[0] * s[0].side * -2);
+				var z42 = s[0].z + 1;
+				if(z42 > 0 && z42 < 128) {
+					var v109 = x45;
+					if(x45 < 0) {
+						v109 = x45 + this.size;
 					}
-					if(v102 >= this.size) {
-						v102 -= this.size;
+					if(v109 >= this.size) {
+						v109 -= this.size;
 					}
-					var v103 = y34;
-					if(y34 < 0) {
-						v103 = y34 + this.size;
+					var v110 = y33;
+					if(y33 < 0) {
+						v110 = y33 + this.size;
 					}
-					if(v103 >= this.size) {
-						v103 -= this.size;
+					if(v110 >= this.size) {
+						v110 -= this.size;
 					}
-					var addr34 = v102 + v103 * this.size << 7 | z41;
+					var addr34 = v109 + v110 * this.size << 7 | z42;
 					if(this.tracking) {
 						this.trackCell(addr34,0);
 					}
 					flash_Memory.cur.b[addr34 + this.outPos] = 0;
 				}
 				var d52 = s[0].d;
-				var x45 = s[0].x + (d52[0] * -2 - d52[1] * s[0].side * -1);
+				var x46 = s[0].x + (d52[0] - d52[1] * s[0].side * -2);
 				var d53 = s[0].d;
-				var y35 = s[0].y + (d53[1] * -2 + d53[0] * s[0].side * -1);
-				var z42 = s[0].z + 1;
-				if(z42 > 0 && z42 < 128) {
-					var v104 = x45;
-					if(x45 < 0) {
-						v104 = x45 + this.size;
+				var y34 = s[0].y + (d53[1] + d53[0] * s[0].side * -2);
+				var z43 = s[0].z + 1;
+				if(z43 > 0 && z43 < 128) {
+					var v111 = x46;
+					if(x46 < 0) {
+						v111 = x46 + this.size;
 					}
-					if(v104 >= this.size) {
-						v104 -= this.size;
+					if(v111 >= this.size) {
+						v111 -= this.size;
 					}
-					var v105 = y35;
-					if(y35 < 0) {
-						v105 = y35 + this.size;
+					var v112 = y34;
+					if(y34 < 0) {
+						v112 = y34 + this.size;
 					}
-					if(v105 >= this.size) {
-						v105 -= this.size;
+					if(v112 >= this.size) {
+						v112 -= this.size;
 					}
-					var addr35 = v104 + v105 * this.size << 7 | z42;
+					var addr35 = v111 + v112 * this.size << 7 | z43;
 					if(this.tracking) {
 						this.trackCell(addr35,0);
 					}
 					flash_Memory.cur.b[addr35 + this.outPos] = 0;
 				}
 				var d54 = s[0].d;
-				var x46 = s[0].x + (d54[0] * -1 - d54[1] * s[0].side * -1);
+				var x47 = s[0].x + (d54[0] * -2 - d54[1] * s[0].side * -1);
 				var d55 = s[0].d;
-				var y36 = s[0].y + (d55[1] * -1 + d55[0] * s[0].side * -1);
-				var z43 = s[0].z + 1;
-				if(z43 > 0 && z43 < 128) {
-					var v106 = x46;
-					if(x46 < 0) {
-						v106 = x46 + this.size;
+				var y35 = s[0].y + (d55[1] * -2 + d55[0] * s[0].side * -1);
+				var z44 = s[0].z + 1;
+				if(z44 > 0 && z44 < 128) {
+					var v113 = x47;
+					if(x47 < 0) {
+						v113 = x47 + this.size;
 					}
-					if(v106 >= this.size) {
-						v106 -= this.size;
+					if(v113 >= this.size) {
+						v113 -= this.size;
 					}
-					var v107 = y36;
-					if(y36 < 0) {
-						v107 = y36 + this.size;
+					var v114 = y35;
+					if(y35 < 0) {
+						v114 = y35 + this.size;
 					}
-					if(v107 >= this.size) {
-						v107 -= this.size;
+					if(v114 >= this.size) {
+						v114 -= this.size;
 					}
-					var addr36 = v106 + v107 * this.size << 7 | z43;
+					var addr36 = v113 + v114 * this.size << 7 | z44;
 					if(this.tracking) {
 						this.trackCell(addr36,0);
 					}
 					flash_Memory.cur.b[addr36 + this.outPos] = 0;
 				}
 				var d56 = s[0].d;
-				var x47 = s[0].x + (d56[0] * 0 - d56[1] * s[0].side * -1);
+				var x48 = s[0].x + (d56[0] * -1 - d56[1] * s[0].side * -1);
 				var d57 = s[0].d;
-				var y37 = s[0].y + (d57[1] * 0 + d57[0] * s[0].side * -1);
-				var z44 = s[0].z + 1;
-				if(z44 > 0 && z44 < 128) {
-					var v108 = x47;
-					if(x47 < 0) {
-						v108 = x47 + this.size;
+				var y36 = s[0].y + (d57[1] * -1 + d57[0] * s[0].side * -1);
+				var z45 = s[0].z + 1;
+				if(z45 > 0 && z45 < 128) {
+					var v115 = x48;
+					if(x48 < 0) {
+						v115 = x48 + this.size;
 					}
-					if(v108 >= this.size) {
-						v108 -= this.size;
+					if(v115 >= this.size) {
+						v115 -= this.size;
 					}
-					var v109 = y37;
-					if(y37 < 0) {
-						v109 = y37 + this.size;
+					var v116 = y36;
+					if(y36 < 0) {
+						v116 = y36 + this.size;
 					}
-					if(v109 >= this.size) {
-						v109 -= this.size;
+					if(v116 >= this.size) {
+						v116 -= this.size;
 					}
-					var addr37 = v108 + v109 * this.size << 7 | z44;
+					var addr37 = v115 + v116 * this.size << 7 | z45;
 					if(this.tracking) {
 						this.trackCell(addr37,0);
 					}
 					flash_Memory.cur.b[addr37 + this.outPos] = 0;
 				}
 				var d58 = s[0].d;
-				var x48 = s[0].x + (d58[0] - d58[1] * s[0].side * -1);
+				var x49 = s[0].x + (d58[0] * 0 - d58[1] * s[0].side * -1);
 				var d59 = s[0].d;
-				var y38 = s[0].y + (d59[1] + d59[0] * s[0].side * -1);
-				var z45 = s[0].z + 1;
-				if(z45 > 0 && z45 < 128) {
-					var v110 = x48;
-					if(x48 < 0) {
-						v110 = x48 + this.size;
+				var y37 = s[0].y + (d59[1] * 0 + d59[0] * s[0].side * -1);
+				var z46 = s[0].z + 1;
+				if(z46 > 0 && z46 < 128) {
+					var v117 = x49;
+					if(x49 < 0) {
+						v117 = x49 + this.size;
 					}
-					if(v110 >= this.size) {
-						v110 -= this.size;
+					if(v117 >= this.size) {
+						v117 -= this.size;
 					}
-					var v111 = y38;
-					if(y38 < 0) {
-						v111 = y38 + this.size;
+					var v118 = y37;
+					if(y37 < 0) {
+						v118 = y37 + this.size;
 					}
-					if(v111 >= this.size) {
-						v111 -= this.size;
+					if(v118 >= this.size) {
+						v118 -= this.size;
 					}
-					var addr38 = v110 + v111 * this.size << 7 | z45;
+					var addr38 = v117 + v118 * this.size << 7 | z46;
 					if(this.tracking) {
 						this.trackCell(addr38,0);
 					}
 					flash_Memory.cur.b[addr38 + this.outPos] = 0;
 				}
 				var d60 = s[0].d;
-				var x49 = s[0].x + (d60[0] * 2 - d60[1] * s[0].side * -1);
+				var x50 = s[0].x + (d60[0] - d60[1] * s[0].side * -1);
 				var d61 = s[0].d;
-				var y39 = s[0].y + (d61[1] * 2 + d61[0] * s[0].side * -1);
-				var z46 = s[0].z + 1;
-				if(z46 > 0 && z46 < 128) {
-					var v112 = x49;
-					if(x49 < 0) {
-						v112 = x49 + this.size;
+				var y38 = s[0].y + (d61[1] + d61[0] * s[0].side * -1);
+				var z47 = s[0].z + 1;
+				if(z47 > 0 && z47 < 128) {
+					var v119 = x50;
+					if(x50 < 0) {
+						v119 = x50 + this.size;
 					}
-					if(v112 >= this.size) {
-						v112 -= this.size;
+					if(v119 >= this.size) {
+						v119 -= this.size;
 					}
-					var v113 = y39;
-					if(y39 < 0) {
-						v113 = y39 + this.size;
+					var v120 = y38;
+					if(y38 < 0) {
+						v120 = y38 + this.size;
 					}
-					if(v113 >= this.size) {
-						v113 -= this.size;
+					if(v120 >= this.size) {
+						v120 -= this.size;
 					}
-					var addr39 = v112 + v113 * this.size << 7 | z46;
+					var addr39 = v119 + v120 * this.size << 7 | z47;
 					if(this.tracking) {
 						this.trackCell(addr39,0);
 					}
 					flash_Memory.cur.b[addr39 + this.outPos] = 0;
 				}
 				var d62 = s[0].d;
-				var x50 = s[0].x + (d62[0] * -2 - d62[1] * s[0].side * 0);
+				var x51 = s[0].x + (d62[0] * 2 - d62[1] * s[0].side * -1);
 				var d63 = s[0].d;
-				var y40 = s[0].y + (d63[1] * -2 + d63[0] * s[0].side * 0);
-				var z47 = s[0].z + 1;
-				if(z47 > 0 && z47 < 128) {
-					var v114 = x50;
-					if(x50 < 0) {
-						v114 = x50 + this.size;
+				var y39 = s[0].y + (d63[1] * 2 + d63[0] * s[0].side * -1);
+				var z48 = s[0].z + 1;
+				if(z48 > 0 && z48 < 128) {
+					var v121 = x51;
+					if(x51 < 0) {
+						v121 = x51 + this.size;
 					}
-					if(v114 >= this.size) {
-						v114 -= this.size;
+					if(v121 >= this.size) {
+						v121 -= this.size;
 					}
-					var v115 = y40;
-					if(y40 < 0) {
-						v115 = y40 + this.size;
+					var v122 = y39;
+					if(y39 < 0) {
+						v122 = y39 + this.size;
 					}
-					if(v115 >= this.size) {
-						v115 -= this.size;
+					if(v122 >= this.size) {
+						v122 -= this.size;
 					}
-					var addr40 = v114 + v115 * this.size << 7 | z47;
+					var addr40 = v121 + v122 * this.size << 7 | z48;
 					if(this.tracking) {
 						this.trackCell(addr40,0);
 					}
 					flash_Memory.cur.b[addr40 + this.outPos] = 0;
 				}
 				var d64 = s[0].d;
-				var x51 = s[0].x + (d64[0] * -1 - d64[1] * s[0].side * 0);
+				var x52 = s[0].x + (d64[0] * -2 - d64[1] * s[0].side * 0);
 				var d65 = s[0].d;
-				var y41 = s[0].y + (d65[1] * -1 + d65[0] * s[0].side * 0);
-				var z48 = s[0].z + 1;
-				if(z48 > 0 && z48 < 128) {
-					var v116 = x51;
-					if(x51 < 0) {
-						v116 = x51 + this.size;
+				var y40 = s[0].y + (d65[1] * -2 + d65[0] * s[0].side * 0);
+				var z49 = s[0].z + 1;
+				if(z49 > 0 && z49 < 128) {
+					var v123 = x52;
+					if(x52 < 0) {
+						v123 = x52 + this.size;
 					}
-					if(v116 >= this.size) {
-						v116 -= this.size;
+					if(v123 >= this.size) {
+						v123 -= this.size;
 					}
-					var v117 = y41;
-					if(y41 < 0) {
-						v117 = y41 + this.size;
+					var v124 = y40;
+					if(y40 < 0) {
+						v124 = y40 + this.size;
 					}
-					if(v117 >= this.size) {
-						v117 -= this.size;
+					if(v124 >= this.size) {
+						v124 -= this.size;
 					}
-					var addr41 = v116 + v117 * this.size << 7 | z48;
+					var addr41 = v123 + v124 * this.size << 7 | z49;
 					if(this.tracking) {
 						this.trackCell(addr41,0);
 					}
 					flash_Memory.cur.b[addr41 + this.outPos] = 0;
 				}
 				var d66 = s[0].d;
-				var x52 = s[0].x + (d66[0] * 0 - d66[1] * s[0].side * 0);
+				var x53 = s[0].x + (d66[0] * -1 - d66[1] * s[0].side * 0);
 				var d67 = s[0].d;
-				var y42 = s[0].y + (d67[1] * 0 + d67[0] * s[0].side * 0);
-				var z49 = s[0].z + 1;
-				if(z49 > 0 && z49 < 128) {
-					var v118 = x52;
-					if(x52 < 0) {
-						v118 = x52 + this.size;
+				var y41 = s[0].y + (d67[1] * -1 + d67[0] * s[0].side * 0);
+				var z50 = s[0].z + 1;
+				if(z50 > 0 && z50 < 128) {
+					var v125 = x53;
+					if(x53 < 0) {
+						v125 = x53 + this.size;
 					}
-					if(v118 >= this.size) {
-						v118 -= this.size;
+					if(v125 >= this.size) {
+						v125 -= this.size;
 					}
-					var v119 = y42;
-					if(y42 < 0) {
-						v119 = y42 + this.size;
+					var v126 = y41;
+					if(y41 < 0) {
+						v126 = y41 + this.size;
 					}
-					if(v119 >= this.size) {
-						v119 -= this.size;
+					if(v126 >= this.size) {
+						v126 -= this.size;
 					}
-					var addr42 = v118 + v119 * this.size << 7 | z49;
+					var addr42 = v125 + v126 * this.size << 7 | z50;
 					if(this.tracking) {
 						this.trackCell(addr42,0);
 					}
 					flash_Memory.cur.b[addr42 + this.outPos] = 0;
 				}
 				var d68 = s[0].d;
-				var x53 = s[0].x + (d68[0] - d68[1] * s[0].side * 0);
+				var x54 = s[0].x + (d68[0] * 0 - d68[1] * s[0].side * 0);
 				var d69 = s[0].d;
-				var y43 = s[0].y + (d69[1] + d69[0] * s[0].side * 0);
-				var z50 = s[0].z + 1;
-				if(z50 > 0 && z50 < 128) {
-					var v120 = x53;
-					if(x53 < 0) {
-						v120 = x53 + this.size;
+				var y42 = s[0].y + (d69[1] * 0 + d69[0] * s[0].side * 0);
+				var z51 = s[0].z + 1;
+				if(z51 > 0 && z51 < 128) {
+					var v127 = x54;
+					if(x54 < 0) {
+						v127 = x54 + this.size;
 					}
-					if(v120 >= this.size) {
-						v120 -= this.size;
+					if(v127 >= this.size) {
+						v127 -= this.size;
 					}
-					var v121 = y43;
-					if(y43 < 0) {
-						v121 = y43 + this.size;
+					var v128 = y42;
+					if(y42 < 0) {
+						v128 = y42 + this.size;
 					}
-					if(v121 >= this.size) {
-						v121 -= this.size;
+					if(v128 >= this.size) {
+						v128 -= this.size;
 					}
-					var addr43 = v120 + v121 * this.size << 7 | z50;
+					var addr43 = v127 + v128 * this.size << 7 | z51;
 					if(this.tracking) {
 						this.trackCell(addr43,0);
 					}
 					flash_Memory.cur.b[addr43 + this.outPos] = 0;
 				}
 				var d70 = s[0].d;
-				var x54 = s[0].x + (d70[0] * 2 - d70[1] * s[0].side * 0);
+				var x55 = s[0].x + (d70[0] - d70[1] * s[0].side * 0);
 				var d71 = s[0].d;
-				var y44 = s[0].y + (d71[1] * 2 + d71[0] * s[0].side * 0);
-				var z51 = s[0].z + 1;
-				if(z51 > 0 && z51 < 128) {
-					var v122 = x54;
-					if(x54 < 0) {
-						v122 = x54 + this.size;
+				var y43 = s[0].y + (d71[1] + d71[0] * s[0].side * 0);
+				var z52 = s[0].z + 1;
+				if(z52 > 0 && z52 < 128) {
+					var v129 = x55;
+					if(x55 < 0) {
+						v129 = x55 + this.size;
 					}
-					if(v122 >= this.size) {
-						v122 -= this.size;
+					if(v129 >= this.size) {
+						v129 -= this.size;
 					}
-					var v123 = y44;
-					if(y44 < 0) {
-						v123 = y44 + this.size;
+					var v130 = y43;
+					if(y43 < 0) {
+						v130 = y43 + this.size;
 					}
-					if(v123 >= this.size) {
-						v123 -= this.size;
+					if(v130 >= this.size) {
+						v130 -= this.size;
 					}
-					var addr44 = v122 + v123 * this.size << 7 | z51;
+					var addr44 = v129 + v130 * this.size << 7 | z52;
 					if(this.tracking) {
 						this.trackCell(addr44,0);
 					}
 					flash_Memory.cur.b[addr44 + this.outPos] = 0;
 				}
 				var d72 = s[0].d;
-				var x55 = s[0].x + (d72[0] * -2 - d72[1] * s[0].side);
+				var x56 = s[0].x + (d72[0] * 2 - d72[1] * s[0].side * 0);
 				var d73 = s[0].d;
-				var y45 = s[0].y + (d73[1] * -2 + d73[0] * s[0].side);
-				var z52 = s[0].z + 1;
-				if(z52 > 0 && z52 < 128) {
-					var v124 = x55;
-					if(x55 < 0) {
-						v124 = x55 + this.size;
+				var y44 = s[0].y + (d73[1] * 2 + d73[0] * s[0].side * 0);
+				var z53 = s[0].z + 1;
+				if(z53 > 0 && z53 < 128) {
+					var v131 = x56;
+					if(x56 < 0) {
+						v131 = x56 + this.size;
 					}
-					if(v124 >= this.size) {
-						v124 -= this.size;
+					if(v131 >= this.size) {
+						v131 -= this.size;
 					}
-					var v125 = y45;
-					if(y45 < 0) {
-						v125 = y45 + this.size;
+					var v132 = y44;
+					if(y44 < 0) {
+						v132 = y44 + this.size;
 					}
-					if(v125 >= this.size) {
-						v125 -= this.size;
+					if(v132 >= this.size) {
+						v132 -= this.size;
 					}
-					var addr45 = v124 + v125 * this.size << 7 | z52;
+					var addr45 = v131 + v132 * this.size << 7 | z53;
 					if(this.tracking) {
 						this.trackCell(addr45,0);
 					}
 					flash_Memory.cur.b[addr45 + this.outPos] = 0;
 				}
 				var d74 = s[0].d;
-				var x56 = s[0].x + (d74[0] * -1 - d74[1] * s[0].side);
+				var x57 = s[0].x + (d74[0] * -2 - d74[1] * s[0].side);
 				var d75 = s[0].d;
-				var y46 = s[0].y + (d75[1] * -1 + d75[0] * s[0].side);
-				var z53 = s[0].z + 1;
-				if(z53 > 0 && z53 < 128) {
-					var v126 = x56;
-					if(x56 < 0) {
-						v126 = x56 + this.size;
+				var y45 = s[0].y + (d75[1] * -2 + d75[0] * s[0].side);
+				var z54 = s[0].z + 1;
+				if(z54 > 0 && z54 < 128) {
+					var v133 = x57;
+					if(x57 < 0) {
+						v133 = x57 + this.size;
 					}
-					if(v126 >= this.size) {
-						v126 -= this.size;
+					if(v133 >= this.size) {
+						v133 -= this.size;
 					}
-					var v127 = y46;
-					if(y46 < 0) {
-						v127 = y46 + this.size;
+					var v134 = y45;
+					if(y45 < 0) {
+						v134 = y45 + this.size;
 					}
-					if(v127 >= this.size) {
-						v127 -= this.size;
+					if(v134 >= this.size) {
+						v134 -= this.size;
 					}
-					var addr46 = v126 + v127 * this.size << 7 | z53;
+					var addr46 = v133 + v134 * this.size << 7 | z54;
 					if(this.tracking) {
 						this.trackCell(addr46,0);
 					}
 					flash_Memory.cur.b[addr46 + this.outPos] = 0;
 				}
 				var d76 = s[0].d;
-				var x57 = s[0].x + (d76[0] * 0 - d76[1] * s[0].side);
+				var x58 = s[0].x + (d76[0] * -1 - d76[1] * s[0].side);
 				var d77 = s[0].d;
-				var y47 = s[0].y + (d77[1] * 0 + d77[0] * s[0].side);
-				var z54 = s[0].z + 1;
-				if(z54 > 0 && z54 < 128) {
-					var v128 = x57;
-					if(x57 < 0) {
-						v128 = x57 + this.size;
+				var y46 = s[0].y + (d77[1] * -1 + d77[0] * s[0].side);
+				var z55 = s[0].z + 1;
+				if(z55 > 0 && z55 < 128) {
+					var v135 = x58;
+					if(x58 < 0) {
+						v135 = x58 + this.size;
 					}
-					if(v128 >= this.size) {
-						v128 -= this.size;
+					if(v135 >= this.size) {
+						v135 -= this.size;
 					}
-					var v129 = y47;
-					if(y47 < 0) {
-						v129 = y47 + this.size;
+					var v136 = y46;
+					if(y46 < 0) {
+						v136 = y46 + this.size;
 					}
-					if(v129 >= this.size) {
-						v129 -= this.size;
+					if(v136 >= this.size) {
+						v136 -= this.size;
 					}
-					var addr47 = v128 + v129 * this.size << 7 | z54;
+					var addr47 = v135 + v136 * this.size << 7 | z55;
 					if(this.tracking) {
 						this.trackCell(addr47,0);
 					}
 					flash_Memory.cur.b[addr47 + this.outPos] = 0;
 				}
 				var d78 = s[0].d;
-				var x58 = s[0].x + (d78[0] - d78[1] * s[0].side);
+				var x59 = s[0].x + (d78[0] * 0 - d78[1] * s[0].side);
 				var d79 = s[0].d;
-				var y48 = s[0].y + (d79[1] + d79[0] * s[0].side);
-				var z55 = s[0].z + 1;
-				if(z55 > 0 && z55 < 128) {
-					var v130 = x58;
-					if(x58 < 0) {
-						v130 = x58 + this.size;
+				var y47 = s[0].y + (d79[1] * 0 + d79[0] * s[0].side);
+				var z56 = s[0].z + 1;
+				if(z56 > 0 && z56 < 128) {
+					var v137 = x59;
+					if(x59 < 0) {
+						v137 = x59 + this.size;
 					}
-					if(v130 >= this.size) {
-						v130 -= this.size;
+					if(v137 >= this.size) {
+						v137 -= this.size;
 					}
-					var v131 = y48;
-					if(y48 < 0) {
-						v131 = y48 + this.size;
+					var v138 = y47;
+					if(y47 < 0) {
+						v138 = y47 + this.size;
 					}
-					if(v131 >= this.size) {
-						v131 -= this.size;
+					if(v138 >= this.size) {
+						v138 -= this.size;
 					}
-					var addr48 = v130 + v131 * this.size << 7 | z55;
+					var addr48 = v137 + v138 * this.size << 7 | z56;
 					if(this.tracking) {
 						this.trackCell(addr48,0);
 					}
 					flash_Memory.cur.b[addr48 + this.outPos] = 0;
 				}
 				var d80 = s[0].d;
-				var x59 = s[0].x + (d80[0] * 2 - d80[1] * s[0].side);
+				var x60 = s[0].x + (d80[0] - d80[1] * s[0].side);
 				var d81 = s[0].d;
-				var y49 = s[0].y + (d81[1] * 2 + d81[0] * s[0].side);
-				var z56 = s[0].z + 1;
-				if(z56 > 0 && z56 < 128) {
-					var v132 = x59;
-					if(x59 < 0) {
-						v132 = x59 + this.size;
+				var y48 = s[0].y + (d81[1] + d81[0] * s[0].side);
+				var z57 = s[0].z + 1;
+				if(z57 > 0 && z57 < 128) {
+					var v139 = x60;
+					if(x60 < 0) {
+						v139 = x60 + this.size;
 					}
-					if(v132 >= this.size) {
-						v132 -= this.size;
+					if(v139 >= this.size) {
+						v139 -= this.size;
 					}
-					var v133 = y49;
-					if(y49 < 0) {
-						v133 = y49 + this.size;
+					var v140 = y48;
+					if(y48 < 0) {
+						v140 = y48 + this.size;
 					}
-					if(v133 >= this.size) {
-						v133 -= this.size;
+					if(v140 >= this.size) {
+						v140 -= this.size;
 					}
-					var addr49 = v132 + v133 * this.size << 7 | z56;
+					var addr49 = v139 + v140 * this.size << 7 | z57;
 					if(this.tracking) {
 						this.trackCell(addr49,0);
 					}
 					flash_Memory.cur.b[addr49 + this.outPos] = 0;
 				}
 				var d82 = s[0].d;
-				var x60 = s[0].x + (d82[0] * -1 - d82[1] * s[0].side * 2);
+				var x61 = s[0].x + (d82[0] * 2 - d82[1] * s[0].side);
 				var d83 = s[0].d;
-				var y50 = s[0].y + (d83[1] * -1 + d83[0] * s[0].side * 2);
-				var z57 = s[0].z + 1;
-				if(z57 > 0 && z57 < 128) {
-					var v134 = x60;
-					if(x60 < 0) {
-						v134 = x60 + this.size;
+				var y49 = s[0].y + (d83[1] * 2 + d83[0] * s[0].side);
+				var z58 = s[0].z + 1;
+				if(z58 > 0 && z58 < 128) {
+					var v141 = x61;
+					if(x61 < 0) {
+						v141 = x61 + this.size;
 					}
-					if(v134 >= this.size) {
-						v134 -= this.size;
+					if(v141 >= this.size) {
+						v141 -= this.size;
 					}
-					var v135 = y50;
-					if(y50 < 0) {
-						v135 = y50 + this.size;
+					var v142 = y49;
+					if(y49 < 0) {
+						v142 = y49 + this.size;
 					}
-					if(v135 >= this.size) {
-						v135 -= this.size;
+					if(v142 >= this.size) {
+						v142 -= this.size;
 					}
-					var addr50 = v134 + v135 * this.size << 7 | z57;
+					var addr50 = v141 + v142 * this.size << 7 | z58;
 					if(this.tracking) {
 						this.trackCell(addr50,0);
 					}
 					flash_Memory.cur.b[addr50 + this.outPos] = 0;
 				}
 				var d84 = s[0].d;
-				var x61 = s[0].x + (d84[0] * 0 - d84[1] * s[0].side * 2);
+				var x62 = s[0].x + (d84[0] * -1 - d84[1] * s[0].side * 2);
 				var d85 = s[0].d;
-				var y51 = s[0].y + (d85[1] * 0 + d85[0] * s[0].side * 2);
-				var z58 = s[0].z + 1;
-				if(z58 > 0 && z58 < 128) {
-					var v136 = x61;
-					if(x61 < 0) {
-						v136 = x61 + this.size;
+				var y50 = s[0].y + (d85[1] * -1 + d85[0] * s[0].side * 2);
+				var z59 = s[0].z + 1;
+				if(z59 > 0 && z59 < 128) {
+					var v143 = x62;
+					if(x62 < 0) {
+						v143 = x62 + this.size;
 					}
-					if(v136 >= this.size) {
-						v136 -= this.size;
+					if(v143 >= this.size) {
+						v143 -= this.size;
 					}
-					var v137 = y51;
-					if(y51 < 0) {
-						v137 = y51 + this.size;
+					var v144 = y50;
+					if(y50 < 0) {
+						v144 = y50 + this.size;
 					}
-					if(v137 >= this.size) {
-						v137 -= this.size;
+					if(v144 >= this.size) {
+						v144 -= this.size;
 					}
-					var addr51 = v136 + v137 * this.size << 7 | z58;
+					var addr51 = v143 + v144 * this.size << 7 | z59;
 					if(this.tracking) {
 						this.trackCell(addr51,0);
 					}
 					flash_Memory.cur.b[addr51 + this.outPos] = 0;
 				}
 				var d86 = s[0].d;
-				var x62 = s[0].x + (d86[0] - d86[1] * s[0].side * 2);
+				var x63 = s[0].x + (d86[0] * 0 - d86[1] * s[0].side * 2);
 				var d87 = s[0].d;
-				var y52 = s[0].y + (d87[1] + d87[0] * s[0].side * 2);
-				var z59 = s[0].z + 1;
-				if(z59 > 0 && z59 < 128) {
-					var v138 = x62;
-					if(x62 < 0) {
-						v138 = x62 + this.size;
+				var y51 = s[0].y + (d87[1] * 0 + d87[0] * s[0].side * 2);
+				var z60 = s[0].z + 1;
+				if(z60 > 0 && z60 < 128) {
+					var v145 = x63;
+					if(x63 < 0) {
+						v145 = x63 + this.size;
 					}
-					if(v138 >= this.size) {
-						v138 -= this.size;
+					if(v145 >= this.size) {
+						v145 -= this.size;
 					}
-					var v139 = y52;
-					if(y52 < 0) {
-						v139 = y52 + this.size;
+					var v146 = y51;
+					if(y51 < 0) {
+						v146 = y51 + this.size;
 					}
-					if(v139 >= this.size) {
-						v139 -= this.size;
+					if(v146 >= this.size) {
+						v146 -= this.size;
 					}
-					var addr52 = v138 + v139 * this.size << 7 | z59;
+					var addr52 = v145 + v146 * this.size << 7 | z60;
 					if(this.tracking) {
 						this.trackCell(addr52,0);
 					}
 					flash_Memory.cur.b[addr52 + this.outPos] = 0;
 				}
 				var d88 = s[0].d;
-				var x63 = s[0].x + (d88[0] * -1 - d88[1] * s[0].side * -1);
+				var x64 = s[0].x + (d88[0] - d88[1] * s[0].side * 2);
 				var d89 = s[0].d;
-				var y53 = s[0].y + (d89[1] * -1 + d89[0] * s[0].side * -1);
-				var z60 = s[0].z + 2;
-				if(z60 > 0 && z60 < 128) {
-					var v140 = x63;
-					if(x63 < 0) {
-						v140 = x63 + this.size;
+				var y52 = s[0].y + (d89[1] + d89[0] * s[0].side * 2);
+				var z61 = s[0].z + 1;
+				if(z61 > 0 && z61 < 128) {
+					var v147 = x64;
+					if(x64 < 0) {
+						v147 = x64 + this.size;
 					}
-					if(v140 >= this.size) {
-						v140 -= this.size;
+					if(v147 >= this.size) {
+						v147 -= this.size;
 					}
-					var v141 = y53;
-					if(y53 < 0) {
-						v141 = y53 + this.size;
+					var v148 = y52;
+					if(y52 < 0) {
+						v148 = y52 + this.size;
 					}
-					if(v141 >= this.size) {
-						v141 -= this.size;
+					if(v148 >= this.size) {
+						v148 -= this.size;
 					}
-					var addr53 = v140 + v141 * this.size << 7 | z60;
+					var addr53 = v147 + v148 * this.size << 7 | z61;
 					if(this.tracking) {
 						this.trackCell(addr53,0);
 					}
 					flash_Memory.cur.b[addr53 + this.outPos] = 0;
 				}
 				var d90 = s[0].d;
-				var x64 = s[0].x + (d90[0] * 0 - d90[1] * s[0].side * -1);
+				var x65 = s[0].x + (d90[0] * -1 - d90[1] * s[0].side * -1);
 				var d91 = s[0].d;
-				var y54 = s[0].y + (d91[1] * 0 + d91[0] * s[0].side * -1);
-				var z61 = s[0].z + 2;
-				if(z61 > 0 && z61 < 128) {
-					var v142 = x64;
-					if(x64 < 0) {
-						v142 = x64 + this.size;
+				var y53 = s[0].y + (d91[1] * -1 + d91[0] * s[0].side * -1);
+				var z62 = s[0].z + 2;
+				if(z62 > 0 && z62 < 128) {
+					var v149 = x65;
+					if(x65 < 0) {
+						v149 = x65 + this.size;
 					}
-					if(v142 >= this.size) {
-						v142 -= this.size;
+					if(v149 >= this.size) {
+						v149 -= this.size;
 					}
-					var v143 = y54;
-					if(y54 < 0) {
-						v143 = y54 + this.size;
+					var v150 = y53;
+					if(y53 < 0) {
+						v150 = y53 + this.size;
 					}
-					if(v143 >= this.size) {
-						v143 -= this.size;
+					if(v150 >= this.size) {
+						v150 -= this.size;
 					}
-					var addr54 = v142 + v143 * this.size << 7 | z61;
+					var addr54 = v149 + v150 * this.size << 7 | z62;
 					if(this.tracking) {
 						this.trackCell(addr54,0);
 					}
 					flash_Memory.cur.b[addr54 + this.outPos] = 0;
 				}
 				var d92 = s[0].d;
-				var x65 = s[0].x + (d92[0] - d92[1] * s[0].side * -1);
+				var x66 = s[0].x + (d92[0] * 0 - d92[1] * s[0].side * -1);
 				var d93 = s[0].d;
-				var y55 = s[0].y + (d93[1] + d93[0] * s[0].side * -1);
-				var z62 = s[0].z + 2;
-				if(z62 > 0 && z62 < 128) {
-					var v144 = x65;
-					if(x65 < 0) {
-						v144 = x65 + this.size;
+				var y54 = s[0].y + (d93[1] * 0 + d93[0] * s[0].side * -1);
+				var z63 = s[0].z + 2;
+				if(z63 > 0 && z63 < 128) {
+					var v151 = x66;
+					if(x66 < 0) {
+						v151 = x66 + this.size;
 					}
-					if(v144 >= this.size) {
-						v144 -= this.size;
+					if(v151 >= this.size) {
+						v151 -= this.size;
 					}
-					var v145 = y55;
-					if(y55 < 0) {
-						v145 = y55 + this.size;
+					var v152 = y54;
+					if(y54 < 0) {
+						v152 = y54 + this.size;
 					}
-					if(v145 >= this.size) {
-						v145 -= this.size;
+					if(v152 >= this.size) {
+						v152 -= this.size;
 					}
-					var addr55 = v144 + v145 * this.size << 7 | z62;
+					var addr55 = v151 + v152 * this.size << 7 | z63;
 					if(this.tracking) {
 						this.trackCell(addr55,0);
 					}
 					flash_Memory.cur.b[addr55 + this.outPos] = 0;
 				}
 				var d94 = s[0].d;
-				var x66 = s[0].x + (d94[0] * -1 - d94[1] * s[0].side * 0);
+				var x67 = s[0].x + (d94[0] - d94[1] * s[0].side * -1);
 				var d95 = s[0].d;
-				var y56 = s[0].y + (d95[1] * -1 + d95[0] * s[0].side * 0);
-				var z63 = s[0].z + 2;
-				if(z63 > 0 && z63 < 128) {
-					var v146 = x66;
-					if(x66 < 0) {
-						v146 = x66 + this.size;
+				var y55 = s[0].y + (d95[1] + d95[0] * s[0].side * -1);
+				var z64 = s[0].z + 2;
+				if(z64 > 0 && z64 < 128) {
+					var v153 = x67;
+					if(x67 < 0) {
+						v153 = x67 + this.size;
 					}
-					if(v146 >= this.size) {
-						v146 -= this.size;
+					if(v153 >= this.size) {
+						v153 -= this.size;
 					}
-					var v147 = y56;
-					if(y56 < 0) {
-						v147 = y56 + this.size;
+					var v154 = y55;
+					if(y55 < 0) {
+						v154 = y55 + this.size;
 					}
-					if(v147 >= this.size) {
-						v147 -= this.size;
+					if(v154 >= this.size) {
+						v154 -= this.size;
 					}
-					var addr56 = v146 + v147 * this.size << 7 | z63;
+					var addr56 = v153 + v154 * this.size << 7 | z64;
 					if(this.tracking) {
 						this.trackCell(addr56,0);
 					}
 					flash_Memory.cur.b[addr56 + this.outPos] = 0;
 				}
 				var d96 = s[0].d;
-				var x67 = s[0].x + (d96[0] * 0 - d96[1] * s[0].side * 0);
+				var x68 = s[0].x + (d96[0] * -1 - d96[1] * s[0].side * 0);
 				var d97 = s[0].d;
-				var y57 = s[0].y + (d97[1] * 0 + d97[0] * s[0].side * 0);
-				var z64 = s[0].z + 2;
-				if(z64 > 0 && z64 < 128) {
-					var v148 = x67;
-					if(x67 < 0) {
-						v148 = x67 + this.size;
+				var y56 = s[0].y + (d97[1] * -1 + d97[0] * s[0].side * 0);
+				var z65 = s[0].z + 2;
+				if(z65 > 0 && z65 < 128) {
+					var v155 = x68;
+					if(x68 < 0) {
+						v155 = x68 + this.size;
 					}
-					if(v148 >= this.size) {
-						v148 -= this.size;
+					if(v155 >= this.size) {
+						v155 -= this.size;
 					}
-					var v149 = y57;
-					if(y57 < 0) {
-						v149 = y57 + this.size;
+					var v156 = y56;
+					if(y56 < 0) {
+						v156 = y56 + this.size;
 					}
-					if(v149 >= this.size) {
-						v149 -= this.size;
+					if(v156 >= this.size) {
+						v156 -= this.size;
 					}
-					var addr57 = v148 + v149 * this.size << 7 | z64;
+					var addr57 = v155 + v156 * this.size << 7 | z65;
 					if(this.tracking) {
 						this.trackCell(addr57,0);
 					}
 					flash_Memory.cur.b[addr57 + this.outPos] = 0;
 				}
 				var d98 = s[0].d;
-				var x68 = s[0].x + (d98[0] - d98[1] * s[0].side * 0);
+				var x69 = s[0].x + (d98[0] * 0 - d98[1] * s[0].side * 0);
 				var d99 = s[0].d;
-				var y58 = s[0].y + (d99[1] + d99[0] * s[0].side * 0);
-				var z65 = s[0].z + 2;
-				if(z65 > 0 && z65 < 128) {
-					var v150 = x68;
-					if(x68 < 0) {
-						v150 = x68 + this.size;
+				var y57 = s[0].y + (d99[1] * 0 + d99[0] * s[0].side * 0);
+				var z66 = s[0].z + 2;
+				if(z66 > 0 && z66 < 128) {
+					var v157 = x69;
+					if(x69 < 0) {
+						v157 = x69 + this.size;
 					}
-					if(v150 >= this.size) {
-						v150 -= this.size;
+					if(v157 >= this.size) {
+						v157 -= this.size;
 					}
-					var v151 = y58;
-					if(y58 < 0) {
-						v151 = y58 + this.size;
+					var v158 = y57;
+					if(y57 < 0) {
+						v158 = y57 + this.size;
 					}
-					if(v151 >= this.size) {
-						v151 -= this.size;
+					if(v158 >= this.size) {
+						v158 -= this.size;
 					}
-					var addr58 = v150 + v151 * this.size << 7 | z65;
+					var addr58 = v157 + v158 * this.size << 7 | z66;
 					if(this.tracking) {
 						this.trackCell(addr58,0);
 					}
 					flash_Memory.cur.b[addr58 + this.outPos] = 0;
 				}
 				var d100 = s[0].d;
-				var x69 = s[0].x + (d100[0] * -1 - d100[1] * s[0].side);
+				var x70 = s[0].x + (d100[0] - d100[1] * s[0].side * 0);
 				var d101 = s[0].d;
-				var y59 = s[0].y + (d101[1] * -1 + d101[0] * s[0].side);
-				var z66 = s[0].z + 2;
-				if(z66 > 0 && z66 < 128) {
-					var v152 = x69;
-					if(x69 < 0) {
-						v152 = x69 + this.size;
+				var y58 = s[0].y + (d101[1] + d101[0] * s[0].side * 0);
+				var z67 = s[0].z + 2;
+				if(z67 > 0 && z67 < 128) {
+					var v159 = x70;
+					if(x70 < 0) {
+						v159 = x70 + this.size;
 					}
-					if(v152 >= this.size) {
-						v152 -= this.size;
+					if(v159 >= this.size) {
+						v159 -= this.size;
 					}
-					var v153 = y59;
-					if(y59 < 0) {
-						v153 = y59 + this.size;
+					var v160 = y58;
+					if(y58 < 0) {
+						v160 = y58 + this.size;
 					}
-					if(v153 >= this.size) {
-						v153 -= this.size;
+					if(v160 >= this.size) {
+						v160 -= this.size;
 					}
-					var addr59 = v152 + v153 * this.size << 7 | z66;
+					var addr59 = v159 + v160 * this.size << 7 | z67;
 					if(this.tracking) {
 						this.trackCell(addr59,0);
 					}
 					flash_Memory.cur.b[addr59 + this.outPos] = 0;
 				}
 				var d102 = s[0].d;
-				var x70 = s[0].x + (d102[0] * 0 - d102[1] * s[0].side);
+				var x71 = s[0].x + (d102[0] * -1 - d102[1] * s[0].side);
 				var d103 = s[0].d;
-				var y60 = s[0].y + (d103[1] * 0 + d103[0] * s[0].side);
-				var z67 = s[0].z + 2;
-				if(z67 > 0 && z67 < 128) {
-					var v154 = x70;
-					if(x70 < 0) {
-						v154 = x70 + this.size;
+				var y59 = s[0].y + (d103[1] * -1 + d103[0] * s[0].side);
+				var z68 = s[0].z + 2;
+				if(z68 > 0 && z68 < 128) {
+					var v161 = x71;
+					if(x71 < 0) {
+						v161 = x71 + this.size;
 					}
-					if(v154 >= this.size) {
-						v154 -= this.size;
+					if(v161 >= this.size) {
+						v161 -= this.size;
 					}
-					var v155 = y60;
-					if(y60 < 0) {
-						v155 = y60 + this.size;
+					var v162 = y59;
+					if(y59 < 0) {
+						v162 = y59 + this.size;
 					}
-					if(v155 >= this.size) {
-						v155 -= this.size;
+					if(v162 >= this.size) {
+						v162 -= this.size;
 					}
-					var addr60 = v154 + v155 * this.size << 7 | z67;
+					var addr60 = v161 + v162 * this.size << 7 | z68;
 					if(this.tracking) {
 						this.trackCell(addr60,0);
 					}
 					flash_Memory.cur.b[addr60 + this.outPos] = 0;
 				}
 				var d104 = s[0].d;
-				var x71 = s[0].x + (d104[0] - d104[1] * s[0].side);
+				var x72 = s[0].x + (d104[0] * 0 - d104[1] * s[0].side);
 				var d105 = s[0].d;
-				var y61 = s[0].y + (d105[1] + d105[0] * s[0].side);
-				var z68 = s[0].z + 2;
-				if(z68 > 0 && z68 < 128) {
-					var v156 = x71;
-					if(x71 < 0) {
-						v156 = x71 + this.size;
+				var y60 = s[0].y + (d105[1] * 0 + d105[0] * s[0].side);
+				var z69 = s[0].z + 2;
+				if(z69 > 0 && z69 < 128) {
+					var v163 = x72;
+					if(x72 < 0) {
+						v163 = x72 + this.size;
 					}
-					if(v156 >= this.size) {
-						v156 -= this.size;
+					if(v163 >= this.size) {
+						v163 -= this.size;
 					}
-					var v157 = y61;
-					if(y61 < 0) {
-						v157 = y61 + this.size;
+					var v164 = y60;
+					if(y60 < 0) {
+						v164 = y60 + this.size;
 					}
-					if(v157 >= this.size) {
-						v157 -= this.size;
+					if(v164 >= this.size) {
+						v164 -= this.size;
 					}
-					var addr61 = v156 + v157 * this.size << 7 | z68;
+					var addr61 = v163 + v164 * this.size << 7 | z69;
 					if(this.tracking) {
 						this.trackCell(addr61,0);
 					}
 					flash_Memory.cur.b[addr61 + this.outPos] = 0;
 				}
-				var x72 = s[0].x;
-				var y62 = s[0].y;
-				var v158 = this.alloc(BlockKind.BHeater);
-				if(hz > 0 && hz < 128) {
-					var v159 = x72;
-					if(x72 < 0) {
-						v159 = x72 + this.size;
-					}
-					if(v159 >= this.size) {
-						v159 -= this.size;
-					}
-					var v160 = y62;
-					if(y62 < 0) {
-						v160 = y62 + this.size;
-					}
-					if(v160 >= this.size) {
-						v160 -= this.size;
-					}
-					var addr62 = v159 + v160 * this.size << 7 | hz;
-					if(this.tracking) {
-						this.trackCell(addr62,v158);
-					}
-					flash_Memory.cur.b[addr62 + this.outPos] = v158 & 255;
-				}
-				var v161 = s[0].x;
-				if(v161 < 0) {
-					v161 += this.size;
-				}
-				if(v161 >= this.size) {
-					v161 -= this.size;
-				}
-				var v162 = s[0].y;
-				if(v162 < 0) {
-					v162 += this.size;
-				}
-				if(v162 >= this.size) {
-					v162 -= this.size;
-				}
-				this.heaterCells.push([v161,v162,hz]);
-				var x73 = s[0].x;
-				var y63 = s[0].y;
-				var z69 = s[0].z;
-				var v163 = this.alloc(BlockKind.BBonusLarge);
-				if(z69 > 0 && z69 < 128) {
-					var v164 = x73;
+				var d106 = s[0].d;
+				var x73 = s[0].x + (d106[0] - d106[1] * s[0].side);
+				var d107 = s[0].d;
+				var y61 = s[0].y + (d107[1] + d107[0] * s[0].side);
+				var z70 = s[0].z + 2;
+				if(z70 > 0 && z70 < 128) {
+					var v165 = x73;
 					if(x73 < 0) {
-						v164 = x73 + this.size;
-					}
-					if(v164 >= this.size) {
-						v164 -= this.size;
-					}
-					var v165 = y63;
-					if(y63 < 0) {
-						v165 = y63 + this.size;
+						v165 = x73 + this.size;
 					}
 					if(v165 >= this.size) {
 						v165 -= this.size;
 					}
-					var addr63 = v164 + v165 * this.size << 7 | z69;
-					if(this.tracking) {
-						this.trackCell(addr63,v163);
+					var v166 = y61;
+					if(y61 < 0) {
+						v166 = y61 + this.size;
 					}
-					flash_Memory.cur.b[addr63 + this.outPos] = v163 & 255;
+					if(v166 >= this.size) {
+						v166 -= this.size;
+					}
+					var addr62 = v165 + v166 * this.size << 7 | z70;
+					if(this.tracking) {
+						this.trackCell(addr62,0);
+					}
+					flash_Memory.cur.b[addr62 + this.outPos] = 0;
+				}
+				var x74 = s[0].x;
+				var y62 = s[0].y;
+				var v167 = this.alloc(BlockKind.BHeater);
+				if(hz > 0 && hz < 128) {
+					var v168 = x74;
+					if(x74 < 0) {
+						v168 = x74 + this.size;
+					}
+					if(v168 >= this.size) {
+						v168 -= this.size;
+					}
+					var v169 = y62;
+					if(y62 < 0) {
+						v169 = y62 + this.size;
+					}
+					if(v169 >= this.size) {
+						v169 -= this.size;
+					}
+					var addr63 = v168 + v169 * this.size << 7 | hz;
+					if(this.tracking) {
+						this.trackCell(addr63,v167);
+					}
+					flash_Memory.cur.b[addr63 + this.outPos] = v167 & 255;
+				}
+				var v170 = s[0].x;
+				if(v170 < 0) {
+					v170 += this.size;
+				}
+				if(v170 >= this.size) {
+					v170 -= this.size;
+				}
+				var v171 = s[0].y;
+				if(v171 < 0) {
+					v171 += this.size;
+				}
+				if(v171 >= this.size) {
+					v171 -= this.size;
+				}
+				this.heaterCells.push([v170,v171,hz]);
+				var x75 = s[0].x;
+				var y63 = s[0].y;
+				var z71 = s[0].z;
+				var v172 = this.alloc(BlockKind.BBonusLarge);
+				if(z71 > 0 && z71 < 128) {
+					var v173 = x75;
+					if(x75 < 0) {
+						v173 = x75 + this.size;
+					}
+					if(v173 >= this.size) {
+						v173 -= this.size;
+					}
+					var v174 = y63;
+					if(y63 < 0) {
+						v174 = y63 + this.size;
+					}
+					if(v174 >= this.size) {
+						v174 -= this.size;
+					}
+					var addr64 = v173 + v174 * this.size << 7 | z71;
+					if(this.tracking) {
+						this.trackCell(addr64,v172);
+					}
+					flash_Memory.cur.b[addr64 + this.outPos] = v172 & 255;
 				}
 				this.abVentNear(s[0].x,s[0].y,9);
 				grow(s[0],3,6,6,anemone);
@@ -57974,840 +59468,840 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 				grow(s[0],3,8,8,star);
 				break;
 			case "temple":
-				var x74 = s[0].x;
+				var x76 = s[0].x;
 				var y64 = s[0].y;
-				var z70 = s[0].z + 2;
-				var tmp21;
-				if(z70 < 0) {
-					tmp21 = 1;
-				} else if(z70 >= 128) {
-					tmp21 = 0;
+				var z72 = s[0].z + 2;
+				var tmp24;
+				if(z72 < 0) {
+					tmp24 = 1;
+				} else if(z72 >= 128) {
+					tmp24 = 0;
 				} else {
-					var v166 = x74;
-					if(x74 < 0) {
-						v166 = x74 + this.size;
+					var v175 = x76;
+					if(x76 < 0) {
+						v175 = x76 + this.size;
 					}
-					if(v166 >= this.size) {
-						v166 -= this.size;
+					if(v175 >= this.size) {
+						v175 -= this.size;
 					}
-					var v167 = y64;
+					var v176 = y64;
 					if(y64 < 0) {
-						v167 = y64 + this.size;
+						v176 = y64 + this.size;
 					}
-					if(v167 >= this.size) {
-						v167 -= this.size;
+					if(v176 >= this.size) {
+						v176 -= this.size;
 					}
-					tmp21 = flash_Memory.cur.b[(v166 + v167 * this.size << 7 | z70) + this.outPos];
+					tmp24 = flash_Memory.cur.b[(v175 + v176 * this.size << 7 | z72) + this.outPos];
 				}
-				if(tmp21 == 2) {
-					var x75 = s[0].x;
+				if(tmp24 == 2) {
+					var x77 = s[0].x;
 					var y65 = s[0].y;
-					var z71 = s[0].z + 2;
-					if(z71 > 0 && z71 < 128) {
-						var v168 = x75;
-						if(x75 < 0) {
-							v168 = x75 + this.size;
+					var z73 = s[0].z + 2;
+					if(z73 > 0 && z73 < 128) {
+						var v177 = x77;
+						if(x77 < 0) {
+							v177 = x77 + this.size;
 						}
-						if(v168 >= this.size) {
-							v168 -= this.size;
+						if(v177 >= this.size) {
+							v177 -= this.size;
 						}
-						var v169 = y65;
+						var v178 = y65;
 						if(y65 < 0) {
-							v169 = y65 + this.size;
+							v178 = y65 + this.size;
 						}
-						if(v169 >= this.size) {
-							v169 -= this.size;
+						if(v178 >= this.size) {
+							v178 -= this.size;
 						}
-						var addr64 = v168 + v169 * this.size << 7 | z71;
+						var addr65 = v177 + v178 * this.size << 7 | z73;
 						if(this.tracking) {
-							this.trackCell(addr64,chest);
+							this.trackCell(addr65,chest);
 						}
-						flash_Memory.cur.b[addr64 + this.outPos] = chest & 255;
+						flash_Memory.cur.b[addr65 + this.outPos] = chest & 255;
 					}
 				}
 				this.abVentNear(s[0].x,s[0].y,9);
 				this.abVentNear(s[0].x,s[0].y,9);
 				var s9 = s[0].x;
-				var _this10 = this.rnd;
-				var x76 = _this10.state;
-				x76 ^= x76 << 13;
-				x76 ^= x76 >>> 17;
-				x76 ^= x76 << 5;
-				_this10.state = x76;
-				var px3 = s9 + (x76 & 1073741823) % 15 - 7;
-				var s10 = s[0].y;
-				var _this11 = this.rnd;
-				var x77 = _this11.state;
-				x77 ^= x77 << 13;
-				x77 ^= x77 >>> 17;
-				x77 ^= x77 << 5;
-				_this11.state = x77;
-				var py3 = s10 + (x77 & 1073741823) % 15 - 7;
-				var f = this.abFloor(px3,py3);
-				var tmp22;
-				if(f > 0) {
-					var tmp23;
-					if(f < 0) {
-						tmp23 = 1;
-					} else if(f >= 128) {
-						tmp23 = 0;
-					} else {
-						var v170 = px3;
-						if(px3 < 0) {
-							v170 = px3 + this.size;
-						}
-						if(v170 >= this.size) {
-							v170 -= this.size;
-						}
-						var v171 = py3;
-						if(py3 < 0) {
-							v171 = py3 + this.size;
-						}
-						if(v171 >= this.size) {
-							v171 -= this.size;
-						}
-						tmp23 = flash_Memory.cur.b[(v170 + v171 * this.size << 7 | f) + this.outPos];
-					}
-					if(tmp23 == 2) {
-						var z72 = f - 1;
-						var b1;
-						if(z72 < 0) {
-							b1 = 1;
-						} else if(z72 >= 128) {
-							b1 = 0;
-						} else {
-							var v172 = px3;
-							if(px3 < 0) {
-								v172 = px3 + this.size;
-							}
-							if(v172 >= this.size) {
-								v172 -= this.size;
-							}
-							var v173 = py3;
-							if(py3 < 0) {
-								v173 = py3 + this.size;
-							}
-							if(v173 >= this.size) {
-								v173 -= this.size;
-							}
-							b1 = flash_Memory.cur.b[(v172 + v173 * this.size << 7 | z72) + this.outPos];
-						}
-						tmp22 = b1 != 128 && b1 != 0 && !this.btrans[b1];
-					} else {
-						tmp22 = false;
-					}
-				} else {
-					tmp22 = false;
-				}
-				if(tmp22) {
-					if(f > 0 && f < 128) {
-						var v174 = px3;
-						if(px3 < 0) {
-							v174 = px3 + this.size;
-						}
-						if(v174 >= this.size) {
-							v174 -= this.size;
-						}
-						var v175 = py3;
-						if(py3 < 0) {
-							v175 = py3 + this.size;
-						}
-						if(v175 >= this.size) {
-							v175 -= this.size;
-						}
-						var addr65 = v174 + v175 * this.size << 7 | f;
-						if(this.tracking) {
-							this.trackCell(addr65,anemone);
-						}
-						flash_Memory.cur.b[addr65 + this.outPos] = anemone & 255;
-					}
-				}
-				var s11 = s[0].x;
 				var _this12 = this.rnd;
 				var x78 = _this12.state;
 				x78 ^= x78 << 13;
 				x78 ^= x78 >>> 17;
 				x78 ^= x78 << 5;
 				_this12.state = x78;
-				var px4 = s11 + (x78 & 1073741823) % 15 - 7;
-				var s12 = s[0].y;
+				var px4 = s9 + (x78 & 1073741823) % 15 - 7;
+				var s10 = s[0].y;
 				var _this13 = this.rnd;
 				var x79 = _this13.state;
 				x79 ^= x79 << 13;
 				x79 ^= x79 >>> 17;
 				x79 ^= x79 << 5;
 				_this13.state = x79;
-				var py4 = s12 + (x79 & 1073741823) % 15 - 7;
-				var f1 = this.abFloor(px4,py4);
-				var tmp24;
-				if(f1 > 0) {
-					var tmp25;
-					if(f1 < 0) {
-						tmp25 = 1;
-					} else if(f1 >= 128) {
-						tmp25 = 0;
+				var py4 = s10 + (x79 & 1073741823) % 15 - 7;
+				var f = this.abFloor(px4,py4);
+				var tmp25;
+				if(f > 0) {
+					var tmp26;
+					if(f < 0) {
+						tmp26 = 1;
+					} else if(f >= 128) {
+						tmp26 = 0;
 					} else {
-						var v176 = px4;
+						var v179 = px4;
 						if(px4 < 0) {
-							v176 = px4 + this.size;
+							v179 = px4 + this.size;
 						}
-						if(v176 >= this.size) {
-							v176 -= this.size;
+						if(v179 >= this.size) {
+							v179 -= this.size;
 						}
-						var v177 = py4;
+						var v180 = py4;
 						if(py4 < 0) {
-							v177 = py4 + this.size;
-						}
-						if(v177 >= this.size) {
-							v177 -= this.size;
-						}
-						tmp25 = flash_Memory.cur.b[(v176 + v177 * this.size << 7 | f1) + this.outPos];
-					}
-					if(tmp25 == 2) {
-						var z73 = f1 - 1;
-						var b2;
-						if(z73 < 0) {
-							b2 = 1;
-						} else if(z73 >= 128) {
-							b2 = 0;
-						} else {
-							var v178 = px4;
-							if(px4 < 0) {
-								v178 = px4 + this.size;
-							}
-							if(v178 >= this.size) {
-								v178 -= this.size;
-							}
-							var v179 = py4;
-							if(py4 < 0) {
-								v179 = py4 + this.size;
-							}
-							if(v179 >= this.size) {
-								v179 -= this.size;
-							}
-							b2 = flash_Memory.cur.b[(v178 + v179 * this.size << 7 | z73) + this.outPos];
-						}
-						tmp24 = b2 != 128 && b2 != 0 && !this.btrans[b2];
-					} else {
-						tmp24 = false;
-					}
-				} else {
-					tmp24 = false;
-				}
-				if(tmp24) {
-					if(f1 > 0 && f1 < 128) {
-						var v180 = px4;
-						if(px4 < 0) {
-							v180 = px4 + this.size;
+							v180 = py4 + this.size;
 						}
 						if(v180 >= this.size) {
 							v180 -= this.size;
 						}
-						var v181 = py4;
+						tmp26 = flash_Memory.cur.b[(v179 + v180 * this.size << 7 | f) + this.outPos];
+					}
+					if(tmp26 == 2) {
+						var z74 = f - 1;
+						var b2;
+						if(z74 < 0) {
+							b2 = 1;
+						} else if(z74 >= 128) {
+							b2 = 0;
+						} else {
+							var v181 = px4;
+							if(px4 < 0) {
+								v181 = px4 + this.size;
+							}
+							if(v181 >= this.size) {
+								v181 -= this.size;
+							}
+							var v182 = py4;
+							if(py4 < 0) {
+								v182 = py4 + this.size;
+							}
+							if(v182 >= this.size) {
+								v182 -= this.size;
+							}
+							b2 = flash_Memory.cur.b[(v181 + v182 * this.size << 7 | z74) + this.outPos];
+						}
+						tmp25 = b2 != 128 && b2 != 0 && !this.btrans[b2];
+					} else {
+						tmp25 = false;
+					}
+				} else {
+					tmp25 = false;
+				}
+				if(tmp25) {
+					if(f > 0 && f < 128) {
+						var v183 = px4;
+						if(px4 < 0) {
+							v183 = px4 + this.size;
+						}
+						if(v183 >= this.size) {
+							v183 -= this.size;
+						}
+						var v184 = py4;
 						if(py4 < 0) {
-							v181 = py4 + this.size;
+							v184 = py4 + this.size;
 						}
-						if(v181 >= this.size) {
-							v181 -= this.size;
+						if(v184 >= this.size) {
+							v184 -= this.size;
 						}
-						var addr66 = v180 + v181 * this.size << 7 | f1;
+						var addr66 = v183 + v184 * this.size << 7 | f;
 						if(this.tracking) {
 							this.trackCell(addr66,anemone);
 						}
 						flash_Memory.cur.b[addr66 + this.outPos] = anemone & 255;
 					}
 				}
-				var s13 = s[0].x;
+				var s11 = s[0].x;
 				var _this14 = this.rnd;
 				var x80 = _this14.state;
 				x80 ^= x80 << 13;
 				x80 ^= x80 >>> 17;
 				x80 ^= x80 << 5;
 				_this14.state = x80;
-				var px5 = s13 + (x80 & 1073741823) % 15 - 7;
-				var s14 = s[0].y;
+				var px5 = s11 + (x80 & 1073741823) % 15 - 7;
+				var s12 = s[0].y;
 				var _this15 = this.rnd;
 				var x81 = _this15.state;
 				x81 ^= x81 << 13;
 				x81 ^= x81 >>> 17;
 				x81 ^= x81 << 5;
 				_this15.state = x81;
-				var py5 = s14 + (x81 & 1073741823) % 15 - 7;
-				var f2 = this.abFloor(px5,py5);
-				var tmp26;
-				if(f2 > 0) {
-					var tmp27;
-					if(f2 < 0) {
-						tmp27 = 1;
-					} else if(f2 >= 128) {
-						tmp27 = 0;
+				var py5 = s12 + (x81 & 1073741823) % 15 - 7;
+				var f1 = this.abFloor(px5,py5);
+				var tmp27;
+				if(f1 > 0) {
+					var tmp28;
+					if(f1 < 0) {
+						tmp28 = 1;
+					} else if(f1 >= 128) {
+						tmp28 = 0;
 					} else {
-						var v182 = px5;
+						var v185 = px5;
 						if(px5 < 0) {
-							v182 = px5 + this.size;
+							v185 = px5 + this.size;
 						}
-						if(v182 >= this.size) {
-							v182 -= this.size;
+						if(v185 >= this.size) {
+							v185 -= this.size;
 						}
-						var v183 = py5;
+						var v186 = py5;
 						if(py5 < 0) {
-							v183 = py5 + this.size;
-						}
-						if(v183 >= this.size) {
-							v183 -= this.size;
-						}
-						tmp27 = flash_Memory.cur.b[(v182 + v183 * this.size << 7 | f2) + this.outPos];
-					}
-					if(tmp27 == 2) {
-						var z74 = f2 - 1;
-						var b3;
-						if(z74 < 0) {
-							b3 = 1;
-						} else if(z74 >= 128) {
-							b3 = 0;
-						} else {
-							var v184 = px5;
-							if(px5 < 0) {
-								v184 = px5 + this.size;
-							}
-							if(v184 >= this.size) {
-								v184 -= this.size;
-							}
-							var v185 = py5;
-							if(py5 < 0) {
-								v185 = py5 + this.size;
-							}
-							if(v185 >= this.size) {
-								v185 -= this.size;
-							}
-							b3 = flash_Memory.cur.b[(v184 + v185 * this.size << 7 | z74) + this.outPos];
-						}
-						tmp26 = b3 != 128 && b3 != 0 && !this.btrans[b3];
-					} else {
-						tmp26 = false;
-					}
-				} else {
-					tmp26 = false;
-				}
-				if(tmp26) {
-					if(f2 > 0 && f2 < 128) {
-						var v186 = px5;
-						if(px5 < 0) {
-							v186 = px5 + this.size;
+							v186 = py5 + this.size;
 						}
 						if(v186 >= this.size) {
 							v186 -= this.size;
 						}
-						var v187 = py5;
+						tmp28 = flash_Memory.cur.b[(v185 + v186 * this.size << 7 | f1) + this.outPos];
+					}
+					if(tmp28 == 2) {
+						var z75 = f1 - 1;
+						var b3;
+						if(z75 < 0) {
+							b3 = 1;
+						} else if(z75 >= 128) {
+							b3 = 0;
+						} else {
+							var v187 = px5;
+							if(px5 < 0) {
+								v187 = px5 + this.size;
+							}
+							if(v187 >= this.size) {
+								v187 -= this.size;
+							}
+							var v188 = py5;
+							if(py5 < 0) {
+								v188 = py5 + this.size;
+							}
+							if(v188 >= this.size) {
+								v188 -= this.size;
+							}
+							b3 = flash_Memory.cur.b[(v187 + v188 * this.size << 7 | z75) + this.outPos];
+						}
+						tmp27 = b3 != 128 && b3 != 0 && !this.btrans[b3];
+					} else {
+						tmp27 = false;
+					}
+				} else {
+					tmp27 = false;
+				}
+				if(tmp27) {
+					if(f1 > 0 && f1 < 128) {
+						var v189 = px5;
+						if(px5 < 0) {
+							v189 = px5 + this.size;
+						}
+						if(v189 >= this.size) {
+							v189 -= this.size;
+						}
+						var v190 = py5;
 						if(py5 < 0) {
-							v187 = py5 + this.size;
+							v190 = py5 + this.size;
 						}
-						if(v187 >= this.size) {
-							v187 -= this.size;
+						if(v190 >= this.size) {
+							v190 -= this.size;
 						}
-						var addr67 = v186 + v187 * this.size << 7 | f2;
+						var addr67 = v189 + v190 * this.size << 7 | f1;
 						if(this.tracking) {
 							this.trackCell(addr67,anemone);
 						}
 						flash_Memory.cur.b[addr67 + this.outPos] = anemone & 255;
 					}
 				}
-				var s15 = s[0].x;
+				var s13 = s[0].x;
 				var _this16 = this.rnd;
 				var x82 = _this16.state;
 				x82 ^= x82 << 13;
 				x82 ^= x82 >>> 17;
 				x82 ^= x82 << 5;
 				_this16.state = x82;
-				var px6 = s15 + (x82 & 1073741823) % 15 - 7;
-				var s16 = s[0].y;
+				var px6 = s13 + (x82 & 1073741823) % 15 - 7;
+				var s14 = s[0].y;
 				var _this17 = this.rnd;
 				var x83 = _this17.state;
 				x83 ^= x83 << 13;
 				x83 ^= x83 >>> 17;
 				x83 ^= x83 << 5;
 				_this17.state = x83;
-				var py6 = s16 + (x83 & 1073741823) % 15 - 7;
-				var f3 = this.abFloor(px6,py6);
-				var tmp28;
-				if(f3 > 0) {
-					var tmp29;
-					if(f3 < 0) {
-						tmp29 = 1;
-					} else if(f3 >= 128) {
-						tmp29 = 0;
+				var py6 = s14 + (x83 & 1073741823) % 15 - 7;
+				var f2 = this.abFloor(px6,py6);
+				var tmp29;
+				if(f2 > 0) {
+					var tmp30;
+					if(f2 < 0) {
+						tmp30 = 1;
+					} else if(f2 >= 128) {
+						tmp30 = 0;
 					} else {
-						var v188 = px6;
+						var v191 = px6;
 						if(px6 < 0) {
-							v188 = px6 + this.size;
+							v191 = px6 + this.size;
 						}
-						if(v188 >= this.size) {
-							v188 -= this.size;
+						if(v191 >= this.size) {
+							v191 -= this.size;
 						}
-						var v189 = py6;
+						var v192 = py6;
 						if(py6 < 0) {
-							v189 = py6 + this.size;
-						}
-						if(v189 >= this.size) {
-							v189 -= this.size;
-						}
-						tmp29 = flash_Memory.cur.b[(v188 + v189 * this.size << 7 | f3) + this.outPos];
-					}
-					if(tmp29 == 2) {
-						var z75 = f3 - 1;
-						var b4;
-						if(z75 < 0) {
-							b4 = 1;
-						} else if(z75 >= 128) {
-							b4 = 0;
-						} else {
-							var v190 = px6;
-							if(px6 < 0) {
-								v190 = px6 + this.size;
-							}
-							if(v190 >= this.size) {
-								v190 -= this.size;
-							}
-							var v191 = py6;
-							if(py6 < 0) {
-								v191 = py6 + this.size;
-							}
-							if(v191 >= this.size) {
-								v191 -= this.size;
-							}
-							b4 = flash_Memory.cur.b[(v190 + v191 * this.size << 7 | z75) + this.outPos];
-						}
-						tmp28 = b4 != 128 && b4 != 0 && !this.btrans[b4];
-					} else {
-						tmp28 = false;
-					}
-				} else {
-					tmp28 = false;
-				}
-				if(tmp28) {
-					if(f3 > 0 && f3 < 128) {
-						var v192 = px6;
-						if(px6 < 0) {
-							v192 = px6 + this.size;
+							v192 = py6 + this.size;
 						}
 						if(v192 >= this.size) {
 							v192 -= this.size;
 						}
-						var v193 = py6;
+						tmp30 = flash_Memory.cur.b[(v191 + v192 * this.size << 7 | f2) + this.outPos];
+					}
+					if(tmp30 == 2) {
+						var z76 = f2 - 1;
+						var b4;
+						if(z76 < 0) {
+							b4 = 1;
+						} else if(z76 >= 128) {
+							b4 = 0;
+						} else {
+							var v193 = px6;
+							if(px6 < 0) {
+								v193 = px6 + this.size;
+							}
+							if(v193 >= this.size) {
+								v193 -= this.size;
+							}
+							var v194 = py6;
+							if(py6 < 0) {
+								v194 = py6 + this.size;
+							}
+							if(v194 >= this.size) {
+								v194 -= this.size;
+							}
+							b4 = flash_Memory.cur.b[(v193 + v194 * this.size << 7 | z76) + this.outPos];
+						}
+						tmp29 = b4 != 128 && b4 != 0 && !this.btrans[b4];
+					} else {
+						tmp29 = false;
+					}
+				} else {
+					tmp29 = false;
+				}
+				if(tmp29) {
+					if(f2 > 0 && f2 < 128) {
+						var v195 = px6;
+						if(px6 < 0) {
+							v195 = px6 + this.size;
+						}
+						if(v195 >= this.size) {
+							v195 -= this.size;
+						}
+						var v196 = py6;
 						if(py6 < 0) {
-							v193 = py6 + this.size;
+							v196 = py6 + this.size;
 						}
-						if(v193 >= this.size) {
-							v193 -= this.size;
+						if(v196 >= this.size) {
+							v196 -= this.size;
 						}
-						var addr68 = v192 + v193 * this.size << 7 | f3;
+						var addr68 = v195 + v196 * this.size << 7 | f2;
 						if(this.tracking) {
 							this.trackCell(addr68,anemone);
 						}
 						flash_Memory.cur.b[addr68 + this.outPos] = anemone & 255;
 					}
 				}
-				var s17 = s[0].x;
+				var s15 = s[0].x;
 				var _this18 = this.rnd;
 				var x84 = _this18.state;
 				x84 ^= x84 << 13;
 				x84 ^= x84 >>> 17;
 				x84 ^= x84 << 5;
 				_this18.state = x84;
-				var px7 = s17 + (x84 & 1073741823) % 15 - 7;
-				var s18 = s[0].y;
+				var px7 = s15 + (x84 & 1073741823) % 15 - 7;
+				var s16 = s[0].y;
 				var _this19 = this.rnd;
 				var x85 = _this19.state;
 				x85 ^= x85 << 13;
 				x85 ^= x85 >>> 17;
 				x85 ^= x85 << 5;
 				_this19.state = x85;
-				var py7 = s18 + (x85 & 1073741823) % 15 - 7;
-				var f4 = this.abFloor(px7,py7);
-				var tmp30;
-				if(f4 > 0) {
-					var tmp31;
-					if(f4 < 0) {
-						tmp31 = 1;
-					} else if(f4 >= 128) {
-						tmp31 = 0;
+				var py7 = s16 + (x85 & 1073741823) % 15 - 7;
+				var f3 = this.abFloor(px7,py7);
+				var tmp31;
+				if(f3 > 0) {
+					var tmp32;
+					if(f3 < 0) {
+						tmp32 = 1;
+					} else if(f3 >= 128) {
+						tmp32 = 0;
 					} else {
-						var v194 = px7;
+						var v197 = px7;
 						if(px7 < 0) {
-							v194 = px7 + this.size;
+							v197 = px7 + this.size;
 						}
-						if(v194 >= this.size) {
-							v194 -= this.size;
+						if(v197 >= this.size) {
+							v197 -= this.size;
 						}
-						var v195 = py7;
+						var v198 = py7;
 						if(py7 < 0) {
-							v195 = py7 + this.size;
-						}
-						if(v195 >= this.size) {
-							v195 -= this.size;
-						}
-						tmp31 = flash_Memory.cur.b[(v194 + v195 * this.size << 7 | f4) + this.outPos];
-					}
-					if(tmp31 == 2) {
-						var z76 = f4 - 1;
-						var b5;
-						if(z76 < 0) {
-							b5 = 1;
-						} else if(z76 >= 128) {
-							b5 = 0;
-						} else {
-							var v196 = px7;
-							if(px7 < 0) {
-								v196 = px7 + this.size;
-							}
-							if(v196 >= this.size) {
-								v196 -= this.size;
-							}
-							var v197 = py7;
-							if(py7 < 0) {
-								v197 = py7 + this.size;
-							}
-							if(v197 >= this.size) {
-								v197 -= this.size;
-							}
-							b5 = flash_Memory.cur.b[(v196 + v197 * this.size << 7 | z76) + this.outPos];
-						}
-						tmp30 = b5 != 128 && b5 != 0 && !this.btrans[b5];
-					} else {
-						tmp30 = false;
-					}
-				} else {
-					tmp30 = false;
-				}
-				if(tmp30) {
-					if(f4 > 0 && f4 < 128) {
-						var v198 = px7;
-						if(px7 < 0) {
-							v198 = px7 + this.size;
+							v198 = py7 + this.size;
 						}
 						if(v198 >= this.size) {
 							v198 -= this.size;
 						}
-						var v199 = py7;
+						tmp32 = flash_Memory.cur.b[(v197 + v198 * this.size << 7 | f3) + this.outPos];
+					}
+					if(tmp32 == 2) {
+						var z77 = f3 - 1;
+						var b5;
+						if(z77 < 0) {
+							b5 = 1;
+						} else if(z77 >= 128) {
+							b5 = 0;
+						} else {
+							var v199 = px7;
+							if(px7 < 0) {
+								v199 = px7 + this.size;
+							}
+							if(v199 >= this.size) {
+								v199 -= this.size;
+							}
+							var v200 = py7;
+							if(py7 < 0) {
+								v200 = py7 + this.size;
+							}
+							if(v200 >= this.size) {
+								v200 -= this.size;
+							}
+							b5 = flash_Memory.cur.b[(v199 + v200 * this.size << 7 | z77) + this.outPos];
+						}
+						tmp31 = b5 != 128 && b5 != 0 && !this.btrans[b5];
+					} else {
+						tmp31 = false;
+					}
+				} else {
+					tmp31 = false;
+				}
+				if(tmp31) {
+					if(f3 > 0 && f3 < 128) {
+						var v201 = px7;
+						if(px7 < 0) {
+							v201 = px7 + this.size;
+						}
+						if(v201 >= this.size) {
+							v201 -= this.size;
+						}
+						var v202 = py7;
 						if(py7 < 0) {
-							v199 = py7 + this.size;
+							v202 = py7 + this.size;
 						}
-						if(v199 >= this.size) {
-							v199 -= this.size;
+						if(v202 >= this.size) {
+							v202 -= this.size;
 						}
-						var addr69 = v198 + v199 * this.size << 7 | f4;
+						var addr69 = v201 + v202 * this.size << 7 | f3;
 						if(this.tracking) {
 							this.trackCell(addr69,anemone);
 						}
 						flash_Memory.cur.b[addr69 + this.outPos] = anemone & 255;
 					}
 				}
-				var s19 = s[0].x;
+				var s17 = s[0].x;
 				var _this20 = this.rnd;
 				var x86 = _this20.state;
 				x86 ^= x86 << 13;
 				x86 ^= x86 >>> 17;
 				x86 ^= x86 << 5;
 				_this20.state = x86;
-				var px8 = s19 + (x86 & 1073741823) % 15 - 7;
-				var s20 = s[0].y;
+				var px8 = s17 + (x86 & 1073741823) % 15 - 7;
+				var s18 = s[0].y;
 				var _this21 = this.rnd;
 				var x87 = _this21.state;
 				x87 ^= x87 << 13;
 				x87 ^= x87 >>> 17;
 				x87 ^= x87 << 5;
 				_this21.state = x87;
-				var py8 = s20 + (x87 & 1073741823) % 15 - 7;
-				var f5 = this.abFloor(px8,py8);
-				var tmp32;
-				if(f5 > 0) {
-					var tmp33;
-					if(f5 < 0) {
-						tmp33 = 1;
-					} else if(f5 >= 128) {
-						tmp33 = 0;
+				var py8 = s18 + (x87 & 1073741823) % 15 - 7;
+				var f4 = this.abFloor(px8,py8);
+				var tmp33;
+				if(f4 > 0) {
+					var tmp34;
+					if(f4 < 0) {
+						tmp34 = 1;
+					} else if(f4 >= 128) {
+						tmp34 = 0;
 					} else {
-						var v200 = px8;
+						var v203 = px8;
 						if(px8 < 0) {
-							v200 = px8 + this.size;
+							v203 = px8 + this.size;
 						}
-						if(v200 >= this.size) {
-							v200 -= this.size;
+						if(v203 >= this.size) {
+							v203 -= this.size;
 						}
-						var v201 = py8;
+						var v204 = py8;
 						if(py8 < 0) {
-							v201 = py8 + this.size;
-						}
-						if(v201 >= this.size) {
-							v201 -= this.size;
-						}
-						tmp33 = flash_Memory.cur.b[(v200 + v201 * this.size << 7 | f5) + this.outPos];
-					}
-					if(tmp33 == 2) {
-						var z77 = f5 - 1;
-						var b6;
-						if(z77 < 0) {
-							b6 = 1;
-						} else if(z77 >= 128) {
-							b6 = 0;
-						} else {
-							var v202 = px8;
-							if(px8 < 0) {
-								v202 = px8 + this.size;
-							}
-							if(v202 >= this.size) {
-								v202 -= this.size;
-							}
-							var v203 = py8;
-							if(py8 < 0) {
-								v203 = py8 + this.size;
-							}
-							if(v203 >= this.size) {
-								v203 -= this.size;
-							}
-							b6 = flash_Memory.cur.b[(v202 + v203 * this.size << 7 | z77) + this.outPos];
-						}
-						tmp32 = b6 != 128 && b6 != 0 && !this.btrans[b6];
-					} else {
-						tmp32 = false;
-					}
-				} else {
-					tmp32 = false;
-				}
-				if(tmp32) {
-					if(f5 > 0 && f5 < 128) {
-						var v204 = px8;
-						if(px8 < 0) {
-							v204 = px8 + this.size;
+							v204 = py8 + this.size;
 						}
 						if(v204 >= this.size) {
 							v204 -= this.size;
 						}
-						var v205 = py8;
+						tmp34 = flash_Memory.cur.b[(v203 + v204 * this.size << 7 | f4) + this.outPos];
+					}
+					if(tmp34 == 2) {
+						var z78 = f4 - 1;
+						var b6;
+						if(z78 < 0) {
+							b6 = 1;
+						} else if(z78 >= 128) {
+							b6 = 0;
+						} else {
+							var v205 = px8;
+							if(px8 < 0) {
+								v205 = px8 + this.size;
+							}
+							if(v205 >= this.size) {
+								v205 -= this.size;
+							}
+							var v206 = py8;
+							if(py8 < 0) {
+								v206 = py8 + this.size;
+							}
+							if(v206 >= this.size) {
+								v206 -= this.size;
+							}
+							b6 = flash_Memory.cur.b[(v205 + v206 * this.size << 7 | z78) + this.outPos];
+						}
+						tmp33 = b6 != 128 && b6 != 0 && !this.btrans[b6];
+					} else {
+						tmp33 = false;
+					}
+				} else {
+					tmp33 = false;
+				}
+				if(tmp33) {
+					if(f4 > 0 && f4 < 128) {
+						var v207 = px8;
+						if(px8 < 0) {
+							v207 = px8 + this.size;
+						}
+						if(v207 >= this.size) {
+							v207 -= this.size;
+						}
+						var v208 = py8;
 						if(py8 < 0) {
-							v205 = py8 + this.size;
+							v208 = py8 + this.size;
 						}
-						if(v205 >= this.size) {
-							v205 -= this.size;
+						if(v208 >= this.size) {
+							v208 -= this.size;
 						}
-						var addr70 = v204 + v205 * this.size << 7 | f5;
+						var addr70 = v207 + v208 * this.size << 7 | f4;
 						if(this.tracking) {
 							this.trackCell(addr70,anemone);
 						}
 						flash_Memory.cur.b[addr70 + this.outPos] = anemone & 255;
 					}
 				}
-				break;
-			case "volcano":
-				var crust = this.alloc(BlockKind.BAbyssChimney);
-				var n4 = 2;
-				var _g11 = 0;
+				var s19 = s[0].x;
 				var _this22 = this.rnd;
 				var x88 = _this22.state;
 				x88 ^= x88 << 13;
 				x88 ^= x88 >>> 17;
 				x88 ^= x88 << 5;
 				_this22.state = x88;
-				var _g12 = 2 + (x88 & 1073741823) % 2;
-				while(_g11 < _g12) {
-					++_g11;
-					var _this23 = this.rnd;
-					var x89 = _this23.state;
-					x89 ^= x89 << 13;
-					x89 ^= x89 >>> 17;
-					x89 ^= x89 << 5;
-					_this23.state = x89;
-					var a = (x89 & 1073741823) % 10007 / 10007.0 * 6.28;
-					var s21 = s[0].r;
-					var _this24 = this.rnd;
-					var x90 = _this24.state;
-					x90 ^= x90 << 13;
-					x90 ^= x90 >>> 17;
-					x90 ^= x90 << 5;
-					_this24.state = x90;
-					var d106 = s21 * (0.45 + (x90 & 1073741823) % 10007 / 10007.0 * 0.4);
-					var px9 = s[0].x + (Math.floor(Math.cos(a) * d106 + 0.5) | 0);
-					var py9 = s[0].y + (Math.floor(Math.sin(a) * d106 + 0.5) | 0);
-					var f6 = this.abFloor(px9,py9);
+				var px9 = s19 + (x88 & 1073741823) % 15 - 7;
+				var s20 = s[0].y;
+				var _this23 = this.rnd;
+				var x89 = _this23.state;
+				x89 ^= x89 << 13;
+				x89 ^= x89 >>> 17;
+				x89 ^= x89 << 5;
+				_this23.state = x89;
+				var py9 = s20 + (x89 & 1073741823) % 15 - 7;
+				var f5 = this.abFloor(px9,py9);
+				var tmp35;
+				if(f5 > 0) {
+					var tmp36;
+					if(f5 < 0) {
+						tmp36 = 1;
+					} else if(f5 >= 128) {
+						tmp36 = 0;
+					} else {
+						var v209 = px9;
+						if(px9 < 0) {
+							v209 = px9 + this.size;
+						}
+						if(v209 >= this.size) {
+							v209 -= this.size;
+						}
+						var v210 = py9;
+						if(py9 < 0) {
+							v210 = py9 + this.size;
+						}
+						if(v210 >= this.size) {
+							v210 -= this.size;
+						}
+						tmp36 = flash_Memory.cur.b[(v209 + v210 * this.size << 7 | f5) + this.outPos];
+					}
+					if(tmp36 == 2) {
+						var z79 = f5 - 1;
+						var b7;
+						if(z79 < 0) {
+							b7 = 1;
+						} else if(z79 >= 128) {
+							b7 = 0;
+						} else {
+							var v211 = px9;
+							if(px9 < 0) {
+								v211 = px9 + this.size;
+							}
+							if(v211 >= this.size) {
+								v211 -= this.size;
+							}
+							var v212 = py9;
+							if(py9 < 0) {
+								v212 = py9 + this.size;
+							}
+							if(v212 >= this.size) {
+								v212 -= this.size;
+							}
+							b7 = flash_Memory.cur.b[(v211 + v212 * this.size << 7 | z79) + this.outPos];
+						}
+						tmp35 = b7 != 128 && b7 != 0 && !this.btrans[b7];
+					} else {
+						tmp35 = false;
+					}
+				} else {
+					tmp35 = false;
+				}
+				if(tmp35) {
+					if(f5 > 0 && f5 < 128) {
+						var v213 = px9;
+						if(px9 < 0) {
+							v213 = px9 + this.size;
+						}
+						if(v213 >= this.size) {
+							v213 -= this.size;
+						}
+						var v214 = py9;
+						if(py9 < 0) {
+							v214 = py9 + this.size;
+						}
+						if(v214 >= this.size) {
+							v214 -= this.size;
+						}
+						var addr71 = v213 + v214 * this.size << 7 | f5;
+						if(this.tracking) {
+							this.trackCell(addr71,anemone);
+						}
+						flash_Memory.cur.b[addr71 + this.outPos] = anemone & 255;
+					}
+				}
+				break;
+			case "volcano":
+				var crust = this.alloc(BlockKind.BAbyssChimney);
+				var n5 = 2;
+				var _g13 = 0;
+				var _this24 = this.rnd;
+				var x90 = _this24.state;
+				x90 ^= x90 << 13;
+				x90 ^= x90 >>> 17;
+				x90 ^= x90 << 5;
+				_this24.state = x90;
+				var _g14 = 2 + (x90 & 1073741823) % 2;
+				while(_g13 < _g14) {
+					++_g13;
 					var _this25 = this.rnd;
 					var x91 = _this25.state;
 					x91 ^= x91 << 13;
 					x91 ^= x91 >>> 17;
 					x91 ^= x91 << 5;
 					_this25.state = x91;
-					var tall = 1 + (x91 & 1073741823) % 2;
-					var tmp34;
+					var a = (x91 & 1073741823) % 10007 / 10007.0 * 6.28;
+					var s21 = s[0].r;
+					var _this26 = this.rnd;
+					var x92 = _this26.state;
+					x92 ^= x92 << 13;
+					x92 ^= x92 >>> 17;
+					x92 ^= x92 << 5;
+					_this26.state = x92;
+					var d108 = s21 * (0.45 + (x92 & 1073741823) % 10007 / 10007.0 * 0.4);
+					var px10 = s[0].x + (Math.floor(Math.cos(a) * d108 + 0.5) | 0);
+					var py10 = s[0].y + (Math.floor(Math.sin(a) * d108 + 0.5) | 0);
+					var f6 = this.abFloor(px10,py10);
+					var _this27 = this.rnd;
+					var x93 = _this27.state;
+					x93 ^= x93 << 13;
+					x93 ^= x93 >>> 17;
+					x93 ^= x93 << 5;
+					_this27.state = x93;
+					var tall = 1 + (x93 & 1073741823) % 2;
+					var tmp37;
 					if(f6 >= 0) {
-						var z78 = f6 - 1;
-						var tmp35;
-						if(z78 < 0) {
-							tmp35 = 1;
-						} else if(z78 >= 128) {
-							tmp35 = 0;
+						var z80 = f6 - 1;
+						var tmp38;
+						if(z80 < 0) {
+							tmp38 = 1;
+						} else if(z80 >= 128) {
+							tmp38 = 0;
 						} else {
-							var v206 = px9;
-							if(px9 < 0) {
-								v206 = px9 + this.size;
+							var v215 = px10;
+							if(px10 < 0) {
+								v215 = px10 + this.size;
 							}
-							if(v206 >= this.size) {
-								v206 -= this.size;
+							if(v215 >= this.size) {
+								v215 -= this.size;
 							}
-							var v207 = py9;
-							if(py9 < 0) {
-								v207 = py9 + this.size;
+							var v216 = py10;
+							if(py10 < 0) {
+								v216 = py10 + this.size;
 							}
-							if(v207 >= this.size) {
-								v207 -= this.size;
+							if(v216 >= this.size) {
+								v216 -= this.size;
 							}
-							tmp35 = flash_Memory.cur.b[(v206 + v207 * this.size << 7 | z78) + this.outPos];
+							tmp38 = flash_Memory.cur.b[(v215 + v216 * this.size << 7 | z80) + this.outPos];
 						}
-						tmp34 = tmp35 != crust;
+						tmp37 = tmp38 != crust;
 					} else {
-						tmp34 = true;
+						tmp37 = true;
 					}
-					if(tmp34) {
+					if(tmp37) {
 						continue;
 					}
-					var _g13 = 0;
-					while(_g13 < tall) {
-						var z79 = f6 + _g13++;
-						if(z79 > 0 && z79 < 128) {
-							var v208 = px9;
-							if(px9 < 0) {
-								v208 = px9 + this.size;
+					var _g15 = 0;
+					while(_g15 < tall) {
+						var z81 = f6 + _g15++;
+						if(z81 > 0 && z81 < 128) {
+							var v217 = px10;
+							if(px10 < 0) {
+								v217 = px10 + this.size;
 							}
-							if(v208 >= this.size) {
-								v208 -= this.size;
+							if(v217 >= this.size) {
+								v217 -= this.size;
 							}
-							var v209 = py9;
-							if(py9 < 0) {
-								v209 = py9 + this.size;
+							var v218 = py10;
+							if(py10 < 0) {
+								v218 = py10 + this.size;
 							}
-							if(v209 >= this.size) {
-								v209 -= this.size;
+							if(v218 >= this.size) {
+								v218 -= this.size;
 							}
-							var addr71 = v208 + v209 * this.size << 7 | z79;
+							var addr72 = v217 + v218 * this.size << 7 | z81;
 							if(this.tracking) {
-								this.trackCell(addr71,crust);
+								this.trackCell(addr72,crust);
 							}
-							flash_Memory.cur.b[addr71 + this.outPos] = crust & 255;
+							flash_Memory.cur.b[addr72 + this.outPos] = crust & 255;
 						}
 					}
-					var z80 = f6 + tall;
-					if(z80 > 0 && z80 < 128) {
-						var v210 = px9;
-						if(px9 < 0) {
-							v210 = px9 + this.size;
+					var z82 = f6 + tall;
+					if(z82 > 0 && z82 < 128) {
+						var v219 = px10;
+						if(px10 < 0) {
+							v219 = px10 + this.size;
 						}
-						if(v210 >= this.size) {
-							v210 -= this.size;
+						if(v219 >= this.size) {
+							v219 -= this.size;
 						}
-						var v211 = py9;
-						if(py9 < 0) {
-							v211 = py9 + this.size;
+						var v220 = py10;
+						if(py10 < 0) {
+							v220 = py10 + this.size;
 						}
-						if(v211 >= this.size) {
-							v211 -= this.size;
+						if(v220 >= this.size) {
+							v220 -= this.size;
 						}
-						var addr72 = v210 + v211 * this.size << 7 | z80;
+						var addr73 = v219 + v220 * this.size << 7 | z82;
 						if(this.tracking) {
-							this.trackCell(addr72,mouth);
+							this.trackCell(addr73,mouth);
 						}
-						flash_Memory.cur.b[addr72 + this.outPos] = mouth & 255;
+						flash_Memory.cur.b[addr73 + this.outPos] = mouth & 255;
 					}
 				}
-				var _g14 = 0;
-				while(_g14 < 200) {
-					++_g14;
-					if(n4 == 0) {
+				var _g16 = 0;
+				while(_g16 < 200) {
+					++_g16;
+					if(n5 == 0) {
 						break;
 					}
 					var s22 = s[0].x;
-					var _this26 = this.rnd;
-					var n5 = s[0].r;
-					var px10;
-					if(n5 <= 0) {
-						px10 = 0;
-					} else {
-						var x92 = _this26.state;
-						x92 ^= x92 << 13;
-						x92 ^= x92 >>> 17;
-						x92 ^= x92 << 5;
-						_this26.state = x92;
-						px10 = (x92 & 1073741823) % n5;
-					}
-					var px11 = s22 + px10 - (s[0].r >> 1);
-					var s23 = s[0].y;
-					var _this27 = this.rnd;
-					var n6 = s[0].r;
-					var py10;
-					if(n6 <= 0) {
-						py10 = 0;
-					} else {
-						var x93 = _this27.state;
-						x93 ^= x93 << 13;
-						x93 ^= x93 >>> 17;
-						x93 ^= x93 << 5;
-						_this27.state = x93;
-						py10 = (x93 & 1073741823) % n6;
-					}
-					var py11 = s23 + py10 - (s[0].r >> 1);
-					var s24 = s[0].z;
 					var _this28 = this.rnd;
-					var x94 = _this28.state;
-					x94 ^= x94 << 13;
-					x94 ^= x94 >>> 17;
-					x94 ^= x94 << 5;
-					_this28.state = x94;
-					var pz1 = s24 + (x94 & 1073741823) % 3;
-					var tmp36;
-					if(pz1 < 0) {
-						tmp36 = 1;
-					} else if(pz1 >= 128) {
-						tmp36 = 0;
+					var n6 = s[0].r;
+					var px11;
+					if(n6 <= 0) {
+						px11 = 0;
 					} else {
-						var v212 = px11;
-						if(px11 < 0) {
-							v212 = px11 + this.size;
-						}
-						if(v212 >= this.size) {
-							v212 -= this.size;
-						}
-						var v213 = py11;
-						if(py11 < 0) {
-							v213 = py11 + this.size;
-						}
-						if(v213 >= this.size) {
-							v213 -= this.size;
-						}
-						tmp36 = flash_Memory.cur.b[(v212 + v213 * this.size << 7 | pz1) + this.outPos];
+						var x94 = _this28.state;
+						x94 ^= x94 << 13;
+						x94 ^= x94 >>> 17;
+						x94 ^= x94 << 5;
+						_this28.state = x94;
+						px11 = (x94 & 1073741823) % n6;
 					}
-					if(tmp36 != 5) {
+					var px12 = s22 + px11 - (s[0].r >> 1);
+					var s23 = s[0].y;
+					var _this29 = this.rnd;
+					var n7 = s[0].r;
+					var py11;
+					if(n7 <= 0) {
+						py11 = 0;
+					} else {
+						var x95 = _this29.state;
+						x95 ^= x95 << 13;
+						x95 ^= x95 >>> 17;
+						x95 ^= x95 << 5;
+						_this29.state = x95;
+						py11 = (x95 & 1073741823) % n7;
+					}
+					var py12 = s23 + py11 - (s[0].r >> 1);
+					var s24 = s[0].z;
+					var _this30 = this.rnd;
+					var x96 = _this30.state;
+					x96 ^= x96 << 13;
+					x96 ^= x96 >>> 17;
+					x96 ^= x96 << 5;
+					_this30.state = x96;
+					var pz2 = s24 + (x96 & 1073741823) % 3;
+					var tmp39;
+					if(pz2 < 0) {
+						tmp39 = 1;
+					} else if(pz2 >= 128) {
+						tmp39 = 0;
+					} else {
+						var v221 = px12;
+						if(px12 < 0) {
+							v221 = px12 + this.size;
+						}
+						if(v221 >= this.size) {
+							v221 -= this.size;
+						}
+						var v222 = py12;
+						if(py12 < 0) {
+							v222 = py12 + this.size;
+						}
+						if(v222 >= this.size) {
+							v222 -= this.size;
+						}
+						tmp39 = flash_Memory.cur.b[(v221 + v222 * this.size << 7 | pz2) + this.outPos];
+					}
+					if(tmp39 != 5) {
 						continue;
 					}
-					var v214 = this.alloc(BlockKind.BMinIron);
-					if(pz1 > 0 && pz1 < 128) {
-						var v215 = px11;
-						if(px11 < 0) {
-							v215 = px11 + this.size;
+					var v223 = this.alloc(BlockKind.BMinIron);
+					if(pz2 > 0 && pz2 < 128) {
+						var v224 = px12;
+						if(px12 < 0) {
+							v224 = px12 + this.size;
 						}
-						if(v215 >= this.size) {
-							v215 -= this.size;
+						if(v224 >= this.size) {
+							v224 -= this.size;
 						}
-						var v216 = py11;
-						if(py11 < 0) {
-							v216 = py11 + this.size;
+						var v225 = py12;
+						if(py12 < 0) {
+							v225 = py12 + this.size;
 						}
-						if(v216 >= this.size) {
-							v216 -= this.size;
+						if(v225 >= this.size) {
+							v225 -= this.size;
 						}
-						var addr73 = v215 + v216 * this.size << 7 | pz1;
+						var addr74 = v224 + v225 * this.size << 7 | pz2;
 						if(this.tracking) {
-							this.trackCell(addr73,v214);
+							this.trackCell(addr74,v223);
 						}
-						flash_Memory.cur.b[addr73 + this.outPos] = v214 & 255;
+						flash_Memory.cur.b[addr74 + this.outPos] = v223 & 255;
 					}
-					--n4;
+					--n5;
 				}
 				grow(s[0],13,s[0].r - 1,s[0].r - 1,this.alloc(BlockKind.BAbyssTubeWorms));
 				grow(s[0],1,3,3,this.alloc(BlockKind.BBonusMedium));
@@ -58815,35 +60309,35 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 				this.abVentAround(s[0].x,s[0].y,s[0].r + 1);
 				break;
 			case "wreck":
-				var d107 = s[0].d;
-				var x95 = s[0].x + (d107[0] * -6 - d107[1] * s[0].side * 0);
-				var d108 = s[0].d;
-				var y66 = s[0].y + (d108[1] * -6 + d108[0] * s[0].side * 0);
-				var z81 = s[0].z + 3;
-				if(z81 > 0 && z81 < 128) {
-					var v217 = x95;
-					if(x95 < 0) {
-						v217 = x95 + this.size;
-					}
-					if(v217 >= this.size) {
-						v217 -= this.size;
-					}
-					var v218 = y66;
-					if(y66 < 0) {
-						v218 = y66 + this.size;
-					}
-					if(v218 >= this.size) {
-						v218 -= this.size;
-					}
-					var addr74 = v217 + v218 * this.size << 7 | z81;
-					if(this.tracking) {
-						this.trackCell(addr74,engine);
-					}
-					flash_Memory.cur.b[addr74 + this.outPos] = engine & 255;
-				}
 				var d109 = s[0].d;
+				var x97 = s[0].x + (d109[0] * -6 - d109[1] * s[0].side * 0);
 				var d110 = s[0].d;
-				this.abVent(s[0].x + (d109[0] * -1 - d109[1] * s[0].side * 0),s[0].y + (d110[1] * -1 + d110[0] * s[0].side * 0),s[0].z,2);
+				var y66 = s[0].y + (d110[1] * -6 + d110[0] * s[0].side * 0);
+				var z83 = s[0].z + 3;
+				if(z83 > 0 && z83 < 128) {
+					var v226 = x97;
+					if(x97 < 0) {
+						v226 = x97 + this.size;
+					}
+					if(v226 >= this.size) {
+						v226 -= this.size;
+					}
+					var v227 = y66;
+					if(y66 < 0) {
+						v227 = y66 + this.size;
+					}
+					if(v227 >= this.size) {
+						v227 -= this.size;
+					}
+					var addr75 = v226 + v227 * this.size << 7 | z83;
+					if(this.tracking) {
+						this.trackCell(addr75,engine);
+					}
+					flash_Memory.cur.b[addr75 + this.outPos] = engine & 255;
+				}
+				var d111 = s[0].d;
+				var d112 = s[0].d;
+				this.abVent(s[0].x + (d111[0] * -1 - d111[1] * s[0].side * 0),s[0].y + (d112[1] * -1 + d112[0] * s[0].side * 0),s[0].z,2);
 				this.abVentNear(s[0].x,s[0].y,9);
 				grow(s[0],7,8,6,anemone);
 				grow(s[0],8,11,10,grass);
@@ -58904,6 +60398,7 @@ gen_DetailsGenerator.prototype = $extend(gen_BiomeGenerator.prototype,{
 	}
 	,stageCave: function() {
 		if(this.caveMask == null) {
+			this.placeStage(gen_StructureStage.Cave);
 			return;
 		}
 		this.bonusCaves = true;
@@ -59240,85 +60735,87 @@ gen_DetailsGenerator.prototype = $extend(gen_BiomeGenerator.prototype,{
 			var z = 0;
 			switch(e.stage._hx_index) {
 			case 1:
-				var _this2 = this.rnd;
-				var v = x2;
-				if(x2 < 0) {
-					v = x2 + this.size;
-				}
-				if(v >= this.size) {
-					v -= this.size;
-				}
-				var v1 = y1;
-				if(y1 < 0) {
-					v1 = y1 + this.size;
-				}
-				if(v1 >= this.size) {
-					v1 -= this.size;
-				}
-				var n = flash_Memory.cur.b[v + v1 * this.size + this.outHeight];
-				if(n <= 0) {
-					z = 0;
-				} else {
-					var x4 = _this2.state;
-					x4 ^= x4 << 13;
-					x4 ^= x4 >>> 17;
-					x4 ^= x4 << 5;
-					_this2.state = x4;
-					z = (x4 & 1073741823) % n;
-				}
-				var tmp;
-				if(z < 0) {
-					tmp = 1;
-				} else if(z >= 128) {
-					tmp = 0;
-				} else {
-					var v2 = x2;
+				if(this.caveMask != null) {
+					var _this2 = this.rnd;
+					var v = x2;
 					if(x2 < 0) {
-						v2 = x2 + this.size;
+						v = x2 + this.size;
 					}
-					if(v2 >= this.size) {
-						v2 -= this.size;
+					if(v >= this.size) {
+						v -= this.size;
 					}
-					var v3 = y1;
+					var v1 = y1;
 					if(y1 < 0) {
-						v3 = y1 + this.size;
+						v1 = y1 + this.size;
 					}
-					if(v3 >= this.size) {
-						v3 -= this.size;
+					if(v1 >= this.size) {
+						v1 -= this.size;
 					}
-					tmp = flash_Memory.cur.b[(v2 + v3 * this.size << 7 | z) + this.outPos];
-				}
-				if(tmp != 128) {
-					continue;
-				}
-				while(true) {
-					var z1 = z - 1;
-					var tmp1;
-					if(z1 < 0) {
-						tmp1 = 1;
-					} else if(z1 >= 128) {
-						tmp1 = 0;
+					var n = flash_Memory.cur.b[v + v1 * this.size + this.outHeight];
+					if(n <= 0) {
+						z = 0;
 					} else {
-						var v4 = x2;
+						var x4 = _this2.state;
+						x4 ^= x4 << 13;
+						x4 ^= x4 >>> 17;
+						x4 ^= x4 << 5;
+						_this2.state = x4;
+						z = (x4 & 1073741823) % n;
+					}
+					var tmp;
+					if(z < 0) {
+						tmp = 1;
+					} else if(z >= 128) {
+						tmp = 0;
+					} else {
+						var v2 = x2;
 						if(x2 < 0) {
-							v4 = x2 + this.size;
+							v2 = x2 + this.size;
 						}
-						if(v4 >= this.size) {
-							v4 -= this.size;
+						if(v2 >= this.size) {
+							v2 -= this.size;
 						}
-						var v5 = y1;
+						var v3 = y1;
 						if(y1 < 0) {
-							v5 = y1 + this.size;
+							v3 = y1 + this.size;
 						}
-						if(v5 >= this.size) {
-							v5 -= this.size;
+						if(v3 >= this.size) {
+							v3 -= this.size;
 						}
-						tmp1 = flash_Memory.cur.b[(v4 + v5 * this.size << 7 | z1) + this.outPos];
+						tmp = flash_Memory.cur.b[(v2 + v3 * this.size << 7 | z) + this.outPos];
 					}
-					if(!(tmp1 == 128)) {
-						break;
+					if(tmp != 128) {
+						continue;
 					}
-					--z;
+					while(true) {
+						var z1 = z - 1;
+						var tmp1;
+						if(z1 < 0) {
+							tmp1 = 1;
+						} else if(z1 >= 128) {
+							tmp1 = 0;
+						} else {
+							var v4 = x2;
+							if(x2 < 0) {
+								v4 = x2 + this.size;
+							}
+							if(v4 >= this.size) {
+								v4 -= this.size;
+							}
+							var v5 = y1;
+							if(y1 < 0) {
+								v5 = y1 + this.size;
+							}
+							if(v5 >= this.size) {
+								v5 -= this.size;
+							}
+							tmp1 = flash_Memory.cur.b[(v4 + v5 * this.size << 7 | z1) + this.outPos];
+						}
+						if(!(tmp1 == 128)) {
+							break;
+						}
+						--z;
+					}
 				}
 				break;
 			case 2:
@@ -59354,6 +60851,26 @@ gen_DetailsGenerator.prototype = $extend(gen_BiomeGenerator.prototype,{
 		}
 		this.rnd = keep;
 		this.perlin.seed = keepSeed;
+	}
+	,poseAt: function(x,y,z) {
+		if(z >= 0) {
+			var v = x;
+			if(x < 0) {
+				v = x + this.size;
+			}
+			if(v >= this.size) {
+				v -= this.size;
+			}
+			var v1 = y;
+			if(y < 0) {
+				v1 = y + this.size;
+			}
+			if(v1 >= this.size) {
+				v1 -= this.size;
+			}
+			this.poseOrigin = [v,v1,z];
+		}
+		return z >= 0;
 	}
 	,addPose: function(id,n,stage,x,y,z) {
 		var box = this.trackBox;
@@ -306585,6 +308102,7 @@ gen_BiomeGenerator.AZ_STORM = 7;
 gen_BiomeGenerator.AB_GLOW = 0;
 gen_BiomeGenerator.AB_FOSSIL = 1;
 gen_BiomeGenerator.AB_NACRE = 2;
+gen_BiomeGenerator.AB_CITRO = 3;
 gen_BiomeGenerator.AB_WRECK = [{ v : -4, rows : ["..TWWWH","","..WHHHHHHHHHHHHH","..TT~~~~~~~~~~HHH","..W~~~~~~~~~~s~HHHH","..TT~~~~~~~~ssHHH","..WHHHHHHHH~~~HH","","..TWWWH........w",".............h","","",".HHHHH","WWHHH"]},{ v : -6, rows : ["..WWHHH","...HHHHHH","...HWWHHHH","...HHHHHHHH","..HHGHHGHHHGGG","..T~~~~~~~~~~~GH","..W~~~~~~~~~~~GHH","..T~~~~~~~~~~~GH","..HHGHHG~~H~~~","...HHHHHHH","...HWWHH","","","","","HHH"]},{ v : -6, rows : ["..HHH","","","","","...HWHHHHHHGG","...HHHHH~HHGGG","...HWHHH~~HG~","","","","","","","","HH"]},{ v : -6, rows : ["..HH","","","","","","..HTETHH"]},{ v : 0, rows : ["..HHH"]},{ v : 0, rows : ["..HH"]}];
 gen_BiomeGenerator.AB_LEVIATHAN = [{ v : -6, rows : ["....ooo","",".......O",".O........O",".............O","","","",".............O",".O","....O..O","..........oo"]},{ v : -4, rows : [".......O",".O........O",".............O",".............O","",".............O",".............O",".O","....O..O"]},{ v : -4, rows : [".......O",".O........O","..........O",".............O","............OOO",".............O","..........O",".O","....O..O"]},{ v : -4, rows : [".......O",".O..O..O",".O........O","..........O","O........OOOO","..........O",".O........O",".O..O..O","....O..O"]},{ v : -3, rows : ["....O..O",".O..O..O",".O..O..O","OOOOOOOOOO",".O..O..O",".O..O..O","....O..O"]},{ v : 0, rows : ["..O..O..O"]}];
 gen_BiomeGenerator.AB_HEXALITE = [{ rooms : 7, sea : 46},{ rooms : 19, sea : 52},{ rooms : 24, sea : 60}];
@@ -309447,6 +310965,10 @@ gen_Structures.ALL = [gen_Structures.def("hole",null,gen_StructureStage.Relief,5
 	return g.abVolcano(x,y,z);
 },["BIAbyss"]),gen_Structures.def("seastation","seastation",gen_StructureStage.Surface,19.25,function(g,x,y,z) {
 	return g.abStation(x,y,z);
+},["BIAbyss"]),gen_Structures.def("coralarch","coralarch",gen_StructureStage.Surface,2.75,function(g,x,y,z) {
+	return g.abArch(x,y,z);
+},["BIAbyss"]),gen_Structures.def("citronoxcave","citronoxcave",gen_StructureStage.Cave,4.5,function(g,x,y,z) {
+	return g.poseAt(x,y,g.abCitroCave(x,y));
 },["BIAbyss"]),gen_Structures.def("pillars","pillars",gen_StructureStage.Surface,200,function(g,x,y,z) {
 	return g.detStrangePilars(x,y,z);
 }),gen_Structures.def("highbuilding","ruins",gen_StructureStage.Surface,40,function(g,x,y,z) {
@@ -309491,7 +311013,9 @@ gen_Structures.ALL = [gen_Structures.def("hole",null,gen_StructureStage.Relief,5
 	return g.detInvisible(x,y) >= 0;
 }),gen_Structures.def("skyisland","skyisland",gen_StructureStage.Air,3,function(g,x,y,z) {
 	return g.detSkyIsland(x,y);
-},["BIAzure"]),gen_Structures.def("christmastree","christmastree",gen_StructureStage.Surface,5,function(g,x,y,z) {
+},["BIAzure"]),gen_Structures.def("castawayraft","castawayraft",gen_StructureStage.Air,4.5,function(g,x,y,z) {
+	return g.poseAt(x,y,g.abRaft(x,y));
+},["BIAbyss"]),gen_Structures.def("christmastree","christmastree",gen_StructureStage.Surface,5,function(g,x,y,z) {
 	return g.detChristmasTree(x,y,z);
 },null,null,null,null,null,"christmas",11)];
 h2d_HtmlText.REG_SPACES = new EReg("[\r\n\t ]+","g");
