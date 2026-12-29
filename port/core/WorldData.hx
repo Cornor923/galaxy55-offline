@@ -362,8 +362,21 @@ class WorldData {
 	 */
 	public function liquidBlock( x : Int, y : Int, z : Int ) : Block {
 		var b = block(x, y, z);
-		if( b == null || !b.underwater() || z >= SHIP_Z || seaBlock == null ) return b;
+		if( b == null || z >= SHIP_Z || seaBlock == null || !(b.underwater() || soaked(x, y, z, b)) ) return b;
 		return underwaterLiquid();
+	}
+
+	/**
+	 * anadido del port: un bloque que resiste al agua (BFWaterproof: cofre antiguo, hexalita) con el mar encima o al lado: su celda
+	 * tambien se llena, como la de una planta sumergida (si no, se veia un cubo de aire alrededor). El agua puesta por el jugador, no
+	 */
+	public function soaked( x : Int, y : Int, z : Int, b : Block ) : Bool {
+		if( !b.hasProp(PWaterproof) || z >= SHIP_Z - 1 || seaBlock == null ) return false;
+		inline function sea( x, y, z ) {
+			var w = block(x, y, z);
+			return w != null && w.type == BTWater && b.resists(w) && waterLevelAt(x, y, z) == 0;
+		}
+		return sea(x, y, z + 1) || sea(x - 1, y, z) || sea(x + 1, y, z) || sea(x, y - 1, z) || sea(x, y + 1, z);
 	}
 
 	/** altura de la columna de burbujas de una fuente de aire (BAbyssVent) */

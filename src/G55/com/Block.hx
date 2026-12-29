@@ -26,6 +26,8 @@ enum BlockProp {
 	PSideContact;
 	/** anadido del port: BFUnderwater */
 	PUnderwater;
+	/** anadido del port: BFWaterproof */
+	PWaterproof;
 }
 
 class Block {
@@ -94,6 +96,9 @@ class Block {
 	public var matter : Block;
 	/** anadido del port: la planta que se ve dentro de este cubo de cristal (BFInBox), o null */
 	public var inBox : Block;
+
+	/** anadido del port: la unica agua que no lo rompe (BFWaterproof), o null: ninguna lo rompe */
+	public var waterproofIn : BlockKind;
 
 	public var size : { x1 : Float, y1 : Float, z1 : Float, x2 : Float, y2 : Float, z2 : Float };
 
@@ -175,6 +180,11 @@ class Block {
 	/** anadido del port: planta sumergida (BFUnderwater): su celda cuenta como agua */
 	public inline function underwater() {
 		return props.has(PUnderwater);
+	}
+
+	/** anadido del port: ese liquido (agua o cascada, no la lava) no lo rompe (BFWaterproof) */
+	public inline function resists( liquid : Block ) {
+		return props.has(PWaterproof) && !liquid.hasProp(PLava) && (waterproofIn == null || waterproofIn == liquid.k);
 	}
 
 	/** anadido del port: cura o hace dano tambien al tocarlo de lado, no solo al pisarlo (BFSideContact: cajas de plantas) */
@@ -412,6 +422,9 @@ class Block {
 					b.props.set(PSideContact);
 				case BFUnderwater:
 					b.props.set(PUnderwater);
+				case BFWaterproof(w):
+					b.props.set(PWaterproof);
+					b.waterproofIn = w;
 				case BFAlpha(_), BFColor(_), BFDamage(_), BFSlippy, BFHeal(_), BFJump(_), BFNoOptimize, BFScroll(_):
 					// nothing
 				}

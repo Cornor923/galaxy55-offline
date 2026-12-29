@@ -21,6 +21,7 @@ import Block;
  * - plantas sumergidas (BFUnderwater, anadido del port: los Abismos): su celda es agua; el mar no las rompe ni las llena, el agua
  *   puesta no cae ni se extiende en ellas, la braise las rompe con el agua de su esfera y, por encima del nivel del mar, sin agua
  *   al lado (el agua puesta que se va) se rompen (checkBroken). Se ponen en el agua, sobre algo solido, nunca una sobre otra (underwaterFits);
+ * - bloques que resisten al agua (BFWaterproof, anadido del port): ni el mar, ni el agua puesta, ni la cascada los rompen (canPropagate);
  * - campana de aire (BFTrack TAirSupply, anadido del port): con el jugador en su radio, su aire no baja bajo el agua (airSupply).
  * En el hangar (EditShip) no hay transformaciones (allowTransforms) y los liquidos no se mueven (allowFlow).
  * No se porta lo del servidor: camara compartida.
@@ -262,6 +263,8 @@ class WorldProcess {
 
 	/** cambio del port: una escalera (Stair) para la cascada y la lava como un muro (las dalles y demas bloques reducidos se rompen) */
 	public function canPropagate( b : Block, bt : Block ) {
+		// anadido del port: el cofre antiguo, y la hexalita en el agua de los Abismos (BFWaterproof)
+		if( bt != null && bt.resists(b) ) return false;
 		return bt == null || (!bt.collide && !b.hasProp(PLiquid)) || (switch( bt.type ) { case BTModel, BTModel2Side: true; case BTReduced: bt.stair < 0; default: false; }) || (b.hasProp(PLava) && (bt.hasProp(PLiquid) && !bt.hasProp(PLava)));
 	}
 

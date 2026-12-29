@@ -654,7 +654,7 @@ class Generator {
 	 * hierbas y plantas (BTModel2Side), modelos y bloques reducidos y, para la lava, lo que no choca. Nunca otro liquido
 	 */
 	public static function flowBreaks( liquid : Block, t : Block ) : Bool {
-		if( t.type == BTWater || t.propagate != null || t.hasProp(PLiquid) || t.hasProp(PLava) ) return false;
+		if( t.type == BTWater || t.propagate != null || t.hasProp(PLiquid) || t.hasProp(PLava) || t.resists(liquid) ) return false;
 		return switch( t.type ) {
 		case BTModel, BTModel2Side, BTReduced: true;
 		default: !t.collide && !liquid.hasProp(PLiquid);
@@ -662,9 +662,10 @@ class Generator {
 	}
 
 	function addPropagate( bid : Int, bid2 : Int, fallId : Int ) {
-		// version 2: las celdas de lo que este liquido rompe al pasar (flowBreaks) cuentan como aire
+		// version 2: las celdas de lo que este liquido rompe al pasar (flowBreaks) cuentan como aire (hasta la 5, tambien lo que ahora
+		// resiste al agua, BFWaterproof: esos planetas no cambian)
 		var brk = new haxe.ds.Vector<Bool>(256);
-		for( t in 0...256 ) brk[t] = t == EMPTY || (version >= 2 && t < blocks.length && flowBreaks(blocks[bid], blocks[t]));
+		for( t in 0...256 ) brk[t] = t == EMPTY || (version >= 2 && t < blocks.length && (flowBreaks(blocks[bid], blocks[t]) || (version < 6 && blocks[t] != null && blocks[t].resists(blocks[bid]))));
 		perlin.select();
 		var bit = 1 << colBit[bid];
 		gcFree(true);

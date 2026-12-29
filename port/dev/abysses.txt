@@ -142,8 +142,8 @@ tp fx-1.5 fy+0.5 fz+2
 lookat fx+0.5 fy+0.5 fz+1
 wait 40
 shot abysses_fosil
-# la pyramide sous-marine (planeta normal 89), desde fuera y su altar
-newgame 89 izq t2
+# la pyramide sous-marine (planeta normal 58), desde fuera y su altar
+newgame 58 izq t2
 waitfor planet 6000
 wait 60
 find anomaly seapyramid
@@ -159,4 +159,28 @@ tp fx+4.5 fy+3.5 fz+0.5
 lookat fx-1 fy-1 fz+3.5
 wait 50
 shot abysses_piramide_altar
+# el agua de los Abismos no rompe la hexalita ni el cofre (BFWaterproof), y su celda se llena de agua (sin cubo de aire alrededor):
+# print block debe decir BBonusSmall, BBonusMedium y BAlienTreasure
+find BAbyssSeagrass 200
+filla fx-6 fy-6 fx+6 fy+6 fz+4 fz+4 BAbyssSeabed
+filla fx-6 fy-6 fx+6 fy+6 fz+5 fz+9 BAbyssWater
+setp fx fy fz+5 BAbyssClam
+setp fx-3 fy+3 fz+5 BBonusSmall
+setp fx-1 fy+3 fz+5 BBonusMedium
+setp fx+3 fy+3 fz+5 BAlienTreasure
+setp fx-4 fy+3 fz+5 BRock
+setp fx-1 fy+4 fz+5 BRock
+setp fx+4 fy+3 fz+5 BRock
+wait 20
+breakp fx-4 fy+3 fz+5
+breakp fx-1 fy+4 fz+5
+breakp fx+4 fy+3 fz+5
+wait 100
+print block fx-3 fy+3 fz+5
+print block fx-1 fy+3 fz+5
+print block fx+3 fy+3 fz+5
+tp fx-0.5 fy-2.6 fz+5.2
+lookat fx fy+1.5 fz+5
+wait 40
+shot abysses_hexalita_agua
 quit

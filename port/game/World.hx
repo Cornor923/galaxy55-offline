@@ -717,13 +717,10 @@ class World extends WorldData {
 		if( id == 0 ) return z > 0;
 		var t = tagOf(id);
 		// anadido del port: la celda de una planta sumergida (BFUnderwater) es agua: entre las dos no hay cara
-		return t != BTFull && t != BTWater && !underId(id);
-	}
-
-	/** anadido del port: el id es el de una planta sumergida (BFUnderwater): su celda se dibuja con el agua del mar alrededor */
-	inline function underId( id : Int ) : Bool {
+		if( t == BTFull || t == BTWater ) return false;
 		var b = gen.blocks[id];
-		return b != null && b.underwater();
+		// ni la de un bloque que resiste al agua y esta en el mar (soaked)
+		return b == null || !(b.underwater() || soaked(x, y, z, b));
 	}
 
 	// ---------------------------------------------------------------- luz
@@ -2346,8 +2343,9 @@ class World extends WorldData {
 						if( open(x, y + 1, z) ) addQuadL(c, alphaBuf, qp(c, fx + 1, fy + 1, fz, fx, fy + 1, fz, fx, fy + 1, fz + 1, fx + 1, fy + 1, fz + 1), b.td >> 12, sy, neg, 0, 1, 0, x, y, z);
 					default:
 					}
-					// anadido del port: una planta sumergida (BFUnderwater) lleva el agua del mar en su celda, como una celda del mar
-					if( b.underwater() && underLiquidId > 0 ) {
+					// anadido del port: una planta sumergida (BFUnderwater) lleva el agua del mar en su celda, como una celda del mar; y un
+					// bloque que resiste al agua (BFWaterproof) con el mar al lado
+					if( underLiquidId > 0 && (b.underwater() || soaked(x, y, z, b)) ) {
 						var w = gen.blocks[underLiquidId];
 						var wi = shadeIndex(underLiquidId);
 						addLiquid(c, waterBuf, w, 1, x, y, z, waterOpen, shadeTab[wi], shadeTab[wi + 1], shadeTab[wi + 2], shadeTab[wi + 3], w.hasFlag(BFNoShade), waterTouchBuf);

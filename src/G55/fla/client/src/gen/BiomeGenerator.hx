@@ -3152,8 +3152,8 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Pyramide sous-marine: la piramide de los otros planetas (DetailsGenerator.detPyramid) en el fondo del mar. La misma talla (10 a
-	 * 19 del centro al borde), hueca, hundida un cuarto, con sus capas de arena del fondo y de roca, y dentro el mismo altar de roche
-	 * antique. Todo el borde toca el fondo y la punta queda a 3 o mas bajo el agua. El cofre y los cristales, al final (abDecor)
+	 * 19 del centro al borde), hueca y hundida un cuarto, con dentro el mismo altar de roche antique; pero sus capas son de nacar y de sable
+	 * dore: con la arena del fondo y la roca, como las otras, no se veia. Todo el borde toca el fondo y la punta queda a 3 o mas bajo el agua. El cofre y los cristales, al final (abDecor)
 	 */
 	function abPyramid( x : Int, y : Int, z : Int ) : Bool {
 		var r = 10 + rnd.random(10), low = z - (r >> 2);
@@ -3163,9 +3163,9 @@ class BiomeGenerator extends Generator {
 				var f = abFloor(x + dx, y + dy), edge = dx == -r || dx == r || dy == -r || dy == r;
 				if( f < (edge ? low : z - 6) || f > z + 3 ) return false;
 			}
-		var h = low;
+		var h = low, nacre = alloc(BAbyssNacre), gold = alloc(BAbyssSand);
 		for( i in 0...r + 1 ) {
-			var s = r - i, b = s & 1 == 0 ? abSand : ROCK;
+			var s = r - i, b = s & 1 == 0 ? nacre : gold;
 			for( k in -s...s + 1 ) {
 				set(x + k, y - s, h, b);
 				set(x + k, y + s, h, b);
@@ -3187,7 +3187,7 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Lo que los Abismos ponen al final (stageDecor), fuera de las cajas de las anomalias: palmeras, arrecifes, chimeneas de las fosas, plantas,
-	 * fuentes de aire, las cargas (eterium y anemonas de citronox), los fosiles de peces y los detalles de las anomalias (motor del
+	 * fuentes de aire, las cargas (eterium y anemonas de citronox), los fosiles de peces, la hexalita y los detalles de las anomalias (motor del
 	 * pecio, cofre del templo y de la piramide, jardin del leviatan)
 	 */
 	function abDecor( blocked : haxe.io.Bytes ) {
@@ -3210,6 +3210,8 @@ class BiomeGenerator extends Generator {
 		abCharges();
 		rnd = stream(biomeName + "/decor/fossils");
 		abFossils();
+		rnd = stream(biomeName + "/decor/hexalite");
+		abHexalite();
 		rnd = stream(biomeName + "/decor/sites");
 		abSiteDetails();
 		ghBlocked = null;
@@ -3311,10 +3313,10 @@ class BiomeGenerator extends Generator {
 						rubies--;
 					}
 				}
-				for( i in 0...6 + rnd.random(7) ) {
+				for( i in 0...6 + rnd.random(6) ) {
 					var px = x + rnd.random(9) - 4, py = y + rnd.random(9) - 4;
 					var cz = abFloor(px, py);
-					if( cz > 0 && abFree(px, py) && abOnFloor(px, py, cz) ) set(px, py, cz, rnd.random(2) == 0 ? flame : fan);
+					if( cz > 0 && abFree(px, py) && abOnFloor(px, py, cz) ) set(px, py, cz, rnd.random(9) < 4 ? flame : fan);
 				}
 			}
 	}
@@ -3388,10 +3390,10 @@ class BiomeGenerator extends Generator {
 					continue;
 				}
 				if( depth >= 3 && depth <= 20 && r < (meadow ? 0.3 : 0.01) ) set(x, y, f, grass);
-				else if( r < 0.004 ) set(x, y, f, rnd.random(2) == 0 ? flame : fan);
-				else if( r < 0.007 ) set(x, y, f, star);
-				else if( r < 0.012 && depth >= 4 ) set(x, y, f, clam);
-				else if( r < 0.013 ) set(x, y, f, anemone);
+				else if( r < 0.0036 ) set(x, y, f, r < 0.0016 ? flame : fan);
+				else if( r < 0.0082 ) set(x, y, f, star);
+				else if( r < 0.0124 && depth >= 4 ) set(x, y, f, clam);
+				else if( r < 0.0134 ) set(x, y, f, anemone);
 			}
 	}
 
@@ -3464,11 +3466,11 @@ class BiomeGenerator extends Generator {
 				hang(7);
 				put(5, anemone);
 				put(6, fan);
-				put(6, flame);
+				put(5, flame);
 			case AB_FOSSIL:
 				abRibs(o.x, o.y, o.z, o.r, rnd.random(2) == 0, bone);
-				for( p in wall ) if( get(p[0], p[1], p[2]) == ROCK && rnd.rand() < 0.085 && !around(p[0], p[1], p[2], fish) ) set(p[0], p[1], p[2], fish);
-				for( p in floor ) if( get(p[0], p[1], p[2] - 1) == ROCK && rnd.rand() < 0.6 ) set(p[0], p[1], p[2] - 1, rnd.random(9) == 0 ? bones : abSand);
+				for( p in wall ) if( get(p[0], p[1], p[2]) == ROCK && rnd.rand() < 0.058 && !around(p[0], p[1], p[2], fish) ) set(p[0], p[1], p[2], fish);
+				for( p in floor ) if( get(p[0], p[1], p[2] - 1) == ROCK && rnd.rand() < 0.6 ) set(p[0], p[1], p[2] - 1, rnd.random(10) == 0 ? bones : abSand);
 				hang(5);
 				put(3, anemone);
 			default:
@@ -3482,7 +3484,7 @@ class BiomeGenerator extends Generator {
 					}
 				hang(5);
 				put(7, clam);
-				put(4, star);
+				put(5, star);
 				put(3, fan);
 			}
 		}
@@ -3560,7 +3562,7 @@ class BiomeGenerator extends Generator {
 					} else if( alive && get(x, y, z - 1) == ROCK && !abInRoom(x, y, z, 1) ) {
 						if( rnd.random(3) > 0 ) set(x, y, z - 1, moss);
 						var r = rnd.rand();
-						if( r < 0.1 ) set(x, y, z, r < 0.02 ? anemone : r < 0.06 ? fan : flame);
+						if( r < 0.092 ) set(x, y, z, r < 0.02 ? anemone : r < 0.06 ? fan : flame);
 					}
 				}
 			}
@@ -3599,7 +3601,7 @@ class BiomeGenerator extends Generator {
 				break;
 			}
 		}
-		for( i in 0...Math.round(size * size / 4400) ) {
+		for( i in 0...Math.round(size * size / 3000) ) {
 			var ntry = 50;
 			while( ntry-- > 0 ) {
 				var x = rnd.random(size), y = rnd.random(size);
@@ -3628,12 +3630,12 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Fosiles de peces, ademas de los yacimientos de las grutas (abCaveRooms): 80 en un planeta normal en la roca que toca el agua a 20
-	 * o mas de hondo (paredes de fosas y grutas) y 44 en la arena del fondo, la mitad de ellos en las fosas
+	 * Fosiles de peces, ademas de los yacimientos de las grutas (abCaveRooms): 55 en un planeta normal en la roca que toca el agua a 20
+	 * o mas de hondo (paredes de fosas y grutas) y 40 en la arena del fondo, la mitad de ellos en las fosas
 	 */
 	function abFossils() {
 		var fish = alloc(BAbyssFishFossil), bones = alloc(BAbyssFishBones), deep = waterLevel - 20, cand = [];
-		for( i in 0...Math.round(size * size / 820) ) {
+		for( i in 0...Math.round(size * size / 1200) ) {
 			var ntry = 50;
 			while( ntry-- > 0 ) {
 				var x = rnd.random(size), y = rnd.random(size);
@@ -3648,7 +3650,7 @@ class BiomeGenerator extends Generator {
 				break;
 			}
 		}
-		for( i in 0...Math.round(size * size / 1490) ) {
+		for( i in 0...Math.round(size * size / 1640) ) {
 			var ntry = 200, zmax = waterLevel - (i & 1 == 0 ? 29 : 14);
 			while( ntry-- > 0 ) {
 				var x = rnd.random(size), y = rnd.random(size);
@@ -3659,6 +3661,40 @@ class BiomeGenerator extends Generator {
 				break;
 			}
 		}
+	}
+
+	/** paquetes de hexalita en las salas de las grutas y cristales sueltos en el fondo del mar, por tamano de planeta (abHexalite) */
+	static var AB_HEXALITE = [{ rooms : 3, alone : 8 }, { rooms : 10, alone : 28 }, { rooms : 8, alone : 26 }];
+
+	/**
+	 * Hexalita bajo el agua, ademas de la de las islas (addBonus): el agua de los Abismos no rompe sus cristales (BFWaterproof). Con
+	 * ella el planeta tiene tanta como los que tienen grutas: paquetes de 3 a 5 cristales en el suelo de unas salas (abCaveRoom) y
+	 * cristales sueltos en el fondo del mar
+	 */
+	function abHexalite() {
+		var small = alloc(BBonusSmall), medium = alloc(BBonusMedium);
+		inline function crystal() return rnd.random(100) < 70 ? small : medium;
+		var n = AB_HEXALITE[min(Std.int(size / 128) - 1, AB_HEXALITE.length - 1)];
+		var rooms = abRooms.copy();
+		for( i in 0...min(n.rooms, rooms.length) ) {
+			var o = rooms.splice(rnd.random(rooms.length), 1)[0];
+			var x = o.x + rnd.random(5) - 2, y = o.y + rnd.random(5) - 2, left = 3 + rnd.random(3);
+			for( k in 0...80 ) {
+				if( left == 0 ) break;
+				var px = x + rnd.random(5) - 2, py = y + rnd.random(5) - 2, pz = o.z;
+				while( pz > o.z - o.low - 2 && get(px, py, pz - 1) == WATER ) pz--;
+				if( !abOnFloor(px, py, pz) || get(px, py, pz - 1) == alloc(BAbyssVent) ) continue;
+				set(px, py, pz, crystal());
+				left--;
+			}
+		}
+		for( i in 0...n.alone )
+			for( k in 0...50 ) {
+				var x = rnd.random(size), y = rnd.random(size), f = abFloor(x, y);
+				if( !abFree(x, y) || f < 0 || f > waterLevel - 5 || !abOnFloor(x, y, f) || get(x, y, f - 1) == alloc(BAbyssVent) ) continue;
+				set(x, y, f, crystal());
+				break;
+			}
 	}
 
 	/** la celda (x, y, z) toca el agua por un lado, arriba o abajo */

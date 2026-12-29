@@ -246,7 +246,7 @@ class KubeData {
 					case MMiniTop: "hanging";
 					case MPipeX, MPipeY: "pipe";
 					case MCrossBox: "cage";
-					case MHalf, MMini: "box";
+					case MHalf, MMini, MClam: "box";
 					case MDoorOpenX, MDoorOpenY: "door";
 				}
 			default: "cube";

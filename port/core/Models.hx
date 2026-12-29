@@ -314,6 +314,30 @@ class Models {
 			addVert(0, 0.5, 1, 0, 1);
 			addVert(1, 0.9, 0, 1, 0);
 			addVert(1, 0.5, 1, 1, 1);
+		case MClam:
+			// anadido del port: el benitier. Cada valva, de la charnela (abajo) a la panza y al borde ondulado (recortado en la textura
+			// de lado, sus 21 pixeles de abajo), en tres trozos: el del medio y los dos de los extremos, que se juntan con la otra. Entre
+			// las dos, el manto (textura de arriba, vista desde encima), hundido en el medio
+			var xs = [[0.24, 0.38, 0.62, 0.76], [0.08, 0.3, 0.7, 0.92], [0.02, 0.27, 0.73, 0.98]];
+			var ys = [[0., 0.1, 0.1, 0.], [0., 0.32, 0.32, 0.], [0., 0.4, 0.4, 0.]];
+			var zs = [[0., 0., 0., 0.], [0.24, 0.2, 0.2, 0.24], [0.58, 0.64, 0.64, 0.58]];
+			var us = [0., 0.28, 0.72, 1.], vs = [0., 0.25, 0.66], ss = [0.6, 0.85, 1.05];
+			for( side in [-1, 1] ) {
+				for( r in 0...2 )
+					for( c in 0...3 )
+						for( k in 0...4 ) {
+							var i = r + (k & 1), j = c + (k >> 1);
+							addVert(xs[i][j], 0.5 + side * ys[i][j], zs[i][j], us[j], vs[i], 0, ss[i] * (c == 1 ? 1 : 0.86) * (side < 0 ? 0.92 : 1));
+						}
+				// el manto: del medio (0.4 de alto) al borde (0.52), con un triangulo en cada extremo
+				var mx = [0.05, 0.27, 0.73, 0.95], my = [0., 0.36, 0.36, 0.];
+				for( c in 0...3 )
+					for( k in 0...4 ) {
+						var j = c + (k >> 1), y = k & 1 == 0 ? 0.5 : 0.5 + side * my[j];
+						addVert(mx[j], y, k & 1 == 0 ? (j == 0 || j == 3 ? 0.5 : 0.4) : (my[j] == 0 ? 0.5 : 0.53), mx[j], y, 1, k & 1 == 0 ? 0.85 : 1);
+					}
+			}
+			multi = true;
 		}
 		return { v : v, multi : multi, box : size };
 	}
