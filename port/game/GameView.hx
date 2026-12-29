@@ -1259,7 +1259,7 @@ class GameView {
 				pz = h;
 			}
 			if( jetpack < 1 ) jetpack += hero.jetUse * hero.jetGround * dt;
-			var feet : Block;
+			var feet : Block, bounce = 0.;
 			if( collide(px, py, pz - 0.02) )
 				feet = world.block(Math.floor(px), Math.floor(py), Std.int(pz - 0.02));
 			else
@@ -1272,9 +1272,10 @@ class GameView {
 					}
 			if( feet != standingBlock ) {
 				standingBlock = feet;
-				// anadido del port: sobre un Amortiguador (BFSoftLand) no hay golpe, solo se hunde un poco la vista
+				// anadido del port: sobre un Amortiguador (BFSoftLand) no hay golpe: una caida que haria dano rebota un poco (bounce)
 				var soft = feet != null && feet.softLand();
-				var dmg = soft ? (hero.fallPower(gravity) > 0 ? 0. : -1.) : fallImpact(gravity);
+				var dmg = soft ? -1. : fallImpact(gravity);
+				if( soft && hero.fallPower(gravity) > 0 ) bounce = feet.bounce;
 				if( dmg >= 0 ) fallBob = dmg + 20; // game.bobbingY
 			}
 			if( speed > 0 && footCD <= 0 && !swimming ) {
@@ -1291,6 +1292,7 @@ class GameView {
 				fallBob = 0;
 				gravity = 0;
 			}
+			if( bounce > 0 ) gravity = -bounce;
 			if( useJetpack && stun <= 0 ) {
 				gravity = -hero.jump; // salto
 				Snd.play("jump", 0.5);

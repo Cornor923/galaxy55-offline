@@ -558,8 +558,8 @@ enum BlockKind {
 	BAzureStairsTurn1;
 	BAzureStairsTurn2;
 	BAzureStairsTurn3;
-	BStainBlue;
-	BRawBlue;
+	BStainAzure;
+	BRawAzure;
 	// el cielo de los Montes Azules (29/12): nubes de tormenta con su Corazon (electricidad estatica: BFShock), dos flores blancas
 	// de las nubes y el Amortiguador (BFSoftLand)
 	BAzureStormCloud;
@@ -670,8 +670,9 @@ enum BlockFlag {
 	// anadido del port: electricidad estatica (el Corazon de tormenta): v de dano a quien este a menos de dist bloques, tambien a
 	// traves de otros bloques (StaticField)
 	BFShock( v : Float, dist : Int );
-	// anadido del port: caer encima no hace dano (el Amortiguador: GameView.doMove, ServerAnticheat)
-	BFSoftLand;
+	// anadido del port: caer encima no hace dano (el Amortiguador: GameView.doMove, ServerAnticheat); una caida que lo haria rebota un
+	// poco, siempre igual: bounce, como el impulso de BFJump (0.11: menos de medio bloque)
+	BFSoftLand( bounce : Float );
 }
 
 typedef BlockData = {

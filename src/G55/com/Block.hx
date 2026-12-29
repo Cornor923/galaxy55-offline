@@ -197,6 +197,9 @@ class Block {
 	public var shock(default, null) = 0.;
 	public var shockDist(default, null) = 0;
 
+	/** anadido del port: el pequeno rebote de una caida fuerte sobre un Amortiguador (BFSoftLand) */
+	public var bounce(default, null) = 0.;
+
 	/** anadido del port: caer encima no hace dano (BFSoftLand: el Amortiguador) */
 	public inline function softLand() {
 		return props.has(PSoftLand);
@@ -441,8 +444,9 @@ class Block {
 					b.props.set(PSideContact);
 				case BFCushion:
 					b.props.set(PCushion);
-				case BFSoftLand:
+				case BFSoftLand(v):
 					b.props.set(PSoftLand);
+					b.bounce = v;
 				case BFShock(v, d):
 					b.shock = v;
 					b.shockDist = d;

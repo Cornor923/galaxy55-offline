@@ -597,16 +597,17 @@ temporal de gravedad", basePrice : 50, blockFamily : FDevice },
 		{ id : BAzureStairsTurn1, type : BTReduced, texture : [18,48], texUp : [19,48], texDown : [19,48], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFStair(1)], matter : BRock, name : "Escalier azur", nameEn : "Azure Stairs", nameEs : "Escalera azur", basePrice : null },
 		{ id : BAzureStairsTurn2, type : BTReduced, texture : [18,48], texUp : [19,48], texDown : [19,48], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFStair(2)], matter : BRock, name : "Escalier azur", nameEn : "Azure Stairs", nameEs : "Escalera azur", basePrice : null },
 		{ id : BAzureStairsTurn3, type : BTReduced, texture : [18,48], texUp : [19,48], texDown : [19,48], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFStair(3)], matter : BRock, name : "Escalier azur", nameEn : "Azure Stairs", nameEs : "Escalera azur", basePrice : null },
-		{ id : BStainBlue, type : BTModel2Side, texture : [16,48], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MCross),BFAnchor(Down),BFMagnet(None),BFNoCollide], matter : BStainEmpty, name : "Champiteinte bleue", nameEn : "Blue Stainshroom", nameEs : "Tinte azul", basePrice : 25, blockFamily : FLeaves },
-		{ id : BRawBlue, type : BTFull, texture : [17,48], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BRaw, name : "Agrégat bleu", nameEn : "Blue Aggregate", nameEs : "Conglomerado azul", basePrice : 20, blockFamily : FRaw },
+		{ id : BStainAzure, type : BTModel2Side, texture : [16,48], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MCross),BFAnchor(Down),BFMagnet(None),BFNoCollide], matter : BStainEmpty, name : "Champiteinte azur", nameEn : "Azure Stainshroom", nameEs : "Tinte azur", basePrice : 25, blockFamily : FLeaves },
+		{ id : BRawAzure, type : BTFull, texture : [17,48], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [], matter : BRaw, name : "Agrégat azur", nameEn : "Azure Aggregate", nameEs : "Conglomerado azur", basePrice : 20, blockFamily : FRaw },
 		// el cielo de los Montes Azules (29/12): la nube de tormenta (la Nube en oscuro) y su Corazon: electricidad estatica a 2 bloques,
 		// tambien a traves de otro (BFShock, StaticField). La lluvia de debajo la pone Storm
 		{ id : BAzureStormCloud, type : BTFull, texture : [21,48], texUp : [], texDown : [], shadeX : 1.0, shadeY : 1.0, shadeUp : 1.0, shadeDown : null, power : null, weight : null, flags : [], matter : null, name : "Nuage d'orage", nameEn : "Storm Cloud", nameEs : "Nube de tormenta", basePrice : 4, blockFamily : FLightPlant },
 		{ id : BAzureStormHeart, type : BTFull, texture : [22,48], texUp : [], texDown : [], shadeX : 1.5, shadeY : 1.5, shadeUp : 1.0, shadeDown : 1.0, power : null, weight : null, flags : [BFLight(8.0,2.0),BFNoShade,BFShock(0.5,2)], matter : null, name : "Coeur d'orage", nameEn : "Storm Heart", nameEs : "Corazón de tormenta", basePrice : 40, blockFamily : FEtherRock },
 		{ id : BAzureCloudBell, type : BTModel2Side, texture : [23,48], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MCross),BFNoCollide,BFAnchor(Down),BFMagnet(None)], matter : BHighHerb1, name : "Perce-nuage", nameEn : "Clouddrop", nameEs : "Rompenubes", basePrice : 15, blockFamily : FHerb },
-		{ id : BAzureCloudStar, type : BTModel2Side, texture : [24,48], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MCross),BFNoCollide,BFAnchor(Down),BFMagnet(None)], matter : BHighHerb1, name : "Étoile des nuages", nameEn : "Cloud Star", nameEs : "Estrella de las nubes", basePrice : 15, blockFamily : FHerb },
-		// se fabrica con 4 Hierros debajo y 4 Corazones de nube encima (receta 121): caer encima no hace dano
-		{ id : BAzureDamper, type : BTFull, texture : [25,48], texUp : [26,48], texDown : [27,48], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFSoftLand], matter : null, name : "Amortisseur", nameEn : "Shock Absorber", nameEs : "Amortiguador", basePrice : 50, blockFamily : FDevice },
+		{ id : BAzureCloudStar, type : BTModel2Side, texture : [24,48], texUp : [], texDown : [], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFModel(MCross),BFNoCollide,BFAnchor(Down),BFMagnet(None),BFLight(6.0,2.0)], matter : BHighHerb1, name : "Étoile des nuages", nameEn : "Cloud Star", nameEs : "Estrella de las nubes", basePrice : 15, blockFamily : FHerb },
+		// se fabrica con 4 Hierros debajo y 4 Corazones de nube encima (receta 121): caer encima no hace dano y
+		// una caida fuerte rebota un poco (siempre 0.11: 0.43 bloques)
+		{ id : BAzureDamper, type : BTFull, texture : [25,48], texUp : [26,48], texDown : [27,48], shadeX : null, shadeY : null, shadeUp : null, shadeDown : null, power : null, weight : null, flags : [BFSoftLand(0.11)], matter : null, name : "Amortisseur", nameEn : "Shock Absorber", nameEs : "Amortiguador", basePrice : 50, blockFamily : FDevice },
 	];
 
 	public static var BIOMES : Array<BiomeData> = [
@@ -823,10 +824,10 @@ temporal de gravedad", basePrice : 50, blockFamily : FDevice },
 		{ id : 116, schema : [CSLine(BAzureRock,2),CSLine(BAzureRock,2)], out : BAzureWall, count : 2 },
 		{ id : 117, schema : [CSBase(BAzureRock,2),CSBase(BAzureRock,2)], out : BAzureWallSquare, count : 2 },
 		{ id : 118, schema : [CSLine(BAzureRock,2),CSSingle(BAzureRock)], out : BAzureStairs, count : 2 },
-		{ id : 119, schema : [CSSingle(BRaw),CSSingle(BStainBlue)], out : BRawBlue, count : null },
+		{ id : 119, schema : [CSSingle(BRaw),CSSingle(BStainAzure)], out : BRawAzure, count : null },
 		{ id : 120, schema : [CSBase(BAzureSoil,2),CSBase(BAzureSoil,2)], out : BRaw, count : 2 },
 		{ id : 121, schema : [CSBase(BIron,2),CSBase(BAzureCloudHeart,2)], out : BAzureDamper, count : null },
-		{ id : 122, schema : [CSSingle(BAzureStormHeart)], out : BBlueCharge, count : 3 }
+		{ id : 122, schema : [CSSingle(BAzureCloudStar)], out : BLight, count : null }
 	];
 
 }

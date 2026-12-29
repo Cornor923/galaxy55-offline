@@ -204,11 +204,11 @@
 # Los Montes Azules (BIAzure; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube
 # Generator.VERSION): colinas, macizos con lagos en la cima, nubes solidas con Corazones de nube, nubes de tormenta. El Islote
 # celeste en 5 (pequeno); 52: las ruinas de una cima; 59 grande: 4 macizos.
-52 BIAzure 1 6 14869008 cavegarden,summitruins
-59 BIAzure 1 6 1D028826 -
-5 BIAzure 1 6 10A0AD0C skyisland
-1040 BIAzure 2 6 9EADE2DB cavegarden,volcano
-64 BIAzure 2 6 A6573779 caveveins,cavecascade,cavelava,cavegarden,heal,crater,skyisland
-5 BIAzure 2 6 6EB62306 cavegarden,cavegarden,cavefrozen,skyisland
-7 BIAzure 2 6 BFC96060 cavecascade,cavelava,cavegarden,caveveins,summitruins
-59 BIAzure 3 6 44ABBD65 cavelava,cavecharges,cavecharges,cavecascade,caveruins,heal,tree,skyisland
+52 BIAzure 1 6 1755B3FC cavegarden,summitruins
+59 BIAzure 1 6 1E0DEE29 -
+5 BIAzure 1 6 12352329 skyisland
+1040 BIAzure 2 6 A2CE6338 cavegarden,volcano
+64 BIAzure 2 6 AABE39BA caveveins,cavecascade,cavelava,cavegarden,heal,crater,skyisland
+5 BIAzure 2 6 735E18AA cavegarden,cavegarden,cavefrozen,skyisland
+7 BIAzure 2 6 31F4B625 cavecascade,cavelava,cavegarden,caveveins,summitruins
+59 BIAzure 3 6 4C6DE86A cavelava,cavecharges,cavecharges,cavecascade,caveruins,heal,tree,skyisland

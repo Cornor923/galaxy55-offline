@@ -90,7 +90,7 @@ class Market {
 		// los Corazones de nube y de tormenta: se encuentran en el cielo de los Montes Azules
 		"BAzureCloudHeart", "BAzureStormHeart",
 		// tintes en bruto y minerales
-		"BRawRed", "BRawPurple", "BRawWhite", "BRawOrange", "BRawGreen", "BRawBrown", "BRawPink", "BRawBlue", "BCoalHot",
+		"BRawRed", "BRawPurple", "BRawWhite", "BRawOrange", "BRawGreen", "BRawBrown", "BRawPink", "BRawAzure", "BCoalHot",
 		"BMinIron", "BMinAluminium", "BYellowCrystalDense", "BBlueCrystalDense", "BLava",
 		// construccion
 		"BWoodPlate", "BWoodWindow", "BWoodColumn", "BRockColumn", "BHardRockColumn", "BMoonRockColumn", "BMoonLightColumn",

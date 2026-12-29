@@ -537,10 +537,12 @@ class DetailsGenerator extends BiomeGenerator {
 	}
 
 	/**
-	 * Anadido del port: las ruinas de una cima de los Montes Azules, en un pico sin lago. Una terraza redonda de Carrelage azur (radio
-	 * de 8 o 9, con losas que faltan) sobre un zocalo de Mur azur hasta la ladera; cuatro puertas de dos columnas, unas enteras con
-	 * su dintel y un Corazon de nube encima, otras rotas; de cada una baja una escalera azur por la ladera. Entre ellas, restos
-	 * de muro, una columna caida, y en el centro una tarima con el bonus (azRuinsBonus). Las alturas siguen a los bloques
+	 * Anadido del port: las ruinas de una cima de los Montes Azules, en un pico sin lago. Una terraza redonda (radio de 8 o 9), 6
+	 * por debajo de lo alto del pico: Carrelage azur en las cuatro alamedas y alrededor de la tarima, Mur azur a ras de suelo entre
+	 * ellas, con losas que faltan. Por dentro y por debajo, Roche azur; el borde, de 2 a 4 hiladas de Mur azur. Cuatro puertas de
+	 * dos columnas, unas enteras con su dintel y un Corazon de nube encima, otras rotas; de cada una, un rellano y una escalera
+	 * azur pegada a la terraza, hasta la ladera. Entre ellas, restos de muro, una columna caida, y en el centro una tarima con el
+	 * bonus (azRuinsBonus). Las alturas siguen a los bloques
 	 */
 	function detSummitRuins( x : Int, y : Int, z : Int ) : Bool {
 		if( azPeaks == null ) return false;
@@ -566,26 +568,29 @@ class DetailsGenerator extends BiomeGenerator {
 					cy = y + dy;
 				}
 			}
-		var R = 8 + rnd.random(2), floor = top - 4;
+		var R = 8 + rnd.random(2), floor = top - 6;
 		if( top < 84 || top > 114 ) return false;
 		// el borde no puede quedar muy lejos de la ladera ni metido en otro pico
 		for( i in 0...16 ) {
 			var a = i * Math.PI / 8;
 			var h = height(cx + Math.round(Math.cos(a) * R), cy + Math.round(Math.sin(a) * R));
-			if( floor - h > 12 || h - floor > 5 ) return false;
+			if( floor - h > 10 || h - floor > 7 ) return false;
 		}
 		var wall = alloc(BAzureWall), tile = alloc(BAzureWallSquare), rock = alloc(BAzureRock), heart = alloc(BAzureCloudHeart);
 		var soil = alloc(BAzureSoil), grass = alloc(BAzureGrass);
 		var stairs = [alloc(BAzureStairs), alloc(BAzureStairsTurn1), alloc(BAzureStairsTurn2), alloc(BAzureStairsTurn3)];
-		/** una columna de la obra: b en su z, por debajo under hasta la ladera, aire por encima */
-		inline function column( px : Int, py : Int, pz : Int, b : Int, under : Int ) {
+		/** una columna de la obra: b en su z, por debajo rows de muro y roca hasta la ladera, aire por encima */
+		inline function column( px : Int, py : Int, pz : Int, b : Int, rows : Int ) {
 			var h = height(px, py);
 			for( k in pz + 1...h ) set(px, py, k, EMPTY);
 			set(px, py, pz, b);
 			var k = pz - 1;
-			while( k > 0 && k >= h ) set(px, py, k--, under);
-			// lo de arriba de la ladera, tambien de obra: ni tierra ni citronox debajo de la terraza
-			set(px, py, k, under);
+			while( k > 0 && k >= h ) {
+				set(px, py, k, k >= pz - rows ? wall : rock);
+				k--;
+			}
+			// lo de arriba de la ladera, tambien de roca: ni tierra ni citronox debajo de la terraza
+			set(px, py, k, rock);
 			setHeight(px, py, pz + 1);
 		}
 		var ground = [];
@@ -595,8 +600,13 @@ class DetailsGenerator extends BiomeGenerator {
 				if( d >= R + 0.4 ) continue;
 				var edge = d > R - 1.2;
 				var r = rnd.random(100);
-				var b = r < (edge ? 22 : 6) ? rock : (r < (edge ? 30 : 13) ? soil : tile);
-				column(cx + dx, cy + dy, floor, b, edge ? wall : rock);
+				// losas en las alamedas de las puertas y alrededor de la tarima, muro a ras de suelo en los cuatro cuartos
+				var paved = (dx >= -1 && dx <= 1) || (dy >= -1 && dy <= 1) || d < 4.6;
+				var b = r < (edge ? 22 : 8) ? rock : (r < (edge ? 30 : 15) ? soil : (paved ? tile : wall));
+				// el muro del borde, solo donde se ve: las columnas con una vecina fuera de la terraza
+				var ox = (dx < 0 ? -dx : dx) + 1, oy = (dy < 0 ? -dy : dy) + 1, out = (R + 0.4) * (R + 0.4);
+				var skin = ox * ox + dy * dy >= out || dx * dx + oy * oy >= out;
+				column(cx + dx, cy + dy, floor, b, skin ? 2 + rnd.random(3) : 0);
 				if( b == soil ) set(cx + dx, cy + dy, floor + 1, grass) else if( d > 3.2 && d < R - 2.6 ) ground.push([dx, dy, floor]);
 			}
 		// las cuatro puertas (hacia -y, +x, +y, -x: el giro de la escalera que sube hacia el centro) y sus escaleras
@@ -614,13 +624,28 @@ class DetailsGenerator extends BiomeGenerator {
 				for( side in -2...3 ) set(cx + ax * gate + bx * side, cy + ay * gate + by * side, floor + 6, wall);
 				set(cx + ax * gate, cy + ay * gate, floor + 7, heart);
 			}
-			for( side in -1...2 )
-				for( k in 0...9 ) {
-					var px = cx + ax * (R + 1 + k) + bx * side, py = cy + ay * (R + 1 + k) + by * side, pz = floor - k;
-					var h = height(px, py);
-					if( h > pz ) break;
-					column(px, py, pz, rnd.random(100) < 15 ? rock : stairs[g], wall);
+			// un rellano delante de la puerta y la escalera pegada a la terraza, hacia el lado en que antes llega a la ladera (la
+			// ladera baja tan deprisa como una escalera: recta, no la alcanzaba nunca)
+			var best = 0, turn = rnd.sign();
+			for( s in [turn, -turn] ) {
+				var n = 0;
+				while( n < 10 && height(cx + ax * (R + 1) + bx * s * (2 + n), cy + ay * (R + 1) + by * s * (2 + n)) <= floor - n ) n++;
+				if( s == turn || n < best ) {
+					best = n;
+					turn = s;
 				}
+			}
+			for( lane in 1...3 ) {
+				for( side in -1...2 )
+					column(cx + ax * (R + lane) + bx * side, cy + ay * (R + lane) + by * side, floor, rnd.random(100) < 15 ? rock : tile, 0);
+				// la escalera que baja hacia (bx, by) * turn sube hacia el rellano: el giro de la puerta de ese lado
+				var step = stairs[by != 0 ? (by * turn < 0 ? 0 : 2) : (bx * turn > 0 ? 1 : 3)];
+				for( k in 0...10 ) {
+					var px = cx + ax * (R + lane) + bx * turn * (2 + k), py = cy + ay * (R + lane) + by * turn * (2 + k), pz = floor - k;
+					if( height(px, py) > pz ) break;
+					column(px, py, pz, rnd.random(100) < 12 ? rock : step, 0);
+				}
+			}
 		}
 		// restos del muro entre las puertas y una columna caida
 		for( i in 0...48 ) {
@@ -634,10 +659,10 @@ class DetailsGenerator extends BiomeGenerator {
 			set(cx + fx * (2 + k), cy + fy * 5, floor + 1, k == 2 ? tile : wall);
 			for( g in ground.copy() ) if( g[0] == fx * (2 + k) && g[1] == fy * 5 ) ground.remove(g);
 		}
-		// la tarima: 5 de lado sin las esquinas
+		// la tarima: 5 de lado sin las esquinas, de losas con el borde de muro
 		for( dy in -2...3 )
 			for( dx in -2...3 )
-				if( dx * dx + dy * dy < 8 ) set(cx + dx, cy + dy, floor + 1, tile);
+				if( dx * dx + dy * dy < 8 ) set(cx + dx, cy + dy, floor + 1, dx * dx + dy * dy < 3 ? tile : wall);
 		azRuinsBonus(cx, cy, floor, ground, soil);
 		poseOrigin = [real(cx), real(cy), floor + 1];
 		return true;
@@ -651,7 +676,7 @@ class DetailsGenerator extends BiomeGenerator {
 	function azRuinsBonus( x : Int, y : Int, floor : Int, ground : Array<Array<Int>>, soil : Int ) {
 		var k = rnd.random(100);
 		if( k < 20 ) {
-			var stain = alloc(BStainBlue);
+			var stain = alloc(BStainAzure);
 			for( i in 0...7 + rnd.random(2) ) {
 				if( ground.length == 0 ) break;
 				var g = ground.splice(rnd.random(ground.length), 1)[0];

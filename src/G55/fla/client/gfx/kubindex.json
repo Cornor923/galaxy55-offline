@@ -600,7 +600,7 @@
     "BRawGreen",
     "BRawBrown",
     "BRawPink",
-    "BRawBlue"
+    "BRawAzure"
    ]
   },
   {
@@ -1534,7 +1534,7 @@
   "BAzureCottonTuft": [
    "BIAzure"
   ],
-  "BStainBlue": [
+  "BStainAzure": [
    "BIAzure",
    "a:summitruins"
   ],

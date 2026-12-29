@@ -2317,9 +2317,21 @@ class NetTest {
 		w.setBlock(hx, col.y, under, damper);
 		var hurtWas = ls.cheat.hurt;
 		fallFrom(ls, tall, false);
+		// y su pequeno rebote (Block.bounce)
+		var up = { gravity : -damper.bounce, jetpack : 1., z : gz + 0. }, upTime = 0., upTop = 0.;
+		do {
+			airTick(up, false);
+			if( up.z - gz > upTop ) upTop = up.z - gz;
+			upTime += 1 / 32;
+			if( upTime >= 0.05 ) {
+				play(ls, gx + 1.1, gy, Math.max(gz, up.z), upTime);
+				upTime = 0;
+			}
+		} while( up.z > gz );
 		for( _ in 0...10 ) play(ls, gx + 1.1, gy, gz);
 		w.setBlock(hx, col.y, under, floorWas);
-		check("anticheat: caer " + tall + " bloques sobre un Amortiguador: ni dano ni muerte", total() == 0 && fixed == 0 && ls.cheat.lethalAt < 0
+		check("anticheat: caer " + tall + " bloques sobre un Amortiguador, con su rebote de " + Math.round(upTop * 100) / 100 + ": ni dano ni muerte", total() == 0 && fixed == 0
+			&& upTop > 0.3 && upTop < 0.5 && ls.cheat.lethalAt < 0
 			&& ls.cheat.hurt == hurtWas, countsText() + " dano " + hurtWas + " -> " + ls.cheat.hurt);
 		wait(8);
 		// lanzarse desde lo alto con el jetpack como en el navegador: el tiempo en el aire es el del juego, no la hora a la que llegan

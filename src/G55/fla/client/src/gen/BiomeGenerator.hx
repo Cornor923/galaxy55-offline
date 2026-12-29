@@ -326,8 +326,7 @@ class BiomeGenerator extends Generator {
 				azLakes();
 				azCitronox();
 				addSand(BAzureSand);
-				// un cuarto menos de eterium en las grutas: esas cargas azules las dan los Corazones de tormenta
-				addCaveCrystals(0.75, BBlueCrystalLight, BBlueCrystalDense, BBrokenRock);
+				addCaveCrystals(1.0, BBlueCrystalLight, BBlueCrystalDense, BBrokenRock);
 				// minerales como en los Sables arides (no mas): con 1, como los Terres Rouges, el doble de hierro y de bauxita
 				addMineralsRocks(0.45);
 			});
@@ -3551,7 +3550,7 @@ class BiomeGenerator extends Generator {
 	 * veces de cada 10 y muerta si no. AZ_STAINS matas en un planeta normal (por superficie)
 	 */
 	function azStains() {
-		var stain = alloc(BStainBlue), empty = alloc(BStainEmpty);
+		var stain = alloc(BStainAzure), empty = alloc(BStainEmpty);
 		var n = Math.round(AZ_STAINS * size * size / (256 * 256)), tries = n * 200;
 		while( n > 0 && tries-- > 0 ) {
 			var x = rnd.random(size), y = rnd.random(size);
@@ -3577,7 +3576,7 @@ class BiomeGenerator extends Generator {
 	 * nada). Todos llevan un nucleo de Corazones de nube en el centro de su bola mayor: del 1,4 al 2,4 % de sus celdas, 8 al menos
 	 * (azCloudBank). Los bancos que tocan las columnas de una anomalia del aire o de las ruinas de una cima (air), o cuyo centro cae
 	 * en una cima o en otra nube, se tiran en otro sitio. Uno de cada AZ_STORM es de tormenta, algo mayor: Nubes de tormenta con
-	 * Corazones de tormenta, puestos primero; las nubes blancas no pasan por sus columnas (debajo llueve: Storm)
+	 * Corazones de tormenta (los mismos que una nube blanca), puestos primero; las nubes blancas no pasan por sus columnas (debajo llueve: Storm)
 	 */
 	function azClouds( air : haxe.io.Bytes ) {
 		azCores = [];
@@ -3590,7 +3589,7 @@ class BiomeGenerator extends Generator {
 		while( n > 0 && tries-- > 0 ) {
 			var balls = azCloudBalls(rnd.random(size), rnd.random(size), 90 + rnd.random(20), 5 + rnd.random(4), 5., 6.);
 			if( azCloudsTouch(balls, mask) || !azCoreFree(balls) ) continue;
-			azCloudBank(balls, dark, storm, 8, 0.012 + 0.001 * rnd.random(9));
+			azCloudBank(balls, dark, storm, 8, 0.014 + 0.001 * rnd.random(11));
 			for( b in balls ) azCloudBall(b, function(dx, dy, dz) mask.set(real(b.x + dx) + real(b.y + dy) * size, 1));
 			n--;
 		}
