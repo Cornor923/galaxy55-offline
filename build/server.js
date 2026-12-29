@@ -48746,6 +48746,28 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 						}
 						flash_Memory.cur.b[addr5 + this.outPos] = anemone & 255;
 					}
+				} else if(r < 0.0141) {
+					if(f > 0 && f < 128) {
+						var v20 = x;
+						if(x < 0) {
+							v20 = x + this.size;
+						}
+						if(v20 >= this.size) {
+							v20 -= this.size;
+						}
+						var v21 = y;
+						if(y < 0) {
+							v21 = y + this.size;
+						}
+						if(v21 >= this.size) {
+							v21 -= this.size;
+						}
+						var addr6 = v20 + v21 * this.size << 7 | f;
+						if(this.tracking) {
+							this.trackCell(addr6,citro);
+						}
+						flash_Memory.cur.b[addr6 + this.outPos] = citro & 255;
+					}
 				}
 			}
 		}
@@ -50426,56 +50448,178 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 			}
 		}
 	}
+	,abOpenRock: function(x,y,z) {
+		var z1 = z + 1;
+		var tmp;
+		if(z1 < 0) {
+			tmp = 1;
+		} else if(z1 >= 128) {
+			tmp = 0;
+		} else {
+			var v = x;
+			if(x < 0) {
+				v = x + this.size;
+			}
+			if(v >= this.size) {
+				v -= this.size;
+			}
+			var v1 = y;
+			if(y < 0) {
+				v1 = y + this.size;
+			}
+			if(v1 >= this.size) {
+				v1 -= this.size;
+			}
+			tmp = flash_Memory.cur.b[(v + v1 * this.size << 7 | z1) + this.outPos];
+		}
+		if(tmp == 2 && z + 1 >= this.abFloor(x,y)) {
+			return true;
+		}
+		var tmp;
+		if(z < 0) {
+			tmp = 1;
+		} else if(z >= 128) {
+			tmp = 0;
+		} else {
+			var v = x + 1;
+			if(v < 0) {
+				v += this.size;
+			}
+			if(v >= this.size) {
+				v -= this.size;
+			}
+			var v1 = y;
+			if(v1 < 0) {
+				v1 += this.size;
+			}
+			if(v1 >= this.size) {
+				v1 -= this.size;
+			}
+			tmp = flash_Memory.cur.b[(v + v1 * this.size << 7 | z) + this.outPos];
+		}
+		if(tmp == 2 && z >= this.abFloor(x + 1,y)) {
+			return true;
+		}
+		var tmp;
+		if(z < 0) {
+			tmp = 1;
+		} else if(z >= 128) {
+			tmp = 0;
+		} else {
+			var v = x + (-1);
+			if(v < 0) {
+				v += this.size;
+			}
+			if(v >= this.size) {
+				v -= this.size;
+			}
+			var v1 = y;
+			if(v1 < 0) {
+				v1 += this.size;
+			}
+			if(v1 >= this.size) {
+				v1 -= this.size;
+			}
+			tmp = flash_Memory.cur.b[(v + v1 * this.size << 7 | z) + this.outPos];
+		}
+		if(tmp == 2 && z >= this.abFloor(x + (-1),y)) {
+			return true;
+		}
+		var tmp;
+		if(z < 0) {
+			tmp = 1;
+		} else if(z >= 128) {
+			tmp = 0;
+		} else {
+			var v = x;
+			if(v < 0) {
+				v += this.size;
+			}
+			if(v >= this.size) {
+				v -= this.size;
+			}
+			var v1 = y + 1;
+			if(v1 < 0) {
+				v1 += this.size;
+			}
+			if(v1 >= this.size) {
+				v1 -= this.size;
+			}
+			tmp = flash_Memory.cur.b[(v + v1 * this.size << 7 | z) + this.outPos];
+		}
+		if(tmp == 2 && z >= this.abFloor(x,y + 1)) {
+			return true;
+		}
+		var tmp;
+		if(z < 0) {
+			tmp = 1;
+		} else if(z >= 128) {
+			tmp = 0;
+		} else {
+			var v = x;
+			if(v < 0) {
+				v += this.size;
+			}
+			if(v >= this.size) {
+				v -= this.size;
+			}
+			var v1 = y + (-1);
+			if(v1 < 0) {
+				v1 += this.size;
+			}
+			if(v1 >= this.size) {
+				v1 -= this.size;
+			}
+			tmp = flash_Memory.cur.b[(v + v1 * this.size << 7 | z) + this.outPos];
+		}
+		if(tmp == 2 && z >= this.abFloor(x,y + (-1))) {
+			return true;
+		}
+		return false;
+	}
 	,abCharges: function() {
 		var eth = this.alloc(BlockKind.BAbyssEtherium);
 		var citro = this.alloc(BlockKind.BAbyssCitronoxAnemone);
-		var deep = this.waterLevel - 20;
+		var cells = Math.floor(this.size / 28 + 0.5) | 0;
+		var side = this.size / cells;
 		var cand = [];
 		var veins = [];
 		var _g = 0;
-		var _g1 = Math.floor(this.size * this.size / 1800 + 0.5) | 0;
+		var _g1 = cells * cells;
 		while(_g < _g1) {
-			++_g;
-			var ntry = 50;
+			var i = _g++;
+			var cx = i % cells;
+			var cy = i / cells | 0;
+			var open = (cx + cy & 1) == 0;
+			var deep = this.waterLevel - (open ? 14 : 20);
+			var ntry = 90;
 			while(ntry-- > 0) {
 				var _this = this.rnd;
-				var n = this.size;
-				var x;
-				if(n <= 0) {
-					x = 0;
-				} else {
-					var x1 = _this.state;
-					x1 ^= x1 << 13;
-					x1 ^= x1 >>> 17;
-					x1 ^= x1 << 5;
-					_this.state = x1;
-					x = (x1 & 1073741823) % n;
-				}
+				var x = _this.state;
+				x ^= x << 13;
+				x ^= x >>> 17;
+				x ^= x << 5;
+				_this.state = x;
+				var x1 = (cx + (x & 1073741823) % 10007 / 10007.0) * side | 0;
 				var _this1 = this.rnd;
-				var n1 = this.size;
-				var y;
-				if(n1 <= 0) {
-					y = 0;
-				} else {
-					var x2 = _this1.state;
-					x2 ^= x2 << 13;
-					x2 ^= x2 >>> 17;
-					x2 ^= x2 << 5;
-					_this1.state = x2;
-					y = (x2 & 1073741823) % n1;
-				}
+				var x2 = _this1.state;
+				x2 ^= x2 << 13;
+				x2 ^= x2 >>> 17;
+				x2 ^= x2 << 5;
+				_this1.state = x2;
+				var y = (cy + (x2 & 1073741823) % 10007 / 10007.0) * side | 0;
 				var tmp;
 				if(this.ghBlocked != null) {
-					var v = x;
-					if(v < 0) {
-						v += this.size;
+					var v = x1;
+					if(x1 < 0) {
+						v = x1 + this.size;
 					}
 					if(v >= this.size) {
 						v -= this.size;
 					}
 					var v1 = y;
-					if(v1 < 0) {
-						v1 += this.size;
+					if(y < 0) {
+						v1 = y + this.size;
 					}
 					if(v1 >= this.size) {
 						v1 -= this.size;
@@ -50488,16 +50632,16 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 					continue;
 				}
 				cand.length = 0;
-				var v2 = x;
-				if(v2 < 0) {
-					v2 += this.size;
+				var v2 = x1;
+				if(x1 < 0) {
+					v2 = x1 + this.size;
 				}
 				if(v2 >= this.size) {
 					v2 -= this.size;
 				}
 				var v3 = y;
-				if(v3 < 0) {
-					v3 += this.size;
+				if(y < 0) {
+					v3 = y + this.size;
 				}
 				if(v3 >= this.size) {
 					v3 -= this.size;
@@ -50517,16 +50661,16 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 					} else if(z >= 128) {
 						tmp2 = 0;
 					} else {
-						var v4 = x;
-						if(v4 < 0) {
-							v4 += this.size;
+						var v4 = x1;
+						if(x1 < 0) {
+							v4 = x1 + this.size;
 						}
 						if(v4 >= this.size) {
 							v4 -= this.size;
 						}
 						var v5 = y;
-						if(v5 < 0) {
-							v5 += this.size;
+						if(y < 0) {
+							v5 = y + this.size;
 						}
 						if(v5 >= this.size) {
 							v5 -= this.size;
@@ -50544,7 +50688,7 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 						} else if(z >= 128) {
 							tmp7 = 0;
 						} else {
-							var v6 = x - 1;
+							var v6 = x1 - 1;
 							if(v6 < 0) {
 								v6 += this.size;
 							}
@@ -50552,8 +50696,8 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 								v6 -= this.size;
 							}
 							var v7 = y;
-							if(v7 < 0) {
-								v7 += this.size;
+							if(y < 0) {
+								v7 = y + this.size;
 							}
 							if(v7 >= this.size) {
 								v7 -= this.size;
@@ -50567,7 +50711,7 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 							} else if(z >= 128) {
 								tmp8 = 0;
 							} else {
-								var v8 = x + 1;
+								var v8 = x1 + 1;
 								if(v8 < 0) {
 									v8 += this.size;
 								}
@@ -50575,8 +50719,8 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 									v8 -= this.size;
 								}
 								var v9 = y;
-								if(v9 < 0) {
-									v9 += this.size;
+								if(y < 0) {
+									v9 = y + this.size;
 								}
 								if(v9 >= this.size) {
 									v9 -= this.size;
@@ -50594,9 +50738,9 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 							} else if(z >= 128) {
 								tmp9 = 0;
 							} else {
-								var v10 = x;
-								if(v10 < 0) {
-									v10 += this.size;
+								var v10 = x1;
+								if(x1 < 0) {
+									v10 = x1 + this.size;
 								}
 								if(v10 >= this.size) {
 									v10 -= this.size;
@@ -50621,9 +50765,9 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 							} else if(z >= 128) {
 								tmp10 = 0;
 							} else {
-								var v12 = x;
-								if(v12 < 0) {
-									v12 += this.size;
+								var v12 = x1;
+								if(x1 < 0) {
+									v12 = x1 + this.size;
 								}
 								if(v12 >= this.size) {
 									v12 -= this.size;
@@ -50649,16 +50793,16 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 							} else if(z1 >= 128) {
 								tmp11 = 0;
 							} else {
-								var v14 = x;
-								if(v14 < 0) {
-									v14 += this.size;
+								var v14 = x1;
+								if(x1 < 0) {
+									v14 = x1 + this.size;
 								}
 								if(v14 >= this.size) {
 									v14 -= this.size;
 								}
 								var v15 = y;
-								if(v15 < 0) {
-									v15 += this.size;
+								if(y < 0) {
+									v15 = y + this.size;
 								}
 								if(v15 >= this.size) {
 									v15 -= this.size;
@@ -50677,16 +50821,16 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 							} else if(z2 >= 128) {
 								tmp12 = 0;
 							} else {
-								var v16 = x;
-								if(v16 < 0) {
-									v16 += this.size;
+								var v16 = x1;
+								if(x1 < 0) {
+									v16 = x1 + this.size;
 								}
 								if(v16 >= this.size) {
 									v16 -= this.size;
 								}
 								var v17 = y;
-								if(v17 < 0) {
-									v17 += this.size;
+								if(y < 0) {
+									v17 = y + this.size;
 								}
 								if(v17 >= this.size) {
 									v17 -= this.size;
@@ -50700,7 +50844,7 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 					} else {
 						tmp1 = false;
 					}
-					if(tmp1) {
+					if(tmp1 && (ntry < 30 || this.abOpenRock(x1,y,z) == open)) {
 						cand.push(z);
 					}
 				}
@@ -50708,9 +50852,9 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 					continue;
 				}
 				var _this2 = this.rnd;
-				var n2 = cand.length;
+				var n = cand.length;
 				var z3;
-				if(n2 <= 0) {
+				if(n <= 0) {
 					z3 = 0;
 				} else {
 					var x3 = _this2.state;
@@ -50718,7 +50862,7 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 					x3 ^= x3 >>> 17;
 					x3 ^= x3 << 5;
 					_this2.state = x3;
-					z3 = (x3 & 1073741823) % n2;
+					z3 = (x3 & 1073741823) % n;
 				}
 				var z4 = cand[z3];
 				var near = false;
@@ -50727,7 +50871,7 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 					var v18 = veins[_g4];
 					++_g4;
 					var tmp13;
-					var d = v18[0] - x;
+					var d = v18[0] - x1;
 					var half = this.size >> 1;
 					if(Math.abs(d <= -half ? d + this.size : d > half ? d - this.size : d) < 10) {
 						var d1 = v18[1] - y;
@@ -50743,18 +50887,18 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 				if(near) {
 					continue;
 				}
-				veins.push([x,y,z4]);
+				veins.push([x1,y,z4]);
 				if(z4 > 0 && z4 < 128) {
-					var v19 = x;
-					if(v19 < 0) {
-						v19 += this.size;
+					var v19 = x1;
+					if(x1 < 0) {
+						v19 = x1 + this.size;
 					}
 					if(v19 >= this.size) {
 						v19 -= this.size;
 					}
 					var v20 = y;
-					if(v20 < 0) {
-						v20 += this.size;
+					if(y < 0) {
+						v20 = y + this.size;
 					}
 					if(v20 >= this.size) {
 						v20 -= this.size;
@@ -50771,7 +50915,7 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 				x4 ^= x4 >>> 17;
 				x4 ^= x4 << 5;
 				_this3.state = x4;
-				var n3 = 2 + (x4 & 1073741823) % 2;
+				var n1 = 2 + (x4 & 1073741823) % 2;
 				var _g5 = 0;
 				while(_g5 < 40) {
 					++_g5;
@@ -50781,7 +50925,7 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 					x5 ^= x5 >>> 17;
 					x5 ^= x5 << 5;
 					_this4.state = x5;
-					var px = x + (x5 & 1073741823) % 3 - 1;
+					var px = x1 + (x5 & 1073741823) % 3 - 1;
 					var _this5 = this.rnd;
 					var x6 = _this5.state;
 					x6 ^= x6 << 13;
@@ -50864,7 +51008,7 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 							}
 							flash_Memory.cur.b[addr1 + this.outPos] = eth & 255;
 						}
-						if(--n3 == 0) {
+						if(--n1 == 0) {
 							break;
 						}
 					}
@@ -52011,13 +52155,14 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 			}
 			return true;
 		};
+		var groups = [];
 		var _g = 0;
 		var _g1 = n.sea;
 		while(_g < _g1) {
 			++_g;
 			var _g2 = 0;
-			while(_g2 < 50) {
-				++_g2;
+			while(_g2 < 80) {
+				var k = _g2++;
 				var _this = this.rnd;
 				var n = this.size;
 				var x;
@@ -52044,19 +52189,41 @@ gen_BiomeGenerator.prototype = $extend(gen_Generator.prototype,{
 					_this1.state = x2;
 					y = (x2 & 1073741823) % n1;
 				}
-				if(!onSea(x,y)) {
+				var near = false;
+				if(k < 60) {
+					var _g3 = 0;
+					while(_g3 < groups.length) {
+						var g = groups[_g3];
+						++_g3;
+						var tmp;
+						var d = g[0] - x;
+						var half = this.size >> 1;
+						if(Math.abs(d <= -half ? d + this.size : d > half ? d - this.size : d) < 14) {
+							var d1 = g[1] - y;
+							var half1 = this.size >> 1;
+							tmp = Math.abs(d1 <= -half1 ? d1 + this.size : d1 > half1 ? d1 - this.size : d1) < 14;
+						} else {
+							tmp = false;
+						}
+						if(tmp) {
+							near = true;
+						}
+					}
+				}
+				if(near || !onSea(x,y)) {
 					continue;
 				}
-				var _g3 = 0;
+				groups.push([x,y]);
+				var _g4 = 0;
 				var _this2 = this.rnd;
 				var x3 = _this2.state;
 				x3 ^= x3 << 13;
 				x3 ^= x3 >>> 17;
 				x3 ^= x3 << 5;
 				_this2.state = x3;
-				var _g4 = (x3 & 1073741823) % 3;
-				while(_g3 < _g4) {
-					++_g3;
+				var _g5 = (x3 & 1073741823) % 3;
+				while(_g4 < _g5) {
+					++_g4;
 					var onSea1 = onSea;
 					var _this3 = this.rnd;
 					var x4 = _this3.state;
@@ -121891,7 +122058,7 @@ gen_BiomeGenerator.AB_FOSSIL = 1;
 gen_BiomeGenerator.AB_NACRE = 2;
 gen_BiomeGenerator.AB_WRECK = [{ v : -4, rows : ["..TWWWH","","..WHHHHHHHHHHHHH","..TT~~~~~~~~~~HHH","..W~~~~~~~~~~s~HHHH","..TT~~~~~~~~ssHHH","..WHHHHHHHH~~~HH","","..TWWWH........w",".............h","","",".HHHHH","WWHHH"]},{ v : -6, rows : ["..WWHHH","...HHHHHH","...HWWHHHH","...HHHHHHHH","..HHGHHGHHHGGG","..T~~~~~~~~~~~GH","..W~~~~~~~~~~~GHH","..T~~~~~~~~~~~GH","..HHGHHG~~H~~~","...HHHHHHH","...HWWHH","","","","","HHH"]},{ v : -6, rows : ["..HHH","","","","","...HWHHHHHHGG","...HHHHH~HHGGG","...HWHHH~~HG~","","","","","","","","HH"]},{ v : -6, rows : ["..HH","","","","","","..HTETHH"]},{ v : 0, rows : ["..HHH"]},{ v : 0, rows : ["..HH"]}];
 gen_BiomeGenerator.AB_LEVIATHAN = [{ v : -6, rows : ["....ooo","",".......O",".O........O",".............O","","","",".............O",".O","....O..O","..........oo"]},{ v : -4, rows : [".......O",".O........O",".............O",".............O","",".............O",".............O",".O","....O..O"]},{ v : -4, rows : [".......O",".O........O","..........O",".............O","............OOO",".............O","..........O",".O","....O..O"]},{ v : -4, rows : [".......O",".O..O..O",".O........O","..........O","O........OOOO","..........O",".O........O",".O..O..O","....O..O"]},{ v : -3, rows : ["....O..O",".O..O..O",".O..O..O","OOOOOOOOOO",".O..O..O",".O..O..O","....O..O"]},{ v : 0, rows : ["..O..O..O"]}];
-gen_BiomeGenerator.AB_HEXALITE = [{ rooms : 6, sea : 33},{ rooms : 16, sea : 42},{ rooms : 20, sea : 47}];
+gen_BiomeGenerator.AB_HEXALITE = [{ rooms : 7, sea : 46},{ rooms : 19, sea : 52},{ rooms : 24, sea : 60}];
 gen_DetailsGenerator.HEIGHT = 128;
 gen_DetailsGenerator.EMPTY = 0;
 gen_DetailsGenerator.ROCK = 5;
