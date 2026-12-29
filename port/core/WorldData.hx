@@ -377,26 +377,158 @@ class WorldData {
 	}
 
 	/**
-	 * el bloque de la celda, con el agua en lugar de una planta sumergida: donde el jugador nada, pierde el aire y ve el agua. En la
-	 * nave y en el hangar (sin mar) la planta es solo una planta
+	 * el bloque de la celda, con el agua en lugar de lo que esta metido en ella (soakedId: una planta sumergida, una dalle, una
+	 * escalera, una puerta abierta...): donde el jugador nada, pierde el aire y ve el agua. En la nave y en el hangar (sin mar), nunca
 	 */
 	public function liquidBlock( x : Int, y : Int, z : Int ) : Block {
-		var b = block(x, y, z);
-		if( b == null || z >= SHIP_Z || seaBlock == null || !(b.underwater() || soaked(x, y, z, b)) ) return b;
-		return underwaterLiquid();
+		if( z >= SHIP_Z ) return shipBlock(x, y, z);
+		var id = voxel(x, y, z);
+		if( id <= 0 ) return null;
+		var w = soakedId(x, y, z, id);
+		return gen.blocks[w > 0 ? w : id];
+	}
+
+	/** lo que hace un bloque con el agua de al lado (soakedId) */
+	static inline var SOAK_NONE = 0;
+	/** un cubo por el que se ve: cristal, vitre, cubo de cristal con planta */
+	static inline var SOAK_GLASS = 1;
+	/** un cubo calado: hojas, reja */
+	static inline var SOAK_LEAVES = 2;
+	/** no llena su celda: dalle, escalera, valla, planta, puerta, cofre... */
+	static inline var SOAK_PART = 3;
+	/** celdas que mira como mucho soakSearch */
+	static inline var SOAK_MAX = 128;
+
+	/** el hielo es macizo y el Kube invisible pinta el cielo: el agua se queda fuera, como en un bloque lleno */
+	static function soakKind( b : Block ) : Int {
+		return switch( b.type ) {
+		case BTAlpha: b.hasProp(PLiquid) || b.k == BIce || b.k == BBlackIce || b.k == BKubeInvisible ? SOAK_NONE : SOAK_GLASS;
+		case BTExtended: SOAK_GLASS;
+		case BTTransp: SOAK_LEAVES;
+		case BTReduced, BTModel, BTModel2Side, BTModelMultiTex, BTSprite: SOAK_PART;
+		default: SOAK_NONE;
+		}
+	}
+
+	/** los 6 lados de una celda: los 4 de Block.WALL_DX/WALL_DY, arriba (4) y abajo (5); el contrario del lado d: SOAK_BACK */
+	static var SOAK_DX = [0, -1, 0, 1, 0, 0];
+	static var SOAK_DY = [1, 0, -1, 0, 0, 0];
+	static var SOAK_DZ = [0, 0, 0, 0, 1, -1];
+	static var SOAK_BACK = [2, 3, 0, 1, 5, 4];
+
+	/** un bloque parcial tapa entero ese lado de su celda (el de abajo de una dalle, el respaldo de una escalera): no pasa el agua */
+	static function seals( b : Block, d : Int ) : Bool {
+		if( b.type != BTReduced ) return false;
+		if( b.stair >= 0 ) return d == 5 || d == b.stair;
+		var s = b.size;
+		if( s == null ) return true;
+		inline function wide() return s.x1 <= 0 && s.x2 >= 1;
+		inline function deep() return s.y1 <= 0 && s.y2 >= 1;
+		inline function high() return s.z1 <= 0 && s.z2 >= 1;
+		return switch( d ) {
+		case 0: s.y2 >= 1 && wide() && high();
+		case 1: s.x1 <= 0 && deep() && high();
+		case 2: s.y1 <= 0 && wide() && high();
+		case 3: s.x2 >= 1 && deep() && high();
+		case 4: s.z2 >= 1 && wide() && deep();
+		default: s.z1 <= 0 && wide() && deep();
+		}
+	}
+
+	/** el agua que llena una celda de al lado: el mar, un lago o agua puesta, no la que corre (su local, 0 = no la hay) */
+	inline function soakSource( x : Int, y : Int, z : Int ) : Int {
+		var id = voxel(x, y, z), r = 0;
+		if( id > 0 ) {
+			var b = gen.blocks[id];
+			if( b.type == BTWater ) {
+				var l = waterLevelAt(x, y, z);
+				if( l == 0 || l == WorldProcess.PLACED ) r = id;
+			} else if( b.underwater() )
+				r = underLiquidId;
+		}
+		return r;
+	}
+
+	/** el agua que toca la celda por un lado que el bloque no tapa. La de abajo solo cuenta hasta el nivel del mar: ahi sube */
+	function soakBeside( x : Int, y : Int, z : Int, b : Block ) : Int {
+		for( k in 0...6 ) {
+			var d = k == 0 ? 4 : (k == 5 ? 5 : k - 1);
+			if( d == 5 && z > seaLevel ) continue;
+			var w = soakSource(x + SOAK_DX[d], y + SOAK_DY[d], z + SOAK_DZ[d]);
+			if( w > 0 && !seals(b, d) ) return w;
+		}
+		return 0;
 	}
 
 	/**
-	 * anadido del port: un bloque que resiste al agua (BFWaterproof: cofre antiguo, hexalita) con el mar encima o al lado: su celda
-	 * tambien se llena, como la de una planta sumergida (si no, se veia un cubo de aire alrededor). El agua puesta por el jugador, no
+	 * un bloque parcial con aire a un lado o debajo (y encima, bajo el nivel del mar): ahi el agua no llega (la esfera de una braise
+	 * solidificada, el borde de un lago), asi que su celda tambien esta seca
 	 */
-	public function soaked( x : Int, y : Int, z : Int, b : Block ) : Bool {
-		if( !b.hasProp(PWaterproof) || z >= SHIP_Z - 1 || seaBlock == null ) return false;
-		inline function sea( x, y, z ) {
-			var w = block(x, y, z);
-			return w != null && w.type == BTWater && b.resists(w) && waterLevelAt(x, y, z) == 0;
+	function airBeside( x : Int, y : Int, z : Int, b : Block ) : Bool {
+		for( d in 0...6 )
+			if( (d != 4 || z < seaLevel) && voxel(x + SOAK_DX[d], y + SOAK_DY[d], z + SOAK_DZ[d]) == 0 && !seals(b, d) ) return true;
+		return false;
+	}
+
+	/**
+	 * Anadido del port: el agua que llena la celda de un bloque que no la ocupa entera (dalle, escalera, valla, planta, cristal,
+	 * hojas), con el numero local de esa agua; 0 si esta seca. No se guarda: sale de las celdas de al lado. En el original la celda
+	 * era aire: bajo el agua se veia un cubo de aire alrededor de cada uno de esos bloques y, en la superficie, un agujero.
+	 * - Una planta sumergida (BFUnderwater), siempre.
+	 * - Lo demas, con el mar, un lago o agua puesta a un lado, encima o, bajo el nivel del mar, debajo; y bajo ese nivel, tambien a
+	 *   traves de los bloques de al lado que dejan pasar el agua (soakSearch): el centro de un seto o de un monton de escaleras.
+	 */
+	public function soakedId( x : Int, y : Int, z : Int, id : Int, ?seen : Array<Int> ) : Int {
+		var b = gen.blocks[id];
+		if( b == null || seaBlock == null || z < 1 || z >= SHIP_Z - 1 ) return 0;
+		if( b.underwater() ) return underLiquidId;
+		var kind = soakKind(b);
+		if( kind == SOAK_NONE || (kind == SOAK_PART && airBeside(x, y, z, b)) ) return 0;
+		var w = soakBeside(x, y, z, b);
+		return w > 0 || z > seaLevel ? w : soakSearch(x, y, z, b, kind, seen);
+	}
+
+	/**
+	 * bajo el nivel del mar, el agua que llega a la celda por los bloques de al lado: el cristal solo por otros cristales, y las
+	 * hojas y los bloques parciales unos por otros. seen: las celdas miradas (x, y, z), todas con el mismo resultado, para no
+	 * repetir la busqueda en cada una (World.wet)
+	 */
+	function soakSearch( x : Int, y : Int, z : Int, b : Block, kind : Int, seen : Array<Int> ) : Int {
+		var list = [x, y, z], i = 0;
+		var glass = kind == SOAK_GLASS;
+		while( i < list.length ) {
+			var cx = list[i], cy = list[i + 1], cz = list[i + 2];
+			var cb = i == 0 ? b : gen.blocks[voxel(cx, cy, cz)];
+			i += 3;
+			for( d in 0...6 ) {
+				var nx = cx + SOAK_DX[d], ny = cy + SOAK_DY[d], nz = cz + SOAK_DZ[d];
+				if( nz < 1 || nz > seaLevel || nx - x > 60 || x - nx > 60 || ny - y > 60 || y - ny > 60 ) continue;
+				var id = voxel(wrapC(nx), wrapC(ny), nz);
+				if( id <= 0 ) continue;
+				var n = gen.blocks[id], nk = soakKind(n);
+				if( nk == SOAK_NONE || glass != (nk == SOAK_GLASS) || seals(cb, d) || seals(n, SOAK_BACK[d]) ) continue;
+				var known = false, j = 0;
+				while( j < list.length ) {
+					if( list[j] == nx && list[j + 1] == ny && list[j + 2] == nz ) {
+						known = true;
+						break;
+					}
+					j += 3;
+				}
+				if( known || (nk == SOAK_PART && airBeside(wrapC(nx), wrapC(ny), nz, n)) ) continue;
+				var w = soakBeside(wrapC(nx), wrapC(ny), nz, n);
+				if( w > 0 || list.length >= SOAK_MAX * 3 ) {
+					// demasiado grande para mirarlo entero: solo se sabe de esta celda
+					if( seen != null && w > 0 ) for( v in list ) seen.push(v);
+					return w;
+				}
+				list.push(nx);
+				list.push(ny);
+				list.push(nz);
+			}
 		}
-		return sea(x, y, z + 1) || sea(x - 1, y, z) || sea(x + 1, y, z) || sea(x, y - 1, z) || sea(x, y + 1, z);
+		if( seen != null ) for( v in list ) seen.push(v);
+		return 0;
 	}
 
 	/** altura de la columna de burbujas de una fuente de aire (BAbyssVent) */

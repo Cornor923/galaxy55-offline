@@ -19,9 +19,33 @@ class GameRenderer extends h3d.scene.fwd.Renderer {
 
 	public static var sortChunks = Sys.args().indexOf("--nochunksort") < 0;
 
+	/** los ojos estan dentro del agua (GameView.updateLiquidView) */
+	public static var eyesInWater = false;
+
 	override function renderPass( p : h3d.pass.Output, passes : h3d.pass.PassList, ?sort : h3d.pass.PassList -> Void ) {
 		if( sort == null && sortChunks && p == defaultPass ) sort = nearToFar;
+		else if( sort == backToFront ) sort = farToNear;
 		p.draw(passes, sort);
+	}
+
+	/** la capa de una malla en la pasada "alpha": las caras de cristal o de hielo que quedan detras del agua, antes que ella (World.ALPHA_BEFORE) */
+	static function layerOf( p : h3d.pass.PassObject, m : ChunkMesh ) : Int {
+		return m == null || m.side == ChunkMesh.NO_SIDE || (m.side == ChunkMesh.WATER_SIDE) == eyesInWater ? p.pass.layer : p.pass.layer - World.ALPHA_BEFORE;
+	}
+
+	/**
+	 * La pasada "alpha", por capa y de lejos a cerca, como Heaps (Renderer.depthSort), pero con la distancia de cada trozo del mundo:
+	 * todos estan en la misma posicion (sus vertices son absolutos), y para Heaps valian lo mismo
+	 */
+	function farToNear( passes : h3d.pass.PassList ) {
+		var cam = ctx.camera.m;
+		for( p in passes ) {
+			var m = Std.downcast(p.obj, ChunkMesh);
+			var t = p.obj.getAbsPos();
+			// la profundidad de vista de los demas objetos, en bloques, como la distancia de los trozos. La clave: la capa y, dentro, lo lejano antes
+			p.depth = layerOf(p, m) * CUTOUT - (m != null ? m.key : Math.abs(t._41 * cam._14 + t._42 * cam._24 + t._43 * cam._34 + cam._44));
+		}
+		passes.sort(function( a, b ) return a.depth < b.depth ? -1 : (a.depth > b.depth ? 1 : 0));
 	}
 
 	/** SortByMaterial (capa, shader, textura) mas el modo de caras, y dentro de cada grupo de cerca a lejos */

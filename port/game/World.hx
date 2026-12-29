@@ -3,6 +3,9 @@ import Common;
 /**
 	Olas del agua del original (planet.animWater, WaterShader0..2): cada vertice del agua baja
 	(sin(x * width + t) * cos(y * width + t) + 1) * amp, con t = tiempo * 0.5 y amp = 0.3 * 0.5.
+	Cambio del port: solo la superficie. Un vertice a una altura entera es el borde de una celda llena (el techo de un tunel seco, el
+	agua bajo un bloque, el fondo): el original tambien lo movia, y a cualquier profundidad el agua subia y bajaba dentro de los
+	bloques de al lado. La superficie nunca cae en una altura entera (World.liquidCellH).
 **/
 class WaterWave extends hxsl.Shader {
 	static var SRC = {
@@ -11,7 +14,8 @@ class WaterWave extends hxsl.Shader {
 		@param var width : Float;
 		@param var amp : Float;
 		function vertex() {
-			transformedPosition.z -= (sin(transformedPosition.x * width + time) * cos(transformedPosition.y * width + time) + 1.0) * amp;
+			var top = step(0.02, fract(transformedPosition.z));
+			transformedPosition.z -= (sin(transformedPosition.x * width + time) * cos(transformedPosition.y * width + time) + 1.0) * amp * top;
 		}
 	};
 }
@@ -36,6 +40,8 @@ class WaterDepthBias extends hxsl.Shader {
 	rayas finas y regulares sobre el fondo, como lluvia (en el original era opaca: su casilla no tiene transparencia). De cara
 	se sigue viendo la textura.
 	c: coseno del angulo entre la vista y la cara; la textura se va de 0.5 (60 grados) a 0.1 (84 grados). Antes de la niebla.
+	Y a ras de la superficie, ya curvada (g), el agua deja ver menos el fondo, como la de verdad: el horizonte sale lleno aunque solo
+	se pinte la superficie mas cercana (World.LAYER_WATER); de cara, la opacidad es la de siempre.
 **/
 class WaterGrazing extends hxsl.Shader {
 	static var SRC = {
@@ -48,12 +54,19 @@ class WaterGrazing extends hxsl.Shader {
 		var pixelColor : Vec4;
 		@param var texture : Sampler2D;
 		@param var flatLod : Float;
+		/** la curvatura de FogShader y la opacidad a ras */
+		@param var curve : Float;
+		@param var full : Float;
+		@var var fogDelta : Vec3;
 		function fragment() {
 			var c = abs(dot(normalize(camera.position - transformedPosition), transformedNormal));
 			var k = 1.0 - smoothstep(0.1, 0.5, c);
 			var t = texture.get(calculatedUV);
 			var m = texture.getLod(calculatedUV, flatLod);
 			pixelColor *= mix(vec4(1.0), m / max(t, vec4(1.0 / 255.0)), k);
+			var n = normalize(transformedNormal + vec3(fogDelta.xy * (2.0 * curve * transformedNormal.z), 0.0));
+			var g = abs(dot(normalize(fogDelta), n));
+			pixelColor.a = mix(max(pixelColor.a, full), pixelColor.a, smoothstep(0.0, 0.2, g));
 		}
 	};
 }
@@ -78,6 +91,31 @@ class TileScroll extends hxsl.Shader {
 			calculatedUV = (tile + vec2(c.x - tile.x, fract(c.y - tile.y - shift))) / 64.0;
 		}
 	};
+}
+
+/**
+	Las caras de lado de un cristal o de un hielo en la superficie del agua (anadido del port, emitMesh, tipo 9): se dibujan dos veces,
+	lo que queda por debajo del agua (sign = 1) antes que ella y lo que asoma (sign = -1) despues, cortado por la ola de ese punto
+	(WaterWave; el agua sin nada encima llega a 0.9 de su celda).
+**/
+class WaterLine extends hxsl.Shader {
+	static var SRC = {
+		var transformedPosition : Vec3;
+		@param var time : Float;
+		@param var width : Float;
+		@param var amp : Float;
+		@param var sign : Float;
+		function fragment() {
+			var p = transformedPosition;
+			var top = 0.9 - (sin(p.x * width + time) * cos(p.y * width + time) + 1.0) * amp;
+			if( (top - fract(p.z)) * sign < 0.0 ) discard;
+		}
+	};
+
+	public function new( sign : Float ) {
+		super();
+		this.sign = sign;
+	}
 }
 
 /**
@@ -207,7 +245,25 @@ class MeshCtx {
 	public var quadB = [for( i in 0...12 ) 0.];
 	/** caras hechas en el trozo en curso (World.faces las suma al subirlo) */
 	public var faces = 0;
+	/** celdas llenas de agua del trozo en curso y una alrededor (World.wet), y las que ha mirado la ultima busqueda */
+	public var wetMemo = haxe.io.Bytes.alloc((WorldData.CSIZE + 2) * (WorldData.CSIZE + 2) * WorldData.HEIGHT);
+	public var wetSeen : Array<Int> = [];
+	var wetX = 0;
+	var wetY = 0;
 	public function new() {}
+
+	/** empieza el trozo de esquina x y */
+	public function startWet( x : Int, y : Int ) {
+		wetX = x - 1;
+		wetY = y - 1;
+		wetMemo.fill(0, wetMemo.length, 0);
+	}
+
+	/** su sitio en wetMemo; -1 fuera */
+	public inline function wetAt( x : Int, y : Int, z : Int ) : Int {
+		var dx = x - wetX, dy = y - wetY;
+		return dx < 0 || dy < 0 || dx > WorldData.CSIZE + 1 || dy > WorldData.CSIZE + 1 ? -1 : (dx + dy * (WorldData.CSIZE + 2)) * WorldData.HEIGHT + z;
+	}
 }
 
 /** las mallas de un trozo ya hechas (World.fillChunk), por subir (World.emitChunk), y sus caras */
@@ -219,6 +275,10 @@ class ChunkMeshes {
 	public var water = new ChunkBuf();
 	public var waterTouch = new ChunkBuf();
 	public var blend = new ChunkBuf();
+	/** caras de los bloques con alfa que dan al agua (emitMesh, tipo 8) */
+	public var blendWet = new ChunkBuf();
+	/** y las que dan a la capa de arriba del agua: una parte asoma (emitMesh, tipo 9) */
+	public var blendLine = new ChunkBuf();
 	/** Kube invisible: caras que pintan el cielo, y caras de los cristales que lo revelan (emitInvisible) */
 	public var invis = new ChunkBuf();
 	public var mark = new ChunkBuf();
@@ -265,6 +325,11 @@ class ChunkMesh extends h3d.scene.Mesh {
 	public var key = 0.;
 	/** se descartan los pixeles transparentes (hojas, plantas): sus fragmentos no se pueden descartar antes de pintarlos, van despues de lo opaco */
 	public var cutout : Bool;
+	/** caras con alfa (cristal, hielo): lo que hay fuera de ellas, aire o agua (GameRenderer.layerOf); las demas mallas, NO_SIDE */
+	public var side = NO_SIDE;
+	public static inline var NO_SIDE = 0;
+	public static inline var AIR_SIDE = 1;
+	public static inline var WATER_SIDE = 2;
 
 	public function new( prim : h3d.prim.Primitive, mat : h3d.mat.Material, parent : h3d.scene.Object ) {
 		super(prim, mat, parent);
@@ -368,6 +433,11 @@ class World extends WorldData {
 	public var sky(default, null) : Sky;
 	/** olas del agua (animWater del original); null en la nave y en el hangar. GameView avanza su tiempo */
 	public var wave(default, null) : WaterWave;
+	/** el corte de los cristales en la superficie (WaterLine): la parte de debajo del agua y la que asoma */
+	var lineUnder = new WaterLine(1);
+	var lineOver = new WaterLine(-1);
+	/** opacidad del agua a ras de su superficie (WaterGrazing); de cara, 0.6 */
+	static inline var WATER_FULL = 0.85;
 	/** el agua de refilon con el color medio de su casilla (emitMesh); uno para todos los trozos */
 	var waterGrazing : WaterGrazing;
 	/** altura de las olas: animWater.scale * 0.5 */
@@ -663,9 +733,9 @@ class World extends WorldData {
 	static inline var INV_NORMAL = 0;
 	static inline var INV_KUBE = 1;
 	static inline var INV_REVEAL = 2;
-	static inline var LAYER_INVIS = -9;
-	static inline var LAYER_INVIS_MARK = -8;
-	static inline var LAYER_INVIS_REVEAL = -7;
+	static inline var LAYER_INVIS = -12;
+	static inline var LAYER_INVIS_MARK = -11;
+	static inline var LAYER_INVIS_REVEAL = -10;
 	static inline var STENCIL_INVIS = 1;
 	static inline var STENCIL_REVEAL = 2;
 
@@ -688,10 +758,12 @@ class World extends WorldData {
 		return lightIdx[id] >= 0 && !unlit(id, x, y, z);
 	}
 
-	/** anadido del port: el bloque solo da luz dentro del mar (BFWaterLight: la hexalita de los Abismos) y no esta en el */
+	/** anadido del port: el bloque solo da luz dentro del mar que no lo rompe (BFWaterLight: la hexalita de los Abismos) y no esta en el */
 	function unlit( id : Int, x : Int, y : Int, z : Int ) : Bool {
 		var b = gen.blocks[id];
-		return b.waterLight != null && !soaked(x, y, z, b);
+		if( b.waterLight == null ) return false;
+		var w = soakedId(x, y, z, id);
+		return w <= 0 || !b.resists(gen.blocks[w]);
 	}
 
 	/** unlit con la direccion de la celda */
@@ -732,16 +804,42 @@ class World extends WorldData {
 		return openAlpha(x, y, z) || (tagOf(id) == BTAlpha && liquidFam(id) != 2);
 	}
 
-	/** Builder.isTransparentNot(p, BTWater) del original: ni bloque lleno ni agua (el aire cuenta como abierto) */
-	inline function waterOpen( x : Int, y : Int, z : Int ) : Bool {
+	/**
+	 * Builder.isTransparentNot(p, BTWater) del original: ni bloque lleno ni agua (el aire cuenta como abierto). Anadido del port: ni
+	 * una celda llena de agua (wet): entre ella y el agua no hay cara
+	 */
+	inline function waterOpen( c : MeshCtx, x : Int, y : Int, z : Int ) : Bool {
 		var id = voxel(x, y, z);
-		if( id == 0 ) return z > 0;
+		return id == 0 ? z > 0 : tagOf(id) != BTFull && tagOf(id) != BTWater && !wet(c, x, y, z, id);
+	}
+
+	/**
+	 * la celda de un bloque que no la ocupa entera esta llena de agua (WorldData.soakedId), con lo ya mirado en el trozo en curso
+	 * (c.wetMemo: el trozo y una celda alrededor; 0 = sin mirar, 1 = seca, 2 = con agua)
+	 */
+	function wet( c : MeshCtx, x : Int, y : Int, z : Int, id : Int ) : Bool {
 		var t = tagOf(id);
-		// anadido del port: la celda de una planta sumergida (BFUnderwater) es agua: entre las dos no hay cara
 		if( t == BTFull || t == BTWater ) return false;
-		var b = gen.blocks[id];
-		// ni la de un bloque que resiste al agua y esta en el mar (soaked)
-		return b == null || !(b.underwater() || soaked(x, y, z, b));
+		var p = c.wetAt(x, y, z);
+		var v = c.wetMemo.get(p);
+		if( v == 0 ) {
+			c.wetSeen.resize(0);
+			v = soakedId(x, y, z, id, c.wetSeen) > 0 ? 2 : 1;
+			var i = 0;
+			while( i < c.wetSeen.length ) {
+				var q = c.wetAt(c.wetSeen[i], c.wetSeen[i + 1], c.wetSeen[i + 2]);
+				if( q >= 0 ) c.wetMemo.set(q, v);
+				i += 3;
+			}
+			c.wetMemo.set(p, v);
+		}
+		return v == 2;
+	}
+
+	/** la malla de una cara con alfa segun lo que hay fuera de ella: aire (dry), agua (wet) o la capa de arriba del agua (line) */
+	function blendSide( c : MeshCtx, r : ChunkMeshes, dry : ChunkBuf, x : Int, y : Int, z : Int, up : Bool ) : ChunkBuf {
+		if( liquidAt(c, x, y, z) != 1 ) return dry;
+		return up || liquidFull(c, x, y, z, 1) ? r.blendWet : r.blendLine;
 	}
 
 	// ---------------------------------------------------------------- luz
@@ -1283,12 +1381,14 @@ class World extends WorldData {
 		if( tagOf(id) == BTWater ) return 1;
 		var b = gen.blocks[id];
 		if( b == null ) return 0;
-		if( b.underwater() ) return 1;
 		return switch( b.k ) { case BCascadeSource, BCascadeFall, BCascadeFall2, BCascadeFall3, BCascadeFall4: 2; default: 0; };
 	}
 
-	inline function isWaterId( id : Int ) : Bool {
-		return id != 0 && tagOf(id) == BTWater;
+	/** liquidFam de una celda: la de un bloque lleno de agua (wet) es agua */
+	inline function liquidAt( c : MeshCtx, x : Int, y : Int, z : Int ) : Int {
+		var id = voxel(x, y, z);
+		var fam = liquidFam(id);
+		return fam == 0 && id != 0 && wet(c, x, y, z, id) ? 1 : fam;
 	}
 
 	/** altura de la superficie de una celda (sin liquido encima): fuente 0.9 y cada paso 0.15 menos */
@@ -1305,19 +1405,19 @@ class World extends WorldData {
 	}
 
 	/** la celda se dibuja llena: con liquido igual encima, o agua del mar con un bloque encima (como el original) */
-	function liquidFull( x : Int, y : Int, z : Int, fam : Int ) : Bool {
+	function liquidFull( c : MeshCtx, x : Int, y : Int, z : Int, fam : Int ) : Bool {
 		var up = voxel(x, y, z + 1);
-		if( liquidFam(up) == fam ) return true;
+		if( liquidAt(c, x, y, z + 1) == fam ) return true;
 		return fam == 1 && up != 0 && !waterLvl.exists(cellKey(x, y, z));
 	}
 
 	/** altura de una esquina: media de las celdas de la familia que la tocan (1 si alguna tiene liquido encima) */
-	function liquidCorner( cx : Int, cy : Int, z : Int, fam : Int ) : Float {
+	function liquidCorner( c : MeshCtx, cx : Int, cy : Int, z : Int, fam : Int ) : Float {
 		var sum = 0., n = 0;
 		for( d in 0...4 ) {
 			var ix = cx - 1 + (d & 1), iy = cy - 1 + (d >> 1);
-			if( liquidFam(voxel(ix, iy, z)) != fam ) continue;
-			if( liquidFull(ix, iy, z, fam) ) return 1.;
+			if( liquidAt(c, ix, iy, z) != fam ) continue;
+			if( liquidFull(c, ix, iy, z, fam) ) return 1.;
 			sum += liquidCellH(ix, iy, z, fam);
 			n++;
 		}
@@ -1325,20 +1425,24 @@ class World extends WorldData {
 	}
 
 	/**
-	 * caras de un liquido con la superficie inclinada; open dice que lados se ven. Con touch (el agua), las caras contra un
-	 * bloque que no es aire (hielo, cristal, plantas, hojas, un bloque lleno sobre el mar con olas) van a touch y las demas,
-	 * contra el aire, a m (ver emitMesh, tipos 2 y 6)
+	 * caras de un liquido con la superficie inclinada; fam: 1 agua, 2 cascada (liquidFam). Con touch (el agua), las caras contra un
+	 * hielo, un cristal seco o un bloque lleno sobre el mar con olas van a touch y las demas, a m (ver emitMesh, tipos 2 y 6)
 	 */
-	function addLiquid( c : MeshCtx, m : ChunkBuf, b : Block, fam : Int, x : Int, y : Int, z : Int, open : Int -> Int -> Int -> Bool, su : Float, sd : Float, sx : Float, sy : Float, neg : Bool, ?touch : ChunkBuf ) {
+	function addLiquid( c : MeshCtx, m : ChunkBuf, b : Block, fam : Int, x : Int, y : Int, z : Int, su : Float, sd : Float, sx : Float, sy : Float, neg : Bool, ?touch : ChunkBuf ) {
 		var fx = x, fy = y, fz = z;
-		inline function side( nx, ny, nz ) return touch == null || voxel(nx, ny, nz) == 0 ? m : touch;
-		var full = liquidFull(x, y, z, fam);
-		var h00 = fz + (full ? 1. : liquidCorner(x, y, z, fam)), h10 = fz + (full ? 1. : liquidCorner(x + 1, y, z, fam));
-		var h11 = fz + (full ? 1. : liquidCorner(x + 1, y + 1, z, fam)), h01 = fz + (full ? 1. : liquidCorner(x, y + 1, z, fam));
+		// el agua contra un bloque parcial seco (junto a la esfera de una braise) sigue la del aire de al lado
+		function side( nx, ny, nz ) {
+			var id = voxel(nx, ny, nz);
+			return touch != null && id != 0 && (tagOf(id) == BTFull || tagOf(id) == BTAlpha) ? touch : m;
+		}
+		inline function open( nx, ny, nz ) return fam == 1 ? waterOpen(c, nx, ny, nz) : openCascade(nx, ny, nz);
+		var full = liquidFull(c, x, y, z, fam);
+		var h00 = fz + (full ? 1. : liquidCorner(c, x, y, z, fam)), h10 = fz + (full ? 1. : liquidCorner(c, x + 1, y, z, fam));
+		var h11 = fz + (full ? 1. : liquidCorner(c, x + 1, y + 1, z, fam)), h01 = fz + (full ? 1. : liquidCorner(c, x, y + 1, z, fam));
 		// con olas, la capa de arriba del mar tiene su cara de arriba aunque haya un bloque lleno encima (Builder.hx del original:
 		// anim && z == waterLevel): si no, al bajar la ola quedaba una franja sin agua bajo el borde del bloque.
 		// La superficie inclinada queda por debajo de lo que haya encima, con aire entre los dos
-		if( !full || open(x, y, z + 1) || (fam == 1 && wave != null && !isWaterId(voxel(x, y, z + 1)) && z == waterLevel()) )
+		if( !full || open(x, y, z + 1) || (fam == 1 && wave != null && liquidAt(c, x, y, z + 1) != 1 && z == waterLevel()) )
 			addQuadL(c, full ? side(x, y, z + 1) : m, [fx, fy, h00, fx + 1, fy, h10, fx + 1, fy + 1, h11, fx, fy + 1, h01], b.tu, su, neg, 0, 0, 1, x, y, z);
 		if( open(x, y, z - 1) ) addQuadL(c, side(x, y, z - 1), [fx, fy + 1, fz, fx + 1, fy + 1, fz, fx + 1, fy, fz, fx, fy, fz], b.td, sd, neg, 0, 0, -1, x, y, z);
 		if( open(x - 1, y, z) ) addQuadL(c, side(x - 1, y, z), [fx, fy + 1, fz, fx, fy, fz, fx, fy, h00, fx, fy + 1, h01], b.tlr, sx, neg, -1, 0, 0, x, y, z);
@@ -1347,8 +1451,8 @@ class World extends WorldData {
 		if( open(x, y + 1, z) ) addQuadL(c, side(x, y + 1, z), [fx + 1, fy + 1, fz, fx, fy + 1, fz, fx, fy + 1, h01, fx + 1, fy + 1, h11], b.tlr, sy, neg, 0, 1, 0, x, y, z);
 		if( full ) {
 			// llena junto a liquido mas bajo: la pared entre las dos alturas, si no queda un hueco
-			inline function lower( nx, ny ) return liquidFam(voxel(nx, ny, z)) == fam && !liquidFull(nx, ny, z, fam);
-			var c00 = fz + liquidCorner(x, y, z, fam), c10 = fz + liquidCorner(x + 1, y, z, fam), c11 = fz + liquidCorner(x + 1, y + 1, z, fam), c01 = fz + liquidCorner(x, y + 1, z, fam);
+			inline function lower( nx, ny ) return liquidAt(c, nx, ny, z) == fam && !liquidFull(c, nx, ny, z, fam);
+			var c00 = fz + liquidCorner(c, x, y, z, fam), c10 = fz + liquidCorner(c, x + 1, y, z, fam), c11 = fz + liquidCorner(c, x + 1, y + 1, z, fam), c01 = fz + liquidCorner(c, x, y + 1, z, fam);
 			if( lower(x - 1, y) ) addQuadL(c, m, [fx, fy + 1, c01, fx, fy, c00, fx, fy, h00, fx, fy + 1, h01], b.tlr, sx, neg, -1, 0, 0, x, y, z);
 			if( lower(x + 1, y) ) addQuadL(c, m, [fx + 1, fy, c10, fx + 1, fy + 1, c11, fx + 1, fy + 1, h11, fx + 1, fy, h10], b.tlr, sx, neg, 1, 0, 0, x, y, z);
 			if( lower(x, y - 1) ) addQuadL(c, m, [fx, fy, c00, fx + 1, fy, c10, fx + 1, fy, h10, fx, fy, h00], b.tlr, sy, neg, 0, -1, 0, x, y, z);
@@ -1817,15 +1921,17 @@ class World extends WorldData {
 	 * todos los chunks estan en la misma posicion (sus vertices son absolutos; solo las copias de la vuelta al planeta se
 	 * mueven), asi que la distancia no los ordenaba y el agua y el hielo de chunks distintos salian en un orden que cambiaba
 	 * con la camara (cortes rectos en el borde de un chunk, hielo sumergido visible a ratos). Como en Render.hx del original:
-	 * primero el agua de todos los chunks (sus caras contra el aire, su profundidad y sus caras contra otros bloques, ver
-	 * emitMesh), luego las estrellas (Sky), la profundidad y el color del hielo; el resto de la pasada (capa 0) despues.
+	 * primero el agua de todos los chunks (la profundidad de sus caras y luego su color, ver emitMesh), luego las estrellas (Sky), la profundidad y el color del hielo; el resto de la pasada (capa 0) despues.
+	 * Cambio del port: dentro de cada capa, los trozos de lejos a cerca (GameRenderer.farToNear), para los cristales. Y las caras de cristal o de hielo con el medio de fuera distinto del de los ojos (agua o aire) van antes que el agua
+	 * (ALPHA_BEFORE): entre ellas y los ojos hay una superficie, y si no se perdian detras de su profundidad.
 	 */
-	static inline var LAYER_WATER = -6;
-	static inline var LAYER_WATER_DEPTH = -5;
-	static inline var LAYER_WATER_TOUCH = -4;
+	static inline var LAYER_WATER_DEPTH = -6;
+	static inline var LAYER_WATER = -5;
 	public static inline var LAYER_SKY = -3;
 	public static inline var LAYER_ALPHA_DEPTH = -2;
 	public static inline var LAYER_ALPHA = -1;
+	/** cuantas capas antes van las caras con alfa que quedan detras del agua (de -2 y -1 a -8 y -7) */
+	public static inline var ALPHA_BEFORE = 6;
 
 	/**
 	 * Pasada que solo escribe la profundidad o el stencil: el color queda como estaba con la mezcla Zero, One (0 * nuevo +
@@ -1857,7 +1963,7 @@ class World extends WorldData {
 			return;
 		}
 		// con mipmaps como el original (DefShader, TransShader, WaterShader1); el hielo y el cristal sin ellos (AlphaShader1)
-		var mat = h3d.mat.Material.create(kind == 3 || ts != null || Atlas.mipped == null ? atlas : Atlas.mipped);
+		var mat = h3d.mat.Material.create(kind == 3 || kind >= 8 || ts != null || Atlas.mipped == null ? atlas : Atlas.mipped);
 		mat.shadows = false;
 		mat.mainPass.enableLights = false;
 		mat.mainPass.culling = None;
@@ -1868,6 +1974,8 @@ class World extends WorldData {
 				waterGrazing = new WaterGrazing();
 				waterGrazing.texture = Atlas.mipped;
 				waterGrazing.flatLod = Atlas.MIP_LEVELS - 1;
+				waterGrazing.curve = sky.fog.curve;
+				waterGrazing.full = WATER_FULL;
 			}
 			mat.mainPass.addShader(waterGrazing);
 		}
@@ -1883,9 +1991,10 @@ class World extends WorldData {
 			// camara); ahora de cada lado solo se ve la que mira hacia la camara. Por los huecos se ve lo que hay detras del bloque, no
 			// su cara del fondo (como en el original). Los modelos, las plantas y los bloques parciales (tipo 1) siguen con las dos caras
 			if( kind == 7 ) mat.mainPass.culling = Back;
-		} else if( kind == 3 ) {
+		} else if( kind == 3 || kind >= 8 ) {
 			// hielo, cristal, liquidos con alfa: mezcla con el alfa de la propia textura (el original usa AlphaShader)
-			// orden del original (Render.hx: BTWater antes que BTAlpha): se dibujan despues del agua, asi el hielo sumergido queda detras de ella
+			// orden del original (Render.hx: BTWater antes que BTAlpha): se dibujan despues del agua, salvo las caras que quedan detras de
+			// ella (ALPHA_BEFORE; tipo 8: las que dan al agua; 9: a su capa de arriba)
 			mat.blendMode = Alpha;
 			mat.mainPass.depthWrite = false;
 			mat.mainPass.setPassName("alpha");
@@ -1898,30 +2007,28 @@ class World extends WorldData {
 			// el mismo programa que las pasadas de los pixeles solidos y de profundidad (ver AlphaCut); umbral 0: no descarta nada
 			mat.mainPass.addShader(new AlphaCut(0));
 		} else if( kind == 2 || kind == 6 ) {
-			// agua, translucida. Cambio del port: tres pasadas en vez de una que pintaba y escribia la profundidad. Asi, lo que se
-			// veia a traves de varias caras de agua (un monton de agua sobre el mar, sus escalones, el agua contra el hielo o las
-			// plantas sumergidas) dependia del orden de dibujo, que no esta ordenado (chunks en la misma posicion, caras en el orden
-			// en que se construyen): donde la cara cercana salia antes tapaba las de detras (una capa, clara) y donde salia despues
-			// se sumaban (mas oscura, o un cubo oscuro bajo el agua), con cortes rectos en el borde de los chunks y otro aspecto
-			// segun hacia donde se mirara. Ahora:
-			// - tipo 2, caras contra el aire (LAYER_WATER): todas, sin escribir la profundidad. Cada superficie que cruza la vista
-			//   cuenta, en cualquier orden (capas casi del mismo color dan casi lo mismo): el agua gruesa vista de lado se ve mas llena;
-			// - la profundidad de todas las caras (LAYER_WATER_DEPTH, waterDepth), como water0 del original;
-			// - tipo 6, caras contra otro bloque (LAYER_WATER_TOUCH): solo donde son la cara de agua mas cercana (LessEqual, como
-			//   water1 con depth Equal), asi las de un hielo o una planta sumergidos no se ven a traves de la superficie, y el agua
-			//   detras de un cristal si. El original pintaba asi todas las caras, pero su agua era casi opaca
+			// agua, translucida: solo la superficie mas cercana (la profundidad de todas, LAYER_WATER_DEPTH, y luego el color donde
+			// coincide, LessEqual), como water0 y water1 del original. Asi no depende del orden de dibujo, que solo se conoce por trozos
+			// (en uno, las caras van en el orden en que se construyen). Antes contaban todas las que cruzaba la vista, y a lo lejos cruza
+			// dos: la de aqui y la del otro lado de la curva del planeta, ya del color de la niebla; donde la de lejos se pintaba encima
+			// salian franjas claras de bordes rectos en el horizonte.
+			// Tipo 2: caras contra el aire; tipo 6: contra un hielo, un cristal seco o un bloque lleno
 			mat.blendMode = Alpha;
 			mat.color.a = 0.6;
 			mat.mainPass.depthWrite = false;
 			mat.mainPass.setPassName("alpha");
-			if( kind == 6 ) mat.mainPass.depthTest = LessEqual;
-			mat.mainPass.layer = kind == 2 ? LAYER_WATER : LAYER_WATER_TOUCH;
+			mat.mainPass.depthTest = LessEqual;
+			// solo vistas desde el otro lado: a traves del hielo se ve el agua que hay detras; desde dentro del agua, el hielo sin una
+			// capa de agua pegada encima
+			if( kind == 6 ) mat.mainPass.culling = Back;
+			mat.mainPass.layer = LAYER_WATER;
 			if( wave != null ) mat.mainPass.addShader(wave);
 			// despues de sky.fog, que escribe projectedPosition
 			mat.mainPass.addShader(new WaterDepthBias());
-			addChunkMesh(poly, waterDepth(mat.texture, ts));
+			addChunkMesh(poly, waterDepth(mat.texture, ts, mat.mainPass.culling));
 		}
-		if( kind == 3 ) {
+		var side = kind == 3 ? ChunkMesh.AIR_SIDE : kind >= 8 ? ChunkMesh.WATER_SIDE : ChunkMesh.NO_SIDE;
+		if( kind == 3 || kind >= 8 ) {
 			// pasada opaca de los pixeles solidos (marcos del cristal, bordes del hielo): escribe profundidad, asi las caras lejanas
 			// no se pintan encima de las cercanas (la pasada translucida no puede ordenar triangulos)
 			var cut = h3d.mat.Material.create(atlas);
@@ -1938,34 +2045,61 @@ class World extends WorldData {
 			// profundidad de la cara translucida mas cercana (AlphaShader0 del original), antes del color: el mismo programa que el
 			// color (AlphaCut), para que la profundidad coincida. El hielo tiene alfa >= 0.28 en toda su textura; el cristal
 			// es casi todo < 0.25 y no la escribe, asi lo que hay detras de un cristal se sigue viendo
-			var depth = h3d.mat.Material.create(atlas);
-			depth.shadows = false;
-			depth.mainPass.enableLights = false;
-			depth.mainPass.culling = Back;
-			depth.mainPass.addShader(new h3d.shader.VertexColor());
-			depth.mainPass.addShader(sky.fog);
-			if( ts != null ) depth.mainPass.addShader(ts);
-			depth.mainPass.addShader(new AlphaCut(0.25));
-			depth.mainPass.setPassName("alpha");
-			keepColor(depth.mainPass);
-			depth.mainPass.layer = LAYER_ALPHA_DEPTH;
-			addChunkMesh(poly, depth);
+			addChunkMesh(poly, alphaDepth(ts, kind == 9 ? lineUnder : null), side);
+			if( kind == 9 ) {
+				// la parte que asoma del agua, como una cara al aire
+				addChunkMesh(poly, alphaDepth(ts, lineOver), ChunkMesh.AIR_SIDE);
+				var over = h3d.mat.Material.create(atlas);
+				over.shadows = false;
+				over.blendMode = Alpha;
+				alphaPass(over.mainPass, ts);
+				over.mainPass.depthWrite = false;
+				over.mainPass.setPassName("alpha");
+				over.mainPass.depthTest = LessEqual;
+				over.mainPass.layer = LAYER_ALPHA;
+				over.mainPass.addShader(new AlphaCut(0));
+				over.mainPass.addShader(lineOver);
+				addChunkMesh(poly, over, ChunkMesh.AIR_SIDE);
+				mat.mainPass.addShader(lineUnder);
+			}
 		}
-		addChunkMesh(poly, mat);
+		addChunkMesh(poly, mat, side);
+	}
+
+	/** lo comun de las pasadas de los bloques con alfa */
+	function alphaPass( p : h3d.mat.Pass, ts : TileScroll ) {
+		p.enableLights = false;
+		p.culling = Back;
+		p.addShader(new h3d.shader.VertexColor());
+		p.addShader(sky.fog);
+		if( ts != null ) p.addShader(ts);
+	}
+
+	/** la pasada de profundidad de los bloques con alfa (emitMesh); line: solo la parte de debajo o de encima del agua */
+	function alphaDepth( ts : TileScroll, line : WaterLine ) : h3d.mat.Material {
+		var depth = h3d.mat.Material.create(atlas);
+		depth.shadows = false;
+		var p = depth.mainPass;
+		alphaPass(p, ts);
+		p.addShader(new AlphaCut(0.25));
+		if( line != null ) p.addShader(line);
+		p.setPassName("alpha");
+		keepColor(p);
+		p.layer = LAYER_ALPHA_DEPTH;
+		return depth;
 	}
 
 	/**
-	 * Profundidad de la cara de agua mas cercana (water0 del original): la de las caras contra otros bloques solo se pinta donde
-	 * coincide, y las estrellas, el hielo y las cascadas, que van despues, quedan detras del agua. Los mismos shaders que las
+	 * Profundidad de la cara de agua mas cercana (water0 del original): el color solo se pinta donde coincide, y las estrellas, el hielo y las cascadas, que van despues, quedan detras del agua. Los mismos shaders que las
 	 * pasadas de color (olas, curvatura, sesgo), en el mismo orden: el mismo programa da la misma profundidad (ver AlphaCut). El
 	 * color queda como estaba (keepColor).
 	 */
-	function waterDepth( tex : h3d.mat.Texture, ts : TileScroll ) : h3d.mat.Material {
+	function waterDepth( tex : h3d.mat.Texture, ts : TileScroll, culling : h3d.mat.Data.Face ) : h3d.mat.Material {
 		var depth = h3d.mat.Material.create(tex);
 		depth.shadows = false;
 		var p = depth.mainPass;
 		p.enableLights = false;
-		p.culling = None;
+		p.culling = culling;
 		p.addShader(new h3d.shader.VertexColor());
 		if( tex == Atlas.mipped ) p.addShader(waterGrazing);
 		p.addShader(sky.fog);
@@ -1978,8 +2112,9 @@ class World extends WorldData {
 		return depth;
 	}
 
-	function addChunkMesh( poly : ChunkPrim, mat : h3d.mat.Material ) {
+	function addChunkMesh( poly : ChunkPrim, mat : h3d.mat.Material, side = ChunkMesh.NO_SIDE ) {
 		var m = new ChunkMesh(poly, mat, root);
+		m.side = side;
 		var i = freeMeshes.pop();
 		if( i == null ) {
 			i = meshes.length;
@@ -2054,6 +2189,12 @@ class World extends WorldData {
 	 * (Ship.placeRoot), la del planeta no
 	 */
 	function cullChunks( ctx : h3d.scene.RenderContext ) {
+		if( wave != null )
+			for( l in [lineUnder, lineOver] ) {
+				l.time = wave.time;
+				l.width = wave.width;
+				l.amp = wave.amp;
+			}
 		var fr = ctx.camera.frustum;
 		var ex = ctx.camera.pos.x, ey = ctx.camera.pos.y, k = sky.fog.curve;
 		var t = root.getAbsPos();
@@ -2131,6 +2272,7 @@ class World extends WorldData {
 					if( show && c == null ) {
 						if( ex == null ) ex = meshExtra[i] = [for( _ in 0...8 ) null];
 						c = ex[k] = new ChunkMesh(m.primitive, m.material, root);
+						c.side = m.side;
 					}
 					if( c != null ) {
 						c.visible = show;
@@ -2261,6 +2403,8 @@ class World extends WorldData {
 		emitMesh(r.water, 2);
 		emitMesh(r.waterTouch, 6);
 		emitMesh(r.blend, 3);
+		emitMesh(r.blendWet, 8);
+		emitMesh(r.blendLine, 9);
 		for( s in r.scrolls ) emitMesh(s.buf, s.kind, s.speed);
 		emitMesh(r.invis, 4);
 		emitMesh(r.mark, 5);
@@ -2283,6 +2427,7 @@ class World extends WorldData {
 			return buf;
 		}
 		c.faces = 0;
+		c.startWet(cx * CSIZE, cy * CSIZE);
 
 		for( y in cy * CSIZE...(cy + 1) * CSIZE )
 			for( x in cx * CSIZE...(cx + 1) * CSIZE )
@@ -2301,10 +2446,10 @@ class World extends WorldData {
 					switch( b.type ) {
 					case BTWater:
 						// Builder.hx del original: cada cara contra un vecino que no es lleno ni agua (isTransparentNot(p, BTWater))
-						addLiquid(c, waterBuf, b, 1, x, y, z, waterOpen, su, sd, sx, sy, neg, waterTouchBuf);
+						addLiquid(c, waterBuf, b, 1, x, y, z, su, sd, sx, sy, neg, waterTouchBuf);
 					case BTAlpha if( liquidFam(id) == 2 ):
 						// cascada: cada paso de Fall..Fall4 un poco mas bajo, superficie inclinada
-						addLiquid(c, blendBuf, b, 2, x, y, z, openCascade, su, sd, sx, sy, neg);
+						addLiquid(c, blendBuf, b, 2, x, y, z, su, sd, sx, sy, neg);
 					case BTFull, BTAlpha, BTTransp:
 						var m = b.type == BTFull ? solidBuf : (b.type == BTAlpha ? blendBuf : transpBuf);
 						var sp = scrollOf(b);
@@ -2325,14 +2470,16 @@ class World extends WorldData {
 						if( !(oU || oD || oW || oE || oS || oN) ) continue;
 						// la vitre teintee y la glace noire tambien marcan donde dejan ver los Kubes invisibles (emitInvisible)
 						var reps = role == INV_REVEAL ? 2 : 1;
-						for( r in 0...reps ) {
-							if( r == 1 ) m = markBuf;
-							if( oU ) addQuadL(c, m, qp(c, fx, fy, fz + 1, fx + 1, fy, fz + 1, fx + 1, fy + 1, fz + 1, fx, fy + 1, fz + 1), b.tu, su, neg, 0, 0, 1, x, y, z);
-							if( oD ) addQuadL(c, m, qp(c, fx, fy + 1, fz, fx + 1, fy + 1, fz, fx + 1, fy, fz, fx, fy, fz), b.td, sd, neg, 0, 0, -1, x, y, z);
-							if( oW ) addQuadL(c, m, qp(c, fx, fy + 1, fz, fx, fy, fz, fx, fy, fz + 1, fx, fy + 1, fz + 1), b.tlr, sx, neg, -1, 0, 0, x, y, z);
-							if( oE ) addQuadL(c, m, qp(c, fx + 1, fy, fz, fx + 1, fy + 1, fz, fx + 1, fy + 1, fz + 1, fx + 1, fy, fz + 1), b.tlr, sx, neg, 1, 0, 0, x, y, z);
-							if( oS ) addQuadL(c, m, qp(c, fx, fy, fz, fx + 1, fy, fz, fx + 1, fy, fz + 1, fx, fy, fz + 1), b.tlr, sy, neg, 0, -1, 0, x, y, z);
-							if( oN ) addQuadL(c, m, qp(c, fx + 1, fy + 1, fz, fx, fy + 1, fz, fx, fy + 1, fz + 1, fx + 1, fy + 1, fz + 1), b.tlr, sy, neg, 0, 1, 0, x, y, z);
+						for( k in 0...reps ) {
+							if( k == 1 ) m = markBuf;
+							// las caras con alfa que dan al agua, aparte: se dibujan antes o despues que ella segun donde esten los ojos
+							inline function to( nx, ny, nz ) return m == blendBuf ? blendSide(c, r, m, nx, ny, nz, nz != z) : m;
+							if( oU ) addQuadL(c, to(x, y, z + 1), qp(c, fx, fy, fz + 1, fx + 1, fy, fz + 1, fx + 1, fy + 1, fz + 1, fx, fy + 1, fz + 1), b.tu, su, neg, 0, 0, 1, x, y, z);
+							if( oD ) addQuadL(c, to(x, y, z - 1), qp(c, fx, fy + 1, fz, fx + 1, fy + 1, fz, fx + 1, fy, fz, fx, fy, fz), b.td, sd, neg, 0, 0, -1, x, y, z);
+							if( oW ) addQuadL(c, to(x - 1, y, z), qp(c, fx, fy + 1, fz, fx, fy, fz, fx, fy, fz + 1, fx, fy + 1, fz + 1), b.tlr, sx, neg, -1, 0, 0, x, y, z);
+							if( oE ) addQuadL(c, to(x + 1, y, z), qp(c, fx + 1, fy, fz, fx + 1, fy + 1, fz, fx + 1, fy + 1, fz + 1, fx + 1, fy, fz + 1), b.tlr, sx, neg, 1, 0, 0, x, y, z);
+							if( oS ) addQuadL(c, to(x, y - 1, z), qp(c, fx, fy, fz, fx + 1, fy, fz, fx + 1, fy, fz + 1, fx, fy, fz + 1), b.tlr, sy, neg, 0, -1, 0, x, y, z);
+							if( oN ) addQuadL(c, to(x, y + 1, z), qp(c, fx + 1, fy + 1, fz, fx, fy + 1, fz, fx, fy + 1, fz + 1, fx + 1, fy + 1, fz + 1), b.tlr, sy, neg, 0, 1, 0, x, y, z);
 						}
 					case BTModel, BTModel2Side, BTSprite:
 						addModel(c, alphaBuf, b, fx, fy, fz);
@@ -2365,17 +2512,17 @@ class World extends WorldData {
 						if( open(x, y + 1, z) ) addQuadL(c, alphaBuf, qp(c, fx + 1, fy + 1, fz, fx, fy + 1, fz, fx, fy + 1, fz + 1, fx + 1, fy + 1, fz + 1), b.td >> 12, sy, neg, 0, 1, 0, x, y, z);
 					default:
 					}
-					// anadido del port: una planta sumergida (BFUnderwater) lleva el agua del mar en su celda, como una celda del mar; y un
-					// bloque que resiste al agua (BFWaterproof) con el mar al lado
-					if( underLiquidId > 0 && (b.underwater() || soaked(x, y, z, b)) ) {
-						var w = gen.blocks[underLiquidId];
-						var wi = shadeIndex(underLiquidId);
-						addLiquid(c, waterBuf, w, 1, x, y, z, waterOpen, shadeTab[wi], shadeTab[wi + 1], shadeTab[wi + 2], shadeTab[wi + 3], w.hasFlag(BFNoShade), waterTouchBuf);
+					// anadido del port: un bloque que no llena su celda y esta en el agua (soakedId) la lleva dentro, como una celda del mar
+					if( wet(c, x, y, z, id) ) {
+						var wid = soakedId(x, y, z, id);
+						var w = gen.blocks[wid];
+						var wi = shadeIndex(wid);
+						addLiquid(c, waterBuf, w, 1, x, y, z, shadeTab[wi], shadeTab[wi + 1], shadeTab[wi + 2], shadeTab[wi + 3], w.hasFlag(BFNoShade), waterTouchBuf);
 					}
 				}
 
 		// las normales de longitud 1 (antes en emitMesh): tambien en este hilo
-		for( m in [solidBuf, alphaBuf, transpBuf, waterBuf, waterTouchBuf, blendBuf, invisBuf, markBuf] ) m.finish();
+		for( m in [solidBuf, alphaBuf, transpBuf, waterBuf, waterTouchBuf, blendBuf, r.blendWet, r.blendLine, invisBuf, markBuf] ) m.finish();
 		for( s in scrollBufs ) s.buf.finish();
 		r.faces = c.faces;
 		return r;

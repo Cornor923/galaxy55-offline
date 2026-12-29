@@ -96,6 +96,8 @@ import EscorpUpgrades;
  *                           K = yellow|blue|pink|hexalite; zonas de slots: 0 bloques, 1 cargas, 2 inventario, 3 sus cargas; print storage
  *   fadelog on|off          fundido de color de pantalla imagen por imagen, tal como lo pinta el HUD (opacidad y color); off
  *                           dice cuantas veces subio (destellos) y cuantas como mucho en un segundo (WCAG 2.3.1: 3)
+ *   vaiven on|off [NOMBRE]  lo que se mueve el jugador solo entre los dos: recorrido de los pies y de la camara, veces que cambia
+ *                           entre nadar y no, y entre ver a traves del agua y no, y sonidos pedidos (port/dev/eau.txt)
  *   shop / shopclose        abrir y cerrar la tienda del robot;  buy|sell Bloque n   comprar o vender (print credits)
  *   contracts [close]       abrir y cerrar los contratos de la ESCorp; contracts slot N impone el periodo (-1 = la hora real);
  *                           contracts fill i [n] da n bloques (todos) del contrato i del tablero, contracts fill a J [n] los que
@@ -281,6 +283,9 @@ class Dev {
 	/** orden fadelog: imagenes vistas, ultima opacidad y color pintados, opacidad mas baja y color desde la ultima subida,
 	    cuando subio (playSeconds) y el maximo de opacidad */
 	var fadeLog : { frames : Int, t0 : Float, a : Float, col : Int, low : Float, riseCol : Int, rises : Array<Float>, steps : Array<Float>, max : Float };
+
+	/** orden vaiven: minimo y maximo de los pies y de la camara, cambios de nadar y de velo del agua, y los sonidos de antes */
+	var sway : { frames : Int, lo : Array<Float>, hi : Array<Float>, swim : Bool, swims : Int, veil : Bool, veils : Int, snd : Map<String, Int> };
 
 	public function new( path : String ) {
 		UiFit.track();
@@ -1049,6 +1054,7 @@ class Dev {
 	/** una orden por actualizacion; devuelve true al terminar */
 	public function tick( app : GalaxyApp, g : GameView ) : Bool {
 		if( fadeLog != null && g != null ) logFade(app, g);
+		if( sway != null && g != null ) logSway(g);
 		if( tapKey >= 0 ) {
 			keyEvent(false, tapKey);
 			tapKey = -1;
@@ -1756,6 +1762,12 @@ class Dev {
 						fadeSummary(g);
 						fadeLog = null;
 					}
+				case "vaiven":
+					if( a[1] == "on" ) sway = { frames : 0, lo : [], hi : [], swim : g.swimming, swims : 0, veil : g.liquidFade != null, veils : 0, snd : Snd.played.copy() };
+					else if( sway != null ) {
+						swaySummary(a.length > 2 ? a[2] : "");
+						sway = null;
+					}
 				case "maxfps": Settings.maxFps = Std.parseInt(a[1]);
 				case "fps": Sys.println("fps " + Std.int(hxd.Timer.fps()));
 				case "chunksort":
@@ -2160,6 +2172,32 @@ class Dev {
 	 * vista (0.1 en un canal de la pantalla). Ademas se apunta cada imagen en que la opacidad sube algo o el color cambia:
 	 * entre dos de ellas el fundido solo baja o se queda, asi que la pantalla no puede destellar mas veces que esas.
 	 */
+	function logSway( g : GameView ) {
+		var L = sway, v = [g.px, g.py, g.pz, @:privateAccess g.s3d.camera.pos.z];
+		for( i in 0...v.length ) {
+			if( L.frames == 0 || v[i] < L.lo[i] ) L.lo[i] = v[i];
+			if( L.frames == 0 || v[i] > L.hi[i] ) L.hi[i] = v[i];
+		}
+		L.frames++;
+		if( g.swimming != L.swim ) L.swims++;
+		L.swim = g.swimming;
+		var veil = g.liquidFade != null;
+		if( veil != L.veil ) L.veils++;
+		L.veil = veil;
+	}
+
+	function swaySummary( name : String ) {
+		var L = sway, snd = [];
+		for( k in Snd.played.keys() ) {
+			var n = Snd.played.get(k) - (L.snd.exists(k) ? L.snd.get(k) : 0);
+			if( n > 0 ) snd.push(k + "x" + n);
+		}
+		snd.sort(Reflect.compare);
+		inline function d( i : Int ) return r3(L.hi[i] - L.lo[i]);
+		Sys.println("vaiven " + name + ": " + L.frames + " imagenes, pies x " + d(0) + " y " + d(1) + " z " + d(2) + ", camara z " + d(3)
+			+ ", nadar cambia " + L.swims + ", velo cambia " + L.veils + ", nadando " + L.swim + ", velo " + L.veil + ", sonidos " + (snd.length == 0 ? "ninguno" : snd.join(" ")));
+	}
+
 	function logFade( app : GalaxyApp, g : GameView ) {
 		var L = fadeLog;
 		var r = @:privateAccess app.hurtRect;

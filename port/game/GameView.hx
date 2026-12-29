@@ -1136,6 +1136,13 @@ class GameView {
 		return 0;
 	}
 
+	/** ajuste fino de los pies sobre el suelo: menos que los 0.01 de la colision de pies */
+	static inline var FOOT_STEP = 1 / 256;
+
+	inline function footCollide( fx : Array<Float>, fy : Array<Float>, z : Float ) : Bool {
+		return collide(fx[0], fy[0], z) || collide(fx[1], fy[1], z) || collide(fx[2], fy[2], z);
+	}
+
 	function doMove( dt : Float, speed : Float, strafe : Float, useJetpack : Bool ) {
 		if( stun > 0 ) stun -= dt;
 
@@ -1257,6 +1264,12 @@ class GameView {
 						}
 					if( !found ) break;
 					h += 1 / 32;
+				}
+				// cambio del port: justo encima, no en el treintaidosavo siguiente. En un bloque de 0.3 de alto los pies quedaban a 0.0125
+				// del suelo, mas de lo que mira la colision de pies (0.01): el jugador caia y aterrizaba sin parar, con su ruido
+				for( _ in 0...8 ) {
+					if( footCollide(fx, fy, h - FOOT_STEP) ) break;
+					h -= FOOT_STEP;
 				}
 				// cambio del port: al subir un escalon andando (canStepOn) los ojos se quedan a la misma altura y luego suben despacio
 				// hasta la de siempre (updateViewZ), en vez de saltar de golpe con los pies. Al aterrizar (sin suelo antes) no
@@ -2690,6 +2703,7 @@ class GameView {
 		liquidTime += 1 / 60;
 		liquidFade = null;
 		var b = world.liquidBlock(Math.floor(px), Math.floor(py), Std.int(ez));
+		GameRenderer.eyesInWater = b != null && b.type == BTWater;
 		if( b != null && b.hasFlag(BFLiquid) )
 			for( f in b.flags )
 				switch( f ) {
@@ -2708,6 +2722,9 @@ class GameView {
 		world.sky.setLiquid(null, 0);
 	}
 
+	/** cuanto sigue la vista a las olas: 1 nadando, 0 con los pies en el suelo o fuera del agua */
+	var swayK = 0.;
+
 	public function updateCamera() {
 		// cambio del port: la nave, en la copia del planeta mas cercana al jugador (antes de que la camara de pilotar mire a su centro)
 		if( ship != null ) ship.updateWrap(px, py);
@@ -2719,9 +2736,12 @@ class GameView {
 		var c = s3d.camera;
 		var ez = pz + viewZ + Math.sin(walkBobbing) * 0.05;
 		// en el agua la vista sube y baja con las olas (Game.hx, planet.animWater)
+		// cambio del port: solo nadando. De pie en el fondo (una dalle, la arena) la vista se movia sola con los pies quietos. swayK: sin
+		// salto al posarse o al despegar
 		var wv = world.wave;
-		if( wv != null && (onWater() || inWater()) )
-			ez -= Math.sin(px * wv.width + wv.time) * Math.cos(py * wv.width + wv.time) * wv.amp;
+		swayK += ((wv != null && standingBlock == null && (onWater() || inWater()) ? 1 : 0) - swayK) * 0.1;
+		if( wv != null && swayK > 0.01 )
+			ez -= Math.sin(px * wv.width + wv.time) * Math.cos(py * wv.width + wv.time) * wv.amp * swayK;
 		// cambio del port: la camara no entra en el bloque de encima. Las olas (+-0.15) y el balanceo (+-0.05) la suben por encima de
 		// los ojos y la cabeza solo guarda 0.13 hasta el techo: con la cabeza contra un bloque (al subir por una cascada con el jetpack
 		// hasta su fuente, p. ej.) el plano cercano (0.1) lo cortaba y se veia a traves, como en el original
