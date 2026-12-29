@@ -3581,7 +3581,7 @@ class BiomeGenerator extends Generator {
 	/**
 	 * Las nubes solidas, por todo el planeta: un banco por cada AZ_CLOUD columnas, con el centro entre 88 y 112. Cada banco son de
 	 * 3 a 8 bolas aplanadas que se solapan (radio de 4 a 10, casi siempre pequeno; 3 a 6 de grueso: azCloudBalls), puestas en el aire (no tapan
-	 * nada). Todos llevan un nucleo de Corazones de nube extendido por su centro: del 15 al 20 % de sus celdas (azCloudBank). Los bancos que tocan las columnas de una anomalia del aire o de las ruinas de una cima (air), o cuyo centro cae
+	 * nada). Todos llevan un nucleo de Corazones de nube extendido por su centro: del 13,5 al 18 % de sus celdas (azCloudBank). Los bancos que tocan las columnas de una anomalia del aire o de las ruinas de una cima (air), o cuyo centro cae
 	 * en una cima o en otra nube, se tiran en otro sitio. Uno de cada AZ_STORM es de tormenta, algo mayor: Nubes de tormenta con
 	 * Corazones de tormenta (los mismos que una nube blanca), puestos primero; las nubes blancas no pasan por sus columnas (debajo llueve: Storm)
 	 */
@@ -3612,7 +3612,7 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Las flores blancas de las nubes, solo en el lomo de las nubes blancas: Perce-nuages por manchas y, mas sueltas, Etoiles des
+	 * Las flores blancas de las nubes, solo en el lomo de las nubes blancas: Perce-nuages por manchas, nunca dos juntos, y, mas sueltas, Etoiles des
 	 * nuages. Ninguna en las anomalias (air)
 	 */
 	function azCloudFlowers( air : haxe.io.Bytes ) {
@@ -3627,8 +3627,13 @@ class BiomeGenerator extends Generator {
 					z--;
 				if( fget((p << HBITS) + z) != cloud ) continue;
 				var patch = perlin2D(x, y), r = rnd.rand();
-				if( r < (patch > 0.1 ? 0.10 : 0.006) )
-					set(x, y, z + 1, bell);
+				if( r < (patch > 0.1 ? 0.08 : 0.006) ) {
+					var alone = true;
+					for( dz in 0...3 )
+						for( dy in -1...2 )
+							for( dx in -1...2 ) if( get(x + dx, y + dy, z + dz) == bell ) alone = false;
+					if( alone ) set(x, y, z + 1, bell);
+				}
 				else if( r > (patch < -0.15 ? 0.95 : 0.992) )
 					set(x, y, z + 1, star);
 			}
@@ -3710,7 +3715,7 @@ class BiomeGenerator extends Generator {
 	var azCores : Array<Int>;
 
 	/**
-	 * Un banco, de dentro a fuera. Primero el nucleo: del 15 al 20 % de sus celdas, Corazones de nube juntos en el centro de TODO el
+	 * Un banco, de dentro a fuera. Primero el nucleo: del 13,5 al 18 % de sus celdas, Corazones de nube juntos en el centro de TODO el
 	 * banco y con su misma forma en pequeno (se reparten por la distancia al centro medida en desviaciones tipicas del banco: alargado
 	 * si el banco es alargado, llano como el). Despues la nube a su alrededor, las bolas, que solo llenan el aire. Solo hay corazones
 	 * en las celdas con las 6 vecinas dentro del banco: siempre queda nube por encima, por debajo y a los lados (la bola mayor tiene al
@@ -3768,19 +3773,23 @@ class BiomeGenerator extends Generator {
 			cells.push([c[0], c[1], c[2] - big.z, Math.round(far * 1000)]);
 		}
 		cells.sort(function(a, b) return a[3] != b[3] ? a[3] - b[3] : (a[2] != b[2] ? a[2] - b[2] : (a[1] != b[1] ? a[1] - b[1] : a[0] - b[0])));
-		var hearts = Math.round(all.length * (0.15 + 0.01 * rnd.random(6))), put = 0;
+		var hearts = Math.round(all.length * (0.15 + 0.01 * rnd.random(6))), core = [];
 		for( c in cells ) {
-			if( put >= hearts ) break;
+			if( core.length >= hearts ) break;
 			var x = big.x + c[0], y = big.y + c[1], z = big.z + c[2];
 			var here = get(x, y, z), free = here == EMPTY || here == cloud;
 			for( d in around ) {
 				var b = get(x + d[0], y + d[1], z + d[2]);
 				if( b != EMPTY && b != cloud && b != heart ) free = false;
 			}
-			if( !free ) continue;
-			set(x, y, z, heart);
-			put++;
+			if( free ) core.push(c);
 		}
+		// uno de cada diez menos (pedido el 29/12), sin encoger su extension: los del borde de las capas de arriba y de abajo
+		inline function high( c : Array<Int> ) return Math.round(Math.abs(big.z + c[2] - mz) * 1000);
+		core.sort(function(a, b) return high(a) != high(b) ? high(a) - high(b) : (a[3] != b[3] ? a[3] - b[3] : (a[2] != b[2] ? a[2] - b[2]
+			: (a[1] != b[1] ? a[1] - b[1] : a[0] - b[0]))));
+		var put = Math.round(core.length * 0.9);
+		for( i in 0...put ) set(big.x + core[i][0], big.y + core[i][1], big.z + core[i][2], heart);
 		for( c in all ) oset(big.x + c[0], big.y + c[1], c[2], cloud);
 		return put;
 	}
