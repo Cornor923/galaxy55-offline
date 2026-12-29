@@ -912,7 +912,8 @@ class GenMain {
 	/**
 	 * --mer [CASOS] (anadido del port, por los Treefonds): el agua del mar (el liquido del bioma) que toca el aire por debajo o
 	 * de lado, es decir que correria en cuanto el juego la despierte (una gruta abierta bajo el mar o al lado). Cuantas celdas
-	 * por planeta y la mas alta. Por defecto 1-20 de tamano 2 de todos los biomas. Sale con codigo 1 si hay alguna
+	 * por planeta y la mas alta. Nada que mirar si no es liquido (el hielo de Marte). Por defecto 1-20 de tamano 2 de
+	 * todos los biomas. Sale con codigo 1 si hay alguna
 	 */
 	static function sea( args : Array<String> ) {
 		var cases = parseCases(args, "1-20", "2");
@@ -925,6 +926,11 @@ class GenMain {
 			}
 			var w = worldBytes(g), size = g.size;
 			var water = 2;
+			// Marte: su "mar" es de hielo (BiomeData.water = BIce), macizo: no corre
+			if( !g.blocks[water].hasProp(PLiquid) ) {
+				out("OK    " + caseName(c) + " (sin mar liquido)");
+				continue;
+			}
 			inline function at( x : Int, y : Int, z : Int ) : Int {
 				x = x < 0 ? x + size : (x >= size ? x - size : x);
 				y = y < 0 ? y + size : (y >= size ? y - size : y);
