@@ -27,11 +27,13 @@ enum abstract DeathCause(Int) to Int from Int {
 	var DBomb = 8;
 	/** agua hirviente de la Fournaise (BEmberWater) y vapor de sus fumarolas (BEmberFumarole) */
 	var DBoil = 9;
-	public static inline var MAX = 9;
+	/** electricidad estatica de un Corazon de tormenta de los Montes Azules (BFShock, StaticField) */
+	var DShock = 10;
+	public static inline var MAX = 10;
 	/** frases de cada causa, para quien muere y para los demas (Lang) */
 	public static inline var LINES = 8;
 
-	static final NAMES = ["other", "fall", "lava", "acid", "drown", "sand", "embers", "dryad", "bomb", "boil"];
+	static final NAMES = ["other", "fall", "lava", "acid", "drown", "sand", "embers", "dryad", "bomb", "boil", "shock"];
 
 	/** lo que mata un bloque que hace dano (BFDamage): GameView.updateLife y el anti-triche del servidor */
 	public static function ofBlock( b : Block ) : DeathCause {

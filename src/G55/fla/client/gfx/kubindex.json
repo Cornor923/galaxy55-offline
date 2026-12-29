@@ -292,6 +292,17 @@
    ]
   },
   {
+   "id": "summitruins",
+   "names": [
+    "Ruinas de la cima",
+    "Summit ruins",
+    "Ruines de sommet"
+   ],
+   "biomes": [
+    "BIAzure"
+   ]
+  },
+  {
    "id": "cavesphere",
    "names": [
     "Geoda",
@@ -602,6 +613,7 @@
     "BHeater",
     "BMiningGenerator",
     "BJumper",
+    "BAzureDamper",
     "BHealBox",
     "BAcidHerbBox",
     "BCircuit",
@@ -1105,7 +1117,8 @@
    "a:bonus",
    "a:cavesphere",
    "a:caveruins",
-   "a:cavebonus"
+   "a:cavebonus",
+   "a:skyisland"
   ],
   "BAlienTreasure": [
    "a:pyramid",
@@ -1114,7 +1127,7 @@
    "a:cavesphere",
    "a:caveruins",
    "a:caldera",
-   "a:skyisland"
+   "a:summitruins"
   ],
   "BHardRockWall": [
    "a:ruins",
@@ -1180,7 +1193,7 @@
    "a:caveruins",
    "a:cavebonus",
    "a:caldera",
-   "a:skyisland"
+   "a:summitruins"
   ],
   "BBlackLight": [
    "a:ruins",
@@ -1257,7 +1270,8 @@
   ],
   "BBonusSmall": [
    "a:bonus",
-   "a:cavebonus"
+   "a:cavebonus",
+   "a:skyisland"
   ],
   "BPlantRock": [
    "a:cavesphere",
@@ -1284,7 +1298,7 @@
    "a:cavesphere",
    "a:caveruins",
    "a:caldera",
-   "a:skyisland"
+   "a:summitruins"
   ],
   "BKubeInvisible": [
    "a:invisible"
@@ -1478,11 +1492,13 @@
    "BIEmber"
   ],
   "BAzureRock": [
-   "BIAzure"
+   "BIAzure",
+   "a:summitruins"
   ],
   "BAzureSoil": [
    "BIAzure",
-   "a:skyisland"
+   "a:skyisland",
+   "a:summitruins"
   ],
   "BAzureSand": [
    "BIAzure"
@@ -1504,11 +1520,13 @@
   ],
   "BAzureCloudHeart": [
    "BIAzure",
-   "a:skyisland"
+   "a:skyisland",
+   "a:summitruins"
   ],
   "BAzureGrass": [
    "BIAzure",
-   "a:skyisland"
+   "a:skyisland",
+   "a:summitruins"
   ],
   "BAzureBellflower": [
    "BIAzure"
@@ -1518,11 +1536,32 @@
   ],
   "BStainBlue": [
    "BIAzure",
-   "a:skyisland"
+   "a:summitruins"
   ],
   "BAzureSoilCover": [
    "BIAzure",
    "a:skyisland"
+  ],
+  "BAzureWall": [
+   "a:summitruins"
+  ],
+  "BAzureWallSquare": [
+   "a:summitruins"
+  ],
+  "BAzureStairs": [
+   "a:summitruins"
+  ],
+  "BAzureStormCloud": [
+   "BIAzure"
+  ],
+  "BAzureStormHeart": [
+   "BIAzure"
+  ],
+  "BAzureCloudBell": [
+   "BIAzure"
+  ],
+  "BAzureCloudStar": [
+   "BIAzure"
   ]
  }
 }

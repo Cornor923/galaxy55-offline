@@ -2312,6 +2312,16 @@ class NetTest {
 		wait(8);
 		check("anticheat: caer " + tall + " bloques con " + (tall - 6) + " Corazones de nube (dano " + Math.round(heartHurt) + "): nada",
 			total() == 0 && fixed == 0 && heartHurt < 5 && ls.cheat.lethalAt < 0, countsText() + " dano " + heartHurt);
+		// anadido del port: la misma caida sobre un Amortiguador (BFSoftLand): ni dano ni muerte que esperar
+		var damper = Block.get(BAzureDamper), under = Std.int(gz) - 1, floorWas = w.block(hx, col.y, under);
+		w.setBlock(hx, col.y, under, damper);
+		var hurtWas = ls.cheat.hurt;
+		fallFrom(ls, tall, false);
+		for( _ in 0...10 ) play(ls, gx + 1.1, gy, gz);
+		w.setBlock(hx, col.y, under, floorWas);
+		check("anticheat: caer " + tall + " bloques sobre un Amortiguador: ni dano ni muerte", total() == 0 && fixed == 0 && ls.cheat.lethalAt < 0
+			&& ls.cheat.hurt == hurtWas, countsText() + " dano " + hurtWas + " -> " + ls.cheat.hurt);
+		wait(8);
 		// lanzarse desde lo alto con el jetpack como en el navegador: el tiempo en el aire es el del juego, no la hora a la que llegan
 		// los estados. El juego avanza como mucho 0.1 s por imagen (GameView.update) y manda un estado cada 0.05 s de juego o mas
 		// (NetGame.update): imagenes lentas, paradas (los trozos del planeta, la pestana), la red que retiene los estados y los
@@ -2576,6 +2586,26 @@ class NetTest {
 		wait(12);
 		check("anticheat: pasar por la lava, 20 s en el agua acida: nada", total() == 0 && fixed == 0 && ls.cheat.hurt < base.lifeMax,
 			countsText() + " dano " + ls.cheat.hurt);
+		// anadido del port: 20 s junto a un Corazon de tormenta (BFShock, StaticField), con un bloque de roca en medio: un dano leve;
+		// con dos bloques en medio, nada
+		var stormB = Block.get(BAzureStormHeart);
+		w.setBlock(col.x + 1, col.y, top, rockB);
+		w.setBlock(col.x + 2, col.y, top, stormB);
+		place(ls, col.x + 0.5, gy, gz);
+		ls.cheat.hurt = 0;
+		for( _ in 0...400 ) play(ls, col.x + 0.5, gy, gz);
+		var shocked = ls.cheat.hurt;
+		place(ls, col.x - 0.5, gy, gz);
+		ls.cheat.hurt = 0;
+		for( _ in 0...400 ) play(ls, col.x - 0.5, gy, gz);
+		var afar = ls.cheat.hurt;
+		check("electricidad: el alcance, 2 bloques a traves de la roca", StaticField.at(w, col.x + 0.5, gy, gz) == 0.5
+			&& StaticField.at(w, col.x - 0.5, gy, gz) == 0 && StaticField.at(w, col.x + 1.5, gy, gz + 1) == 0.5);
+		w.setBlock(col.x + 1, col.y, top, null);
+		w.setBlock(col.x + 2, col.y, top, null);
+		check("anticheat: 20 s junto a un Corazon de tormenta: de 10 a 20 de dano, 0 un bloque mas lejos, nada contado", shocked > 10 && shocked < 20
+			&& afar == 0 && total() == 0 && fixed == 0, countsText() + " dano " + shocked + " y " + afar);
+		wait(12);
 		check("anticheat: nadie ha perdido puntos", cheat.score(ls.uid) == 0 && server.cheatLog.size() == 0);
 
 		// ---- lo imposible (Ana), una cosa cada vez: se corrige, nada se bloquea

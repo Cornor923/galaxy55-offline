@@ -147,7 +147,7 @@ class DetailsGenerator extends BiomeGenerator {
 					var c = real(p.x + dx) + real(p.y + dy) * size;
 					var edge = dx < b[0] - 3 || dx > b[3] + 3 || dy < b[1] - 3 || dy > b[4] + 3;
 					if( !edge ) mask.set(c, 1);
-					if( p.stage == "Air" ) air.set(c, 1);
+					if( p.stage == "Air" || p.id == "summitruins" ) air.set(c, 1);
 				}
 		}
 		azDecor(mask, air);
@@ -467,7 +467,7 @@ class DetailsGenerator extends BiomeGenerator {
 	 * Anadido del port: el Islote celeste de los Montes Azules. Un banco de nubes de 4 a 6 bolas (radio de 7 a 9) de 12 a 20 por
 	 * encima de lo mas alto de debajo y alrededor (entre 92 y 106). De dentro a fuera: un gran nucleo de 40 a 70 Corazones de
 	 * nube, la nube a su alrededor (azCloudBank) y, posada en su lomo sin quitarle nada, una isla de tierra azul de radio 6 o 7 (de 3 de grueso en el
-	 * centro a 1 en el borde) con un arbol de algodon, algo de herbe bleue y un bonus (azIslandBonus).
+	 * centro a 1 en el borde) con un arbol de algodon, algo de herbe bleue y de 3 a 5 cristales de hexalita (el botin raro esta en las ruinas: detSummitRuins).
 	 * Su origen (poseOrigin) es el centro, al pie: se identifica al pasar por debajo o a su lado, como la Invisible
 	 */
 	function detSkyIsland( x : Int, y : Int ) : Bool {
@@ -520,7 +520,16 @@ class DetailsGenerator extends BiomeGenerator {
 		var grass = alloc(BAzureGrass);
 		for( g in ground )
 			if( rnd.random(100) < 30 ) oset(x + g[0], y + g[1], g[2] + 1, grass);
-		azIslandBonus(x, y, ground);
+		// algunos cristales de hexalita (uno mediano y de 2 a 4 pequenos), lejos del arbol y unos de otros
+		var spots = ground.filter(function(g) return g[0] * g[0] + g[1] * g[1] >= 4);
+		var small = alloc(BBonusSmall), medium = alloc(BBonusMedium), crystals = 3 + rnd.random(3);
+		for( i in 0...crystals ) {
+			if( spots.length == 0 ) break;
+			var g = spots[rnd.random(spots.length)];
+			set(x + g[0], y + g[1], g[2] + 1, i == 0 ? medium : small);
+			spots = spots.filter(function(o) return (o[0] - g[0]) * (o[0] - g[0]) + (o[1] - g[1]) * (o[1] - g[1]) >= 6);
+		}
+		azIslands.push("hexalita" + crystals);
 		poseOrigin = [real(x), real(y), top + 1];
 		// la caja baja hasta el suelo: alli ya se identifica (GameView.updateAnomalies)
 		trackPoint(realDist(real(x) - trackX), realDist(real(y) - trackY), top + 1, top + 1);
@@ -528,40 +537,141 @@ class DetailsGenerator extends BiomeGenerator {
 	}
 
 	/**
-	 * El bonus de un Islote celeste, encima de su tierra (ground: dx, dy y altura de cada columna; la 0, 0 es el arbol): 20 % 7 u 8
-	 * champiteintes azules, 40 % tres Gros cristaux d'hexalite en triangulo alrededor del arbol, 30 % un Coffret antique y 10 % una
-	 * carga rosa
+	 * Anadido del port: las ruinas de una cima de los Montes Azules, en un pico sin lago. Una terraza redonda de Carrelage azur (radio
+	 * de 8 o 9, con losas que faltan) sobre un zocalo de Mur azur hasta la ladera; cuatro puertas de dos columnas, unas enteras con
+	 * su dintel y un Corazon de nube encima, otras rotas; de cada una baja una escalera azur por la ladera. Entre ellas, restos
+	 * de muro, una columna caida, y en el centro una tarima con el bonus (azRuinsBonus). Las alturas siguen a los bloques
 	 */
-	function azIslandBonus( x : Int, y : Int, ground : Array<Array<Int>> ) {
-		var spots = ground.filter(function(g) return g[0] != 0 || g[1] != 0);
-		function put( list : Array<Array<Int>>, b : Int ) {
-			if( list.length == 0 ) return;
-			var g = list[rnd.random(list.length)];
-			spots.remove(g);
-			set(x + g[0], y + g[1], g[2] + 1, b);
+	function detSummitRuins( x : Int, y : Int, z : Int ) : Bool {
+		if( azPeaks == null ) return false;
+		var near = false;
+		for( k in azPeaks ) {
+			var dx = realDist(k.x - x), dy = realDist(k.y - y);
+			if( dx * dx + dy * dy <= 16 ) near = true;
 		}
-		var near = spots.filter(function(g) {
-			var d = g[0] * g[0] + g[1] * g[1];
-			return d >= 4 && d <= 16;
-		});
+		if( !near ) return false;
+		if( azLakeList != null )
+			for( l in azLakeList ) {
+				var dx = realDist(l.x - x), dy = realDist(l.y - y), d = l.r + 14;
+				if( dx * dx + dy * dy < d * d ) return false;
+			}
+		// lo mas alto de alrededor es el centro
+		var cx = x, cy = y, top = z;
+		for( dy in -5...6 )
+			for( dx in -5...6 ) {
+				var h = height(x + dx, y + dy);
+				if( h > top ) {
+					top = h;
+					cx = x + dx;
+					cy = y + dy;
+				}
+			}
+		var R = 8 + rnd.random(2), floor = top - 4;
+		if( top < 84 || top > 114 ) return false;
+		// el borde no puede quedar muy lejos de la ladera ni metido en otro pico
+		for( i in 0...16 ) {
+			var a = i * Math.PI / 8;
+			var h = height(cx + Math.round(Math.cos(a) * R), cy + Math.round(Math.sin(a) * R));
+			if( floor - h > 12 || h - floor > 5 ) return false;
+		}
+		var wall = alloc(BAzureWall), tile = alloc(BAzureWallSquare), rock = alloc(BAzureRock), heart = alloc(BAzureCloudHeart);
+		var soil = alloc(BAzureSoil), grass = alloc(BAzureGrass);
+		var stairs = [alloc(BAzureStairs), alloc(BAzureStairsTurn1), alloc(BAzureStairsTurn2), alloc(BAzureStairsTurn3)];
+		/** una columna de la obra: b en su z, por debajo under hasta la ladera, aire por encima */
+		inline function column( px : Int, py : Int, pz : Int, b : Int, under : Int ) {
+			var h = height(px, py);
+			for( k in pz + 1...h ) set(px, py, k, EMPTY);
+			set(px, py, pz, b);
+			var k = pz - 1;
+			while( k > 0 && k >= h ) set(px, py, k--, under);
+			// lo de arriba de la ladera, tambien de obra: ni tierra ni citronox debajo de la terraza
+			set(px, py, k, under);
+			setHeight(px, py, pz + 1);
+		}
+		var ground = [];
+		for( dy in -R...R + 1 )
+			for( dx in -R...R + 1 ) {
+				var d = Math.sqrt(dx * dx + dy * dy);
+				if( d >= R + 0.4 ) continue;
+				var edge = d > R - 1.2;
+				var r = rnd.random(100);
+				var b = r < (edge ? 22 : 6) ? rock : (r < (edge ? 30 : 13) ? soil : tile);
+				column(cx + dx, cy + dy, floor, b, edge ? wall : rock);
+				if( b == soil ) set(cx + dx, cy + dy, floor + 1, grass) else if( d > 3.2 && d < R - 2.6 ) ground.push([dx, dy, floor]);
+			}
+		// las cuatro puertas (hacia -y, +x, +y, -x: el giro de la escalera que sube hacia el centro) y sus escaleras
+		var gate = R - 2, whole = rnd.random(4);
+		for( g in 0...4 ) {
+			var ax = [0, 1, 0, -1][g], ay = [-1, 0, 1, 0][g], bx = ay == 0 ? 0 : 1, by = ax == 0 ? 0 : 1;
+			var full = g == whole || rnd.random(3) == 0;
+			for( side in [-2, 2] ) {
+				var px = cx + ax * gate + bx * side, py = cy + ay * gate + by * side;
+				set(px, py, floor, tile);
+				var tall = full ? 5 : 1 + rnd.random(5);
+				for( k in 1...tall + 1 ) set(px, py, floor + k, k == 1 || k == 5 ? tile : wall);
+			}
+			if( full ) {
+				for( side in -2...3 ) set(cx + ax * gate + bx * side, cy + ay * gate + by * side, floor + 6, wall);
+				set(cx + ax * gate, cy + ay * gate, floor + 7, heart);
+			}
+			for( side in -1...2 )
+				for( k in 0...9 ) {
+					var px = cx + ax * (R + 1 + k) + bx * side, py = cy + ay * (R + 1 + k) + by * side, pz = floor - k;
+					var h = height(px, py);
+					if( h > pz ) break;
+					column(px, py, pz, rnd.random(100) < 15 ? rock : stairs[g], wall);
+				}
+		}
+		// restos del muro entre las puertas y una columna caida
+		for( i in 0...48 ) {
+			var a = i * Math.PI / 24;
+			var dx = Math.round(Math.cos(a) * (R - 1)), dy = Math.round(Math.sin(a) * (R - 1));
+			if( (dx < 0 ? -dx : dx) <= 3 || (dy < 0 ? -dy : dy) <= 3 || rnd.random(100) < 45 ) continue;
+			for( k in 1...2 + rnd.random(3) ) set(cx + dx, cy + dy, floor + k, wall);
+		}
+		var fx = rnd.sign(), fy = rnd.sign();
+		for( k in 0...3 ) {
+			set(cx + fx * (2 + k), cy + fy * 5, floor + 1, k == 2 ? tile : wall);
+			for( g in ground.copy() ) if( g[0] == fx * (2 + k) && g[1] == fy * 5 ) ground.remove(g);
+		}
+		// la tarima: 5 de lado sin las esquinas
+		for( dy in -2...3 )
+			for( dx in -2...3 )
+				if( dx * dx + dy * dy < 8 ) set(cx + dx, cy + dy, floor + 1, tile);
+		azRuinsBonus(cx, cy, floor, ground, soil);
+		poseOrigin = [real(cx), real(cy), floor + 1];
+		return true;
+	}
+
+	/**
+	 * El bonus de unas ruinas de cima: 20 % 7 u 8 champiteintes azules (en losas levantadas, sobre tierra), 40 % tres Gros cristaux
+	 * d'hexalite en triangulo alrededor de la tarima, 30 % un Coffret antique y 10 % una carga rosa, en medio de la tarima. ground:
+	 * las losas libres de la terraza (dx, dy, z)
+	 */
+	function azRuinsBonus( x : Int, y : Int, floor : Int, ground : Array<Array<Int>>, soil : Int ) {
 		var k = rnd.random(100);
 		if( k < 20 ) {
 			var stain = alloc(BStainBlue);
-			for( i in 0...7 + rnd.random(2) ) put(spots, stain);
-			azIslands.push("champiteintes");
+			for( i in 0...7 + rnd.random(2) ) {
+				if( ground.length == 0 ) break;
+				var g = ground.splice(rnd.random(ground.length), 1)[0];
+				set(x + g[0], y + g[1], floor, soil);
+				set(x + g[0], y + g[1], floor + 1, stain);
+			}
+			azRuins.push("champiteintes");
 		} else if( k < 60 ) {
 			var large = alloc(BBonusLarge), a = rnd.rand() * Math.PI * 2;
 			for( i in 0...3 ) {
-				var dx = Math.round(3.6 * Math.cos(a + i * Math.PI * 2 / 3)), dy = Math.round(3.6 * Math.sin(a + i * Math.PI * 2 / 3));
-				put(spots.filter(function(g) return g[0] == dx && g[1] == dy), large);
+				var dx = Math.round(4 * Math.cos(a + i * Math.PI * 2 / 3)), dy = Math.round(4 * Math.sin(a + i * Math.PI * 2 / 3));
+				set(x + dx, y + dy, floor + 1, large);
 			}
-			azIslands.push("hexalita");
+			azRuins.push("hexalita");
 		} else if( k < 90 ) {
-			put(near, alloc(BAlienTreasure));
-			azIslands.push("cofre");
+			set(x, y, floor + 2, alloc(BAlienTreasure));
+			azRuins.push("cofre");
 		} else {
-			put(near, alloc(BPinkCharge));
-			azIslands.push("carga");
+			set(x, y, floor + 2, alloc(BPinkCharge));
+			azRuins.push("carga");
 		}
 	}
 

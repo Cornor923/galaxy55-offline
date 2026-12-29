@@ -123,6 +123,8 @@ class Structures {
 		// anadido del port: la caldera, solo en la Fournaise: p 3.75, con los sitios que no valen (mar, conos, desnivel) ~1 planeta
 		// normal de cada 8 (121 de 1000; p 4 da 1 de 7 y p 4.5, 1 de 11: el azar de la region no es lineal en p)
 		def("caldera", "caldera", Surface, 3.75, (g, x, y, z) -> g.detCaldera(x, y, z), ["BIEmber"]),
+		// anadido del port: las ruinas de una cima, solo en los Montes Azules: ~12 % de los planetas normales, como la caldera
+		def("summitruins", "summitruins", Surface, 4.5, (g, x, y, z) -> g.detSummitRuins(x, y, z), ["BIAzure"]),
 		def("pillars", "pillars", Surface, 200, (g, x, y, z) -> g.detStrangePilars(x, y, z)),
 		def("highbuilding", "ruins", Surface, 40, (g, x, y, z) -> g.detHighBuilding(x, y, z), null, null, null, ["BIAcidForest"]),
 		def("groundbuilding", "ruins", Surface, 60, (g, x, y, z) -> g.detGroundBuilding(x, y, z)),
@@ -145,8 +147,8 @@ class Structures {
 		def("heal", "heal", Surface, 5, (g, x, y, z) -> g.detHeal(x, y, z)),
 		// aire (la anomalia Invisible: ~1 planeta normal de cada 8, flotando sobre lo mas alto de debajo)
 		def("invisible", "invisible", Air, 8, (g, x, y, z) -> g.detInvisible(x, y) >= 0),
-		// anadido del port: el Islote celeste, solo en los Montes Azules: ~12 % de los planetas normales, como la caldera de la Fournaise
-		def("skyisland", "skyisland", Air, 8, (g, x, y, z) -> g.detSkyIsland(x, y), ["BIAzure"]),
+		// anadido del port: el Islote celeste, solo en los Montes Azules: ~30 % de los planetas normales
+		def("skyisland", "skyisland", Air, 3, (g, x, y, z) -> g.detSkyIsland(x, y), ["BIAzure"]),
 		// eventos del calendario (CalendarEvents), en los planetas generados por primera vez mientras dura el evento (se quedan
 		// con el: SaveInfo.events): ~1 planeta de cada p, una sola vez (placeEvents)
 		def("christmastree", "christmastree", Surface, 5, (g, x, y, z) -> g.detChristmasTree(x, y, z), null, null, null, null, null, "christmas", 11),

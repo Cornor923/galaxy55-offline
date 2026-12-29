@@ -326,7 +326,8 @@ class BiomeGenerator extends Generator {
 				azLakes();
 				azCitronox();
 				addSand(BAzureSand);
-				addCaveCrystals(1.0, BBlueCrystalLight, BBlueCrystalDense, BBrokenRock);
+				// un cuarto menos de eterium en las grutas: esas cargas azules las dan los Corazones de tormenta
+				addCaveCrystals(0.75, BBlueCrystalLight, BBlueCrystalDense, BBrokenRock);
 				// minerales como en los Sables arides (no mas): con 1, como los Terres Rouges, el doble de hierro y de bauxita
 				addMineralsRocks(0.45);
 			});
@@ -3160,6 +3161,8 @@ class BiomeGenerator extends Generator {
 
 	/** los picos de los macizos: centro, radio de la base, altura de la cima y numero de su macizo */
 	var azPeaks : Array<{ x : Int, y : Int, r : Float, h : Int, m : Int }>;
+	/** los lagos de las cimas: centro y radio (azLakes) */
+	var azLakeList : Array<{ x : Int, y : Int, r : Int }>;
 	/** bosque de cada columna: 0 = prado, 1..255 = cada vez mas espeso */
 	var azForest : haxe.io.Bytes;
 	/** columnas de las anomalias (stageDecor): ni plantas ni arboles */
@@ -3297,6 +3300,7 @@ class BiomeGenerator extends Generator {
 	function azLakes() {
 		var sand = alloc(BAzureSand);
 		var massifs = 0;
+		azLakeList = [];
 		for( k in azPeaks ) if( k.m + 1 > massifs ) massifs = k.m + 1;
 		var first = rnd.random(2);
 		for( m in 0...massifs ) {
@@ -3323,6 +3327,7 @@ class BiomeGenerator extends Generator {
 					if( h < rim ) rim = h;
 				}
 			if( rim <= waterLevel + 2 ) continue;
+			azLakeList.push({ x : cx, y : cy, r : r });
 			var cells = [];
 			for( dy in -r...r + 1 )
 				for( dx in -r...r + 1 ) {
@@ -3396,6 +3401,8 @@ class BiomeGenerator extends Generator {
 		azStains();
 		initStep(biomeName + "/decor/clouds");
 		azClouds(air);
+		initStep(biomeName + "/decor/cloudflowers");
+		azCloudFlowers(air);
 		azBlocked = null;
 	}
 
@@ -3561,24 +3568,64 @@ class BiomeGenerator extends Generator {
 		}
 	}
 
+	/** un banco de nubes de cada AZ_STORM es de tormenta */
+	static inline var AZ_STORM = 7;
+
 	/**
 	 * Las nubes solidas, por todo el planeta: un banco por cada AZ_CLOUD columnas, con el centro entre 88 y 112. Cada banco son de
 	 * 3 a 8 bolas aplanadas que se solapan (radio de 4 a 10, casi siempre pequeno; 3 a 6 de grueso: azCloudBalls), puestas en el aire (no tapan
 	 * nada). Todos llevan un nucleo de Corazones de nube en el centro de su bola mayor: del 1,4 al 2,4 % de sus celdas, 8 al menos
-	 * (azCloudBank). Los bancos que
-	 * tocan las columnas de una anomalia del aire (air), o cuyo centro cae en una cima o en otra nube, se tiran en otro sitio
+	 * (azCloudBank). Los bancos que tocan las columnas de una anomalia del aire o de las ruinas de una cima (air), o cuyo centro cae
+	 * en una cima o en otra nube, se tiran en otro sitio. Uno de cada AZ_STORM es de tormenta, algo mayor: Nubes de tormenta con
+	 * Corazones de tormenta, puestos primero; las nubes blancas no pasan por sus columnas (debajo llueve: Storm)
 	 */
 	function azClouds( air : haxe.io.Bytes ) {
 		azCores = [];
 		var cloud = alloc(BAzureCloud), heart = alloc(BAzureCloudHeart);
-		var n = Math.round(size * size / AZ_CLOUD), tries = n * 20;
+		var dark = alloc(BAzureStormCloud), storm = alloc(BAzureStormHeart);
+		var total = Math.round(size * size / AZ_CLOUD), storms = Math.round(total / AZ_STORM);
+		var mask = haxe.io.Bytes.alloc(size * size);
+		if( air != null ) mask.blit(0, air, 0, size * size);
+		var n = storms, tries = n * 40;
+		while( n > 0 && tries-- > 0 ) {
+			var balls = azCloudBalls(rnd.random(size), rnd.random(size), 90 + rnd.random(20), 5 + rnd.random(4), 5., 6.);
+			if( azCloudsTouch(balls, mask) || !azCoreFree(balls) ) continue;
+			azCloudBank(balls, dark, storm, 8, 0.012 + 0.001 * rnd.random(9));
+			for( b in balls ) azCloudBall(b, function(dx, dy, dz) mask.set(real(b.x + dx) + real(b.y + dy) * size, 1));
+			n--;
+		}
+		n = total - storms;
+		tries = n * 20;
 		while( n > 0 && tries-- > 0 ) {
 			var balls = azCloudBalls(rnd.random(size), rnd.random(size), 88 + rnd.random(25), 3 + rnd.random(6), 4., 6.);
-			if( air != null && azCloudsTouch(balls, air) || !azCoreFree(balls) ) continue;
+			if( azCloudsTouch(balls, mask) || !azCoreFree(balls) ) continue;
 			var put = azCloudBank(balls, cloud, heart, 8, 0.014 + 0.001 * rnd.random(11));
 			if( azCores != null ) azCores.push(put);
 			n--;
 		}
+	}
+
+	/**
+	 * Las flores blancas de las nubes, solo en el lomo de las nubes blancas: Perce-nuages por manchas y, mas sueltas, Etoiles des
+	 * nuages. Ninguna en las anomalias (air)
+	 */
+	function azCloudFlowers( air : haxe.io.Bytes ) {
+		var cloud = alloc(BAzureCloud), bell = alloc(BAzureCloudBell), star = alloc(BAzureCloudStar);
+		initPerlin(8);
+		for( y in 0...size )
+			for( x in 0...size ) {
+				var p = x + y * size;
+				if( air != null && air.get(p) != 0 ) continue;
+				var z = HEIGHT - 3;
+				while( z > AZ_BARE && fget((p << HBITS) + z) == EMPTY )
+					z--;
+				if( fget((p << HBITS) + z) != cloud ) continue;
+				var patch = perlin2D(x, y), r = rnd.rand();
+				if( r < (patch > 0.1 ? 0.10 : 0.006) )
+					set(x, y, z + 1, bell);
+				else if( r > (patch < -0.15 ? 0.95 : 0.992) )
+					set(x, y, z + 1, star);
+			}
 	}
 
 	/**
@@ -3633,6 +3680,8 @@ class BiomeGenerator extends Generator {
 
 	/** el bonus de cada Islote celeste (DetailsGenerator.azIslandBonus), para azCloudStats */
 	var azIslands : Array<String> = [];
+	/** el bonus de cada ruina de cima (para GenMain) */
+	var azRuins : Array<String> = [];
 
 	/** la bola mayor de un banco: la que lleva los Corazones de nube */
 	function azBiggest( balls : Array<AzCloudBall> ) : AzCloudBall {
@@ -3715,21 +3764,23 @@ class BiomeGenerator extends Generator {
 	 */
 	public function azCloudStats() : String {
 		var cloud = alloc(BAzureCloud), heart = alloc(BAzureCloudHeart);
+		var dark = alloc(BAzureStormCloud), storm = alloc(BAzureStormHeart), storms = 0, darks = 0;
 		var covered = 0, hearts = 0, clouds = 0, lake = 0, bare = 0;
 		for( p in 0...size * size ) {
 			var base = p << HBITS, any = false;
 			for( z in 1...HEIGHT ) {
 				var c = fget(base + z);
-				if( c == cloud ) {
+				if( c == cloud || c == dark ) {
 					clouds++;
+					if( c == dark ) darks++;
 					any = true;
-				} else if( c == heart ) {
-					hearts++;
+				} else if( c == heart || c == storm ) {
+					if( c == storm ) storms++ else hearts++;
 					any = true;
 					var x = p % size, y = Std.int(p / size);
 					for( d in [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] ) {
 						var n = get(x + d[0], y + d[1], z + d[2]);
-						if( n != cloud && n != heart ) {
+						if( n != cloud && n != heart && n != dark && n != storm ) {
 							bare++;
 							break;
 						}
@@ -3746,6 +3797,6 @@ class BiomeGenerator extends Generator {
 		}
 		var massifs = 0;
 		if( azPeaks != null ) for( k in azPeaks ) if( k.m + 1 > massifs ) massifs = k.m + 1;
-		return 'macizos=$massifs picos=${azPeaks == null ? 0 : azPeaks.length} cielo=${Math.round(covered * 1000 / (size * size)) / 10}% nubes=$clouds corazones=$hearts (al aire $bare) por banco=$cores lago=$lake islotes=${azIslands.join(",")}';
+		return 'macizos=$massifs picos=${azPeaks == null ? 0 : azPeaks.length} cielo=${Math.round(covered * 1000 / (size * size)) / 10}% nubes=$clouds corazones=$hearts (al aire $bare) por banco=$cores lago=$lake tormenta=$darks/$storms islotes=${azIslands.join(",")} ruinas=${azRuins.join(",")}';
 	}
 }

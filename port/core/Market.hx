@@ -86,15 +86,16 @@ class Market {
 		"BGrayHavenBasicPlant", "BGrayHavenBasicPlantFlowering", "BGrayHavenTallPlant", "BGrayHavenTallPlantFlowering", "BGrayHavenLandCoral",
 		"BHollowsRoots", "BHollowsRootsGlow", "BHollowsBells", "BHollowsFern", "BHollowsStalactite", "BHollowsStalactite2",
 		"BHollowsStalagmite", "BHollowsStalagmite2",
-		"BAzureGrass", "BAzureBellflower", "BAzureCottonTuft",
-		// el Corazon de nube: la rareza de los Montes Azules, se encuentra
-		"BAzureCloudHeart",
+		"BAzureGrass", "BAzureBellflower", "BAzureCottonTuft", "BAzureCloudBell", "BAzureCloudStar",
+		// los Corazones de nube y de tormenta: se encuentran en el cielo de los Montes Azules
+		"BAzureCloudHeart", "BAzureStormHeart",
 		// tintes en bruto y minerales
 		"BRawRed", "BRawPurple", "BRawWhite", "BRawOrange", "BRawGreen", "BRawBrown", "BRawPink", "BRawBlue", "BCoalHot",
 		"BMinIron", "BMinAluminium", "BYellowCrystalDense", "BBlueCrystalDense", "BLava",
 		// construccion
 		"BWoodPlate", "BWoodWindow", "BWoodColumn", "BRockColumn", "BHardRockColumn", "BMoonRockColumn", "BMoonLightColumn",
 		"BVineColumn", "BStainEmpty", "BStainRed", "BGlass", "BIronFence", "BLight", "BIronLight", "BJumper", "BCascadeSource",
+		"BAzureDamper",
 		// la braise solidificada se fabrica (basalto, o hierro y lava): el robot la compra, no la vende
 		"BHeater",
 		// muros y zocalos: se fabrican con la roca (el contrato de muros de rouge'rosh, ademas, paga las cargas azules que

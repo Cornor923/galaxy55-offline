@@ -87,6 +87,7 @@ class GameView {
 	var parts : Parts;
 	/** humo de los Fumoirs y las Fumerolles (anadido del port, la Fournaise) */
 	var smoke : Smoke;
+	var storm : Storm;
 	var hand : Hand;
 	/** Process.hx del original: agua y lava que fluyen, hierba, anclas... */
 	public var process : WorldProcess;
@@ -138,6 +139,8 @@ class GameView {
 	public var life = 100.;
 	public var oxygen = 100.;
 	var damageRecover = 0.;
+	/** ticks hasta mirar otra vez si llega la electricidad estatica (StaticField) */
+	var shockWait = 0.;
 	var healRecover = 0.;
 	/** fundido de color de pantalla (Game.fadeFX): golpe en rojo, curacion en azul, muerte en rojo y Mayus+K en blanco hasta
 	    volver a la nave. t va de 0 a 1 (+ tmod * speed / 200); alpha(t) da la opacidad (null = t); lock: sin controles mientras dura;
@@ -178,6 +181,7 @@ class GameView {
 		fx = new Fx(world, atlas);
 		parts = new Parts(world, atlas);
 		smoke = new Smoke(world, atlas);
+		storm = new Storm(world, atlas);
 		hand = new Hand(world, atlas);
 		if( info.mothership == true ) {
 			// nave nodriza del robot comerciante: se aparece en la primera bahia
@@ -607,6 +611,7 @@ class GameView {
 		fx.update(this, realDt, tmod);
 		parts.update(tmod, s3d.camera, px, py);
 		smoke.update(tmod, s3d.camera, px, py, pz);
+		storm.update(tmod, s3d.camera, px, py, pz);
 	}
 
 	/** solo pruebas: recorre el rayo de la mira y cuenta la primera celda ocupada y por que se descarta */
@@ -658,6 +663,7 @@ class GameView {
 		fx.dispose();
 		parts.dispose();
 		smoke.dispose();
+		storm.dispose();
 		hand.dispose();
 		drops.dispose();
 		signs.dispose();
@@ -789,10 +795,13 @@ class GameView {
 		// en el hangar no se recibe dano (EditShip.init: hero.invincible = true)
 		if( creative || hangar != null || (fadeFX != null && fadeFX.lock) ) return;
 		life -= dmg;
-		stun = 10;
+		// anadido del port: la electricidad estatica pica, pero ni frena ni tapa la vista de rojo: un destello azul palido
+		if( cause != DShock ) stun = 10;
 		if( life <= 0 ) {
 			life = 0;
 			die(cause);
+		} else if( fadeFX == null && cause == DShock ) {
+			fadeFX = { t : 0., col : 0x9FB8FF, speed : 14., alpha : t -> (1 - t) * 0.22, lock : false, dz : 0., done : function() {} };
 		} else if( fadeFX == null ) {
 			var pow = dmg / 100;
 			fadeFX = { t : 0., col : 0xFF0000, speed : 3 + 10 * (1 - pow), alpha : t -> (1 - t) * (0.5 + pow * 0.5), lock : false, dz : 0.1, done : function() {} };
@@ -956,6 +965,17 @@ class GameView {
 				// sin aire en la arena movediza (tambien es BFLiquid): es la arena
 				var eyes = at(pz + viewZ);
 				hit(hero.drownHit, eyes != null && eyes.k == BMarsQuickSand ? DSand : DDrown);
+			}
+		}
+		// anadido del port: la electricidad estatica de los Corazones de tormenta, a 2 bloques y a traves de otros. Su propia cuenta:
+		// ni tapa el dano de tocar un bloque ni espera por el
+		shockWait -= dt;
+		if( shockWait <= 0 ) {
+			var shock = StaticField.at(world, px, py, pz);
+			shockWait = shock > 0 ? StaticField.EVERY : 4.;
+			if( shock > 0 ) {
+				hit(shock, DShock);
+				storm.zap(px, py, pz);
 			}
 		}
 		if( healRecover > 0 )
@@ -1252,7 +1272,9 @@ class GameView {
 					}
 			if( feet != standingBlock ) {
 				standingBlock = feet;
-				var dmg = fallImpact(gravity);
+				// anadido del port: sobre un Amortiguador (BFSoftLand) no hay golpe, solo se hunde un poco la vista
+				var soft = feet != null && feet.softLand();
+				var dmg = soft ? (hero.fallPower(gravity) > 0 ? 0. : -1.) : fallImpact(gravity);
 				if( dmg >= 0 ) fallBob = dmg + 20; // game.bobbingY
 			}
 			if( speed > 0 && footCD <= 0 && !swimming ) {

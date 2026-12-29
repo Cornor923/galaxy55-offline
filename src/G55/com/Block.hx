@@ -26,6 +26,8 @@ enum BlockProp {
 	PSideContact;
 	/** anadido del port: BFCushion */
 	PCushion;
+	/** anadido del port: BFSoftLand */
+	PSoftLand;
 }
 
 class Block {
@@ -189,6 +191,15 @@ class Block {
 	 */
 	public inline function cushion() {
 		return props.has(PCushion);
+	}
+
+	/** anadido del port: electricidad estatica (BFShock): el dano y a cuantos bloques llega, 0 si no tiene (StaticField) */
+	public var shock(default, null) = 0.;
+	public var shockDist(default, null) = 0;
+
+	/** anadido del port: caer encima no hace dano (BFSoftLand: el Amortiguador) */
+	public inline function softLand() {
+		return props.has(PSoftLand);
 	}
 
 	public inline function hasAnchor( a : BlockFace ) {
@@ -430,6 +441,11 @@ class Block {
 					b.props.set(PSideContact);
 				case BFCushion:
 					b.props.set(PCushion);
+				case BFSoftLand:
+					b.props.set(PSoftLand);
+				case BFShock(v, d):
+					b.shock = v;
+					b.shockDist = d;
 				case BFSign(t):
 					b.sign = t;
 				case BFAlpha(_), BFColor(_), BFDamage(_), BFSlippy, BFHeal(_), BFJump(_), BFNoOptimize, BFScroll(_):

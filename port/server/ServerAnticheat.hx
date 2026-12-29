@@ -463,6 +463,16 @@ class ServerAnticheat {
 		return z < 1;
 	}
 
+	/** anadido del port: los pies sobre un Amortiguador (BFSoftLand): la caida no hace dano (GameView.doMove) */
+	static function softLanding( w : WorldData, x : Float, y : Float, z : Float ) : Bool {
+		for( dz in [0.05, 0.35, 0.6] )
+			for( f in FEET ) {
+				var b = cellAt(w, x + f.x, y + f.y, z - dz);
+				if( b != null && b.softLand() ) return true;
+			}
+		return false;
+	}
+
 	/**
 	 * sobre un bloque resbaladizo (BFSlippy): alli el juego va mas deprisa cuantas mas imagenes por segundo (GameView.doMove mueve
 	 * sin dt), asi que no se mira la velocidad (si los saltos)
@@ -778,7 +788,7 @@ class ServerAnticheat {
 		if( supported(w, p.x, p.y, p.z) ) {
 			// aterriza: tras una caida que mata, la muerte debe llegar (no en un liquido; si en la arena movediza). La altura de la
 			// caida, sin los Corazones de nube atravesados
-			var fall = tr.peakZ - p.z - tr.cushion;
+			var fall = tr.air && softLanding(w, p.x, p.y, p.z) ? 0. : tr.peakZ - p.z - tr.cushion;
 			if( tr.air && !tuto && fall >= lim.lethal && !softLiquid(cellAt(w, p.x, p.y, p.z + 0.1)) && now - tr.deathAt > 2 ) {
 				tr.lethalAt = now;
 				tr.lethalFall = fall;
@@ -835,11 +845,14 @@ class ServerAnticheat {
 		// algo que cura cerca lo borra todo
 		var feet = cellAt(w, p.x, p.y, p.z + 0.1);
 		var burn = DeathCause.damageOf(feet);
+		var cause : DeathCause = burn > 0 ? DeathCause.ofBlock(feet) : DeathCause.DShock;
+		// anadido del port: o al alcance de un Corazon de tormenta, un golpe cada StaticField.EVERY ticks
+		if( burn == 0 && !tuto ) burn = StaticField.at(w, p.x, p.y, p.z) * 10 / StaticField.EVERY;
 		if( burn > 0 && !tuto ) {
 			if( tr.burnRun++ == 0 ) tr.burnTime = 0 else tr.burnTime += gap;
 			var hits = Std.int(gameTime(tr.burnRun, tr.burnTime) / BURN_EVERY);
 			if( hits > tr.burnHits ) {
-				hurt(tr, burn * (hits - tr.burnHits), DeathCause.ofBlock(feet), now, lim);
+				hurt(tr, burn * (hits - tr.burnHits), cause, now, lim);
 				tr.burnHits = hits;
 			}
 		} else {
