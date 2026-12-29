@@ -526,6 +526,39 @@
    ]
   },
   {
+   "id": "seastation",
+   "names": [
+    "Estación abandonada",
+    "Abandoned station",
+    "Station abandonnée"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
+  },
+  {
+   "id": "bluehole",
+   "names": [
+    "Agujero azul",
+    "Blue hole",
+    "Trou bleu"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
+  },
+  {
+   "id": "seavolcano",
+   "names": [
+    "Volcán submarino",
+    "Underwater volcano",
+    "Volcan sous-marin"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
+  },
+  {
    "id": "seatemple",
    "names": [
     "Templo marino",
@@ -1123,7 +1156,8 @@
   "BShipHull": [
    "a:capsule",
    "a:robot",
-   "a:abysswreck"
+   "a:abysswreck",
+   "a:seastation"
   ],
   "BShipEngine": [
    "a:capsule",
@@ -1132,11 +1166,13 @@
   "BShipWire": [
    "a:capsule",
    "a:robot",
-   "a:abysswreck"
+   "a:abysswreck",
+   "a:seastation"
   ],
   "BShipGlass": [
    "a:capsule",
-   "a:abysswreck"
+   "a:abysswreck",
+   "a:seastation"
   ],
   "BAlienRock": [
    "a:pillars",
@@ -1147,7 +1183,8 @@
   ],
   "BShipTubes": [
    "a:robot",
-   "a:abysswreck"
+   "a:abysswreck",
+   "a:seastation"
   ],
   "BBonusMedium": [
    "a:pyramid",
@@ -1166,7 +1203,8 @@
    "a:cavesphere",
    "a:caveruins",
    "a:seatemple",
-   "a:seapyramid"
+   "a:seapyramid",
+   "a:seastation"
   ],
   "BHardRockWall": [
    "a:ruins",
@@ -1545,12 +1583,18 @@
   "BAbyssClam": [
    "BIAbyss"
   ],
+  "BAbyssPearl": [
+   "BIAbyss"
+  ],
   "BAbyssWall": [
    "a:seatemple"
   ],
   "BAbyssNacre": [
    "BIAbyss",
    "a:seatemple"
+  ],
+  "BAbyssAirBell": [
+   "a:seastation"
   ]
  }
 }

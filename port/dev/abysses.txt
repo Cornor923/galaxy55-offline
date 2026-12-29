@@ -1,6 +1,6 @@
 # Los Abismos (BIAbyss): llegada a una isla, fondo (praderas, arrecife, fosa), burbujas de una fuente de aire, campana de aire,
 # cargas bajo el agua (anemona de citronox: 5 amarillas al romperla; eterium de las profundidades), templo marino, epave, carcasse de
-# leviathan y pyramide sous-marine
+# leviathan, volcan, trou bleu, station abandonnee y pyramide sous-marine
 #   powershell -File port/dev/devrun.ps1 -Script port/dev/abysses.txt -Timeout 900
 # "vitals" dice el oxigeno: en la columna de burbujas sube, fuera baja y cerca de la campana de aire no baja
 wait 3
@@ -99,8 +99,8 @@ tp 110.3 91.2 53.1
 lookat 115.5 87.5 51
 wait 3
 shot abysses_chimeneas
-# el templo marino (planeta normal 9) y la epave engloutie (planeta normal 123): otras dos partidas
-newgame 9 izq t2
+# el templo marino (planeta normal 1234) y la epave engloutie (planeta normal 123): otras dos partidas
+newgame 1234 izq t2
 waitfor planet 6000
 wait 60
 find anomaly seatemple
@@ -118,21 +118,24 @@ tp fx-9 fy-9 fz+9
 lookat fx+1 fy fz+1
 wait 60
 shot abysses_epave
-# la carcasse de leviathan (planeta normal 4) y las salas de sus grutas: el techo de fils-lucioles
-newgame 4 izq t2
+# la carcasse de leviathan (planeta normal 58) y las salas de sus grutas: el techo de fils-lucioles
+newgame 58 izq t2
 waitfor planet 6000
 wait 60
 find anomaly leviathan
 print found
-tp fx-7 fy-4 fz+4
+tp fx+7 fy-4 fz+4
 lookat fx fy fz+3
 wait 60
+tp fx+7 fy-4 fz+4
+lookat fx fy fz+3
+wait 3
 shot abysses_leviathan
 tp fx fy 24
 find BAbyssThreads 200
 print found
-tp fx+0.5 fy-3 fz-2
-lookat fx fy+2 fz
+tp fx+0.5 fy+0.5 fz-2.5
+lookat fx+4 fy+3 fz-0.5
 wait 60
 shot abysses_gruta
 # un fosil de pez en la arena del fondo
@@ -142,6 +145,50 @@ tp fx-1.5 fy+0.5 fz+2
 lookat fx+0.5 fy+0.5 fz+1
 wait 40
 shot abysses_fosil
+# el volcan sous-marin (planeta normal 1234), el trou bleu (normal 58: la boca desde arriba) y la station abandonnee (normal 9: en ella el aire no
+# baja, su campana la pone el generador: "vitals" debe decir oxigeno 60)
+newgame 1234 izq t2
+waitfor planet 6000
+wait 60
+find anomaly seavolcano
+print found
+tp fx-11 fy-10 fz+8
+lookat fx fy fz+5
+wait 90
+tp fx-11 fy-10 fz+8
+lookat fx fy fz+5
+wait 3
+shot abysses_volcan
+newgame 58 izq t2
+waitfor planet 6000
+wait 60
+find anomaly bluehole
+print found
+tp fx fy-13 fz+9
+lookat fx fy-2 fz
+wait 90
+tp fx fy-13 fz+9
+lookat fx fy-2 fz
+wait 3
+shot abysses_trou_bleu
+newgame 9 izq t2
+waitfor planet 6000
+wait 60
+find anomaly seastation
+print found
+mode creative
+tp fx-8 fy-8 fz+5
+lookat fx fy fz+2
+wait 90
+tp fx-8 fy-8 fz+5
+lookat fx fy fz+2
+wait 3
+shot abysses_station
+mode survival
+tp fx+0.5 fy+0.5 fz
+life 100 60
+wait 200
+vitals
 # la pyramide sous-marine (planeta normal 58), desde fuera y su altar
 newgame 58 izq t2
 waitfor planet 6000

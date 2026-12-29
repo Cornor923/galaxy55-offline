@@ -642,7 +642,8 @@ class GenMain {
 	/**
 	 * --abysses [CASOS] (anadido del port): lo que no puede salir en los Abismos (una planta sumergida sobre otra o sobre algo no
 	 * solido, un coral con agua debajo, una hoja de palmera que no llega a un tronco de cara en cara, una sala de gruta sin fuente de
-	 * aire o con mas de 2) y lo que hay (hilosSala: la sala con mas fils-lucioles)
+	 * aire o con mas de 2) y lo que hay (hilosSala: la sala con mas fils-lucioles; hexaTierra, hexaMar: cargas de hexalita
+	 * en las islas y bajo el agua)
 	 */
 	static function abyss( args : Array<String> ) {
 		var bad = 0, cases = parseCases(args, "1-10", "2");
@@ -661,6 +662,9 @@ class GenMain {
 						switch( b.k ) {
 						case BCoral1, BCoral2, BAbyssRubyCoral, BAbyssChimney, BAbyssSmoker, BAbyssTubeWorms, BAbyssSeagrass, BAbyssFishFossil, BAbyssFishBones, BAbyssBone, BAbyssVent, BAbyssThreads, BAbyssNacre, BAbyssClam, BShipEngine, BAbyssPalmLeaves, BAbyssPalmTrunk:
 							inc(Type.enumConstructor(b.k).substr(1));
+						case BBonusSmall, BBonusMedium:
+							var k = z > @:privateAccess g.waterLevel ? "hexaTierra" : "hexaMar";
+							n.set(k, (n.exists(k) ? n.get(k) : 0) + (b.k == BBonusSmall ? 1 : 5));
 						default:
 						}
 						var under = kinds[bytes.get(addr(x, y, z - 1))];

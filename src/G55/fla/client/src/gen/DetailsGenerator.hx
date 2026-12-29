@@ -295,6 +295,9 @@ class DetailsGenerator extends BiomeGenerator {
 		"BIMars" => [46., 62., 81.],
 		"BIMoon" => [43., 43., 43.],
 		"BIAcidForest" => [43., 43., 43.],
+		// los Abismos: el 5 % de tierra; menos que la superficie de los otros planetas (80 cargas en uno normal), y lo demas bajo el
+		// agua (BiomeGenerator.abHexalite)
+		"BIAbyss" => [150., 114., 123.],
 	];
 	/** la receta de un bioma que no esta en BONUS_RECIPE, con grutas y sin ellas */
 	static inline var BONUS_RECIPE_CAVES = 110.;

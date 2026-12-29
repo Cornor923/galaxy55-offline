@@ -115,6 +115,9 @@ class WorldData {
 	/** anomalias puestas por el generador (DetailsGenerator.placed: posicion y tipo), para la Base de datos ESCorp */
 	public function anomalies() return gen.placed;
 
+	/** celdas x, y, z de los bloques con BFTrack puestos por el generador */
+	public function trackCells() return gen.trackCells;
+
 	/** progreso del generador (0..1) */
 	public function genProgress() : Float return gen.progress;
 
@@ -188,6 +191,7 @@ class WorldData {
 		for( k in sg.hblocks.keys() ) h.set(k, sg.hblocks.get(k));
 		g.hblocks = h;
 		g.placed = sg.placed.copy();
+		g.trackCells = sg.trackCells.copy();
 		@:privateAccess {
 			g.waterLevel = sg.waterLevel;
 			g.waterLimit = sg.waterLimit;

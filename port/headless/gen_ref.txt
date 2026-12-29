@@ -193,9 +193,9 @@
 # Los Abismos (BIAbyss; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube Generator.VERSION):
 # planeta oceano, sin las estructuras de los otros planetas salvo la Invisible (Structures: SURFACE_IN_OCEAN). Templo marino en
 # ~1 planeta normal de cada 5 (aqui el 9), epave engloutie en ~1 de cada 100 (aqui el 123, con la Invisible).
-7 BIAbyss 1 6 CBD69C5A -
-1234 BIAbyss 2 6 F43EFE79 -
-9 BIAbyss 2 6 DA039CA9 seatemple
-123 BIAbyss 2 6 D1135EA6 abysswreck,invisible
-42 BIAbyss 3 6 E239A912 leviathan
-58 BIAbyss 2 6 A597B9B7 seapyramid
+7 BIAbyss 1 6 CF5A1DBD -
+1234 BIAbyss 2 6 41E15D5E seatemple,seavolcano
+9 BIAbyss 2 6 59C827BB seastation
+123 BIAbyss 2 6 C8A54295 abysswreck,seastation,invisible
+42 BIAbyss 3 6 F41D15B1 -
+58 BIAbyss 2 6 5D89A1C0 bluehole,seapyramid,leviathan

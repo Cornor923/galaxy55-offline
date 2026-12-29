@@ -688,11 +688,13 @@ class WorldProcess {
 	}
 
 	/**
-	 * Process.initTrack/onInitLevel: el original buscaba los BFTrack en las celdas de cada trozo al cargarlo. El generador no
-	 * pone ninguno, asi que basta con mirar los cambios del jugador (World.editMap) en vez de recorrer todo el planeta.
+	 * Process.initTrack/onInitLevel: el original buscaba los BFTrack en las celdas de cada trozo al cargarlo. Aqui, en vez de
+	 * recorrer todo el planeta, los que ha puesto el generador (WorldData.trackCells) y los cambios del jugador (World.editMap).
 	 */
 	function initTrack() {
 		var size = world.size;
+		// los del generador que siguen en su sitio
+		for( c in world.trackCells() ) checkTrack(c[0], c[1], c[2]);
 		for( key in world.editMap.keys() ) {
 			var gi : Int = world.editMap.get(key);
 			gi &= 0xFFFF; // sin el nivel del agua
@@ -700,7 +702,7 @@ class WorldProcess {
 			var b = Block.all[gi];
 			if( b == null || !b.hasProp(PTrack) ) continue;
 			var c = key >> WorldData.ZBITS;
-			tracks.push({ x : c % size, y : Std.int(c / size), z : key & (WorldData.HEIGHT - 1), b : b, dist : trackDist(b), on : false });
+			checkTrack(c % size, Std.int(c / size), key & (WorldData.HEIGHT - 1));
 		}
 	}
 
