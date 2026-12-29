@@ -3256,8 +3256,8 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Station abandonnee: una pequena cupula cerrada de 7 de diametro y 4 de alto, posada en el fondo llano a 9 o mas de hondo. Zocalo de
-	 * mur des fonds, vitre blindee, y blindaje para el marco de la puerta, cuatro pilares y lo mas alto. Dentro, en seco (una braise
-	 * solidificada bajo el suelo), un gros cristal d'hexalite (abSiteDetails). Media esfera de radio^2 11: no tiene picos sueltos
+	 * mur des fonds, vitre blindee, y blindaje para el marco de la puerta, cuatro pilares y lo mas alto. Dentro, en seco, un gros cristal
+	 * d'hexalite sobre una braise solidificada (abSiteDetails). Media esfera de radio^2 11: no tiene picos sueltos
 	 */
 	function abStation( x : Int, y : Int, z : Int ) : Bool {
 		if( get(x, y, z) != WATER || z > waterLevel - 9 ) return false;
@@ -3974,22 +3974,20 @@ class BiomeGenerator extends Generator {
 			case "station":
 				inline function sx( u : Int, v : Int ) return s.x + abDX(s.d, s.side, u, v);
 				inline function sy( u : Int, v : Int ) return s.y + abDY(s.d, s.side, u, v);
-				// la braise, bajo una capa de arena y un poco hacia la puerta, para que toda la entrada quede en seco. Su esfera
-				// (WorldProcess.HEAT_RADIUS) no puede tener agua: fuera de la cupula, arena en su lugar (si no, bolsas de aire al pie del
-				// muro donde el fondo baja), menos delante de la puerta; dentro, aire. En medio, la hexalita
-				var hx = sx(1, 0), hy = sy(1, 0), hz = s.z - 2;
+				// la braise, en el suelo justo debajo de la hexalita del medio: su esfera (WorldProcess.HEAT_RADIUS) llega a toda la cupula y
+				// a la puerta. No puede tener agua: dentro, aire; fuera, arena (si no, bolsas de aire al pie del muro)
+				var hz = s.z - 1;
 				for( w in -3...4 )
 					for( v in -3...4 )
 						for( u in -3...4 )
-							if( u * u + v * v + w * w < 16 && get(hx + u, hy + v, hz + w) == WATER ) set(hx + u, hy + v, hz + w, abSand);
-				for( h in 0...2 ) for( u in 3...(h == 0 ? 5 : 4) ) set(sx(u, 0), sy(u, 0), s.z + h, EMPTY);
+							if( u * u + v * v + w * w < 16 && get(s.x + u, s.y + v, hz + w) == WATER ) set(s.x + u, s.y + v, hz + w, abSand);
+				for( h in 0...2 ) set(sx(3, 0), sy(3, 0), s.z + h, EMPTY);
 				for( h in 0...3 )
 					for( v in -2...3 )
 						for( u in -2...3 )
 							if( u * u + v * v <= (h < 2 ? 5 : 2) ) set(sx(u, v), sy(u, v), s.z + h, EMPTY);
-				set(hx, hy, hz + 1, abSand);
-				set(hx, hy, hz, alloc(BHeater));
-				heaterCells.push([real(hx), real(hy), hz]);
+				set(s.x, s.y, hz, alloc(BHeater));
+				heaterCells.push([real(s.x), real(s.y), hz]);
 				set(s.x, s.y, s.z, alloc(BBonusLarge));
 				abVentNear(s.x, s.y, 9);
 				grow(s, 3, 6, 6, anemone);
