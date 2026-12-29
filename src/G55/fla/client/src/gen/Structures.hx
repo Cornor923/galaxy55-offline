@@ -92,12 +92,20 @@ class Structures {
 	/**
 	 * anadido del port: lo que no sale en un bioma pero guarda su turno: si le toca la region, se queda vacia. Con notIn, su sitio
 	 * pasaria a las demas (una sola por region, las mas raras primero) y saldrian todas mas a menudo. La Fournaise: nada verde ni
-	 * florido (jardines y gruta de citronox, arboles, bosquets, praderas, calendulas), y ninguna veta (cavematerial, cavewall: hojas,
-	 * roca helada o acida, ajenas a un volcan)
+	 * florido (jardines y gruta de citronox, arboles, bosquets, praderas, calendulas)
 	 */
 	static var BLANK_IN : haxe.ds.Map<String, Array<String>> = [
-		"BIEmber" => ["cavefield", "caveceilplant", "cavetoxic", "caveheal", "caveceilcharges", "cavematerial", "cavewall", "tree", "grove",
-			"meadow", "heal"],
+		"BIEmber" => ["cavefield", "caveceilplant", "cavetoxic", "caveheal", "caveceilcharges", "tree", "grove", "meadow", "heal"],
+	];
+
+	/**
+	 * anadido del port: lo que ya no sale en ningun planeta desde esa version del generador, guardando su turno como BLANK_IN: las
+	 * demas salen igual de a menudo, y los planetas de antes no cambian. Las vetas (Filons): una mancha de otra roca en la pared
+	 * de las grutas, sin interes. Su anomalia sigue en kubindex.json ("old") para los planetas que las tienen
+	 */
+	static var BLANK_SINCE : haxe.ds.Map<String, Int> = [
+		"cavematerial" => 6,
+		"cavewall" => 6,
 	];
 
 	public static var ALL : Array<StructureDef> = [
@@ -181,7 +189,7 @@ class Structures {
 		var out = [];
 		for( e in ALL ) {
 			if( e.stage != stage || (only != null && e.id != only) || e.event != null ) continue;
-			if( !fits(e, biome, version) || (only != null && isBlank(e, biome)) ) continue;
+			if( !fits(e, biome, version) || (only != null && isBlank(e, biome, version)) ) continue;
 			out.push(e);
 		}
 		out.sort(function(a, b) {
@@ -191,8 +199,9 @@ class Structures {
 		return out;
 	}
 
-	/** su turno en ese bioma deja la region vacia (BLANK_IN) */
-	public static function isBlank( e : StructureDef, biome : String ) : Bool {
+	/** su turno deja la region vacia: en ese bioma (BLANK_IN) o en todos desde una version (BLANK_SINCE) */
+	public static function isBlank( e : StructureDef, biome : String, version : Int ) : Bool {
+		if( BLANK_SINCE.exists(e.id) && version >= BLANK_SINCE.get(e.id) ) return true;
 		var l = BLANK_IN.get(biome);
 		return l != null && l.indexOf(e.id) >= 0;
 	}

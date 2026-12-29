@@ -15,6 +15,8 @@ typedef KubAnomaly = {
 	 * planeta de la partida se genero con el (sigue en su mundo)
 	 */
 	var event : String;
+	/** ya no sale en los planetas nuevos (Structures.BLANK_SINCE: las vetas): solo se lista si ya se ha identificado en uno de antes */
+	var old : Bool;
 }
 
 /** Donde se encuentra una ficha: biomas de planeta, anomalias (id) y tipos de cometa. */
@@ -123,6 +125,7 @@ class KubData {
 					notIn : a.notIn == null ? null : [for( b in (a.notIn : Array<Dynamic>) ) Std.string(b)],
 					byBlocks : a.byBlocks == true,
 					event : a.event == null ? null : Std.string(a.event),
+					old : a.old == true,
 				});
 		for( b in Block.all ) {
 			if( b == null || BlockNames.entry(b) != b || hidden.exists(Type.enumConstructor(b.k)) ) continue;
@@ -471,9 +474,11 @@ class KubData {
 
 	/**
 	 * la anomalia sale en las listas: no es de un evento del calendario, o el evento dura hoy, o ya se ha identificado, o un planeta
-	 * de la partida se genero por primera vez con el evento (CalendarEvents.inSave: lo que pone se queda en su mundo, tambien en enero)
+	 * de la partida se genero por primera vez con el evento (CalendarEvents.inSave: lo que pone se queda en su mundo, tambien en enero).
+	 * La que ya no sale en los planetas nuevos (old), solo si se ha cruzado en uno de antes (en creativo, nunca)
 	 */
 	public function listed( info : SaveInfo, a : KubAnomaly ) : Bool {
+		if( a.old ) return Kubindex.ensure(info).anomalies.indexOf(a.id) >= 0;
 		return a.event == null || CalendarEvents.isActive(a.event) || Kubindex.anomalyKnown(info, a.id) || CalendarEvents.inSave(info, a.event);
 	}
 
