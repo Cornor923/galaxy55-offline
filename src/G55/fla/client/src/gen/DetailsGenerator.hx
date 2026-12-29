@@ -582,7 +582,8 @@ class DetailsGenerator extends BiomeGenerator {
 		/** una columna de la obra: b en su z, por debajo rows de muro y roca hasta la ladera, aire por encima */
 		inline function column( px : Int, py : Int, pz : Int, b : Int, rows : Int ) {
 			var h = height(px, py);
-			for( k in pz + 1...h ) set(px, py, k, EMPTY);
+			// h incluida: ahi puede haber un citronox viejo (azCitronox), que si no se quedaba en el aire
+			for( k in pz + 1...h + 1 ) set(px, py, k, EMPTY);
 			set(px, py, pz, b);
 			var k = pz - 1;
 			while( k > 0 && k >= h ) {

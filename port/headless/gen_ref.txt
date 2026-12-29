@@ -204,7 +204,7 @@
 # Los Montes Azules (BIAzure; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube
 # Generator.VERSION): colinas, macizos con lagos en la cima, nubes solidas con Corazones de nube, nubes de tormenta. El Islote
 # celeste en 5 (pequeno); 52: las ruinas de una cima; 59 grande: 4 macizos.
-52 BIAzure 1 6 1755B3FC cavegarden,summitruins
+52 BIAzure 1 6 174CAA77 cavegarden,summitruins
 59 BIAzure 1 6 1E0DEE29 -
 5 BIAzure 1 6 12352329 skyisland
 1040 BIAzure 2 6 A2CE6338 cavegarden,volcano
