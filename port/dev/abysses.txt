@@ -99,8 +99,8 @@ tp 110.3 91.2 53.1
 lookat 115.5 87.5 51
 wait 3
 shot abysses_chimeneas
-# el templo marino (planeta normal 1234) y la epave engloutie (planeta normal 123): otras dos partidas
-newgame 1234 izq t2
+# el templo marino (planeta normal 5) y la epave engloutie (planeta normal 123): otras dos partidas
+newgame 5 izq t2
 waitfor planet 6000
 wait 60
 find anomaly seatemple
@@ -118,8 +118,8 @@ tp fx-9 fy-9 fz+9
 lookat fx+1 fy fz+1
 wait 60
 shot abysses_epave
-# la carcasse de leviathan (planeta normal 58) y las salas de sus grutas: el techo de fils-lucioles
-newgame 58 izq t2
+# la carcasse de leviathan (planeta normal 4) y las salas de sus grutas: el techo de fils-lucioles
+newgame 4 izq t2
 waitfor planet 6000
 wait 60
 find anomaly leviathan
@@ -145,9 +145,9 @@ tp fx-1.5 fy+0.5 fz+2
 lookat fx+0.5 fy+0.5 fz+1
 wait 40
 shot abysses_fosil
-# el volcan sous-marin (planeta pequeno 7), el trou bleu (normal 58: la boca desde arriba) y la station abandonnee (normal 9: dentro
+# el volcan sous-marin (planeta normal 4), el trou bleu (normal 1: la boca desde arriba) y la station abandonnee (normal 9: dentro
 # se esta en seco por la braise del generador: "vitals" debe decir nadando false)
-newgame 7 izq t1
+newgame 4 izq t2
 waitfor planet 6000
 wait 60
 find anomaly seavolcano
@@ -159,7 +159,7 @@ tp fx-9 fy-8 fz+5
 lookat fx fy fz+5
 wait 3
 shot abysses_volcan
-newgame 58 izq t2
+newgame 1 izq t2
 waitfor planet 6000
 wait 60
 find anomaly bluehole
@@ -230,4 +230,19 @@ tp fx-0.5 fy-2.6 fz+5.2
 lookat fx fy+1.5 fz+5
 wait 40
 shot abysses_hexalita_agua
+# las plantas sumergidas, la estrella de mar y la palourde geante en cubo de cristal (BFInBox), en hilera sobre la arena
+filla 50 50 80 80 95 95 BAbyssSand
+filla 50 50 80 80 96 110 none
+setp 58 66 96 BGlassBoxAbyssSeagrass
+setp 60 66 96 BGlassBoxAbyssSeaFan
+setp 62 66 96 BGlassBoxAbyssFlameCoral
+setp 64 66 96 BGlassBoxAbyssAnemone
+setp 66 66 96 BGlassBoxAbyssTubeWorms
+setp 68 66 96 BGlassBoxAbyssThreads
+setp 70 66 96 BGlassBoxAbyssStarfish
+setp 72 66 96 BGlassBoxAbyssClam
+tp 65.5 60.5 97
+lookat 65.5 66.5 96.5
+wait 60
+shot abysses_cristal
 quit

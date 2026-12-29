@@ -3130,7 +3130,8 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Temple marin: una plataforma de mur des fonds (9 x 9 u 11 x 11) en el fondo a 10 o mas de hondo, con columnas en el borde
-	 * rematadas de nacar (algunas rotas), restos de un techo de nacar y un altar en el centro. El cofre del altar, al final (abDecor)
+	 * rematadas de nacar (un tercio, rotas) y, entre dos columnas enteras, a veces una viga de nacar: nada queda flotando. El cofre del
+	 * altar del centro, al final (abDecor)
 	 */
 	function abTemple( x : Int, y : Int, z : Int ) : Bool {
 		if( get(x, y, z) != WATER || z > waterLevel - 10 || !abFlat(x, y, z, 5) ) return false;
@@ -3144,15 +3145,19 @@ class BiomeGenerator extends Generator {
 				while( get(x + dx, y + dy, low) == WATER ) set(x + dx, y + dy, low--, abSand);
 				for( h in z + 1...top + 1 ) set(x + dx, y + dy, h, WATER);
 				var edge = dx == -r || dx == r || dy == -r || dy == r;
-				if( edge && (dx + dy) & 1 == 0 ) {
-					var broken = rnd.random(3) == 0, ph = broken ? 1 + rnd.random(4) : top - z - 1;
-					for( h in z + 1...z + 1 + ph ) set(x + dx, y + dy, h, wall);
-					if( !broken ) set(x + dx, y + dy, top, nacre);
-				} else if( edge && rnd.random(2) == 0 )
-					set(x + dx, y + dy, top, nacre);
-				else if( !edge && (dx == -r + 1 || dx == r - 1 || dy == -r + 1 || dy == r - 1) && rnd.random(3) == 0 )
-					set(x + dx, y + dy, top, nacre);
+				if( !edge || (dx + dy) & 1 != 0 ) continue;
+				var broken = rnd.random(3) == 0, ph = broken ? 1 + rnd.random(4) : top - z - 1;
+				for( h in z + 1...z + 1 + ph ) set(x + dx, y + dy, h, wall);
+				if( !broken ) set(x + dx, y + dy, top, nacre);
 			}
+		// las vigas, cuando ya estan todas las columnas: de una entera a la siguiente
+		inline function whole( dx : Int, dy : Int ) return get(x + dx, y + dy, top - 1) == wall;
+		for( i in -r + 1...r )
+			if( (i + r) & 1 != 0 )
+				for( e in [-r, r] ) {
+					if( whole(i - 1, e) && whole(i + 1, e) && rnd.random(3) > 0 ) set(x + i, y + e, top, nacre);
+					if( whole(e, i - 1) && whole(e, i + 1) && rnd.random(3) > 0 ) set(x + e, y + i, top, nacre);
+				}
 		set(x, y, z + 1, nacre);
 		abSites.push({ kind : "temple", x : x, y : y, z : z, d : null, side : 0 });
 		return true;
@@ -3578,11 +3583,11 @@ class BiomeGenerator extends Generator {
 				put(3, anemone);
 			default:
 				if( wall.length > 0 )
-					for( k in 0...4 ) {
+					for( k in 0...3 ) {
 						var c = some(wall);
 						for( p in wall ) {
 							var dx = realDist(p[0] - c[0]), dy = realDist(p[1] - c[1]), dz = p[2] - c[2];
-							if( dx * dx + dy * dy + dz * dz < 6 && get(p[0], p[1], p[2]) == ROCK && rnd.random(6) > 0 ) set(p[0], p[1], p[2], nacre);
+							if( dx * dx + dy * dy + dz * dz < 6 && get(p[0], p[1], p[2]) == ROCK && rnd.random(5) > 0 ) set(p[0], p[1], p[2], nacre);
 						}
 					}
 				hang(5);
@@ -3673,13 +3678,13 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Las cargas de los Abismos, todas bajo el agua (con el chiffrage: como los Treefonds, por debajo de los Sables arides): vetas
-	 * de eterium (de 3 a 8 bloques) en la roca que toca el agua a 20 o mas de hondo (paredes de fosas y grutas, fondo rocoso); matas
+	 * de eterium (de 3 o 4 bloques, a 10 o mas una de otra) en la roca que toca el agua a 20 o mas de hondo (paredes de fosas y grutas, fondo rocoso); matas
 	 * de anemonas de citronox (de 2 a 5) en el suelo de las grutas, ademas de las de las fosas (abPlants)
 	 */
 	function abCharges() {
 		var eth = alloc(BAbyssEtherium), citro = alloc(BAbyssCitronoxAnemone);
 		var deep = waterLevel - 20;
-		var cand = [];
+		var cand = [], veins = [];
 		for( i in 0...Math.round(size * size / 1800) ) {
 			var ntry = 50;
 			while( ntry-- > 0 ) {
@@ -3691,9 +3696,12 @@ class BiomeGenerator extends Generator {
 				for( z in 6...zmax + 1 )
 					if( get(x, y, z) == ROCK && abWet(x, y, z) ) cand.push(z);
 				if( cand.length == 0 ) continue;
-				var z = cand[rnd.random(cand.length)];
+				var z = cand[rnd.random(cand.length)], near = false;
+				for( v in veins ) if( Math.abs(realDist(v[0] - x)) < 10 && Math.abs(realDist(v[1] - y)) < 10 && Math.abs(v[2] - z) < 10 ) near = true;
+				if( near ) continue;
+				veins.push([x, y, z]);
 				set(x, y, z, eth);
-				var n = 2 + rnd.random(6);
+				var n = 2 + rnd.random(2);
 				for( k in 0...40 ) {
 					var px = x + rnd.random(3) - 1, py = y + rnd.random(3) - 1, pz = z + rnd.random(3) - 1;
 					if( get(px, py, pz) == ROCK && abFree(px, py) ) {
@@ -3944,7 +3952,7 @@ class BiomeGenerator extends Generator {
 				bottom(4, () -> clam);
 				bottom(5, () -> anemone);
 				bottom(3, () -> star);
-				var n = 9;
+				var n = 4;
 				for( i in 0...400 ) {
 					if( n == 0 ) break;
 					var px = s.x + rnd.random(s.r * 2 + 13) - s.r - 6, py = s.y + rnd.random(s.r * 2 + 13) - s.r - 6, pz = s.z + rnd.random(12);

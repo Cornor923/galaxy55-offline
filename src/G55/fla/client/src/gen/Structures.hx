@@ -132,18 +132,18 @@ class Structures {
 		// anadido del port: el crater del cristal rosa, solo en Gray Haven (~1 planeta normal de cada 20)
 		def("pinkcrater", "pinkcrater", Surface, 20, (g, x, y, z) -> g.detPinkCrater(x, y, z), ["BIGrayHaven"]),
 		// anadido del port: los Abismos, con z el fondo (la primera celda de agua). La epave engloutie (la capsula estrellada del fondo
-		// del mar) en ~1 planeta normal de cada 100 y el templo marin en ~1 de cada 5 (los dos solo caben en el fondo llano y hondo)
+		// del mar) en ~1 planeta normal de cada 100 y el temple marin en el 15 % (los dos solo caben en el fondo llano y hondo)
 		def("abysswreck", "abysswreck", Surface, 90, (g, x, y, z) -> g.abWreck(x, y, z), ["BIAbyss"]),
-		def("seatemple", "seatemple", Surface, 4.25, (g, x, y, z) -> g.abTemple(x, y, z), ["BIAbyss"]),
-		// y la carcasse de leviathan, el espinazo y las costillas de un animal enorme, en el 30 % de los planetas normales
-		def("leviathan", "leviathan", Surface, 2.5, (g, x, y, z) -> g.abLeviathan(x, y, z), ["BIAbyss"]),
+		def("seatemple", "seatemple", Surface, 6, (g, x, y, z) -> g.abTemple(x, y, z), ["BIAbyss"]),
+		// y la carcasse de leviathan, el espinazo y las costillas de un animal enorme, en el 25 % de los planetas normales
+		def("leviathan", "leviathan", Surface, 3, (g, x, y, z) -> g.abLeviathan(x, y, z), ["BIAbyss"]),
 		// y la pyramide sous-marine: la piramide de los otros planetas en el fondo, casi tres veces mas comun que ella: el 6 % de los
 		// planetas grandes, el 2,7 % de los normales (no cabe en 1 region de cada 10)
 		def("seapyramid", "seapyramid", Surface, 32.75, (g, x, y, z) -> g.abPyramid(x, y, z), ["BIAbyss"]),
-		// el trou bleu y el volcan sous-marin, en el 15 % de los planetas normales cada uno, y la station abandonnee, en el 5 %
+		// el trou bleu en el 20 % de los planetas normales, el volcan sous-marin en el 18 % y la station abandonnee en el 5 %
 		// (en los grandes, otra p: P_LARGE)
-		def("bluehole", "bluehole", Surface, 6, (g, x, y, z) -> g.abBlueHole(x, y, z), ["BIAbyss"]),
-		def("seavolcano", "seavolcano", Surface, 5.75, (g, x, y, z) -> g.abVolcano(x, y, z), ["BIAbyss"]),
+		def("bluehole", "bluehole", Surface, 4, (g, x, y, z) -> g.abBlueHole(x, y, z), ["BIAbyss"]),
+		def("seavolcano", "seavolcano", Surface, 4.75, (g, x, y, z) -> g.abVolcano(x, y, z), ["BIAbyss"]),
 		def("seastation", "seastation", Surface, 19.25, (g, x, y, z) -> g.abStation(x, y, z), ["BIAbyss"]),
 		def("pillars", "pillars", Surface, 200, (g, x, y, z) -> g.detStrangePilars(x, y, z)),
 		def("highbuilding", "ruins", Surface, 40, (g, x, y, z) -> g.detHighBuilding(x, y, z), null, null, null, ["BIAcidForest"]),
