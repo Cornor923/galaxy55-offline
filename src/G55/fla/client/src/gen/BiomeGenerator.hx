@@ -3463,7 +3463,7 @@ class BiomeGenerator extends Generator {
 				}
 				for( i in 0...16 ) {
 					var px = x + rnd.random(9) - 4, py = y + rnd.random(9) - 4, cz = abFloor(px, py);
-					if( cz > 0 && cz <= f + 3 && cz < deep && abFree(px, py) && abOnFloor(px, py, cz) && get(px, py, cz - 1) != mouth ) set(px, py, cz, worms);
+					if( rnd.random(10) > 0 && cz > 0 && cz <= f + 3 && cz < deep && abFree(px, py) && abOnFloor(px, py, cz) && get(px, py, cz - 1) != mouth ) set(px, py, cz, worms);
 				}
 			}
 	}
@@ -3967,7 +3967,7 @@ class BiomeGenerator extends Generator {
 					set(px, py, pz, alloc(BMinIron));
 					n--;
 				}
-				grow(s, 14, s.r - 1, s.r - 1, alloc(BAbyssTubeWorms));
+				grow(s, 13, s.r - 1, s.r - 1, alloc(BAbyssTubeWorms));
 				grow(s, 1, 3, 3, alloc(BBonusMedium));
 				grow(s, 4, s.r + 2, s.r + 2, anemone);
 				abVentAround(s.x, s.y, s.r + 1);
