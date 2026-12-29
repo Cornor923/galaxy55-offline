@@ -80,11 +80,13 @@ class Structures {
 
 	/**
 	 * anadido del port: la p de una estructura en un bioma, si no es la suya (los Treefonds: el doble de ruinas subterraneas; la
-	 * Fournaise: el doble de volcanes, la unica lava de verdad del planeta con sus cascadas, que alli son siempre de lava)
+	 * Fournaise: el doble de volcanes y de tierra quemada, y 1,5 veces mas crateres de meteorito; sus cascadas son siempre de lava. Una sola
+	 * estructura por region y las mas raras primero (active): al bajar su p, una estructura deja pasar a mas de las otras, y hace falta
+	 * bajarla un poco mas de la cuenta, 2.5 y no 3 para el doble de tierra quemada)
 	 */
 	static var P_IN : haxe.ds.Map<String, haxe.ds.Map<String, Float>> = [
 		"BIHollows" => ["cavebuilding" => 7.5],
-		"BIEmber" => ["volcano" => 7.5],
+		"BIEmber" => ["volcano" => 7.5, "burned" => 2.5, "crater" => 6],
 	];
 
 	public static var ALL : Array<StructureDef> = [
