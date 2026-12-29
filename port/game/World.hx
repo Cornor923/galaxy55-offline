@@ -1411,6 +1411,12 @@ class World extends WorldData {
 		return fam == 1 && up != 0 && !waterLvl.exists(cellKey(x, y, z));
 	}
 
+	/** la cara del agua hacia esa celda va con las que tocan un bloque; contra un bloque parcial seco (junto a una braise), con las del aire */
+	inline function touchSide( x : Int, y : Int, z : Int ) : Bool {
+		var id = voxel(x, y, z);
+		return id != 0 && (tagOf(id) == BTFull || tagOf(id) == BTAlpha);
+	}
+
 	/** altura de una esquina: media de las celdas de la familia que la tocan (1 si alguna tiene liquido encima) */
 	function liquidCorner( c : MeshCtx, cx : Int, cy : Int, z : Int, fam : Int ) : Float {
 		var sum = 0., n = 0;
@@ -1430,11 +1436,7 @@ class World extends WorldData {
 	 */
 	function addLiquid( c : MeshCtx, m : ChunkBuf, b : Block, fam : Int, x : Int, y : Int, z : Int, su : Float, sd : Float, sx : Float, sy : Float, neg : Bool, ?touch : ChunkBuf ) {
 		var fx = x, fy = y, fz = z;
-		// el agua contra un bloque parcial seco (junto a la esfera de una braise) sigue la del aire de al lado
-		function side( nx, ny, nz ) {
-			var id = voxel(nx, ny, nz);
-			return touch != null && id != 0 && (tagOf(id) == BTFull || tagOf(id) == BTAlpha) ? touch : m;
-		}
+		inline function side( nx, ny, nz ) return touch != null && touchSide(nx, ny, nz) ? touch : m;
 		inline function open( nx, ny, nz ) return fam == 1 ? waterOpen(c, nx, ny, nz) : openCascade(nx, ny, nz);
 		var full = liquidFull(c, x, y, z, fam);
 		var h00 = fz + (full ? 1. : liquidCorner(c, x, y, z, fam)), h10 = fz + (full ? 1. : liquidCorner(c, x + 1, y, z, fam));

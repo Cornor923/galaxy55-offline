@@ -659,6 +659,7 @@ class GameView {
 	}
 
 	public function dispose() {
+		GameRenderer.eyesInWater = false;
 		stopSounds();
 		if( net != null ) net.dispose();
 		if( ship != null ) ship.dispose();
@@ -2792,6 +2793,7 @@ class GameView {
 		world.sky.follow(c.pos.x, c.pos.y, c.pos.z);
 		world.sky.update(1 / 60);
 		world.sky.setLiquid(null, 0);
+		GameRenderer.eyesInWater = false;
 		for( r in robots ) r.update(1 / 60, px, py, pz);
 		world.updateWrap(px, py);
 		hand.update(null, c, 0, 0);

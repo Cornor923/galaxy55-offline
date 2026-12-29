@@ -1,10 +1,10 @@
-# agua vista a traves de otras caras de agua (World.emitMesh: LAYER_WATER, LAYER_WATER_DEPTH y LAYER_WATER_TOUCH): una
+# agua vista a traves de otras caras de agua (World.emitMesh: solo se pinta la mas cercana, LAYER_WATER_DEPTH y LAYER_WATER): una
 # piramide de agua en escalones sobre un estanque, vista desde los cuatro lados a la misma distancia. Las cuatro capturas
 # deben verse iguales (salvo el cielo) y cada una simetrica: antes, segun el orden de dibujo, una parte salia clara (solo la
 # cara cercana) y otra mas oscura (varias caras), con un corte recto en el borde del chunk (x = 64 en capas_n). Despues, de
-# arriba, un hielo y unas hojas sumergidos vistos desde dos lados (sin cubo oscuro ni manchas en escalera sobre las hojas,
-# como en un bosque inundado de Otono: antes salian desde un lado), un acuario de cristal (el agua de dentro se ve), desde
-# dentro del estanque y con agua puesta que baja de un pilar sobre el estanque, vista desde dos lados
+# arriba, un hielo y unas hojas sumergidos vistos desde dos lados (los dos se ven bajo el agua, sin cubo oscuro alrededor), un
+# acuario de cristal (el agua de dentro llega hasta el cristal), desde dentro del estanque y con agua puesta que baja de un pilar
+# sobre el estanque, vista desde dos lados
 #   powershell -File port/dev/devrun.ps1 -Script port/dev/agua_capas.txt -Extra "--bgbiome=BIAutumn"
 wait 3
 planet

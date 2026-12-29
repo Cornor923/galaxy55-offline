@@ -1,0 +1,316 @@
+# Bloques en el agua (Los Abismos, planeta normal 5): los que no llenan su celda tienen que verse metidos en ella (WorldData.soakedId),
+# sin cubo de aire alrededor ni capa de agua que flote; a traves de un cristal o de unas hojas, el agua como si no estuvieran.
+# - eau_fondo_*, eau_superficie_*: una hilera de cada clase (formas, cristales, hojas, plantas) en el fondo y en la superficie
+# - eau_massif_*: setos y montones de varios bloques, sobre el borde de un trozo (x = 96); eau_hielo_*: hielo y cristal tintado
+# - eau_horizon_*: el mar hasta el horizonte desde 10 y desde 0 bloques, sin franjas de bordes rectos
+# - vaiven: de pie bajo el agua, "camara z" casi 0, "nadar cambia 0" y "sonidos ninguno" en todos
+# La pieza seca de una braise y la station abandonnee: abysses.txt y braise_mer.txt
+#   powershell -File port/dev/devrun.ps1 -Script port/dev/eau.txt -Timeout 300
+wait 3
+newgame 5 izq t2
+waitfor planet 6000
+wait 60
+creative
+helptext 0
+tap h
+winsize 1280 720
+tp 100.5 100.5 82
+wait 5
+filla 84 86 118 116 81 95 none
+print sea
+filla 86 88 114 114 73 75 BAbyssSand
+filla 86 88 114 114 76 80 BAbyssWater
+set 90 94 76 BWoodPlate
+set 92 94 76 BShipPlate
+set 94 94 76 BAbyssNacrePlate
+set 96 94 76 BWoodStairs
+set 98 94 76 BWoodStairsTurn1
+set 100 94 76 BRockStairsTurn2
+set 102 94 76 BAbyssNacreStairsTurn3
+set 104 94 76 BIronFence
+set 106 94 76 BWoodColumn
+set 108 94 76 BRockColumn
+set 110 94 76 BChest
+set 90 98 76 BGlass
+set 92 98 76 BShipGlass
+set 94 98 76 BShipGlass2
+set 96 98 76 BShipGlassBlack
+set 98 98 76 BIce
+set 100 98 76 BShipGlassRed
+set 102 98 76 BGlassBoxAbyssSeagrass
+set 104 98 76 BGlassBoxAbyssClam
+set 106 98 76 BKubeFog
+set 108 98 76 BKubeAmethyste
+set 110 98 76 BMarsQuickSand
+set 90 102 76 BGreenLeaves
+set 92 102 76 BPinkLeaves
+set 94 102 76 BAbyssPalmLeaves
+set 96 102 76 BShedGlass
+set 98 102 76 BWoodWindow
+set 100 102 76 BLeavesCurtain
+set 102 102 76 BShipDoorY
+set 104 102 76 BShipDoorYOpen
+set 106 102 76 BAluminium
+set 108 102 76 BBlackLight
+set 110 102 76 BIronLight
+set 90 106 76 BAutumnHerbs1
+set 92 106 76 BPinkFlower
+set 94 106 76 BHighHerb2
+set 96 106 76 BAbyssSeagrass
+set 98 106 76 BAbyssFlameCoral
+set 100 106 76 BAbyssClam
+set 102 106 76 BAbyssStarfish
+set 104 106 76 BBonusSmall
+set 106 106 76 BBonusMedium
+set 108 106 76 BAlienTreasure
+set 110 106 76 BWoodSignPost
+wait 90
+tp 94.5 91.5 76
+lookat 94.5 95.5 76
+wait 4
+shot eau_fondo_formes_0
+tp 104.5 91.5 76
+lookat 104.5 95.5 76
+wait 4
+shot eau_fondo_formes_1
+tp 94.5 95.5 76
+lookat 94.5 99.5 76
+wait 4
+shot eau_fondo_verres_0
+tp 104.5 95.5 76
+lookat 104.5 99.5 76
+wait 4
+shot eau_fondo_verres_1
+tp 94.5 99.5 76
+lookat 94.5 103.5 76
+wait 4
+shot eau_fondo_feuilles_0
+tp 104.5 99.5 76
+lookat 104.5 103.5 76
+wait 4
+shot eau_fondo_feuilles_1
+tp 94.5 103.5 76
+lookat 94.5 107.5 76
+wait 4
+shot eau_fondo_plantes_0
+tp 104.5 103.5 76
+lookat 104.5 107.5 76
+wait 4
+shot eau_fondo_plantes_1
+filla 84 86 118 116 73 95 none
+filla 86 88 114 114 77 79 BAbyssSand
+filla 86 88 114 114 80 80 BAbyssWater
+set 90 94 80 BWoodPlate
+set 92 94 80 BShipPlate
+set 94 94 80 BAbyssNacrePlate
+set 96 94 80 BWoodStairs
+set 98 94 80 BWoodStairsTurn1
+set 100 94 80 BRockStairsTurn2
+set 102 94 80 BAbyssNacreStairsTurn3
+set 104 94 80 BIronFence
+set 106 94 80 BWoodColumn
+set 108 94 80 BRockColumn
+set 110 94 80 BChest
+set 90 98 80 BGlass
+set 92 98 80 BShipGlass
+set 94 98 80 BShipGlass2
+set 96 98 80 BShipGlassBlack
+set 98 98 80 BIce
+set 100 98 80 BShipGlassRed
+set 102 98 80 BGlassBoxAbyssSeagrass
+set 104 98 80 BGlassBoxAbyssClam
+set 106 98 80 BKubeFog
+set 108 98 80 BKubeAmethyste
+set 110 98 80 BMarsQuickSand
+set 90 102 80 BGreenLeaves
+set 92 102 80 BPinkLeaves
+set 94 102 80 BAbyssPalmLeaves
+set 96 102 80 BShedGlass
+set 98 102 80 BWoodWindow
+set 100 102 80 BLeavesCurtain
+set 102 102 80 BShipDoorY
+set 104 102 80 BShipDoorYOpen
+set 106 102 80 BAluminium
+set 108 102 80 BBlackLight
+set 110 102 80 BIronLight
+set 90 106 80 BAutumnHerbs1
+set 92 106 80 BPinkFlower
+set 94 106 80 BHighHerb2
+set 96 106 80 BAbyssSeagrass
+set 98 106 80 BAbyssFlameCoral
+set 100 106 80 BAbyssClam
+set 102 106 80 BAbyssStarfish
+set 104 106 80 BBonusSmall
+set 106 106 80 BBonusMedium
+set 108 106 80 BAlienTreasure
+set 110 106 80 BWoodSignPost
+wait 90
+tp 94.5 91.5 81.6
+lookat 94.5 95.5 80
+wait 1
+tp 94.5 91.5 81.6
+shot eau_superficie_formes_0
+tp 104.5 91.5 81.6
+lookat 104.5 95.5 80
+wait 1
+tp 104.5 91.5 81.6
+shot eau_superficie_formes_1
+tp 94.5 95.5 81.6
+lookat 94.5 99.5 80
+wait 1
+tp 94.5 95.5 81.6
+shot eau_superficie_verres_0
+tp 104.5 95.5 81.6
+lookat 104.5 99.5 80
+wait 1
+tp 104.5 95.5 81.6
+shot eau_superficie_verres_1
+tp 94.5 99.5 81.6
+lookat 94.5 103.5 80
+wait 1
+tp 94.5 99.5 81.6
+shot eau_superficie_feuilles_0
+tp 104.5 99.5 81.6
+lookat 104.5 103.5 80
+wait 1
+tp 104.5 99.5 81.6
+shot eau_superficie_feuilles_1
+tp 94.5 103.5 81.6
+lookat 94.5 107.5 80
+wait 1
+tp 94.5 103.5 81.6
+shot eau_superficie_plantes_0
+tp 104.5 103.5 81.6
+lookat 104.5 107.5 80
+wait 1
+tp 104.5 103.5 81.6
+shot eau_superficie_plantes_1
+filla 84 86 118 116 81 95 none
+filla 84 86 118 116 70 75 BAbyssSand
+filla 84 86 118 116 76 80 BAbyssWater
+filla 94 100 97 103 76 79 BGreenLeaves
+filla 100 100 103 103 76 79 BRockStairs
+filla 106 100 109 103 76 78 BGlass
+filla 88 100 91 103 76 79 BIronFence
+filla 94 106 97 109 76 78 BAbyssNacrePlate
+filla 100 106 103 109 78 80 BShipGlassBlue
+filla 106 106 109 109 76 80 BWoodColumn
+wait 60
+tp 98.5 94.5 77 1.5708 0
+wait 3
+shot eau_massif_dedans
+tp 98.5 94.5 83 0 0
+lookat 98.5 101.5 79
+wait 1
+tp 98.5 94.5 83
+shot eau_massif_dessus
+tp 104.5 114.5 83 0 0
+lookat 103.5 107.5 79
+wait 1
+tp 104.5 114.5 83
+shot eau_massif_dessus2
+filla 84 86 118 116 81 95 none
+filla 84 86 118 116 73 75 BAbyssSand
+filla 84 86 118 116 76 80 BAbyssWater
+filla 94 100 96 102 76 77 BIce
+filla 100 100 102 102 76 80 BIce
+filla 106 100 108 102 78 81 BIce
+filla 94 106 94 106 76 81 BShipGlassRed
+filla 97 106 97 106 76 80 BShipGlassRed
+filla 100 106 100 106 76 79 BShipGlassRed
+filla 103 106 103 106 78 78 BShipGlassRed
+filla 106 106 108 108 76 80 BGreenLeaves
+wait 60
+tp 101.5 94.5 77 1.5708 0
+wait 3
+shot eau_hielo_dedans
+tp 101.5 94.5 82.5 0 0
+lookat 101.5 101.5 80
+wait 1
+tp 101.5 94.5 82.5
+shot eau_hielo_dessus
+tp 101.5 110.5 82.5 0 0
+lookat 101.5 105.5 80
+wait 1
+tp 101.5 110.5 82.5
+shot eau_hielo_dessus2
+tp 101.5 111.5 77 -1.5708 0
+wait 3
+shot eau_hielo_dedans2
+filla 84 86 118 116 81 95 none
+filla 84 86 118 116 73 75 BAbyssSand
+filla 84 86 118 116 76 80 BAbyssWater
+mode survival
+set 88 100 76 BAbyssNacrePlate
+life 100 100
+tp 88.5 100.5 77.1 0 -0.4
+wait 90
+vaiven on
+wait 400
+vaiven off BAbyssNacrePlate
+filla 92 100 92 100 76 77 BAbyssSand
+set 92 100 78 BWoodPlate
+life 100 100
+tp 92.5 100.5 79.1 0 -0.4
+wait 90
+vaiven on
+wait 400
+vaiven off BWoodPlate
+set 96 100 76 BRockStairs
+life 100 100
+tp 96.5 100.5 77.1 0 -0.4
+wait 90
+vaiven on
+wait 400
+vaiven off BRockStairs
+set 100 100 76 BShedLight
+life 100 100
+tp 100.5 100.5 77.1 0 -0.4
+wait 90
+vaiven on
+wait 400
+vaiven off BShedLight
+set 104 100 76 BBlackLight
+life 100 100
+tp 104.5 100.5 77.1 0 -0.4
+wait 90
+vaiven on
+wait 400
+vaiven off BBlackLight
+set 108 100 76 BChest
+life 100 100
+tp 108.5 100.5 77.1 0 -0.4
+wait 90
+vaiven on
+wait 400
+vaiven off BChest
+set 112 100 76 BIronFence
+life 100 100
+tp 112.5 100.5 77.1 0 -0.4
+wait 90
+vaiven on
+wait 400
+vaiven off BIronFence
+mode creative
+filla 84 86 118 116 76 80 BAbyssWater
+tp 100 100 90
+wait 5
+filla 100 100 100 100 80 90 BAbyssRock
+wait 60
+tp 100.5 100.5 91.01 0 -0.12
+wait 3
+shot eau_horizon_e
+tp 100.5 100.5 91.01 0.7 -0.12
+wait 3
+shot eau_horizon_diag
+tp 100.5 100.5 91.01 2.3 -0.12
+wait 3
+shot eau_horizon_diag2
+filla 100 100 100 100 81 90 none
+tp 100.5 100.5 81.01 0 -0.12
+wait 3
+shot eau_horizon_bas_e
+tp 100.5 100.5 81.01 0.7 -0.12
+wait 3
+shot eau_horizon_bas_diag
+quit
