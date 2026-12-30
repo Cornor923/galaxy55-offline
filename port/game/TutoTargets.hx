@@ -20,8 +20,9 @@ class TutoTargets {
 			case Tutorial.ETHERIUM: nearest(g, BBlueCrystalLight);
 			case Tutorial.BAUXITE: nearest(g, BMinAluminium);
 			case Tutorial.ALU, Tutorial.PLATES if( inShip ): craftTarget(g);
-			case Tutorial.COMPUTER, Tutorial.DATABASE, Tutorial.CONTRACTS if( inShip ): computerCell(g);
-			case Tutorial.HULL: [];
+			case Tutorial.COMPUTER, Tutorial.CONTRACTS if( inShip ): computerCell(g);
+			// el Kubindex y el inventario se abren donde sea
+			case Tutorial.HULL, Tutorial.DATABASE, Tutorial.INVENTORY: [];
 			// la base del rayo de luz
 			default: inShip ? [] : [{ x : ship.x, y : ship.y, z : Std.int(ship.z) }];
 		}

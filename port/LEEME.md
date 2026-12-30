@@ -25,24 +25,25 @@ El formato de las partidas puede cambiar entre versiones: no cuentes con que las
 
 ## Controles
 
-Se pueden cambiar en Opciones > Controles > Personalizar teclas (añadido del port). Por defecto son los del juego original (el movimiento y la física son una copia de `ent/Hero.hx` y `Game.moveHero`).
+Se pueden cambiar en Opciones > Controles > Personalizar teclas (añadido del port). Por defecto son los del juego original, salvo el inventario (E), el casco (C) y el Kubindex (Q) (el movimiento y la física son una copia de `ent/Hero.hx` y `Game.moveHero`).
 
 | Acción | Teclas |
 |---|---|
-| Moverse | W/Z/↑ avanzar, S/↓ retroceder, A/D y ←/→ de lado (en Opciones pueden girar, como en el original) |
+| Moverse | W/Z/↑ avanzar, S/↓ retroceder, A/D (Q/D en un teclado AZERTY) y ←/→ de lado (en Opciones pueden girar, como en el original) |
 | Mirar | ratón (o mando) |
 | Saltar y jetpack | Espacio o Ctrl; en el aire, jetpack (gasta combustible, se recarga en el suelo) |
 | Caminar despacio | X |
-| Casco | H quita o pone el casco |
+| Casco | C quita o pone el casco |
 | Coordenadas y FPS | F las muestra u oculta (ocultas al empezar, como en el original) |
-| Excavar o colocar | clic izquierdo, E o Mayús (mantener). Con la mano vacía excava; con un bloque, lo coloca si algo lo sujeta |
+| Excavar o colocar | clic izquierdo (mantener). Con la mano vacía excava; con un bloque, lo coloca si algo lo sujeta |
 | Elegir casilla | 1–0 o la rueda del ratón (pasa de un extremo de la barra al otro; se quita en Opciones > Controles); Tab = excavador (mano vacía) |
 | Tirar la pila elegida | R o Supr |
 | Activar (ordenador de a bordo, puertas, bomba exótica) | apuntar y pulsar y soltar. Si se mantiene hasta que el bloque se rompe, se excava: así se recoge la bomba exótica sin que explote (hace falta una carga de eterium, como para la roca exótica). El ordenador del sintetizador también funciona con un bloque en la mano y con el clic derecho (cambio del port) |
 | Cantina de ESCorp (cofre) | apuntar y pulsar y soltar. El juego no se para: arrastrar y soltar entre la cantina y el inventario (clic derecho la mitad o una, Mayús/Ctrl + clic la mitad/una, doble clic junta; o flechas e Intro, o cruceta, A y X), arrastrar fuera de la ventana mira y alejarse la cierra (Esc y B también) |
 | Volver a la nave | Mayús+K (deja lo que llevas en un contenedor, ver más abajo), o entrar en el haz de luz del aterrizaje |
 | Pilotar la nave (añadido del port) | ordenador de a bordo > Nave > Pilotar la nave: WASD o palanca izquierda la mueven sobre el planeta, el ratón o la palanca derecha giran la cámara, E, Esc, B o Start la dejan donde está (frena, se endereza y aterriza sola) |
-| Inventario y paleta | I: en aventura, la pantalla de inventario (arrastrar, partir montones, tirar fuera); en creativo, la paleta de bloques (clic = poner el bloque en la casilla elegida, rueda = página) |
+| Kubindex (añadido del port) | Q (A en un teclado AZERTY), a pie, en la nave o pilotándola; también un botón del inventario y de la paleta. Q, Esc o B lo cierra |
+| Inventario y paleta | E: en aventura, la pantalla de inventario (arrastrar, partir montones, tirar fuera); en creativo, la paleta de bloques (clic = poner el bloque en la casilla elegida, rueda = página) |
 | Pausa | Esc |
 | Guardado rápido | F5 |
 | Captura de pantalla | F2: un PNG sin el casco ni el HUD, al tamaño de la ventana, en `%APPDATA%\Galaxy55\screenshots\` |
@@ -50,7 +51,7 @@ Se pueden cambiar en Opciones > Controles > Personalizar teclas (añadido del po
 | Multijugador (añadido del port) | T o Intro abre el chat, en un planeta o en el espacio (pilotando, Intro deja la nave; Tab al escribir: mundo o planeta, en el espacio los que están en él; `/m pseudo texto`: privado, `/r texto`: responder, `/clear`: vaciar el chat, `/help`: comandos del chat; flecha arriba: lo ya mandado; rueda o RePág/AvPág: historial); Tab mantenido muestra los jugadores (pulsado, sigue siendo el excavador). Lo que dicen los que están cerca sale también en un bocadillo encima de su nombre. Opciones > Chat esconde las muertes, las conexiones y las llegadas al planeta. Al entrar vuelven los últimos mensajes del mundo y tus privados; al llegar a un planeta, los últimos de su chat |
 
 No hay botón de correr, como en el original. Mando: palanca izquierda mueve, derecha mira, A salta y jetpack, B camina despacio,
-RT excava, LT coloca, RB/LB o cruceta derecha/izquierda cambian de casilla, Y tira el bloque, Back casco, Start pausa. Menús: flechas/Intro/Esc, ratón o mando.
+RT excava, LT coloca, RB/LB o cruceta derecha/izquierda cambian de casilla, Y tira el bloque, cruceta arriba abre el Kubindex, Back casco, Start pausa. Menús: flechas/Intro/Esc, ratón o mando.
 
 ## Multijugador (añadido del port)
 
@@ -261,7 +262,7 @@ macOS (`port/tools/build-hlc-sources.sh`) se hacen en Linux.
   la arena para la caída; al salir por debajo, la caída se cuenta desde la salida. En el original solo ralentizaba el tiempo:
   la velocidad seguía creciendo dentro y el daño llegaba al final, el de toda la caída. Como en el original, con los ojos
   dentro la arena quita vida y mirando abajo desde ella no se apunta nada.
-- La Base de datos ESCorp (ordenador de a bordo) es un añadido de este port: el Kubindex con todos los kubes, los tipos de
+- La Base de datos ESCorp (el Kubindex, tecla Q) es un añadido de este port: el Kubindex con todos los kubes, los tipos de
   planeta y de cometa, las anomalías y las recetas, que se van llenando al jugar. La marca de lo nuevo es un icono de Mush
   (`recent.png`, Motion Twin, CC BY-NC-SA 4.0). La fuente y la cascada de lava son anomalías aparte de las de agua.
 - Los cometas son un añadido de este port: mundos de 96x96 que visitan los sistemas un tiempo (los da una tirada fija por

@@ -2,9 +2,9 @@ import Ui;
 import SaveData.SaveInfo;
 
 /**
- * Base de datos ESCorp (anadido del port, ver Kubindex), desde el ordenador de a bordo. Tres pestanas: el Kubindex (kubes
+ * Kubindex, la Base de datos ESCorp (anadido del port, ver Kubindex): GalaxyApp.openDatabase. Tres pestanas: los kubes (los
  * localizados y recuperados, con su ficha), los planetas (tipos explorados y sus kubes) y las recetas descubiertas.
- * No para el juego, como los contratos. Raton, teclado (Tab, flechas, Intro, Esc) y mando (LB/RB, cruceta, A, B).
+ * No para el juego, como los contratos. Raton, teclado (Tab, flechas, Intro, Esc o su tecla) y mando (LB/RB, cruceta, A, B).
  */
 class DatabasePanel extends h2d.Object {
 
@@ -14,6 +14,7 @@ class DatabasePanel extends h2d.Object {
 	public static inline var CW = 1152;
 	public static inline var CH = 498;
 	static var TABS = ["tab.kubindex", "tab.planets", "tab.recipes"];
+	static inline var PLANETS = 1;
 
 	public var onClose : Void -> Void;
 	public var info(default, null) : SaveInfo;
@@ -34,9 +35,12 @@ class DatabasePanel extends h2d.Object {
 	var content : h2d.Object;
 	var infoText : h2d.Text;
 	var hover : String;
+	/** tutorial: el tipo de planeta cuya pagina pide (Tutorial.kubindexPage); null = nada que marcar */
+	public var tutoBiome(default, null) : String;
 
-	public function new( parent : h2d.Object, atlas : h3d.mat.Texture, info : SaveInfo ) {
+	public function new( parent : h2d.Object, atlas : h3d.mat.Texture, info : SaveInfo, ?tutoBiome : String ) {
 		super(parent);
+		this.tutoBiome = tutoBiome;
 		this.atlas = atlas;
 		this.info = info;
 		Kubindex.ensure(info);
@@ -89,11 +93,38 @@ class DatabasePanel extends h2d.Object {
 			view.refresh();
 		}
 		setHover(null);
+		drawTabs();
+	}
+
+	function drawTabs() {
 		tabsG.clear();
 		for( j in 0...TABS.length ) {
 			Theme.rect(tabsG, px + 24 + j * 210, py + 66, 200, 38, j == tab ? Theme.ACCENT : 0xFFFFFF, j == tab ? 0.35 : 0.06);
 			tabTexts[j].textColor = j == tab ? Theme.TEXT : Theme.DIM;
+			if( j == PLANETS && tab != PLANETS && tutoBiome != null ) frame(tabsG, px + 24 + j * 210, py + 66, 200, 38);
 		}
+	}
+
+	/** marco verde de lo que pide el tutorial, como el de los botones del ordenador de a bordo (GalaxyApp.markTutoButton) */
+	public static function frame( g : h2d.Graphics, x : Float, y : Float, w : Float, h : Float ) {
+		var m = 3, t = 2, c = TutoGuide.GREEN;
+		Theme.rect(g, x - m, y - m, w + 2 * m, t, c);
+		Theme.rect(g, x - m, y + h + m - t, w + 2 * m, t, c);
+		Theme.rect(g, x - m, y - m, t, h + 2 * m, c);
+		Theme.rect(g, x + w + m - t, y - m, t, h + 2 * m, c);
+	}
+
+	/** el tipo de planeta, ya explorado, cuya pagina esta a la vista (null: otra pestana, un desconocido o una anomalia) */
+	public function biomeShown() : String {
+		var v = tab == PLANETS ? Std.downcast(view, KubPlanetsView) : null;
+		return v == null ? null : v.biomeShown();
+	}
+
+	/** la pagina que pedia el tutorial ya esta a la vista: fuera las marcas y la frase de abajo */
+	public function tutorialDone() {
+		tutoBiome = null;
+		drawTabs();
+		setHover(hover);
 	}
 
 	/** ir a la ficha de un kube en el Kubindex (clic en una ficha de una receta o de un planeta) */
@@ -106,8 +137,9 @@ class DatabasePanel extends h2d.Object {
 	/** linea de abajo: lo que hay bajo el raton o, si nada, la ayuda de los controles */
 	public function setHover( s : String ) {
 		hover = s;
-		infoText.text = s != null ? s : KubText.get("hint");
-		infoText.textColor = s != null ? Theme.TEXT : Theme.DIM;
+		var tuto = s == null && tutoBiome != null;
+		infoText.text = s != null ? s : tuto ? TutoText.get("database.page").split("%planet%").join(ExpData.ExpOffline.biomeName(tutoBiome)) : KubText.get("hint");
+		infoText.textColor = s != null ? Theme.TEXT : tuto ? TutoGuide.GREEN : Theme.DIM;
 	}
 
 	public function scroll( delta : Float ) view.scroll(delta);
@@ -121,7 +153,7 @@ class DatabasePanel extends h2d.Object {
 		if( K.isPressed(K.UP) ) dy = -1;
 		if( K.isPressed(K.DOWN) ) dy = 1;
 		if( K.isPressed(K.TAB) ) dt2 = K.isDown(K.SHIFT) ? -1 : 1;
-		var ok = K.isPressed(K.ENTER) || K.isPressed(K.NUMPAD_ENTER), back = K.isPressed(K.ESCAPE);
+		var ok = K.isPressed(K.ENTER) || K.isPressed(K.NUMPAD_ENTER), back = K.isPressed(K.ESCAPE) || Keys.pressed("kubindex");
 		var page = K.isPressed(K.PGUP) ? -1 : K.isPressed(K.PGDOWN) ? 1 : 0;
 		if( pad != null ) {
 			if( pad.isPressed(pad.config.dpadLeft) ) dx = -1;

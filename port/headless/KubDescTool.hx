@@ -27,7 +27,7 @@ class KubDescTool {
 	static var LANGS = ["fr", "en", "es"];
 
 	static var CONSIGNE = [
-		"Fichier à remplir : les descriptions des blocs du Kubindex de Galaxy 55 (la base de données ESCorp de l'ordinateur de bord).",
+		"Fichier à remplir : les descriptions des blocs du Kubindex de Galaxy 55 (la base de données ESCorp).",
 		"Chaque bloc a une fiche ; sa description s'affiche dans un cadre sous son nom. Les blocs sont dans l'ordre du jeu, rangés par catégorie : la planète, la comète ou l'anomalie où on le trouve d'abord, puis les blocs fabriqués, les spéciaux, les kubes et les charges.",
 		"À remplir : seulement description_fr, entre les guillemets. Ne pas modifier id (identifiant technique qui sert à remettre le texte dans le jeu) ni nom_fr (nom actuel du bloc, pour information) ; ne pas ajouter, supprimer ni déplacer d'entrées.",
 		"Longueur conseillée : une à trois phrases, 300 caractères au plus (environ 7 lignes dans la fiche ; au-delà, la fiche défile).",

@@ -2049,7 +2049,7 @@ class GameView {
 	function updateAction( tmod : Float, controls : Bool, pad : hxd.Pad ) {
 		var held = false, forceEmpty = false;
 		if( controls && actionKeys ) {
-			// teclas de Keys (por defecto clic / E / Mayus, clic central = copiar, 1-0 casillas, Tab excavador, R / Supr tirar)
+			// teclas de Keys (por defecto clic izquierdo, clic central = copiar, 1-0 casillas, Tab excavador, R / Supr tirar)
 			held = Keys.down("action");
 			if( pad != null ) {
 				var rt = pad.isDown(pad.config.RT), lt = pad.isDown(pad.config.LT);

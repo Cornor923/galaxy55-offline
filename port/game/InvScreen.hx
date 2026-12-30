@@ -16,9 +16,9 @@ import IconMesh.Icons;
  *   - doble clic: juntar en esa casilla las otras pilas del mismo bloque, hasta el maximo
  *   - soltar fuera del panel, o hacer clic fuera con una pila en el cursor: tirarla al suelo, como R; clic derecho fuera: una unidad
  *   - 1-0 (Keys) sobre una casilla: cambiarla con esa casilla; R (Keys "drop") sobre una casilla: tirar su pila
- *   - mando y teclado: cruceta/flechas eligen la casilla, A/Intro = clic, X = clic derecho, Y = tirar, B/Esc/I = cerrar
+ *   - mando y teclado: cruceta/flechas eligen la casilla, A/Intro = clic, X = clic derecho, Y = tirar, B/Esc/E = cerrar
  *   - en la supervivencia de una partida creativa, arriba a la derecha el boton para volver a creativo (addCornerButton,
- *     ModeSwitch; Select del mando lo pulsa, GalaxyApp)
+ *     ModeSwitch; Select del mando lo pulsa, GalaxyApp); siempre, el del Kubindex (su tecla y cruceta arriba tambien: GalaxyApp)
  * La pila del cursor no sale del inventario: sigue en su casilla (que aqui se ve con lo que queda) hasta que se deja en otra o se
  * tira. Asi el guardado, los cambios de mundo y el Kubindex ven siempre el inventario entero, y al cerrar no hay nada que devolver.
  * La casilla elegida de la barra (blockIndex) es una posicion, como en Minecraft: no sigue al bloque que se mueve.
@@ -65,6 +65,8 @@ class InvScreen extends h2d.Object {
 	var mx = -1000.;
 	var my = -1000.;
 	var winEvents : hxd.Event -> Void;
+	/** borde derecho libre de la fila del titulo (addCornerButton) */
+	var cornerRight = -1.;
 	/** altura del centro del titulo: el boton de arriba a la derecha se centra con el */
 	var titleMid = 0.;
 
@@ -141,12 +143,14 @@ class InvScreen extends h2d.Object {
 	}
 
 	/** boton arriba a la derecha, centrado con el titulo (como Palette.addCornerButton): la bascula creativo / supervivencia
-	    (ModeSwitch.button). Va debajo de la pila del cursor */
-	public function addCornerButton( b : Ui.Widget ) {
+	    (ModeSwitch.button, mode) y el del Kubindex; el siguiente, a su izquierda. Va debajo de la pila del cursor */
+	public function addCornerButton( b : Ui.Widget, mode : Bool ) {
 		addChildAt(b, getChildIndex(hand));
-		b.x = Std.int(panel.xMax - 24 - b.w);
+		if( cornerRight < 0 ) cornerRight = panel.xMax - 24;
+		b.x = Std.int(cornerRight - b.w);
 		b.y = Std.int(titleMid - b.h * 0.5);
-		corner = b;
+		cornerRight = b.x - 12;
+		if( mode ) corner = b;
 	}
 
 	// ---------------------------------------------------------------- dibujo

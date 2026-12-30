@@ -6,19 +6,21 @@ typedef TutoTarget = { x : Int, y : Int, z : Int };
 /**
  * Tutorial de la partida de aventura (anadido del port). La nave tiene el casco agujereado (TutoSetup.HOLES):
  * SPACE    aterrizar de urgencia en el planeta 0 (los demas planetas y la salida del sistema estan cerrados: Space)
+ * DATABASE recien aterrizado, abrir el Kubindex y mirar la pagina del planeta que se acaba de descubrir (Terres Rouges)
  * EXIT     bajar al planeta por el teletransportador
  * HULL     explicacion: hace falta bauxita y, para minarla, cargas
  * CITRONOX 3 citronox viejos (cargas amarillas)   ETHERIUM 2 fragmentos de eterium (cargas azules)
- * BAUXITE  minar 2 bauxitas                        RETURN   volver a la nave por el rayo
+ * BAUXITE  minar 2 bauxitas                        INVENTORY abrir el inventario y cerrarlo
+ * RETURN   volver a la nave por el rayo
  * ALU      bauxita -> aluminio en el sintetizador  PLATES   aluminio -> blindaje
- * DATABASE ordenador de a bordo, Base de datos ESCorp (Kubindex: lo que ya has localizado y recuperado)
  * CONTRACTS ordenador de a bordo, Contactar con la ESCorp, Contratos ESCorp: basta con abrirlos (encargos de la ESCorp, y el
  *          contrato especial)
  * COMPUTER ordenador de a bordo, Modificar la nave HANGAR   tapar los agujeros (solo ahi y solo blindaje)
  * LEAVE    salir del hangar con la nave estanca    DONE     la ESCorp envia cargas y creditos, el planeta pasa a ser el
  *                                                           principal (Licenses) y se acaba
- * Mientras dura no se despega (GalaxyApp.buildComputer). El paso se guarda en SaveInfo.tuto. DATABASE y CONTRACTS van entre
- * PLATES y COMPUTER pero llevan los numeros siguientes a DONE: las partidas guardadas con el tutorial a medias conservan su paso.
+ * Mientras dura no se despega (GalaxyApp.buildComputer). El paso se guarda en SaveInfo.tuto. DATABASE, CONTRACTS (entre PLATES y
+ * COMPUTER) e INVENTORY llevan los numeros siguientes a DONE: las partidas guardadas con el tutorial a medias conservan su paso.
+ * Hasta la 1.1, DATABASE iba entre PLATES y CONTRACTS: una partida guardada ahi, con el blindaje hecho, sigue por CONTRACTS.
  */
 class Tutorial {
 
@@ -36,8 +38,9 @@ class Tutorial {
 	public static inline var LEAVE = 11;
 	public static inline var DONE = 12;
 	public static inline var DATABASE = 13;
-	/** el ultimo paso: su numero es el tope que acepta el servidor (TutoSetup.STEP_MAX). Un paso nuevo se numera despues: este vuelve a su 14 (las partidas lo guardan) y sube el tope */
-	public static inline var CONTRACTS = TutoSetup.STEP_MAX;
+	public static inline var CONTRACTS = 14;
+	/** el ultimo numero: es el tope que acepta el servidor (TutoSetup.STEP_MAX). Un paso nuevo se numera despues: este se queda en 15 (las partidas lo guardan) y sube el tope */
+	public static inline var INVENTORY = TutoSetup.STEP_MAX;
 
 	static inline var NEED_CITRONOX = 3;
 	static inline var NEED_ETHERIUM = 2;
@@ -65,25 +68,25 @@ class Tutorial {
 		var t = g.info.tuto;
 		if( t == null || g.info.mothership == true ) return;
 		if( g.hangar != null ) {
-			// sin pasar por la base de datos ni por los contratos tambien vale: esos pasos solo los presentan
-			if( t.step == COMPUTER || t.step == DATABASE || t.step == CONTRACTS ) t.step = HANGAR;
+			// sin pasar por los contratos tambien vale: ese paso solo los presenta
+			if( t.step == COMPUTER || t.step == CONTRACTS || (t.step == DATABASE && hasPlates(g)) ) t.step = HANGAR;
 			if( t.step == HANGAR && holesFilled(g) && g.hangarValid ) t.step = LEAVE;
 			else if( t.step == LEAVE && !holesFilled(g) ) t.step = HANGAR;
 			return;
 		}
 		if( t.spots == null && g.ship != null ) TutoSeed.seedPlanet(g);
 		// posado en el planeta: el paso no espera a sus bloques. En multijugador los pone el servidor (SPatch "tuto") y pueden
-		// llegar antes que la primera imagen en el planeta (servidor de Eternaltwin): el tutorial se quedaba en "baja"
-		if( t.step == SPACE && g.ship != null ) t.step = EXIT;
+		// llegar antes que la primera imagen en el planeta (servidor de Eternaltwin): el tutorial se quedaba en "aterriza"
+		if( t.step == SPACE && g.ship != null ) t.step = DATABASE;
 		switch( t.step ) {
 		case EXIT: if( g.pz < World.SHIP_Z ) { t.step = HULL; hullTime = 0; }
 		case HULL: if( (hullTime += dt) > HULL_TIME ) t.step = CITRONOX;
 		case CITRONOX: if( broken(g, BYellowCrystalLight) >= NEED_CITRONOX ) t.step = ETHERIUM;
 		case ETHERIUM: if( broken(g, BBlueCrystalLight) >= NEED_ETHERIUM ) t.step = BAUXITE;
-		case BAUXITE: if( count(g, [BMinAluminium, BAluminium, BShipHull]) >= holes() ) t.step = RETURN;
+		case BAUXITE: if( count(g, [BMinAluminium, BAluminium, BShipHull]) >= holes() ) t.step = INVENTORY;
 		case RETURN: if( g.pz >= World.SHIP_Z ) t.step = ALU;
 		case ALU: if( count(g, [BAluminium, BShipHull]) >= holes() ) t.step = PLATES;
-		case PLATES: if( count(g, [BShipHull]) >= holes() ) t.step = DATABASE;
+		case PLATES: if( hasPlates(g) ) t.step = CONTRACTS;
 		// guardada en el hangar: se vuelve a la nave sin el
 		case HANGAR, LEAVE: t.step = COMPUTER;
 		case DONE: finish(g);
@@ -133,21 +136,26 @@ class Tutorial {
 		return TutoText.get("synthonly");
 	}
 
-	/**
-	 * La Base de datos ESCorp se abre desde su paso (DATABASE, tras fabricar el blindaje) hasta el final: COMPUTER y los numeros
-	 * de despues (HANGAR, LEAVE, DONE y DATABASE) son todos posteriores a PLATES. Antes, el boton sale desactivado.
-	 */
-	public static function databaseAllowed( info : SaveInfo ) return !active(info) || info.tuto.step >= COMPUTER;
+	/** la pagina del Kubindex que pide el paso DATABASE, el tipo del planeta del tutorial (null: en otro paso) */
+	public static function kubindexPage( info : SaveInfo ) : String return active(info) && info.tuto.step == DATABASE ? info.biome : null;
 
-	/** se abre la Base de datos ESCorp: el paso DATABASE esta hecho, toca CONTRACTS */
-	public static function databaseOpened( info : SaveInfo ) if( active(info) && info.tuto.step == DATABASE ) info.tuto.step = CONTRACTS;
+	/** el Kubindex ensena la pagina de ese tipo de planeta (null: ninguna); true si con ella acaba el paso DATABASE */
+	public static function pageShown( g : GameView, biome : String ) : Bool {
+		if( biome == null || biome != kubindexPage(g.info) ) return false;
+		g.info.tuto.step = hasPlates(g) ? CONTRACTS : EXIT;
+		return true;
+	}
+
+	/** se cierra el inventario: el paso INVENTORY esta hecho, toca volver a la nave */
+	public static function inventoryClosed( info : SaveInfo ) if( active(info) && info.tuto.step == INVENTORY ) info.tuto.step = RETURN;
 
 	/**
-	 * Los Contratos ESCorp, y el boton Contactar con la ESCorp que lleva a ellos, se abren desde su paso (CONTRACTS, tras la Base
-	 * de datos ESCorp) hasta el final: COMPUTER y los numeros de despues menos DATABASE. Antes, los botones salen desactivados.
+	 * Los Contratos ESCorp, y el boton Contactar con la ESCorp que lleva a ellos, se abren desde su paso (CONTRACTS, tras fabricar el
+	 * blindaje) hasta el final: COMPUTER y los numeros de despues menos DATABASE e INVENTORY. Antes, los botones salen desactivados.
 	 * No hace falta cumplir ninguno: el paso solo los presenta.
 	 */
-	public static function contractsAllowed( info : SaveInfo ) return !active(info) || (info.tuto.step >= COMPUTER && info.tuto.step != DATABASE);
+	public static function contractsAllowed( info : SaveInfo )
+		return !active(info) || (info.tuto.step >= COMPUTER && info.tuto.step != DATABASE && info.tuto.step != INVENTORY);
 
 	/** se abren los Contratos ESCorp: el paso CONTRACTS esta hecho (abrir solo Contactar con la ESCorp no basta) */
 	public static function contractsOpened( info : SaveInfo ) if( active(info) && info.tuto.step == CONTRACTS ) info.tuto.step = COMPUTER;
@@ -189,14 +197,18 @@ class Tutorial {
 			case CITRONOX: TutoText.get("citronox", broken(g, BYellowCrystalLight), NEED_CITRONOX);
 			case ETHERIUM: TutoText.get("etherium", broken(g, BBlueCrystalLight), NEED_ETHERIUM);
 			case BAUXITE: TutoText.get("bauxite", count(g, [BMinAluminium, BAluminium, BShipHull]), holes());
+			case INVENTORY: TutoText.get(Keys.has("palette") && !touching() ? "inventory" : "inventory.nokey");
 			case RETURN: TutoText.get("return");
 			case ALU: TutoText.get(g.pz < World.SHIP_Z ? "return" : "alu", count(g, [BAluminium, BShipHull]), holes());
 			case PLATES: TutoText.get(g.pz < World.SHIP_Z ? "return" : "plates", count(g, [BShipHull]), holes());
-			case DATABASE: TutoText.get(g.pz < World.SHIP_Z ? "return" : "database");
+			case DATABASE: TutoText.get(Keys.has("kubindex") && !touching() ? "database" : "database.nokey").split("%planet%").join(ExpData.ExpOffline.biomeName(info.biome));
 			case CONTRACTS: TutoText.get(g.pz < World.SHIP_Z ? "return" : "contracts");
 			default: TutoText.get(g.pz < World.SHIP_Z ? "return" : "computer");
 		}
 	}
+
+	/** con el dedo (navegador): sin teclas, el inventario es un boton de la pantalla y el Kubindex, uno del inventario */
+	static inline function touching() : Bool return #if web TouchPad.active #else false #end;
 
 	/** celdas marcadas con el aura (la flecha apunta a la primera) */
 	public function targets( g : GameView ) return TutoTargets.of(g);
@@ -216,6 +228,9 @@ class Tutorial {
 		}
 		return n;
 	}
+
+	/** el blindaje de los agujeros ya esta hecho */
+	static function hasPlates( g : GameView ) : Bool return count(g, [BShipHull]) >= holes();
 
 	static function count( g : GameView, ks : Array<BlockKind> ) : Int {
 		var n = 0;

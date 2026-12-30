@@ -430,6 +430,8 @@ class GalaxyApp extends hxd.App {
 		// lo del juego que usan los datos (port/core) sin depender de la interfaz
 		Settings.keysLoad = function( o ) Keys.load(o);
 		Settings.keysSave = function() return Keys.save();
+		Settings.keysOld = Keys.keepOld;
+		KeyLayout.init(TEST_RUN);
 		Settings.firstLang = firstLang;
 		Settings.load();
 		// tarjeta grafica y driver (anadido del port), para los reportes de fallos de dibujo: gpu.txt junto a las partidas
@@ -696,6 +698,7 @@ class GalaxyApp extends hxd.App {
 				case "options.general", "options.controls", "options.graphics", "options.interface", "options.chat": buildOptionsSection(name.substr(8));
 				case "options.keys": buildKeys();
 				case "firstlang": buildFirstLang();
+				case "newkeys": buildNewKeys();
 				case "pause": buildPause();
 				case "mappause": buildMapPause();
 				case "computer": buildComputer();
@@ -3348,6 +3351,50 @@ class GalaxyApp extends hxd.App {
 		return s;
 	}
 
+	/**
+	 * quien ya jugaba antes de la 1.2 elige una vez, al abrir el juego, la tecla del inventario (Settings.newKeys). Si ya habia
+	 * cambiado esa tecla se queda como la tenia, sin preguntar
+	 */
+	function askNewKeys() : Bool {
+		if( Settings.newKeys || shotPath != null ) return false;
+		if( Keys.isDefaultOf("palette") ) return true;
+		Settings.newKeys = true;
+		Settings.save();
+		return false;
+	}
+
+	/** Las teclas de la 1.2 para quien jugaba con las de antes: el inventario con E o con I, y las demas que cambian */
+	function buildNewKeys() : Screen {
+		var lines = [Lang.t("newkeys.inventory")];
+		if( Keys.isDefaultOf("helmet") ) lines.push(Lang.t("newkeys.helmet"));
+		if( Keys.has("kubindex") ) lines.push(Lang.t("newkeys.kubindex"));
+		if( Keys.isDefaultOf("action") ) lines.push(Lang.t("newkeys.action"));
+		lines.push(Lang.t("newkeys.options"));
+		var t = Theme.text(null, Keys.fill(lines.join("\n")), 1.8, Theme.TEXT);
+		t.maxWidth = 700 / t.scaleX;
+		t.lineSpacing = 6;
+		var textH = Std.int(t.textHeight * t.scaleY);
+		var h = 110 + textH + 30 + 2 * 62 + 30;
+		var s = panelFor(780, h, Lang.t("newkeys.title"));
+		var y = (H - h) * 0.5;
+		t.setPosition((W - 700) * 0.5, y + 100);
+		s.addChild(t);
+		var x = (W - 460) * 0.5;
+		y += 100 + textH + 30;
+		for( i in 0...2 ) {
+			var key = i == 0 ? hxd.Key.E : hxd.Key.I;
+			var b = new Button(s, Lang.t(i == 0 ? "newkeys.use" : "newkeys.keep").split("%k%").join(Keys.name(key)), 460, 54);
+			s.add(b, x, y + i * 62);
+			b.onActivate = function() {
+				Keys.set("palette", 0, key);
+				Settings.newKeys = true;
+				Settings.save();
+				show("main");
+			};
+		}
+		return s;
+	}
+
 	static var OPTION_SECTIONS = ["general", "controls", "graphics", "interface", "chat"];
 
 	/** Opciones: una lista de secciones (todo junto ya no cabia en 720 de alto) */
@@ -3505,7 +3552,7 @@ class GalaxyApp extends hxd.App {
 
 	/**
 	 * Ordenador de a bordo (Game.openComputerMenu): Despegar, Nave (submenu con Pilotar la nave y Modificar la nave), Stockage,
-	 * Contactar con la ESCorp, Base de datos ESCorp, Licencias y, en multijugador, el boton del planeta. Durante el tutorial solo
+	 * Contactar con la ESCorp, Licencias y, en multijugador, el boton del planeta (el Kubindex se abre con su tecla: openDatabase). Durante el tutorial solo
 	 * salen los botones que ya se pueden usar (Despegar, Nave y los de los pasos alcanzados): los demas no se ven, en lugar de salir
 	 * desactivados. El menu se guarda y showComputer lo rehace cuando cambia lo que sale (computerLayout)
 	 */
@@ -3517,7 +3564,7 @@ class GalaxyApp extends hxd.App {
 		computerKey = computerLayout();
 		var tuto = Tutorial.active(game.info);
 		// botones antes de Cerrar; con muchos se juntan para que el panel quepa, y con todos (solo al editar la nodriza) son mas bajos
-		var shown = [!tuto, Tutorial.contractsAllowed(game.info), Tutorial.databaseAllowed(game.info), !tuto];
+		var shown = [!tuto, Tutorial.contractsAllowed(game.info), !tuto];
 		var n = 2 + shown.filter(v -> v).length + (mother ? 1 : 0) + (planetBtn != null ? 1 : 0);
 		var step = n > 8 ? 44 : n > 7 ? 48 : n > 6 ? 56 : 62;
 		var bh = Std.int(Math.min(54, step - 2));
@@ -3533,8 +3580,8 @@ class GalaxyApp extends hxd.App {
 		var storageBtn = new Button(s, Lang.t("computer.storage"), 460, bh);
 		storageBtn.enabled = !tuto;
 		computerStorage = storageBtn;
-		// Contactar con la ESCorp (anadido del port), encima de la Base de datos ESCorp: submenu con Comerciar, los contratos y las
-		// mejoras. En el tutorial sale desde el paso de los contratos
+		// Contactar con la ESCorp (anadido del port): submenu con Comerciar, los contratos y las mejoras. En el tutorial sale desde el
+		// paso de los contratos
 		var escorp = new Button(s, Lang.t("computer.escorp"), 460, bh);
 		escorp.enabled = Tutorial.contractsAllowed(game.info);
 		computerEscorp = escorp;
@@ -3542,14 +3589,10 @@ class GalaxyApp extends hxd.App {
 		var licenses = new Button(s, Lang.t("computer.licenses"), 460, bh);
 		licenses.enabled = !tuto;
 		computerLicenses = licenses;
-		// Base de datos ESCorp (Kubindex, anadido del port): tambien durante el tutorial, desde el paso que la presenta
-		var database = new Button(s, KubText.get("computer.database"), 460, bh);
-		database.enabled = Tutorial.databaseAllowed(game.info);
-		computerDatabase = database;
 		var close = new Button(s, Lang.t("computer.close"));
 		var rows : Array<Button> = [takeoff, ship];
 		// los que no salen se quitan (los botones siguen existiendo: markTutoButton y Dev los miran)
-		var optional = [storageBtn, escorp, database, licenses];
+		var optional = [storageBtn, escorp, licenses];
 		for( i in 0...optional.length )
 			if( shown[i] ) rows.push(optional[i]) else optional[i].remove();
 		if( planetBtn != null ) {
@@ -3589,7 +3632,6 @@ class GalaxyApp extends hxd.App {
 		storageBtn.onActivate = openStorage;
 		escorp.onActivate = openEscorp;
 		licenses.onActivate = openLicenses;
-		database.onActivate = openDatabase;
 		close.onActivate = function() resume();
 		s.onBack = function() resume();
 		return s;
@@ -4308,12 +4350,10 @@ class GalaxyApp extends hxd.App {
 		s.setFocus(s.widgets.indexOf(b));
 	}
 
-	/** tutorial: el boton del ordenador de a bordo que toca: Base de datos ESCorp, Contactar con la ESCorp o Nave (y en su submenu,
-	    Modificar la nave: buildShip) */
+	/** tutorial: el boton del ordenador de a bordo que toca: Contactar con la ESCorp o Nave (y en su submenu, Modificar la nave: buildShip) */
 	function tutoComputerButton() : Button {
 		if( game == null || !Tutorial.active(game.info) ) return null;
 		return switch( game.info.tuto.step ) {
-			case Tutorial.DATABASE: computerDatabase;
 			case Tutorial.CONTRACTS: computerEscorp;
 			case Tutorial.COMPUTER: computerShip;
 			default: null;
@@ -5323,11 +5363,11 @@ class GalaxyApp extends hxd.App {
 
 	/**
 	 * lo que decide los botones del menu del ordenador: el boton del planeta (multijugador) y, en el tutorial, los que ya salen
-	 * (Stockage y Licencias no; Contactar con la ESCorp y la Base de datos desde sus pasos)
+	 * (Stockage y Licencias no; Contactar con la ESCorp desde su paso)
 	 */
 	function computerLayout() : String {
 		var info = game == null ? null : game.info;
-		return planetButton() + "|" + Tutorial.active(info) + "|" + Tutorial.contractsAllowed(info) + "|" + Tutorial.databaseAllowed(info);
+		return planetButton() + "|" + Tutorial.active(info) + "|" + Tutorial.contractsAllowed(info);
 	}
 
 	/**
@@ -5348,8 +5388,6 @@ class GalaxyApp extends hxd.App {
 		markTutoButton(current, tutoComputerButton());
 	}
 
-	/** boton de la Base de datos ESCorp del ordenador de a bordo (en el tutorial, desde su paso) */
-	var computerDatabase : Button;
 	/** boton Stockage del ordenador de a bordo (no sale durante el tutorial) */
 	var computerStorage : Button;
 
@@ -5948,6 +5986,7 @@ class GalaxyApp extends hxd.App {
 		palette.onPick = function(b) game.setSlot(b);
 		palette.onClose = closePalette;
 		if( game.canSwitchMode() ) palette.addCornerButton(ModeSwitch.button(null, true, switchMode));
+		palette.addKubindexButton(ModeSwitch.labeled(null, [KubText.get("open")], kubindexFromInventory));
 		// multijugador: un administrador se hace invisible para los demas (CHide; el servidor contesta SHidden)
 		if( game.net != null && mp != null && mp.isPlaying() && mp.role == Owner ) {
 			var labels = [Lang.t("admin.hide.on"), Lang.t("admin.hide.off")];
@@ -5998,7 +6037,8 @@ class GalaxyApp extends hxd.App {
 		// siguiente inventario (una compra en la tienda) y al salir
 		else if( mp != null && mp.isPlaying() && game.hangar == null )
 			invScreen.onLayout = function() if( mp != null && mp.isPlaying() && game != null ) mp.client.send(CInvLayout(0, ServerItems.netInv(game.inv.inv)));
-		if( game.canSwitchMode() ) invScreen.addCornerButton(ModeSwitch.button(null, game.creative, switchMode));
+		if( game.canSwitchMode() ) invScreen.addCornerButton(ModeSwitch.button(null, game.creative, switchMode), true);
+		invScreen.addCornerButton(ModeSwitch.labeled(null, [KubText.get("open")], kubindexFromInventory), false);
 		paletteOpen = true;
 		captureMouse(false);
 		// el panel tiene su ayuda: la de las teclas del juego (hud) no se ve detras
@@ -6011,6 +6051,7 @@ class GalaxyApp extends hxd.App {
 		invScreen.remove();
 		invScreen = null;
 		paletteOpen = false;
+		if( game != null ) Tutorial.inventoryClosed(game.info);
 		if( game != null && state == Playing ) {
 			hud.visible = true;
 			captureMouse(true);
@@ -6203,19 +6244,47 @@ class GalaxyApp extends hxd.App {
 			Lang.t("contracts.abandon.warn").split("%n%").join("" + a.given), Theme.DANGER, function() p.abandon(a), function() p.paused = false, s2d);
 	}
 
-	/** Base de datos ESCorp (DatabasePanel, anadido del port), desde el ordenador de a bordo; en el tutorial es un paso */
+	/**
+	 * Kubindex, la Base de datos ESCorp (DatabasePanel, anadido del port): con su tecla (Keys "kubindex"; cruceta arriba en el mando) en
+	 * cualquier sitio donde se juega (el planeta, la nave, tambien pilotandola, el hangar y la nodriza) o con el boton del inventario y de
+	 * la paleta. No con la cantina abierta, el chat o el panneau, que tienen el teclado. Antes estaba en el ordenador de a bordo
+	 */
 	public var database : DatabasePanel;
 
 	public function openDatabase() {
-		if( game == null || database != null || !Tutorial.databaseAllowed(game.info) ) return;
+		if( game == null || database != null || paletteOpen || chest != null ) return;
 		if( current != null ) resume();
-		database = new DatabasePanel(s2d, atlas, game.info);
+		database = new DatabasePanel(s2d, atlas, game.info, Tutorial.kubindexPage(game.info));
 		database.onClose = closeDatabase;
-		Tutorial.databaseOpened(game.info);
 		paletteOpen = true;
 		captureMouse(false);
 		// la base de datos es translucida: la ayuda de las teclas del juego (hud) se veia detras de sus pestanas
 		hud.visible = false;
+	}
+
+	/** del inventario o la paleta al Kubindex: el boton, su tecla o cruceta arriba */
+	function kubindexFromInventory() {
+		closeInventory();
+		closePalette();
+		openDatabase();
+	}
+
+	/**
+	 * con el inventario, la paleta o el Kubindex abiertos, la tecla del otro pasa de uno a otro (escribiendo en la busqueda de la paleta
+	 * no, ni al inventario pilotando: alli no se abre). true: ha cambiado en esta imagen
+	 */
+	function swapPanels() : Bool {
+		if( database != null ) {
+			if( game.piloting || !Keys.pressed("palette") ) return false;
+			closeDatabase();
+			if( game.creative ) openPalette() else openInventory();
+			return true;
+		}
+		if( invScreen == null && (palette == null || palette.typing()) ) return false;
+		// en la paleta la cruceta es de la cuadricula
+		if( !Keys.pressed("kubindex") && !(invScreen != null && pad != null && pad.isPressed(pad.config.dpadUp)) ) return false;
+		kubindexFromInventory();
+		return true;
 	}
 
 	/**
@@ -6223,7 +6292,6 @@ class GalaxyApp extends hxd.App {
 	 * se acaba hasta tenerlos todos: al abrirla ya estan. Primero las fichas que ya salen en el Kubindex
 	 */
 	function warmIcons( info : SaveInfo ) {
-		if( !Tutorial.databaseAllowed(info) ) return;
 		var d = KubData.get();
 		var known = [for( e in d.entries ) if( Kubindex.known(info, e) ) e];
 		IconMesh.Icons.warm(known.concat(d.charges).concat(d.entries), atlas);
@@ -6829,7 +6897,7 @@ class GalaxyApp extends hxd.App {
 		tex.dispose();
 	}
 
-	/** Quitar o poner el casco (tecla H), con las mismas animaciones que Game.update del original. */
+	/** Quitar o poner el casco (tecla C), con las mismas animaciones que Game.update del original. */
 	function toggleHelmet() {
 		if( helmetSeq.length > 0 ) return;
 		if( helmetOn ) {
@@ -6990,6 +7058,7 @@ class GalaxyApp extends hxd.App {
 
 	/** tutorial: objetivo, flecha y aura jugando y en el mapa (no en pausa, en los menus ni con la tienda o la paleta abiertas) */
 	function updateTutorial( dt : Float ) {
+		Keys.padOn = pad != null && pad.connected;
 		var playing = state == Playing && game != null && !paletteOpen;
 		var onMap = state == Exploring && explorer != null && !explorer.paused && current == null;
 		var info = playing ? game.info : onMap ? spaceInfo : null;
@@ -7439,8 +7508,8 @@ class GalaxyApp extends hxd.App {
 					Settings.save();
 				}
 				#end
-				if( Settings.firstRun && shotPath == null ) show("firstlang") else
-				show(shotScreen == "load" || shotScreen == "new" || StringTools.startsWith(shotScreen, "options") ? shotScreen : "main");
+				if( Settings.firstRun && shotPath == null ) show("firstlang") else if( askNewKeys() ) show("newkeys") else
+				show(shotScreen == "load" || shotScreen == "new" || shotScreen == "newkeys" || StringTools.startsWith(shotScreen, "options") ? shotScreen : "main");
 			}
 		}
 		if( state == Menu || state == Loading ) {
@@ -7483,12 +7552,15 @@ class GalaxyApp extends hxd.App {
 				game.updateCamera();
 			} else if( paletteOpen ) {
 				game.stopSounds();
-				if( shop != null ) {
+				if( swapPanels() ) {}
+				else if( shop != null ) {
 					shop.update(dt, pad);
 				} else if( contracts != null ) {
 					contracts.update(dt, pad);
 				} else if( database != null ) {
 					database.update(dt, pad);
+					// tutorial: el paso del Kubindex acaba con la pagina de su planeta a la vista
+					if( database != null && Tutorial.pageShown(game, database.biomeShown()) ) database.tutorialDone();
 				} else if( storage != null ) {
 					storage.update(dt, pad);
 				} else if( invScreen != null ) {
@@ -7509,12 +7581,14 @@ class GalaxyApp extends hxd.App {
 					updateJetHud(game);
 				}
 				game.updateCamera();
+			} else if( chest == null && (Keys.pressed("kubindex") || (pad != null && pad.isPressed(pad.config.dpadUp))) ) {
+				openDatabase();
 			} else if( game.piloting && (K.isPressed(K.ESCAPE) || (pad != null && pad.isPressed(pad.config.start))) ) {
 				// anadido del port: Esc o Start dejan la nave donde esta (sin pausar)
 				game.stopPiloting();
 				pausedThisFrame = true;
 			} else if( chest == null && !game.piloting && (Keys.pressed("palette") || (pad != null && pad.isPressed(pad.config.ranalogClick))) ) {
-				// I / R3: la paleta en creativo; la pantalla de inventario en aventura y en supervivencia (con la bascula si la partida es creativa)
+				// E / R3: la paleta en creativo; la pantalla de inventario en aventura y en supervivencia (con la bascula si la partida es creativa)
 				if( game.creative ) openPalette() else openInventory();
 			} else if( chest == null && (K.isPressed(K.ESCAPE) || (pad != null && pad.isPressed(pad.config.start))) ) { pause(); pausedThisFrame = true; }
 			else {
@@ -7531,7 +7605,7 @@ class GalaxyApp extends hxd.App {
 				// Process.update del original: la cantina se cierra si el jugador se ha alejado
 				if( chest != null && chest.far(game) ) closeChest();
 				game.updateCamera();
-				// guardar (F5), coordenadas (F), casco (H) y la ayuda: teclas de Keys
+				// guardar (F5), coordenadas (F), casco (C) y la ayuda: teclas de Keys
 				if( Keys.pressed("save") ) saveGame(true, true);
 				autosaveTimer += dt;
 				if( autosaveTimer > 120 ) {

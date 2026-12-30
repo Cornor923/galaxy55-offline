@@ -26,24 +26,25 @@ The save format may change between versions: do not count on today's saves worki
 
 ## Controls
 
-They can be changed in Options > Controls > Customize keys (port addition). By default they are the original game's (movement and physics are a copy of `ent/Hero.hx` and `Game.moveHero`).
+They can be changed in Options > Controls > Customize keys (port addition). By default they are the original game's, except the inventory (E), the helmet (C) and the Kubindex (Q) (movement and physics are a copy of `ent/Hero.hx` and `Game.moveHero`).
 
 | Action | Keys |
 |---|---|
-| Move | W/Z/Up forward, S/Down back, A/D and Left/Right sideways (in Options they can turn, as in the original) |
+| Move | W/Z/Up forward, S/Down back, A/D (Q/D on an AZERTY keyboard) and Left/Right sideways (in Options they can turn, as in the original) |
 | Look | mouse (or gamepad) |
 | Jump and jetpack | Space or Ctrl; in the air, jetpack (uses fuel, recharges on the ground) |
 | Walk slowly | X |
-| Helmet | H takes it off or puts it on |
+| Helmet | C takes it off or puts it on |
 | Coordinates and FPS | F shows or hides them (hidden at the start, as in the original) |
-| Dig or place | left click, E or Shift (hold). With an empty hand you dig; with a block you place it if something supports it |
+| Dig or place | left click (hold). With an empty hand you dig; with a block you place it if something supports it |
 | Choose slot | 1-0 or mouse wheel (goes from one end of the bar to the other; turned off in Options > Controls); Tab = digger (empty hand) |
 | Drop the selected stack | R or Del |
 | Activate (on-board computer, doors, ancient bomb) | aim, press and release. Holding on until the block breaks digs it out instead: that is how an ancient bomb is picked up without setting it off (it needs an Etherium charge, like ancient rock). The synthesizer computer also works with a block in hand and with right click (port change) |
 | ESCorp canteen (chest) | aim, press and release. The game goes on: drag and drop between the canteen and the inventory (right click half or one, Shift/Ctrl + click half/one, double click gathers; or arrows and Enter, or d-pad, A and X), dragging outside the window looks around and walking away closes it (so do Esc and B) |
 | Return to the ship | Shift+K (leaves what you carry in a container, see below), or step into the landing light beam |
 | Pilot the ship (port addition) | on-board computer > Ship > Pilot the ship: WASD or left stick move it over the planet, mouse or right stick turn the camera, E, Esc, B or Start leave it where it is (it slows down, straightens up and lands by itself) |
-| Inventory and palette | I: in adventure, the inventory screen (drag, split stacks, throw outside); in creative, the block palette (click = put the block in the selected slot, wheel = page) |
+| Kubindex (port addition) | Q (A on an AZERTY keyboard), on foot, in the ship or while piloting it; also a button in the inventory and the palette. Q, Esc or B closes it |
+| Inventory and palette | E: in adventure, the inventory screen (drag, split stacks, throw outside); in creative, the block palette (click = put the block in the selected slot, wheel = page) |
 | Pause | Esc |
 | Quick save | F5 |
 | Screenshot | F2: a PNG without the helmet or the HUD, at the window size, in `%APPDATA%\Galaxy55\screenshots\` |
@@ -51,7 +52,7 @@ They can be changed in Options > Controls > Customize keys (port addition). By d
 | Multiplayer (port addition) | T or Enter opens the chat, on a planet or in space (while piloting, Enter leaves the ship; Tab while typing: world or planet, in space the players who are in space; `/m nickname text`: private, `/r text`: reply, `/clear`: clear the chat, `/help`: chat commands; Up arrow: messages already sent; mouse wheel or Page Up/Down: history); hold Tab for the player list (a tap still selects the digger). What nearby players say also shows in a bubble above their name. Options > Chat hides deaths, players joining and arrivals on the planet. Logging in brings back the last world messages and your private ones; landing on a planet, the last ones of its chat |
 
 There is no run button, as in the original. Gamepad: left stick moves, right stick looks, A jumps and jetpack, B walks slowly,
-RT digs, LT places, RB/LB or d-pad right/left change slot, Y drops, Back helmet, Start pause. Menus: arrows/Enter/Esc, mouse or gamepad.
+RT digs, LT places, RB/LB or d-pad right/left change slot, Y drops, d-pad up opens the Kubindex, Back helmet, Start pause. Menus: arrows/Enter/Esc, mouse or gamepad.
 
 ## Multiplayer (port addition)
 
@@ -257,7 +258,7 @@ from `port/tools/package.ps1`; the Linux HashLink (`port/tools/build-hl-linux.sh
   sand stops the fall; when leaving it from below, the fall counts from the way out. In the original it only slowed time
   down: the speed kept growing inside and the damage came at the end, that of the whole fall. As in the original, the sand
   takes life while your eyes are in it and, from inside, looking down aims at nothing.
-- The ESCorp database (on-board computer) is an addition of this port: the Kubindex with every kube, the planet and comet
+- The ESCorp database (the Kubindex, Q key) is an addition of this port: the Kubindex with every kube, the planet and comet
   types, the anomalies and the recipes, filled in as you play. The mark for new entries is an icon from Mush (`recent.png`,
   Motion Twin, CC BY-NC-SA 4.0). The lava source and the lava cascade are anomalies apart from the water ones.
 - Comets are an addition of this port: 96x96 worlds that visit systems for a while (a fixed draw per system and 2-hour slot,

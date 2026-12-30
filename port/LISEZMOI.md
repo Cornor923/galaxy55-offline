@@ -27,24 +27,25 @@ Le format des sauvegardes peut changer d'une version à l'autre : ne comptez pas
 
 ## Commandes
 
-Elles se changent dans Options > Contrôles > Personnaliser les touches (ajout du port). Par défaut ce sont celles du jeu original (le déplacement et la physique sont copiés de `ent/Hero.hx` et `Game.moveHero`).
+Elles se changent dans Options > Contrôles > Personnaliser les touches (ajout du port). Par défaut ce sont celles du jeu original, sauf l'inventaire (E), le casque (C) et le Kubindex (A) (le déplacement et la physique sont copiés de `ent/Hero.hx` et `Game.moveHero`).
 
 | Action | Touches |
 |---|---|
-| Se déplacer | W/Z/↑ avancer, S/↓ reculer, A/D et ←/→ de côté (dans les Options, elles peuvent faire tourner, comme dans l'original) |
+| Se déplacer | Z/W/↑ avancer, S/↓ reculer, Q/D (A/D sur un clavier QWERTY) et ←/→ de côté (dans les Options, elles peuvent faire tourner, comme dans l'original) |
 | Regarder | souris (ou manette) |
 | Sauter et jetpack | Espace ou Ctrl ; en l'air, jetpack (consomme du carburant, se recharge au sol) |
 | Marcher lentement | X |
-| Casque | H l'enlève ou le remet |
+| Casque | C l'enlève ou le remet |
 | Coordonnées et FPS | F les affiche ou les masque (masquées au départ, comme dans l'original) |
-| Creuser ou poser | clic gauche, E ou Maj (maintenir). Main vide : vous creusez ; avec un bloc, vous le posez si quelque chose le soutient |
+| Creuser ou poser | clic gauche (maintenir). Main vide : vous creusez ; avec un bloc, vous le posez si quelque chose le soutient |
 | Choisir une case | 1–0 ou molette de la souris (passe d'un bout de la barre à l'autre ; se désactive dans Options > Contrôles) ; Tab = laser de minage (main vide) |
 | Jeter la pile choisie | R ou Suppr |
 | Activer (ordinateur de bord, portes, bombe antique) | viser, appuyer et relâcher. En maintenant jusqu'à ce que le bloc casse, on le creuse : c'est ainsi qu'on ramasse une bombe antique sans la faire exploser (il faut une charge d'étherium, comme pour la roche antique). L'ordinateur du synthétiseur marche aussi avec un bloc en main et au clic droit (changement du portage) |
 | Conteneur ESCorp (coffre) | viser, appuyer et relâcher. Le jeu continue : glisser-déposer entre le conteneur et l'inventaire (clic droit la moitié ou un, Maj/Ctrl + clic la moitié/un, double clic rassemble ; ou flèches et Entrée, ou croix, A et X), glisser hors de la fenêtre fait regarder et s'éloigner le ferme (Échap et B aussi) |
 | Retourner au vaisseau | Maj+K (laisse ce que vous portez dans un conteneur, voir plus bas), ou entrer dans le rayon de lumière d'atterrissage |
 | Piloter le vaisseau (ajout du portage) | ordinateur de bord > Vaisseau > Piloter le vaisseau : WASD ou stick gauche le déplacent au-dessus de la planète, la souris ou le stick droit tournent la caméra, E, Échap, B ou Start le laissent où il est (il freine, se redresse et atterrit tout seul) |
-| Inventaire et palette | I : en aventure, l'écran d'inventaire (glisser, partager les piles, jeter dehors) ; en créatif, la palette de blocs (clic = mettre le bloc dans la case choisie, molette = page) |
+| Kubindex (ajout du portage) | A (Q sur un clavier QWERTY), à pied, dans le vaisseau ou en le pilotant ; aussi un bouton de l'inventaire et de la palette. A, Échap ou B le ferme |
+| Inventaire et palette | E : en aventure, l'écran d'inventaire (glisser, partager les piles, jeter dehors) ; en créatif, la palette de blocs (clic = mettre le bloc dans la case choisie, molette = page) |
 | Pause | Échap |
 | Sauvegarde rapide | F5 |
 | Capture d'écran | F2 : un PNG sans le casque ni le HUD, à la taille de la fenêtre, dans `%APPDATA%\Galaxy55\screenshots\` |
@@ -52,7 +53,7 @@ Elles se changent dans Options > Contrôles > Personnaliser les touches (ajout d
 | Multijoueur (ajout du portage) | T ou Entrée ouvre le chat, sur une planète ou dans l'espace (en pilotant, Entrée quitte le vaisseau ; Tab en écrivant : monde ou planète, dans l'espace les joueurs qui y sont ; `/m pseudo texte` : privé, `/r texte` : répondre, `/clear` : vider le chat, `/help` : commandes du chat ; flèche haut : messages déjà envoyés ; molette ou Page préc./suiv. : historique) ; Tab maintenu affiche les joueurs (un appui court choisit toujours le laser de minage). Ce que disent les joueurs proches s'affiche aussi dans une bulle au-dessus de leur nom. Options > Chat de discussion masque les morts, les connexions et les arrivées sur la planète. En se connectant, on retrouve les derniers messages du monde et ses messages privés ; en arrivant sur une planète, les derniers de son chat |
 
 Il n'y a pas de touche pour courir, comme dans l'original. Manette : stick gauche pour se déplacer, stick droit pour regarder,
-A saute et jetpack, B marche lentement, RT creuse, LT pose, RB/LB ou croix droite/gauche changent de case, Y jette, Back casque,
+A saute et jetpack, B marche lentement, RT creuse, LT pose, RB/LB ou croix droite/gauche changent de case, Y jette, croix haut ouvre le Kubindex, Back casque,
 Start pause. Menus : flèches/Entrée/Échap, souris ou manette.
 
 ## Multijoueur (ajout du portage)
@@ -276,7 +277,7 @@ code C de macOS (`port/tools/build-hlc-sources.sh`) se font sous Linux.
   faisait que ralentir le temps : la vitesse continuait d'augmenter dedans et les dégâts arrivaient à la fin, ceux de toute la
   chute. Comme dans l'original, le sable fait perdre de la vie quand les yeux sont dedans et, de l'intérieur, on ne vise rien
   en regardant vers le bas.
-- La base de données ESCorp (ordinateur de bord) est un ajout de ce portage : le Kubindex avec tous les kubes, les types de
+- La base de données ESCorp (le Kubindex, touche A) est un ajout de ce portage : le Kubindex avec tous les kubes, les types de
   planète et de comète, les anomalies et les recettes, qui se remplissent en jouant. La marque des nouveautés est une icône de
   Mush (`recent.png`, Motion Twin, CC BY-NC-SA 4.0). La source et la cascade de lave sont des anomalies à part de celles d'eau.
 - Les comètes sont un ajout de ce portage : des mondes de 96x96 qui passent un moment dans les systèmes (un tirage fixe par

@@ -7,16 +7,21 @@ typedef KeyAction = {
 	/** FOOT y/o PILOT: dos acciones solo chocan si se usan en el mismo sitio */
 	var where : Int;
 	var def : Array<Int>;
+	/** las de un teclado AZERTY, si son otras (Keys.setAzerty) */
+	@:optional var azerty : Array<Int>;
 }
 
 /**
  * Teclas del juego (anadido del port): cada accion tiene hasta SLOTS teclas o botones del raton, que se cambian en
- * Opciones > Controles > Configurar teclas (KeysScreen) y se guardan en settings.json (Settings). Por defecto son las de siempre.
+ * Opciones > Controles > Configurar teclas (KeysScreen) y se guardan en settings.json (Settings).
+ * Cambio del port (1.2): el inventario se abre con E (antes I), el casco es C (antes H) y ni E ni Mayus excavan; quien ya jugaba elige
+ * E o I al abrir el juego (GalaxyApp.buildNewKeys, Settings.newKeys). El Kubindex es la tecla de encima de avanzar a la izquierda: A en un
+ * teclado AZERTY y Q en los demas, donde A es ir a la izquierda.
  * Esc, las teclas de dentro de los menus (flechas, Intro, Espacio, Tab, Mayus y Ctrl en la cantina y la tienda, 1-9 con el robot,
  * el editor de kubes), la rueda del raton y el mando no cambian.
  *
  * Una tecla es su codigo de hxd.Key (los botones del raton son 0, 1 y 2); con Mayus, Ctrl o Alt mantenidos (Mayus+K) lleva
- * ademas MOD_SHIFT, MOD_CTRL o MOD_ALT. Sin modificador vale aunque haya uno pulsado: se anda con W mientras se excava con Mayus.
+ * ademas MOD_SHIFT, MOD_CTRL o MOD_ALT. Sin modificador vale aunque haya uno pulsado: se anda con W con Mayus o Ctrl apretado.
  */
 class Keys {
 
@@ -34,6 +39,10 @@ class Keys {
 	/** los rellena build, antes que ACTIONS */
 	static var byId : Map<String, KeyAction>;
 	static var cur : Map<String, Array<Int>>;
+	/** el teclado es AZERTY (KeyLayout) */
+	static var azerty = false;
+	/** hay un mando: el tutorial dice tambien su boton (tutoName) */
+	public static var padOn = false;
 	/** textos con las teclas ya puestas (fill): se vacia al cambiar una tecla */
 	static var filled = new Map<String, String>();
 
@@ -43,17 +52,17 @@ class Keys {
 	public static var SLOT_IDS = [for( i in 1...11 ) "slot" + i];
 
 	static function build() : Array<KeyAction> {
-		inline function a( id, group, where, def ) : KeyAction return { id : id, group : group, where : where, def : def };
+		inline function a( id, group, where, def, ?az ) : KeyAction return { id : id, group : group, where : where, def : def, azerty : az };
 		var l = [
-			a("forward", "move", FOOT | PILOT, [K.W, K.Z, K.UP, K.NUMPAD_8]),
+			a("forward", "move", FOOT | PILOT, [K.W, K.Z, K.UP, K.NUMPAD_8], [K.Z, K.W, K.UP, K.NUMPAD_8]),
 			a("back", "move", FOOT | PILOT, [K.S, K.DOWN, K.NUMPAD_2]),
-			a("left", "move", FOOT | PILOT, [K.A, K.Q, K.LEFT, K.NUMPAD_4]),
+			a("left", "move", FOOT | PILOT, [K.A, K.LEFT, K.NUMPAD_4], [K.Q, K.LEFT, K.NUMPAD_4]),
 			a("right", "move", FOOT | PILOT, [K.D, K.RIGHT, K.NUMPAD_6]),
 			// X tambien hace avanzar (GameView.update): es "avanzar despacio"
 			a("slow", "move", FOOT, [K.X]),
 			// navegador: sin Ctrl (Ctrl + W, avanzar, cierra la pestana fuera de pantalla completa)
 			a("jump", "move", FOOT, #if web [K.SPACE] #else [K.SPACE, K.CTRL] #end),
-			a("action", "action", FOOT, [K.MOUSE_LEFT, K.E, K.SHIFT]),
+			a("action", "action", FOOT, [K.MOUSE_LEFT]),
 			a("synth", "action", FOOT, [K.MOUSE_RIGHT]),
 			a("copy", "action", FOOT, [K.MOUSE_MIDDLE]),
 			a("drop", "action", FOOT, [K.R, K.DELETE]),
@@ -62,17 +71,30 @@ class Keys {
 		];
 		for( i in 1...11 ) l.push(a("slot" + i, "slots", FOOT, [K.NUMBER_0 + i % 10]));
 		l = l.concat([
-			a("helmet", "interface", FOOT | PILOT, [K.H]),
+			a("helmet", "interface", FOOT | PILOT, [K.C]),
 			a("fps", "interface", FOOT | PILOT, [K.F]),
-			a("palette", "interface", FOOT, [K.I]),
+			a("palette", "interface", FOOT, [K.E]),
+			a("kubindex", "interface", FOOT | PILOT, [K.Q], [K.A]),
 			a("save", "interface", FOOT | PILOT, [K.F5]),
 			a("screenshot", "interface", FOOT | PILOT, [K.F2]),
 			// Espacio e Intro tambien: en el navegador Echap suelta el raton (hace falta un clic para volver)
 			a("leave", "pilot", PILOT, [K.SPACE, K.ENTER, K.E, K.NUMPAD_ENTER]),
 		]);
 		byId = [for( x in l ) x.id => x];
-		cur = [for( x in l ) x.id => padded(x.def)];
+		cur = [for( x in l ) x.id => defaults(x)];
 		return l;
+	}
+
+	/** las teclas por defecto de una accion en el teclado de ahora */
+	static function defaults( a : KeyAction ) : Array<Int> return padded(azerty && a.azerty != null ? a.azerty : a.def);
+
+	/** el teclado es AZERTY o deja de serlo (KeyLayout): las acciones que el jugador no ha cambiado toman las teclas de ese teclado */
+	public static function setAzerty( on : Bool ) {
+		if( on == azerty ) return;
+		var same = [for( a in ACTIONS ) if( isDefaultOf(a.id) ) a];
+		azerty = on;
+		for( a in same ) cur.set(a.id, defaults(a));
+		filled = new Map();
 	}
 
 	static function padded( keys : Array<Int> ) : Array<Int> {
@@ -156,14 +178,17 @@ class Keys {
 	}
 
 	public static function reset() {
-		for( a in ACTIONS ) cur.set(a.id, padded(a.def));
+		for( a in ACTIONS ) cur.set(a.id, defaults(a));
 		filled = new Map();
 	}
 
 	public static function isDefault() : Bool {
-		for( a in ACTIONS ) if( !same(cur.get(a.id), padded(a.def)) ) return false;
+		for( a in ACTIONS ) if( !isDefaultOf(a.id) ) return false;
 		return true;
 	}
+
+	/** la accion tiene sus teclas por defecto */
+	public static function isDefaultOf( id : String ) : Bool return same(cur.get(id), defaults(byId.get(id)));
 
 	static function same( x : Array<Int>, y : Array<Int> ) : Bool {
 		for( i in 0...SLOTS ) if( x[i] != y[i] ) return false;
@@ -175,7 +200,7 @@ class Keys {
 		var o = {};
 		for( a in ACTIONS ) {
 			var l = cur.get(a.id);
-			if( !same(l, padded(a.def)) ) Reflect.setField(o, a.id, l.copy());
+			if( !isDefaultOf(a.id) ) Reflect.setField(o, a.id, l.copy());
 		}
 		return o;
 	}
@@ -189,6 +214,22 @@ class Keys {
 			var src : Array<Dynamic> = v;
 			var l = [for( i in 0...SLOTS ) i < src.length ? code(src[i]) : NONE];
 			cur.set(id, l);
+		}
+		filled = new Map();
+	}
+
+	/**
+	 * Un jugador de antes de la 1.2, con sus teclas cambiadas o (load): si una de las teclas nuevas (E, C, A o Q) es de una accion que
+	 * cambio el, no se la quita: el inventario y el casco se quedan con la de antes (I y H) y el Kubindex sin tecla (se abre desde
+	 * el inventario)
+	 */
+	public static function keepOld( o : Dynamic ) {
+		if( o == null ) return;
+		for( x in [{ id : "palette", old : [K.I] }, { id : "helmet", old : [K.H] }, { id : "kubindex", old : [] }] ) {
+			if( Reflect.hasField(o, x.id) ) continue;
+			var taken = false;
+			for( k in cur.get(x.id) ) for( other in conflicts(x.id, k) ) if( Reflect.hasField(o, other) ) taken = true;
+			if( taken ) cur.set(x.id, padded(x.old));
 		}
 		filled = new Map();
 	}
@@ -301,7 +342,18 @@ class Keys {
 		return "?";
 	}
 
-	/** todas las teclas de una accion, "Clic / E / Mayus" */
+	/** la accion tiene alguna tecla */
+	public static function has( id : String ) : Bool {
+		for( k in cur.get(id) ) if( k != NONE ) return true;
+		return false;
+	}
+
+	/** la tecla de una accion en el tutorial, con el boton del mando si hay uno: "A", "A (mando: cruceta arriba)" */
+	public static function tutoName( id : String ) : String {
+		return first(id) + (padOn ? " (" + Lang.t("key.pad." + id) + ")" : "");
+	}
+
+	/** todas las teclas de una accion, "Clic / E" */
 	public static function all( id : String ) : String {
 		var l = [for( k in cur.get(id) ) if( k != NONE ) name(k, true)];
 		return l.length == 0 ? "?" : l.join(" / ");

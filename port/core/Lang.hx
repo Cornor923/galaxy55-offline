@@ -178,7 +178,7 @@ class Lang {
 		"mode.toCreative" => ["Volver a creativo", "Back to creative", "Revenir en créatif"],
 		"mode.now.survival" => ["Modo supervivencia", "Survival mode", "Mode survie"],
 		"mode.now.creative" => ["Modo creativo", "Creative mode", "Mode créatif"],
-		"hud.survival" => ["Supervivencia (partida creativa): %palette% abre el inventario, con el botón para volver a creativo", "Survival (creative game): %palette% opens the inventory, with the button to go back to creative", "Survie (partie créative) : %palette% ouvre l'inventaire, avec le bouton pour revenir en créatif"],
+		"hud.survival" => ["Supervivencia (partida creativa): %palette% abre el inventario, con el botón para volver a creativo   %kubindex% Kubindex", "Survival (creative game): %palette% opens the inventory, with the button to go back to creative   %kubindex% Kubindex", "Survie (partie créative) : %palette% ouvre l'inventaire, avec le bouton pour revenir en créatif   %kubindex% Kubindex"],
 		"palette.title" => ["Bloques", "Blocks", "Blocs"],
 		// busqueda por nombre de la paleta (vacia) y sin resultados (%q% = lo buscado)
 		"palette.search" => ["Buscar (Tab)", "Search (Tab)", "Rechercher (Tab)"],
@@ -189,11 +189,11 @@ class Lang {
 		// %move%, %palette%... = las teclas elegidas (Keys.fill)
 		"palette.hint" => ["Clic / A: poner en la casilla elegida   Rueda / LB RB: cambiar de pagina   %palette% / Esc / B: cerrar", "Click / A: put in the selected slot   Wheel / LB RB: change page   %palette% / Esc / B: close", "Clic / A : mettre dans la case choisie   Molette / LB RB : changer de page   %palette% / Échap / B : fermer"],
 		"hud.pilot" => ["Pilotando: %move% mover la nave   Ratón girar la cámara   %leave% / Esc dejar la nave aquí", "Piloting: %move% move the ship   Mouse turn the camera   %leave% / Esc leave the ship here", "Pilotage : %move% déplacer le vaisseau   Souris tourner la caméra   %leave% / Échap laisser le vaisseau ici"],
-		"hud.creative" => ["Creativo: %palette% abre la paleta de bloques", "Creative: %palette% opens the block palette", "Créatif : %palette% ouvre la palette de blocs"],
+		"hud.creative" => ["Creativo: %palette% abre la paleta de bloques   %kubindex% Kubindex", "Creative: %palette% opens the block palette   %kubindex% Kubindex", "Créatif : %palette% ouvre la palette de blocs   %kubindex% Kubindex"],
 		// tecla F en creativo, debajo de las coordenadas: la anomalia en la que se esta (%n% = su nombre del kubindex.json)
 		"hud.anomaly" => ["Anomalía: %n%", "Anomaly: %n%", "Anomalie : %n%"],
 		// pantalla de inventario del modo aventura (InvScreen)
-		"hud.inventory" => ["%palette% abre el inventario", "%palette% opens the inventory", "%palette% ouvre l'inventaire"],
+		"hud.inventory" => ["%palette% inventario   %kubindex% Kubindex", "%palette% inventory   %kubindex% Kubindex", "%palette% inventaire   %kubindex% Kubindex"],
 		"invscreen.title" => ["Inventario", "Inventory", "Inventaire"],
 		"invscreen.hint" => ["Arrastrar: mover, juntar o cambiar   Clic derecho: la mitad, o dejar una   Mayús / Ctrl + clic: la mitad / una   Doble clic: juntar   Fuera del panel: tirar (clic derecho: una)   %slots% sobre una casilla: cambiarla   %drop%: tirar   Mando: A, X mitad/una, Y tirar   %palette% / Esc / B: cerrar",
 			"Drag: move, merge or swap   Right click: take half, or put one   Shift / Ctrl + click: half / one   Double click: gather   Outside the panel: throw (right click: one)   %slots% over a slot: swap with it   %drop%: throw   Gamepad: A, X half/one, Y throw   %palette% / Esc / B: close",
@@ -260,6 +260,15 @@ class Lang {
 		"wheelwrap" => ["Rueda del ratón en bucle", "Mouse wheel wraps around", "Molette en boucle"],
 		// teclas configurables (Keys, KeysScreen; anadido del port)
 		"options.keys" => ["Configurar las teclas", "Customize keys", "Personnaliser les touches"],
+		// teclas de la 1.2, una vez para quien jugaba antes (GalaxyApp.buildNewKeys)
+		"newkeys.title" => ["TECLAS NUEVAS", "NEW KEYS", "NOUVELLES TOUCHES"],
+		"newkeys.inventory" => ["El inventario se abre ahora con E. Si prefieres I, puedes dejarlo como estaba.", "The inventory now opens with E. If you prefer I, you can leave it as it was.", "L'inventaire s'ouvre maintenant avec E. Si vous préférez I, vous pouvez le laisser comme avant."],
+		"newkeys.helmet" => ["Casco: %helmet%, en lugar de H.", "Helmet: %helmet%, instead of H.", "Casque : %helmet%, au lieu de H."],
+		"newkeys.kubindex" => ["Kubindex: %kubindex%, desde cualquier sitio.", "Kubindex: %kubindex%, from anywhere.", "Kubindex : %kubindex%, n'importe où."],
+		"newkeys.action" => ["Excavar o colocar: solo el clic izquierdo, ya no E ni Mayús.", "Dig or place: left click only, no longer E or Shift.", "Creuser ou poser : clic gauche seulement, plus E ni Maj."],
+		"newkeys.options" => ["Todas las teclas se cambian en Opciones > Controles.", "All the keys can be changed in Options > Controls.", "Toutes les touches se changent dans Options > Commandes."],
+		"newkeys.use" => ["Inventario con %k%", "Inventory on %k%", "Inventaire sur %k%"],
+		"newkeys.keep" => ["Seguir con %k%", "Keep %k%", "Garder %k%"],
 		"keys.title" => ["TECLAS", "KEYS", "TOUCHES"],
 		"keys.hint" => ["Intro o clic: cambiar la tecla   Supr: borrarla   Esc: volver", "Enter or click: change the key   Delete: clear it   Esc: back", "Entrée ou clic : changer la touche   Suppr : l'effacer   Échap : retour"],
 		// %a% = la accion
@@ -291,6 +300,10 @@ class Lang {
 		"key.helmet" => ["Casco", "Helmet", "Casque"],
 		"key.fps" => ["Coordenadas y FPS", "Coordinates and FPS", "Coordonnées et FPS"],
 		"key.palette" => ["Inventario / paleta de bloques (creativo)", "Inventory / block palette (creative)", "Inventaire / palette de blocs (créatif)"],
+		"key.kubindex" => ["Kubindex", "Kubindex", "Kubindex"],
+		// sus botones del mando, en el tutorial (Keys.tutoName)
+		"key.pad.palette" => ["mando: pulsa la palanca derecha", "gamepad: press the right stick", "manette : clic sur le stick droit"],
+		"key.pad.kubindex" => ["mando: cruceta arriba", "gamepad: d-pad up", "manette : croix haut"],
 		"key.save" => ["Guardar la partida", "Save the game", "Sauvegarder la partie"],
 		"key.screenshot" => ["Captura de pantalla", "Screenshot", "Capture d'écran"],
 		"key.leave" => ["Dejar la nave aquí", "Leave the ship here", "Laisser le vaisseau ici"],

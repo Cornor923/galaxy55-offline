@@ -238,7 +238,11 @@ class Dev {
 	/** orden mode / print mode: modo en curso, lo que es de la partida y lo que esta abierto */
 	static function modeInfo( app : GalaxyApp, g : GameView ) : String {
 		var palBtn = false;
-		if( app.palette != null ) for( c in app.palette ) if( Std.isOfType(c, Ui.Button) ) palBtn = true;
+		if( app.palette != null ) for( c in app.palette ) {
+			// el del Kubindex sale siempre: cuenta el de la bascula
+			var b = Std.downcast(c, Ui.Button);
+			if( b != null && @:privateAccess b.label.text != KubText.get("open") ) palBtn = true;
+		}
 		return (g.creative ? "creativo" : "supervivencia") + (g.hangar != null ? " (hangar)" : g.info.mothership == true ? " (nodriza)" : "") + " | partida " + (g.info.creative == true ? "creativa" : "de aventura")
 			+ " survival=" + g.info.survival + " bascula=" + (g.canSwitchMode() ? "si" : "no")
 			+ " licencias=" + (Licenses.unlimited(g.info) ? "sin limite" : "limitadas") + " pilotar=" + (g.pilotLicensed() ? "si" : "no")
@@ -947,6 +951,7 @@ class Dev {
 			case "space": K.SPACE;
 			case "pgup": K.PGUP;
 			case "pgdown": K.PGDOWN;
+			case "mouseleft": K.MOUSE_LEFT; // boton izquierdo: excavar o colocar
 			case "mouseright": K.MOUSE_RIGHT; // boton derecho del raton
 			case "mousemiddle": K.MOUSE_MIDDLE; // boton del medio (copiar el bloque apuntado): llega como el raton de verdad (keyEvent)
 			case "numpad+": K.NUMPAD_ADD;

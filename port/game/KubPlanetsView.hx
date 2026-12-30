@@ -102,12 +102,19 @@ class KubPlanetsView extends KubView {
 			var r = rows[j];
 			r.g.clear();
 			Theme.rect(r.g, 0, 2, LIST_W - 10, ROW_H - 4, j == i ? Theme.ACCENT : 0xFFFFFF, j == i ? 0.3 : 0.05);
+			if( j != i && types[j] == panel.tutoBiome ) DatabasePanel.frame(r.g, 3, 5, LIST_W - 16, ROW_H - 10);
 		}
 		left.ensure(rows[i].y, ROW_H);
 		right.clear();
 		var y = StringTools.startsWith(types[i], "a:") ? showAnomaly(types[i].substr(2)) : showBiome(types[i]);
 		right.contentH = y;
 		right.done();
+	}
+
+	/** el tipo de planeta elegido, si ya se ha explorado (null: desconocido o una anomalia) */
+	public function biomeShown() : String {
+		var t = types[sel];
+		return t == null || StringTools.startsWith(t, "a:") || !Kubindex.biomeKnown(panel.info, t) ? null : t;
 	}
 
 	function title( s : String ) : Float {

@@ -6,9 +6,10 @@ class KubText {
 
 	// clave => [es, en, fr]
 	static var T : Map<String, Array<String>> = [
-		"computer.database" => ["Base de datos ESCorp", "ESCorp database", "Base de données ESCorp"],
-		"title" => ["BASE DE DATOS ESCORP", "ESCORP DATABASE", "BASE DE DONNÉES ESCORP"],
-		"tab.kubindex" => ["Kubindex", "Kubindex", "Kubindex"],
+		// boton del inventario y de la paleta
+		"open" => ["Kubindex", "Kubindex", "Kubindex"],
+		"title" => ["KUBINDEX", "KUBINDEX", "KUBINDEX"],
+		"tab.kubindex" => ["Kubes", "Kubes", "Kubes"],
 		"tab.planets" => ["Espacio", "Space", "Espace"],
 		"tab.recipes" => ["Recetas", "Recipes", "Recettes"],
 		"hint" => [

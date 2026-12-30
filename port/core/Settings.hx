@@ -64,10 +64,17 @@ class Settings {
 	public static var kubeInvited = false;
 	/** los consejos para mandar un kube a la galeria ya se han visto (KubeGalleryWindow, version web): solo salen solos la primera vez */
 	public static var kubeGuided = false;
+	/**
+	 * las teclas de la 1.2 (Keys: inventario E, casco C, Kubindex) ya son las del jugador: una partida nueva del juego, o ya eligio E
+	 * o I para el inventario (GalaxyApp.buildNewKeys). false: jugaba antes, se le pregunta al abrir el juego
+	 */
+	public static var newKeys = false;
 
 	/** teclas cambiadas (Keys, en el juego): las pone GalaxyApp antes de load; el servidor no tiene teclas */
 	public static var keysLoad : Dynamic -> Void;
 	public static var keysSave : Void -> Dynamic;
+	/** tras keysLoad, si el jugador es de antes de las teclas de la 1.2 (Keys.keepOld) */
+	public static var keysOld : Dynamic -> Void;
 	/**
 	 * el idioma de la primera vez (sin settings.json), hasta que el jugador elija uno: lo pone GalaxyApp antes de load (el de la
 	 * pagina en el navegador, el del sistema en el PC). Sin el, o si devuelve null, el espanol de siempre. La primera pantalla
@@ -97,6 +104,7 @@ class Settings {
 		var path = AtomicFile.found(dir() + "/settings.json");
 		if( path == null ) {
 			firstRun = true;
+			newKeys = true;
 			var l = firstLang != null ? firstLang() : null;
 			if( l != null && Lang.CODES.indexOf(l) >= 0 ) {
 				lang = l;
@@ -134,6 +142,8 @@ class Settings {
 			if( o.kubeGuided == true ) kubeGuided = true;
 			// teclas cambiadas en Opciones > Controles (Keys): solo las que no son las de por defecto
 			if( keysLoad != null ) keysLoad(o.keys);
+			newKeys = o.newKeys == true;
+			if( !newKeys && keysOld != null ) keysOld(o.keys);
 			// lo que se ha leido, como lo escribiria save (un archivo de una version anterior no se reescribe hasta un cambio)
 			stored = json();
 		} catch( e : Dynamic ) {}
@@ -158,7 +168,7 @@ class Settings {
 	}
 
 	static function json() : String {
-		var o = { lang : lang, mouseSens : mouseSens, fov : fov, volume : volume, fullscreen : fullscreen, invertY : invertY, turnKeys : turnKeys, wheelWrap : wheelWrap, helpText : showHelp, placePreview : placePreview, selectBox : selectBox, waterWaves : waterWaves, targetName : targetName, vsync : vsync, maxFps : maxFps, pseudo : pseudo, hostPort : hostPort, kubeInvited : kubeInvited, kubeGuided : kubeGuided, chatMyDeath : chatMyDeath, chatDeaths : chatDeaths, chatJoins : chatJoins, chatPlanet : chatPlanet, chatCleared : chatCleared, keys : keysSave != null ? keysSave() : null };
+		var o = { lang : lang, mouseSens : mouseSens, fov : fov, volume : volume, fullscreen : fullscreen, invertY : invertY, turnKeys : turnKeys, wheelWrap : wheelWrap, helpText : showHelp, placePreview : placePreview, selectBox : selectBox, waterWaves : waterWaves, targetName : targetName, vsync : vsync, maxFps : maxFps, pseudo : pseudo, hostPort : hostPort, kubeInvited : kubeInvited, kubeGuided : kubeGuided, chatMyDeath : chatMyDeath, chatDeaths : chatDeaths, chatJoins : chatJoins, chatPlanet : chatPlanet, chatCleared : chatCleared, newKeys : newKeys, keys : keysSave != null ? keysSave() : null };
 		return haxe.Json.stringify(o, null, "  ");
 	}
 

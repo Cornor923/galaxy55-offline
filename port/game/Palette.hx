@@ -95,10 +95,11 @@ class Palette extends h2d.Object {
 		y0 = py + 70;
 		// la ayuda no cabia en una linea (en frances se salia del panel): se parte entre sus partes y el panel crece hacia abajo
 		// lo que ocupen las lineas de mas (hacia arriba taparia los numeros de la barra del inventario)
-		var hint = Theme.text(null, "", 1.5, Theme.DIM, px + 24, py + h - 34);
-		var lines = hintLines(hint, Keys.fill(Lang.t("palette.hint")), w - 48);
+		var hint = Theme.text(null, "", 1.5, Theme.DIM, px + 24, py + h - 29);
+		var lines = hintLines(hint, Keys.fill(Lang.t("palette.hint")), w - 48 - KUBINDEX_W);
 		hint.text = lines.join("\n");
-		var more = (lines.length - 1) * (hint.font.lineHeight + hint.lineSpacing) * hint.scaleY;
+		var more = Math.max(26, (lines.length - 1) * (hint.font.lineHeight + hint.lineSpacing) * hint.scaleY);
+		footY = py + h - 28;
 		var bg = new h2d.Graphics(this);
 		Theme.fullRect(bg, 0x000000, 0.5);
 		Theme.rect(bg, px, py, w, h + more, Theme.PANEL, 0.96);
@@ -249,7 +250,7 @@ class Palette extends h2d.Object {
 		g.lineStyle();
 	}
 
-	function typing() return search.hasFocus() || stoppedFrame == hxd.Timer.frameCount;
+	public function typing() return search.hasFocus() || stoppedFrame == hxd.Timer.frameCount;
 
 	/** clic en la busqueda o Tab: escribir, con el cursor al final */
 	function startSearch() {
@@ -392,6 +393,16 @@ class Palette extends h2d.Object {
 		setInfo(focus >= 0 && focus < pageCount() ? label(blocks[page * COLS * ROWS + focus]) : "");
 	}
 
+	/** el boton del Kubindex, a la derecha de la ayuda: la fila del nombre del bloque ya lleva la bascula y, a un administrador, su boton */
+	static inline var KUBINDEX_W = 176;
+	var footY = 0.;
+
+	public function addKubindexButton( b : Ui.Widget ) {
+		addChild(b);
+		b.x = Std.int(x0 + COLS * CELL - b.w);
+		b.y = Std.int(footY);
+	}
+
 	/** borde derecho libre de la fila del nombre del bloque (addCornerButton) */
 	var cornerRight = -1.;
 
@@ -430,13 +441,13 @@ class Palette extends h2d.Object {
 	/** banco de pruebas (print palnames): nombres de los bloques que deja la busqueda */
 	public function devNames() return [for( b in blocks ) b.getName()].join(" | ");
 
-	/** mando y teclado: cruceta/stick o flechas mueven, A/Intro pone el bloque, LB/RB cambian de pagina, B/R3/Esc/I (Keys) cierran;
+	/** mando y teclado: cruceta/stick o flechas mueven, A/Intro pone el bloque, LB/RB cambian de pagina, B/R3/Esc/E (Keys) cierran;
 	    Tab o un clic en la busqueda empiezan a escribir */
 	public function update( dt : Float, pad : hxd.Pad ) {
 		var K = hxd.Key;
 		if( pad != null && navCooldown > 0 ) navCooldown -= dt;
 		if( typing() ) {
-			// escribiendo, las teclas son del campo: ni I ni las flechas ni las letras de las teclas del juego hacen nada aqui.
+			// escribiendo, las teclas son del campo: ni E ni las flechas ni las letras de las teclas del juego hacen nada aqui.
 			// Intro, Tab o abajo (A o abajo en el mando) pasan a la cuadricula; Esc (B) vacia la busqueda o, vacia, cierra
 			var toGrid = K.isPressed(K.ENTER) || K.isPressed(K.NUMPAD_ENTER) || K.isPressed(K.TAB) || K.isPressed(K.DOWN);
 			var esc = K.isPressed(K.ESCAPE);
@@ -458,7 +469,7 @@ class Palette extends h2d.Object {
 		if( K.isPressed(K.UP) ) dy = -1;
 		if( K.isPressed(K.DOWN) ) dy = 1;
 		if( K.isPressed(K.ENTER) ) pick = true;
-		// Esc y B vacian primero la busqueda; I (la tecla de la paleta) y R3 cierran siempre
+		// Esc y B vacian primero la busqueda; E (la tecla de la paleta) y R3 cierran siempre
 		if( K.isPressed(K.ESCAPE) ) clear = true;
 		if( Keys.pressed("palette") ) back = true;
 		if( pad != null ) {

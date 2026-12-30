@@ -3,7 +3,7 @@ import Common;
 /**
  * Textos del tutorial (Tutorial) en español, inglés y francés, aparte de Lang para no alargarlo.
  * %bauxite%, %cit%, %eth%, %rock%, %alu%, %hull% y %chest% son nombres de bloques en el idioma elegido; %gift% las cargas de la ESCorp, %credits% sus creditos
- * y %expl% las licencias de exploracion (Licenses). %click% es "haz clic" o la tecla elegida para excavar o colocar (Keys.clickVerb).
+ * y %expl% las licencias de exploracion (Licenses). %kubindex% y %palette% son sus teclas (Keys.tutoName) y %space% la pestana de los planetas del Kubindex. %click% es "haz clic" o la tecla elegida para excavar o colocar (Keys.clickVerb).
  */
 class TutoText {
 
@@ -27,9 +27,9 @@ class TutoText {
 			"The ship is too damaged to take off: repair the hull first.",
 			"Le vaisseau est trop endommagé pour décoller : réparez d'abord la coque."],
 		"exit" => [
-			"Ya has aterrizado. Para bajar al planeta, sal del teletransportador (en verde) y vuelve a subirte.",
-			"You have landed. To go down to the planet, step off the teleporter (in green), then step back on.",
-			"Vous voilà posé. Pour descendre sur la planète, quittez le téléporteur (en vert) puis remontez dessus."],
+			"Para bajar al planeta, sal del teletransportador (en verde) y vuelve a subirte.",
+			"To go down to the planet, step off the teleporter (in green), then step back on.",
+			"Pour descendre sur la planète, quittez le téléporteur (en vert) puis remontez dessus."],
 		"hull" => [
 			"El techo de la nave tiene dos agujeros. Para taparlos necesitas %bauxite%. Se encuentra en la mayoría de los planetas, pero tu láser necesita cargas para extraerlo.",
 			"The ship's roof has two holes. To fill them you need %bauxite%. It is found on most planets, but your laser needs charges to mine it.",
@@ -46,6 +46,15 @@ class TutoText {
 			"Extrae el %bauxite% (en verde) y recógelo.",
 			"Mine the %bauxite% (in green) and pick it up.",
 			"Minez la %bauxite% (en vert) et ramassez-la."],
+		"inventory" => [
+			"Los bloques que recoges van al inventario. Pulsa %palette% para abrirlo: arrastra un bloque a otra casilla para ordenarlos, y ciérralo cuando acabes.",
+			"The blocks you pick up go into your inventory. Press %palette% to open it: drag a block to another slot to sort them, then close it when you are done.",
+			"Les blocs ramassés vont dans votre inventaire. Appuyez sur %palette% pour l'ouvrir : glissez un bloc vers une autre case pour les ranger, puis refermez-le."],
+		// con el dedo o sin tecla para el inventario
+		"inventory.nokey" => [
+			"Los bloques que recoges van al inventario. Ábrelo, arrastra un bloque a otra casilla para ordenarlos y ciérralo cuando acabes.",
+			"The blocks you pick up go into your inventory. Open it, drag a block to another slot to sort them, then close it when you are done.",
+			"Les blocs ramassés vont dans votre inventaire. Ouvrez-le, glissez un bloc vers une autre case pour les ranger, puis refermez-le."],
 		"return" => [
 			"Vuelve a la nave: ponte en el rayo de luz.",
 			"Go back to the ship: step into the light beam.",
@@ -66,10 +75,21 @@ class TutoText {
 			"Durante el tutorial, en la zona del sintetizador solo se pone %bauxite% o %alu%.",
 			"During the tutorial, only %bauxite% or %alu% can be put on the synthesis area.",
 			"Pendant le tutoriel, seule la %bauxite% ou l'%alu% se pose sur la zone de synthèse."],
+		// %planet% = el tipo del planeta del tutorial (Tutorial.text)
 		"database" => [
-			"Activa el ordenador de a bordo (en verde) y abre la \"Base de datos ESCorp\": allí quedan los kubes que has identificado con el láser y los que has recuperado, los planetas explorados y las recetas descubiertas.",
-			"Activate the on-board computer (in green) and open the \"ESCorp database\": it keeps the kubes you have identified with your laser and the ones you have collected, the planets you have explored and the recipes you have discovered.",
-			"Activez l'ordinateur de bord (en vert) et ouvrez la \"Base de données ESCorp\" : elle garde les kubes identifiés avec votre laser et ceux que vous avez récupérés, les planètes explorées et les recettes découvertes."],
+			"¡Has descubierto un nuevo tipo de planeta: %planet%! Pulsa %kubindex% para abrir el Kubindex y mira su página en la pestaña \"%space%\".",
+			"You have discovered a new type of planet: %planet%! Press %kubindex% to open the Kubindex and look at its page in the \"%space%\" tab.",
+			"Vous avez découvert un nouveau type de planète : %planet% ! Appuyez sur %kubindex% pour ouvrir le Kubindex et consultez sa page dans l'onglet \"%space%\"."],
+		// con el dedo o sin tecla para el Kubindex
+		"database.nokey" => [
+			"¡Has descubierto un nuevo tipo de planeta: %planet%! Abre el inventario, luego el Kubindex, y mira su página en la pestaña \"%space%\".",
+			"You have discovered a new type of planet: %planet%! Open the inventory, then the Kubindex, and look at its page in the \"%space%\" tab.",
+			"Vous avez découvert un nouveau type de planète : %planet% ! Ouvrez l'inventaire, puis le Kubindex, et consultez sa page dans l'onglet \"%space%\"."],
+		// abajo en el Kubindex, hasta que sale la pagina
+		"database.page" => [
+			"Tutorial: en la pestaña \"%space%\", elige %planet%.",
+			"Tutorial: in the \"%space%\" tab, choose %planet%.",
+			"Tutoriel : dans l'onglet \"%space%\", choisissez %planet%."],
 		"contracts" => [
 			"Activa el ordenador de a bordo (en verde), abre \"Contactar con la ESCorp\" y luego \"Contratos ESCorp\": son encargos de la ESCorp que te cambian bloques por créditos, y pagan mucho más que vendérselos al robot comerciante. El contrato especial no caduca y te da una %chest%.",
 			"Activate the on-board computer (in green), open \"Contact ESCorp\", then \"ESCorp contracts\": these are ESCorp missions that trade your blocks for credits, and they pay much more than selling them to the merchant robot. The special contract never expires and gives you an %chest%.",
@@ -135,6 +155,8 @@ class TutoText {
 		for( k => b in NAMES ) if( s.indexOf(k) >= 0 ) s = s.split(k).join(Block.get(b).getName());
 		s = s.split("%gift%").join("" + TutoSetup.GIFT).split("%credits%").join("" + Market.START_CREDITS).split("%expl%").join("" + (Licenses.MAX - 1));
 		if( s.indexOf("%click%") >= 0 ) s = s.split("%click%").join(Keys.clickVerb());
+		for( id in ["kubindex", "palette"] ) if( s.indexOf("%" + id + "%") >= 0 ) s = s.split("%" + id + "%").join(Keys.tutoName(id));
+		s = s.split("%space%").join(KubText.get("tab.planets"));
 		return max >= 0 ? s + " (" + n + "/" + max + ")" : s;
 	}
 }
