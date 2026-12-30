@@ -99,40 +99,40 @@ class ForeignMap {
 		for( f in sorted ) {
 			var start = f.startSize == 0 ? null : { seed : f.startSeed, biome : f.startBiome, size : f.startSize };
 			for( sector in 0...Sectors.COUNT ) {
-			if( (d.sector != null && d.sector.id != sector) || !Lambda.exists(f.planets, p -> Sectors.ofPlanet(p.pid) == sector) ) continue;
-			var fd = ExpOffline.make(f.seed, start, null, null, null, f.gone, sector);
-			var systems = new Map<Int, Bool>();
-			for( p in f.planets ) {
-				var at = ExpOffline.planet(fd, p.pid);
-				if( at != null ) systems.set(at.s.id, true);
-			}
-			for( fs in fd.systems ) {
-				if( !systems.exists(fs.id) ) continue;
-				// todos los huecos ocupados: los demas sistemas se quedan fuera. Antes se buscaba un hueco libre sin fin (mas de
-				// SLOTS sistemas: no caben en un SForeign, NetSanitize.foreign los acota antes, pero inject acaba con cualquier lista)
-				if( k >= SLOTS ) return;
-				var slot = freeSlot(next, slotOf(f.pub, fs.id));
-				next.set(slot, (slot + 1) % SLOTS);
-				var sid = FIRST + slot;
-				var spot = ExpOffline.foreignSpot(k);
-				var copy : ExpSystem = {
-					id : sid, seed : fs.seed, name : Lang.t("mp.system.of").split("%n%").join(f.owner),
-					x : spot.x, y : spot.y, status : SOpen, planets : [],
-				};
-				k++;
-				for( i in 0...fs.planets.length ) {
-					var p = fs.planets[i];
-					var st = Lambda.find(f.planets, q -> q.pid == p.id);
-					// un estado que no existe (Msg acepta hasta 15; un servidor roto u hostil): cerrado. createEnumIndex lanzaba en
-					// buildExplorer y la pantalla de carga no acababa nunca
-					var status : ExpPlanetStatus = st == null || st.status < 0 || st.status >= STATUSES ? PForbidden : Type.createEnumIndex(ExpPlanetStatus, st.status);
-					var id = sid * 10 + i;
-					copy.planets.push({ id : id, seed : p.seed, size : p.size, distance : p.distance, name : p.name, status : status,
-						gas : p.gas, biome : p.biome });
-					targets.set(id, { pub : f.pub, pid : p.id, owner : f.owner, mine : status == PActive, galaxy : fd.sector.galaxy });
+				if( (d.sector != null && d.sector.id != sector) || !Lambda.exists(f.planets, p -> Sectors.ofPlanet(p.pid) == sector) ) continue;
+				var fd = ExpOffline.make(f.seed, start, null, null, null, f.gone, sector);
+				var systems = new Map<Int, Bool>();
+				for( p in f.planets ) {
+					var at = ExpOffline.planet(fd, p.pid);
+					if( at != null ) systems.set(at.s.id, true);
 				}
-				d.systems.push(copy);
-			}
+				for( fs in fd.systems ) {
+					if( !systems.exists(fs.id) ) continue;
+					// todos los huecos ocupados: los demas sistemas se quedan fuera. Antes se buscaba un hueco libre sin fin (mas de
+					// SLOTS sistemas: no caben en un SForeign, NetSanitize.foreign los acota antes, pero inject acaba con cualquier lista)
+					if( k >= SLOTS ) return;
+					var slot = freeSlot(next, slotOf(f.pub, fs.id));
+					next.set(slot, (slot + 1) % SLOTS);
+					var sid = FIRST + slot;
+					var spot = ExpOffline.foreignSpot(k);
+					var copy : ExpSystem = {
+						id : sid, seed : fs.seed, name : Lang.t("mp.system.of").split("%n%").join(f.owner),
+						x : spot.x, y : spot.y, status : SOpen, planets : [],
+					};
+					k++;
+					for( i in 0...fs.planets.length ) {
+						var p = fs.planets[i];
+						var st = Lambda.find(f.planets, q -> q.pid == p.id);
+						// un estado que no existe (Msg acepta hasta 15; un servidor roto u hostil): cerrado. createEnumIndex lanzaba en
+						// buildExplorer y la pantalla de carga no acababa nunca
+						var status : ExpPlanetStatus = st == null || st.status < 0 || st.status >= STATUSES ? PForbidden : Type.createEnumIndex(ExpPlanetStatus, st.status);
+						var id = sid * 10 + i;
+						copy.planets.push({ id : id, seed : p.seed, size : p.size, distance : p.distance, name : p.name, status : status,
+							gas : p.gas, biome : p.biome });
+						targets.set(id, { pub : f.pub, pid : p.id, owner : f.owner, mine : status == PActive, galaxy : fd.sector.galaxy });
+					}
+					d.systems.push(copy);
+				}
 			}
 		}
 	}

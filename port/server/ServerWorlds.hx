@@ -1277,27 +1277,27 @@ class ServerWorlds {
 			var planets = new Array<NetForeignPlanet>();
 			// los de los dos sectores: cada mapa pone los del suyo (ForeignMap)
 			for( sector in 0...Sectors.COUNT ) {
-			if( !Lambda.exists(rows, r -> Sectors.ofPlanet(r.pid) == sector) ) continue;
-			var d = sectorMap(gx, sector), systems = new Map<Int, Bool>();
-			for( r in rows ) {
-				var f = ExpData.ExpOffline.planet(d, r.pid);
-				if( f != null ) systems.set(f.s.id, true);
-			}
-			for( sys in d.systems ) {
-				if( !systems.exists(sys.id) ) continue;
-				systemCount[sector]++;
-				for( p in sys.planets ) {
-					var row = Lambda.find(rows, r -> r.pid == p.id);
-					var status : ExpData.ExpPlanetStatus = PForbidden;
-					var guest = false;
-					if( row != null ) {
-						var r = rightsFor(s.uid, row);
-						status = r & ROwner != 0 ? PActive : (r & RVisitor != 0 ? PVisit : PInvited);
-						guest = r & ROwner == 0 && isGuest(s.uid, row);
-					}
-					planets.push({ pid : p.id, status : Type.enumIndex(status), guest : guest });
+				if( !Lambda.exists(rows, r -> Sectors.ofPlanet(r.pid) == sector) ) continue;
+				var d = sectorMap(gx, sector), systems = new Map<Int, Bool>();
+				for( r in rows ) {
+					var f = ExpData.ExpOffline.planet(d, r.pid);
+					if( f != null ) systems.set(f.s.id, true);
 				}
-			}
+				for( sys in d.systems ) {
+					if( !systems.exists(sys.id) ) continue;
+					systemCount[sector]++;
+					for( p in sys.planets ) {
+						var row = Lambda.find(rows, r -> r.pid == p.id);
+						var status : ExpData.ExpPlanetStatus = PForbidden;
+						var guest = false;
+						if( row != null ) {
+							var r = rightsFor(s.uid, row);
+							status = r & ROwner != 0 ? PActive : (r & RVisitor != 0 ? PVisit : PInvited);
+							guest = r & ROwner == 0 && isGuest(s.uid, row);
+						}
+						planets.push({ pid : p.id, status : Type.enumIndex(status), guest : guest });
+					}
+				}
 			}
 			out.push({ pub : db.pubOf(g), owner : gx.display, seed : seed, startSeed : start == null ? 0 : start.seed,
 				startBiome : start == null ? "" : start.biome, startSize : start == null ? 0 : start.size, gone : gone, planets : planets });

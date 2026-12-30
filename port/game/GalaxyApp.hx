@@ -4859,15 +4859,7 @@ class GalaxyApp extends hxd.App {
 			mpMap(true);
 		};
 		explorer.onDock = dockRobot;
-		// el pasaje al otro sector (Sectors): lo que falta no cambia con el mapa abierto, se mira una vez
-		var to = Sectors.through(Sectors.current(uni)), open = space.canCross(to), need = open || tuto ? null : Sectors.progress(spaceInfo);
-		explorer.gateOpen = function(h) return open;
-		explorer.gateInfo = function(h) return open ? Lang.t("exp.gate.to").split("%s%").join(h.targetName)
-			: need == null ? Lang.t("exp.gate.closed")
-			: Lang.t("exp.gate.need").split("%b%").join("" + need.biomes).split("%bm%").join("" + need.biomesMax)
-				.split("%a%").join("" + need.anomalies).split("%am%").join("" + need.anomaliesMax);
-		explorer.onGate = function(h) crossGate();
-		explorer.refreshGate();
+		connectGate();
 		state = Exploring;
 		dim.visible = false;
 		captureMouse(false);
@@ -4934,6 +4926,20 @@ class GalaxyApp extends hxd.App {
 		spaceInfo = info;
 		Explorer.shipStart = info.uni.ship;
 		startExplorer();
+	}
+
+	/** el pasaje al otro sector del mapa abierto (Sectors): lo que falta no cambia con el mapa abierto, se mira una vez */
+	public function connectGate() {
+		if( explorer == null || space == null ) return;
+		var to = Sectors.through(Sectors.current(universe())), open = space.canCross(to);
+		var need = open || space.tutorial ? null : Sectors.progress(spaceInfo);
+		explorer.gateOpen = function(h) return open;
+		explorer.gateInfo = function(h) return open ? Lang.t("exp.gate.to").split("%s%").join(h.targetName)
+			: need == null ? Lang.t("exp.gate.closed")
+			: Lang.t("exp.gate.need").split("%b%").join("" + need.biomes).split("%bm%").join("" + need.biomesMax)
+				.split("%a%").join("" + need.anomalies).split("%am%").join("" + need.anomaliesMax);
+		explorer.onGate = function(h) crossGate();
+		explorer.refreshGate();
 	}
 
 	/**

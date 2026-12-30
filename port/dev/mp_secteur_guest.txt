@@ -1,0 +1,42 @@
+# multijugador (anadido del port): el invitado de port/dev/mp_secteur_host.txt
+setlang fr
+waitfor planet
+pseudo Brune
+wait 200
+mp join 55334
+waitfor mapready 9000
+waitfor mpsaidinvite 60000
+wait 40
+expgo 2400 1000
+waitfor sector 3000
+wait 30
+# en Alpha no sale el sistema de Alba
+expinfo
+expgate
+waitfor window 6000
+wait 20
+shot mp_secteur_ferme
+mp say ferme
+waitfor mpsaidouvert 30000
+sector open 10
+expgate
+waitfor window 3000
+expbutton 0
+wait 45
+waitfor mapready 6000
+waitfor sector 3000
+wait 20
+expginfo
+expgo 160 160
+wait 200
+shot mp_secteur_beta
+expinfo
+mp landforeign
+waitfor planet 9000
+wait 40
+print pos
+shot mp_secteur_pose
+mp say pose
+waitfor mpsaidfini 30000
+mp say fin
+waitfor mpend 9000

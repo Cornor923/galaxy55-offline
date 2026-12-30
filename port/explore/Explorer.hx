@@ -827,6 +827,8 @@ class Explorer extends h2d.Object {
 		gateSwirl.alpha = gateOn ? 1 : 0.5;
 		cast(gateGfx.getObjectByName("ring"), h2d.Graphics).color.setColor(0xFF000000 | c);
 		gpsCount = -1;
+		// su ventana abierta: con o sin el boton Cruzar
+		if( win != null && winSpot == gate ) showWindow(gate);
 	}
 
 	/** boton Cruzar: la nave entra en el remolino y la pantalla se va a negro; onGate hace el resto */

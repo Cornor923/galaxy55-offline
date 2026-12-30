@@ -1,0 +1,43 @@
+# multijugador (anadido del port), con port/dev/mp_secteur_guest.txt: los dos sectores (Sectors). El anfitrion cruza el pasaje, aterriza
+# en un planeta de Beta e invita; el invitado no puede cruzar hasta que lo tiene abierto, y entonces va a ese planeta
+# port/dev/multirun.ps1 -ScriptList "port/dev/mp_secteur_host.txt,port/dev/mp_secteur_guest.txt" -Timeout 300 -Extra "--rngseed=1 --mpseed=4242"
+setlang fr
+waitfor planet
+pseudo Alba
+mp host 55334
+waitfor mapready 6000
+sector open 10
+mp sectoropen 1
+expgo 2400 1000
+waitfor sector 3000
+expgate
+waitfor window 6000
+expbutton 0
+wait 45
+waitfor mapready 6000
+waitfor sector 3000
+expginfo
+mp servermap 1
+expsys 300
+waitfor system 6000
+expplanet 3000
+waitfor window 3000
+expbutton 0
+waitfor planet 9000
+print pos
+waitfor mpplayers2 30000
+wait 60
+mp invite 3000 2
+mp say invite
+waitfor mpsaidferme 30000
+mp servermap 2
+mp sectoropen 2
+mp say ouvert
+waitfor mpsaidpose 60000
+wait 40
+mp servermap 2
+shot mp_secteur_host
+mp say fini
+waitfor mpsaidfin 30000
+wait 10
+mp leave

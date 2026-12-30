@@ -969,6 +969,17 @@ class Dev {
 		hxd.Window.getInstance().event(e);
 	}
 
+	/** descubre en la partida los tipos de planeta de base y n tipos de anomalias (Sectors.progress) */
+	static function openSector( info : SaveData.SaveInfo, n : Int ) {
+		var i = 0;
+		for( b in ExpData.ExpOffline.baseBiomes() ) Kubindex.visitAt(info, b, 900 + i++, null);
+		for( e in KubData.get().anomalies ) if( e.event == null && n-- > 0 ) Kubindex.encounter(info, e.id);
+		if( info.uni == null ) return Sys.println("sector: aun sin universo");
+		var p = Sectors.progress(info);
+		Sys.println("sector: " + Sectors.current(info.uni) + " planetas " + p.biomes + "/" + p.biomesMax + " anomalias " + p.anomalies + "/" + p.anomaliesMax
+			+ " abierto=" + Sectors.isOpen(info, Sectors.BETA));
+	}
+
 	/** condiciones de waitfor: los tiempos de carga y de viaje cambian mucho de un PC a otro */
 	static function reached( app : GalaxyApp, g : GameView, what : String ) : Bool {
 		var playing = Type.enumConstructor(@:privateAccess app.state) == "Playing";
@@ -1450,11 +1461,8 @@ class Dev {
 				case "expginfo": Sys.println(app.explorer.devGateInfo());
 				case "sector":
 					// sector open [N]: descubre los tipos de planeta de base y N tipos de anomalias (10): el pasaje se abre (al hacer el mapa)
-					var info = app.curInfo(), i = 0, n = a.length > 2 ? Std.parseInt(a[2]) : Sectors.ANOMALIES;
-					for( b in ExpData.ExpOffline.baseBiomes() ) Kubindex.visitAt(info, b, 900 + i++, null);
-					for( e in KubData.get().anomalies ) if( e.event == null && n-- > 0 ) Kubindex.encounter(info, e.id);
-					var p = Sectors.progress(info);
-					Sys.println("sector: " + Sectors.current(info.uni) + " planetas " + p.biomes + "/" + p.biomesMax + " anomalias " + p.anomalies + "/" + p.anomaliesMax + " abierto=" + Sectors.isOpen(info, Sectors.BETA));
+					openSector(app.curInfo(), a.length > 2 ? Std.parseInt(a[2]) : Sectors.ANOMALIES);
+					app.connectGate();
 				case "expsys": app.explorer.devClickSystem(Std.parseInt(a[1]));
 				case "expplanet": app.explorer.devClickPlanet(Std.parseInt(a[1]));
 				case "expbutton": app.explorer.devPressButton(a.length > 1 ? Std.parseInt(a[1]) : 0);
@@ -2384,10 +2392,16 @@ class Dev {
 			else {
 				var u = s.record.uni;
 				var lazy = @:privateAccess app.mp.server.worlds.lazyRecords.exists(s.uid);
-				Sys.println("servidor, mapa del jugador " + a[2] + ": pos " + u.pos + (u.ship != null ? " nave " + Std.int(u.ship.x) + "," + Std.int(u.ship.y)
+				Sys.println("servidor, mapa del jugador " + a[2] + ": sector " + Sectors.current(u) + " pos " + u.pos + (u.ship != null ? " nave " + Std.int(u.ship.x) + "," + Std.int(u.ship.y)
 					+ (u.ship.sys != null ? " en el sistema " + u.ship.sys : "") : " sin nave") + (u.robot != null ? " robot " + Std.int(u.robot.x) + ","
 					+ Std.int(u.robot.y) : " sin robot") + " recorrido " + Std.int(u.traveled == null ? 0 : u.traveled) + (lazy ? " (sin escribir)" : ""));
 			}
+		case "sectoropen":
+			// mp sectoropen ID: solo el anfitrion, como sector open para el jugador ID en su servidor (su partida la tiene el): el pasaje
+			// se le abre. Su juego necesita su sector open, que en una partida de verdad va a la vez
+			var s = app.mp.server == null ? null : app.mp.server.sessionById(Std.parseInt(a[2]));
+			if( s == null || s.record == null ) Sys.println("mp sectoropen: no hospeda o no hay jugador " + a[2]);
+			else openSector(s.record, Sectors.ANOMALIES);
 		case "serverlife":
 			// mp serverlife ID: solo el anfitrion, la vida del jugador ID como la tiene su servidor (CLife) y si esta escrita en su base
 			var s = app.mp.server == null ? null : app.mp.server.sessionById(Std.parseInt(a[2]));
