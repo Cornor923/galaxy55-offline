@@ -1000,6 +1000,21 @@ class BiomeGenerator extends Generator {
 		}
 	}
 	
+	/**
+	 * Anadido del port, desde la version 6: champiteintes muertas por cada 100 vivas donde las hay (putStain). Antes eran 67 en los
+	 * Sables arides y 33 en las cumbres nevadas, y no sirven de nada. En las grutas de la Luna (addCaveChampi) ya eran 25
+	 */
+	static inline var STAIN_DEAD = 30;
+
+	/** una champiteinte de una mata: viva live veces de cada 100, muerta STAIN_DEAD por cada 100 vivas, y si no, nada */
+	function putStain( x : Int, y : Int, z : Int, stain : Int, empty : Int, live : Int ) {
+		var k = rnd.random(100);
+		if( k < live )
+			set(x, y, z, stain);
+		else if( version < 6 || k < live + Std.int(live * STAIN_DEAD / 100) )
+			set(x, y, z, empty);
+	}
+
 	function addCaveChampi(b, ratio = 1.0) {
 		var b = alloc(b);
 		var dead = alloc(BStainEmpty);
@@ -1047,6 +1062,8 @@ class BiomeGenerator extends Generator {
 		var leaves2Bubble = alloc(BAcidLeaves2Bubble);
 		var champi = alloc(BAcidMush);
 		var fruit = alloc(BStainGreen);
+		// anadido del port: desde la version 6, una champiteinte verde de cada cinco no se pone (sin gastar azar)
+		var nfruit = 0;
 		
 		var trees = new Array<{x:Int,y:Int,z:Int,h:Int}>();
 		// anadido del port: los arboles ya puestos tambien por casillas de 16 x 16: uno a menos de 15 solo puede estar en la casilla
@@ -1146,7 +1163,7 @@ class BiomeGenerator extends Generator {
 						var dy = cy + dy - y;
 						var ray = Math.sqrt(dx * dx + dy * dy);
 						var b = light ? ( rnd.random(100)<5 ? leaves2Bubble : leaves2 ) : ( rnd.random(10)==0 ? leaves1Bubble : leaves1 );
-						if( oset(x + dx, y + dy, rz - Std.int(ray * falloff), b) && rnd.random(100) == 0 && ray > rnd.rand() * 10 )
+						if( oset(x + dx, y + dy, rz - Std.int(ray * falloff), b) && rnd.random(100) == 0 && ray > rnd.rand() * 10 && (version < 6 || ++nfruit % 5 != 0) )
 							oset(x + dx, y + dy, rz - Std.int(ray * falloff) + 1, fruit);
 					});
 				}
@@ -1389,7 +1406,7 @@ class BiomeGenerator extends Generator {
 			var y = rnd.random(size);
 			var z = height(x,y);
 			if( z>=60 && get(x, y, z)==EMPTY && (get(x,y,z-1)==ROCK || get(x,y,z-1)==SOIL) ) {
-				set(x, y, z, rnd.random(100)<75 ? stain : empty);
+				putStain(x, y, z, stain, empty, 75);
 				return true;
 			}
 			return false;
@@ -1601,7 +1618,7 @@ class BiomeGenerator extends Generator {
 				elipse(4,4,5, function(dx,dy,dz) {
 					var x=x+dx, y=y+dy, z=z+dz;
 					if( rnd.random(100)<30 && get(x,y,z)==EMPTY && isSolidAt(x,y,z-1) )
-						set(x,y,z, rnd.random(100)<60 ? stain : empty);
+						putStain(x, y, z, stain, empty, 60);
 				});
 				n--;
 			}
@@ -2001,7 +2018,7 @@ class BiomeGenerator extends Generator {
 	/**
 	 * Champiteintes rosas en lo alto de las mesetas, en matas como las naranjas de los Sables arides (addMarsDetails): el centro
 	 * de una mata, en el llano de arriba (sus 4 vecinas a la misma altura, a 4 del pie como poco); en un disco de radio 4, una
-	 * columna de suelo libre de cada tres, a 2 de altura del centro como mucho, lleva una, rosa 6 veces de cada 10 y muerta si no.
+	 * columna de suelo libre de cada cuatro, a 2 de altura del centro como mucho, lleva una, rosa o, 30 por cada 100 rosas, muerta.
 	 * GH_STAINS matas en un planeta normal (por superficie: 1 en uno pequeno, 9 en uno grande): unas 25 rosas en uno normal (5 y
 	 * 60 en uno pequeno y uno grande), menos que las naranjas de los Sables arides (85). Despues de las plantas y con su azar: lo
 	 * demas sale igual que sin ellas
@@ -2018,7 +2035,7 @@ class BiomeGenerator extends Generator {
 				var px = real(x + dx), py = real(y + dy);
 				var pp = px + py * size, ph = hval(pp);
 				if( rnd.random(100) < 30 && ph - h <= 2 && h - ph <= 2 && ghGround(pp, ph) )
-					set(px, py, ph, rnd.random(100) < 60 ? stain : empty);
+					putStain(px, py, ph, stain, empty, 60);
 			});
 			n--;
 		}
@@ -2719,9 +2736,9 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Champiteintes marron, en matas como las naranjas de los Sables arides (addMarsDetails): en una elipse de 4 x 4 x 5, una
-	 * celda libre sobre suelo de cada tres lleva una, marron 6 veces de cada 10 y muerta si no. Una mata cada 5958 columnas
+	 * celda libre sobre suelo de cada cinco lleva una, marron o, 30 por cada 100 marrones, muerta. Una mata cada 5958 columnas
 	 * buscadas (3, 11 y 25 en un planeta pequeno, normal y grande), en el suelo de una gruta: el suelo de las grutas es llano y
-	 * cada mata da casi el triple que en el desierto, asi que salen tantas como las naranjas de un planeta normal (unas 85)
+	 * cada mata da casi el triple que en el desierto, asi que salen casi tantas como las naranjas de un planeta normal (unas 76 y 85)
 	 */
 	function hoStains() {
 		var stain = alloc(BStainBrown), empty = alloc(BStainEmpty);
@@ -2738,7 +2755,7 @@ class BiomeGenerator extends Generator {
 			elipse(4, 4, 5, function(dx, dy, dz) {
 				var px = x + dx, py = y + dy, pz = z + dz;
 				if( rnd.random(100) < 30 && hoFree(px, py) && hoCave(px, py, pz) && isSolidAt(px, py, pz - 1) )
-					set(px, py, pz, rnd.random(100) < 60 ? stain : empty);
+					putStain(px, py, pz, stain, empty, 54);
 			});
 			n--;
 		}
@@ -3583,8 +3600,8 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Champiteintes azules como las rosas de Gray Haven (ghStains): el centro de una mata en suelo llano (sus 4 vecinas a la misma
-	 * altura, 3 por encima del agua como poco); en un disco de radio 4, una columna de suelo libre de cada tres lleva una, azul 6
-	 * veces de cada 10 y muerta si no. AZ_STAINS matas en un planeta normal (por superficie)
+	 * altura, 3 por encima del agua como poco); en un disco de radio 4, una columna de suelo libre de cada cuatro lleva una, azul
+	 * o, 30 por cada 100 azules, muerta. AZ_STAINS matas en un planeta normal (por superficie)
 	 */
 	function azStains() {
 		var stain = alloc(BStainAzure), empty = alloc(BStainEmpty);
@@ -3598,7 +3615,7 @@ class BiomeGenerator extends Generator {
 				var px = real(x + dx), py = real(y + dy);
 				var pp = px + py * size, ph = hval(pp);
 				if( rnd.random(100) < 30 && ph - h <= 2 && h - ph <= 2 && azGround(pp, ph) )
-					set(px, py, ph, rnd.random(100) < 60 ? stain : empty);
+					putStain(px, py, ph, stain, empty, 60);
 			});
 			n--;
 		}

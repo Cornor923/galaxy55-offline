@@ -72,6 +72,8 @@ class Generator {
 	 *   columnas en uno pequeno, normal y grande, un 10 % mas con grutas), en vez del mismo numero en todos. El rouge'rosh y el
 	 *   mineral (BiomeGenerator): en el bosque acido unos 870 y 130 por 10 000 columnas (antes unos 3400 y 170), en las cumbres
 	 *   nevadas unos 620 y 80 (antes 235 y 30: filones de gruta 11).
+	 *   Las champiteintes (BiomeGenerator.putStain): 30 muertas por cada 100 vivas en los Sables arides y en las cumbres nevadas
+	 *   (antes 67 y 33), y un 20 % menos de verdes en el bosque acido.
 	 *   Y lo que cava como un cratere tampoco deja agua bajo aire ni copas en el aire: la capsula (detCapsule) y el pozo grande
 	 *   (detLargePit) rellenan de tierra el agua que dejan bajo lo cavado (dryCraterFloor) y quitan los arboles cortados
 	 *   (dropFloatingTrees), el pozo pequeno (detSmallPit) quita el arbol que se quedaba encima de su hueco, una ruina en el fondo
