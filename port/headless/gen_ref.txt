@@ -184,12 +184,12 @@
 # Los Treefonds (BIHollows; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube Generator.VERSION):
 # planeta caverna; en la superficie solo anomalias raras (Structures: SURFACE_IN_CAVES_ONLY). Sus anomalias propias (salle des
 # piliers, racinier geant, faille d'etherium, foret de stalactites: Structures) en 2, 13 y 808.
-1234 BIHollows 2 6 B36FA515 cavegarden,cavelava,cavecharges
-5 BIHollows 1 6 91E8A57D -
-808 BIHollows 3 6 B4795C6C spikeforest,cavelava,cavegarden,pillarhall,spikeforest,pillarhall,caveruins,spikeforest,cavegarden,pyramid
-2 BIHollows 2 6 FDBE192D giantroot,pillarhall
-4 BIHollows 2 6 AA834D8D cavecascade
-13 BIHollows 2 6 AFAABB0C etheriumrift,cavegarden,cavecharges,spikeforest
+1234 BIHollows 2 6 C6D24F6F cavegarden,cavelava,cavecharges
+5 BIHollows 1 6 9775B302 -
+808 BIHollows 3 6 DC1441CD spikeforest,cavelava,cavegarden,pillarhall,spikeforest,pillarhall,caveruins,spikeforest,cavegarden,pyramid
+2 BIHollows 2 6 029F0068 giantroot,pillarhall
+4 BIHollows 2 6 BCC6181A cavecascade
+13 BIHollows 2 6 BC3769C0 etheriumrift,cavegarden,cavecharges,spikeforest
 
 # La Fournaise (BIEmber; anadido del port, generador version 6 como el resto de v1.2: un bioma nuevo, no sube Generator.VERSION):
 # planeta volcanico, conos con crater de costra de magma, mar hirviente, campos de fumaderos. 808 grande con dos volcanes (la

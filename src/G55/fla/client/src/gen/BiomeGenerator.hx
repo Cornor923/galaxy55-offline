@@ -2660,10 +2660,13 @@ class BiomeGenerator extends Generator {
 		}
 	}
 
-	/** campanillas palidas, en ramilletes de 2 a 5 contra el techo de una gruta, uno cada 2667 columnas (1,5 cada 4000) */
+	/**
+	 * campanillas palidas, en ramilletes de 2 a 5 contra el techo de una gruta, uno cada 1143 columnas (3,5 cada 4000): unas 200 en
+	 * un planeta normal, siempre menos de 300
+	 */
 	function hoBells() {
 		var bell = alloc(BHollowsBells);
-		for( i in 0...Math.ceil(size * size * 1.5 / 4000) ) {
+		for( i in 0...Math.ceil(size * size * 3.5 / 4000) ) {
 			var ntry = 100;
 			while( ntry-- > 0 ) {
 				var x = rnd.random(size), y = rnd.random(size);
