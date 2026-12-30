@@ -71,7 +71,7 @@ class ExpOffline {
 	/**
 	 * Los tipos de planeta de cada sector (Sectors) y su parte. Alpha: los de base, con los pesos de la version publicada (sobre 410:
 	 * 24,4 %, 24,4 %, 19,5 %, 19,5 % y 12,2 %), asi que en una partida de antes ningun planeta cambia de tipo. Beta, por mil: los de base
-	 * entre ellos como en Alpha (el 30 %: 7,3 %, 7,3 %, 5,9 %, 5,9 % y 3,6 %) y los nuevos (el 70 %: 14 % cada uno). Para equilibrarlos
+	 * entre ellos como en Alpha (el 30 %: 7,3 %, 7,3 %, 5,9 %, 5,9 % y 3,6 %) y los nuevos (el 70 %: la Fournaise y Monts Azur 16 %, los Treefonds y Abysses 14 %, Gray Haven 10 %). Para equilibrarlos
 	 * basta con cambiar un numero aqui; cambiar los de Alpha si cambia los planetas sin visitar de las partidas ya empezadas
 	 */
 	static var SECTOR_BIOMES = [
@@ -88,10 +88,10 @@ class ExpOffline {
 			{ b : "BIMars", w : 59 },
 			{ b : "BIMoon", w : 59 },
 			{ b : "BIAcidForest", w : 36 },
-			{ b : "BIGrayHaven", w : 140 },
+			{ b : "BIGrayHaven", w : 100 },
 			{ b : "BIHollows", w : 140 },
-			{ b : "BIEmber", w : 140 },
-			{ b : "BIAzure", w : 140 },
+			{ b : "BIEmber", w : 160 },
+			{ b : "BIAzure", w : 160 },
 			{ b : "BIAbyss", w : 140 },
 		],
 	];

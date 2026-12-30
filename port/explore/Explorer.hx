@@ -281,8 +281,8 @@ class Explorer extends h2d.Object {
 		// fondo comun (Room.generateCommon) y fondo del sector: se generan en otro hilo y sus capas se crean en prepare
 		common = makeView(new ExpRoom(infos.sector.seed, VW, VH));
 		sector = makeView(new ExpRoom(infos.sector.seed, VW, VH));
-		common.room.sectorColors(infos.sector);
-		sector.room.sectorColors(infos.sector);
+		common.room.sectorColors(infos.sector.id);
+		sector.room.sectorColors(infos.sector.id);
 		worldSector = new h2d.Object(content);
 		for( si in infos.systems ) addSystem(si);
 		placeSystemLabels();

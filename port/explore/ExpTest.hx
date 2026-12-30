@@ -10,6 +10,9 @@ class ExpTest {
 		if( gain != null ) BitmapData.perlinGain = Std.parseFloat(gain);
 		var t0 = haxe.Timer.stamp();
 		var room = new ExpRoom(seed);
+		// PSECTOR: con los colores de ese sector (0 Alpha, 1 Beta), como en el mapa; sin el, los de la semilla
+		var sector = Sys.getEnv("PSECTOR");
+		if( sector != null ) room.sectorColors(Std.parseInt(sector));
 		room.generateSectorBackground();
 		Sys.println("generado en " + Std.int((haxe.Timer.stamp() - t0) * 1000) + " ms, capas=" + room.layers.length + " bg=" + StringTools.hex(room.bgColor, 6) + " estrellas=" + StringTools.hex(room.starColor, 6));
 		var out = new BitmapData(900, 450, false, 0);

@@ -219,28 +219,22 @@ class ExpRoom {
 	}
 
 	/**
-	 * colores de fondo del sector Beta y de sus nebulosas (anadido del port): violetas. Los de Alpha salen de su semilla (BG_COLORS), como
-	 * en el original: si ya es violeta (VIOLET_BG, una galaxia de cada cuatro), Beta va en verde azulado
+	 * Color de cada sector, el mismo en todas las galaxias (cambio del port, Sectors: en el original salia de su semilla, uno de
+	 * BG_COLORS): Alpha azul verdoso, Beta violeta. Los de sus nebulosas van en el mismo tono. Los sistemas siguen con los suyos
 	 */
-	static var BETA_BG = [0x6A4C9C, 0x7D4FA0, 0x5B4BA6];
-	static var BETA_GALAXY = [0x8A56A9, 0xBE4183, 0x6F5BD0, 0xA44FC4];
-	static var VIOLET_BG = [0x77559F, 0xAB6FAC];
-	static var TEAL_BG = [0x2C7F7A, 0x2A7088];
-	static var TEAL_GALAXY = [0x2D99AC, 0x2F9F80, 0x4C8FC4, 0x5DB08A];
-
-	/**
-	 * Los colores del sector (anadido del port, Sectors): Beta tiene los suyos, para que se distinga de Alpha a primera vista. Sin tirar
-	 * del azar de la habitacion: las casillas y las estrellas salen igual
-	 */
-	public function sectorColors( s : ExpSector ) {
-		if( s.id != Sectors.BETA ) return;
-		var violet = VIOLET_BG.indexOf(new ExpRoom(s.galaxy).bgColor) < 0;
-		var bg = violet ? BETA_BG : TEAL_BG;
-		bgColor = bg[seed % bg.length];
-		galaxySet = violet ? BETA_GALAXY : TEAL_GALAXY;
-	}
+	static var SECTOR_BG = [0x368189, 0x6A4C9C];
+	static var SECTOR_GALAXY = [
+		[0x314E79, 0x6480CA, 0x2D99AC, 0x2F9F80, 0x4C8FC4],
+		[0x8A56A9, 0xBE4183, 0x6F5BD0, 0xA44FC4],
+	];
 	/** colores de las nebulosas del sector */
 	var galaxySet : Array<Int> = GALAXY_COLORS;
+
+	/** los colores del sector. Sin tirar del azar de la habitacion: las casillas, las estrellas y las formas salen igual */
+	public function sectorColors( sector : Int ) {
+		bgColor = SECTOR_BG[sector];
+		galaxySet = SECTOR_GALAXY[sector];
+	}
 
 	static inline var GATE_SEED = 5517;
 	/** el remolino del pasaje entre sectores (gateBitmap), hecho una vez */

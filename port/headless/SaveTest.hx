@@ -792,6 +792,9 @@ class SaveTest {
 		check("pasaje: con 9 anomalias, cerrado", !Sectors.isOpen(info, Sectors.BETA) && Sectors.progress(info).anomalies == 9, "" + Sectors.progress(info).anomalies);
 		discover(info, 10);
 		check("pasaje: con los cinco tipos y 10 anomalias, abierto", Sectors.isOpen(info, Sectors.BETA));
+		// el Kubindex es de cada partida: lo de una no abre el pasaje de otra
+		var other = newGalaxy(12345);
+		check("pasaje: otra partida empieza de cero", !Sectors.isOpen(other, Sectors.BETA) && Sectors.progress(other).anomalies == 0 && Sectors.progress(other).biomes == 0);
 		var short = newGalaxy(12345);
 		discover(short, 12, 1);
 		check("pasaje: sin un tipo de planeta, cerrado", !Sectors.isOpen(short, Sectors.BETA) && Sectors.progress(short).biomes == 4);
