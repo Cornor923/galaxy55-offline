@@ -736,7 +736,7 @@ class SaveTest {
 			if( a.sector.name.split(" · ")[1] == b.sector.name.split(" · ")[1] ) sameName++;
 			for( i in 0...b.systems.length ) {
 				var s = b.systems[i];
-				if( s.id != Sectors.IDS + i || s.x < 20 || s.x > 49 || s.y > 49 ) wrong++;
+				if( s.id != Sectors.IDS + i || s.x < 20 || s.x > 49 || s.y < 20 || s.y > 39 ) wrong++;
 				for( p in s.planets ) {
 					if( Sectors.ofPlanet(p.id) != Sectors.BETA || Std.int(p.id / 10) != s.id ) wrong++;
 					there.set(p.biome, true);
@@ -769,10 +769,11 @@ class SaveTest {
 			for( sector in 0...Sectors.COUNT ) {
 				var gone = [];
 				for( _ in 0...25 ) {
-					var d = Off.make(seed, null, null, null, null, gone, sector), up = d.systems[0];
+					// el que se quita: el de mas arriba; en Beta tambien, en la mitad de las galaxias, el de mas abajo
+					var d = Off.make(seed, null, null, null, null, gone, sector), up = d.systems[0], side = sector == Sectors.BETA && seed % 2 == 0 ? -1 : 1;
 					for( s in d.systems ) {
-						if( s.y < up.y ) up = s;
-						if( (s.x - Sectors.GATE_X) * (s.x - Sectors.GATE_X) + (s.y - Sectors.GATE_Y) * (s.y - Sectors.GATE_Y) < Sectors.GATE_FREE * Sectors.GATE_FREE ) close++;
+						if( s.y * side < up.y * side ) up = s;
+						if( Sectors.nearGate(sector, s.x, s.y) ) close++;
 					}
 					gone.push(up.id);
 				}
@@ -783,6 +784,10 @@ class SaveTest {
 			if( Math.abs(at.x - Sectors.GATE_X) < Sectors.GATE_FREE ) close++;
 		}
 		check("pasaje: lejos de los sistemas de otros jugadores", close == 0, "" + close);
+
+		// arriba el pasaje al sector siguiente, abajo el del anterior, y los sistemas en medio
+		function spots( sector : Int ) return [for( h in Off.make(5, null, null, null, null, null, sector).holes ) h.targetId + "@" + h.x + "," + h.y].join(" ");
+		check("pasaje: arriba en Alpha, abajo en Beta", spots(0) == "1@36,5" && spots(1) == "0@36,46", spots(0) + " / " + spots(1));
 
 		// 4) cuando se abre
 		var info = newGalaxy(12345), full = Off.make(12345, info.uni.start);
@@ -814,13 +819,14 @@ class SaveTest {
 		// 5) cruzarlo y volver
 		var uni = info.uni;
 		check("pasaje: lejos de el", !Sectors.atGate(uni));
-		uni.ship = { x : (Sectors.GATE_X + 0.5) * Off.CELL + 40, y : (Sectors.GATE_Y + 0.5) * Off.CELL };
+		uni.ship = { x : (Sectors.GATE_X + 0.5) * Off.CELL + 40, y : (Sectors.GATE_UP + 0.5) * Off.CELL };
 		check("pasaje: al lado", Sectors.atGate(uni));
 		uni.ship.sys = 3;
 		check("pasaje: dentro de un sistema, no", !Sectors.atGate(uni));
 		uni.robot = { x : 700.5, y : 820.5 };
 		check("pasaje: cruza a Beta", Sectors.cross(info) && Sectors.current(uni) == Sectors.BETA && uni.ship == null && Sectors.atGate(uni)
 			&& uni.main == 0 && uni.robot.x == 700.5);
+		check("pasaje: llega abajo de Beta", uni.pos.join(",") == "0,36,46", "" + uni.pos);
 		info.kub = null;
 		check("pasaje: cruzado una vez, queda abierto", Sectors.isOpen(info, Sectors.BETA));
 
@@ -869,6 +875,7 @@ class SaveTest {
 		check("guardada en un sector que no existe: en Alpha", Sectors.current(SaveData.fromObject(o, "x").uni) == 0);
 		uni.ship = null;
 		check("pasaje: vuelve a Alpha", Sectors.atGate(uni) && Sectors.cross(info) && Sectors.current(uni) == 0 && uni.sector == null);
+		check("pasaje: y llega arriba de Alpha", uni.pos.join(",") == "0,36,5" && Sectors.atGate(uni), "" + uni.pos);
 
 		// 9) los planetas de otros jugadores, en el mapa de su sector
 		var f : Msg.NetForeign = { pub : "a1b2c3d4e5f60718", owner : "Geodude", seed : 111, startSeed : 0, startBiome : "", startSize : 0, gone : [],

@@ -5066,9 +5066,10 @@ class NetTest {
 			until(() -> { for( m in c.msgs ) switch( m ) { case SRecord(d): rec = haxe.Json.parse(NetZip.unpackString(d, 1 << 24)); default: } rec != null; }, 30);
 			return { c : c, s : @:privateAccess server.sessionById(c.id), rec : rec };
 		}
-		// la nave en el sector, a dx casillas del pasaje
+		// la nave en el sector, a dx casillas de su pasaje
 		function at( j : { c : TestClient, s : GameServer.Session, rec : Dynamic }, dx : Float ) {
-			j.c.client.send(CMap({ pos : [0, 30, 30], ship : { x : (Sectors.GATE_X + 0.5 + dx) * CELL, y : (Sectors.GATE_Y + 0.5) * CELL, sys : -1 }, robot : null, traveled : 0., mother : null }));
+			var here = Sectors.current(j.s.record.uni), spot = Sectors.gateSpot(here, Sectors.through(here));
+			j.c.client.send(CMap({ pos : [0, 30, 30], ship : { x : (spot.x + 0.5 + dx) * CELL, y : (spot.y + 0.5) * CELL, sys : -1 }, robot : null, traveled : 0., mother : null }));
 			synced(j.c);
 		}
 		// pide cruzar: el sector que contesta el servidor
@@ -5172,6 +5173,12 @@ class NetTest {
 		takeoff(b);
 
 		// de vuelta
+		at(a, 1);
+		check("secteur: arriba de Beta, donde estaba el de Alpha, no se cruza", Sectors.current(uni) == 1 && {
+			a.c.client.send(CMap({ pos : [0, 30, 30], ship : { x : (Sectors.GATE_X + 0.5) * CELL, y : (Sectors.GATE_UP + 0.5) * CELL, sys : -1 }, robot : null, traveled : 0., mother : null }));
+			synced(a.c);
+			!Sectors.atGate(uni) && gate(a) == 1;
+		});
 		at(a, 1);
 		check("secteur: vuelve a Alpha", gate(a) == 0 && uni.sector == null && uni.passage == true);
 		check("secteur: en Alpha, su principal otra vez", land(a.c, "", TutoSetup.PLANET) == "");

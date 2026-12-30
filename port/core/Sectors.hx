@@ -14,8 +14,9 @@ typedef GateProgress = {
 
 /**
  * Los sectores del mapa (anadido del port): Alpha (0), donde empieza la partida, con los planetas de base; Beta (1), con ellos y los
- * nuevos (ExpOffline.SECTOR_BIOMES). Los dos salen de la semilla de la galaxia. Se pasa de uno a otro por el pasaje, un agujero en el
- * mismo sitio de los dos mapas (GATE_X, GATE_Y; ExpInfos.holes, los "holes" del protocolo original).
+ * nuevos (ExpOffline.SECTOR_BIOMES). Los dos salen de la semilla de la galaxia. Se pasa de uno a otro por un pasaje (gateSpot;
+ * ExpInfos.holes, los "holes" del protocolo original): el del sector siguiente esta arriba y el del anterior, por el que se llega,
+ * abajo.
  * - Los numeros de sistema dicen el sector: IDS por sector (Alpha 0..299, Beta 300..599, el sitio de Ceta desde 600), por debajo de
  *   los de otros jugadores (ExpOffline.FOREIGN). Los planetas y cometas (sistema * 10 + orbita), las licencias, los abandonados y los
  *   desaparecidos no cambian de forma: su numero basta.
@@ -30,11 +31,12 @@ class Sectors {
 	/** numeros de sistema de cada sector: los del principio (ExpOffline.SYSTEMS) y los que sustituyen a los desaparecidos */
 	public static inline var IDS = 300;
 	/**
-	 * casilla del pasaje, la misma en los dos sectores: arriba, a la derecha de los sistemas de otros jugadores (ExpOffline.foreignSpot:
-	 * x de 4 a 24) y por encima de los del jugador (y desde 25)
+	 * casillas de los pasajes, a la derecha de los sistemas de otros jugadores (ExpOffline.foreignSpot: x de 4 a 24): el del sector
+	 * siguiente (GATE_UP), por encima de los sistemas del jugador, y el del anterior (GATE_DOWN), por debajo (ExpOffline.systemsY)
 	 */
 	public static inline var GATE_X = 36;
-	public static inline var GATE_Y = 5;
+	public static inline var GATE_UP = 5;
+	public static inline var GATE_DOWN = 46;
 	/** ningun sistema que sustituye a otro sale a menos de tantas casillas del pasaje */
 	public static inline var GATE_FREE = 5;
 	/** a cuantas casillas del pasaje se puede cruzar (el servidor: la nave se para al lado, y el dibujo no esta justo en la casilla) */
@@ -82,7 +84,19 @@ class Sectors {
 	/** el sector al que lleva el pasaje desde uno */
 	public static inline function through( sector : Int ) : Int return sector == ALPHA ? BETA : ALPHA;
 
-	/** la nave de la partida (en el sector, no en un sistema) esta junto al pasaje */
+	/** la casilla, en el mapa del sector from, del pasaje que lleva al sector to: arriba el del siguiente, abajo el del anterior */
+	public static inline function gateSpot( from : Int, to : Int ) : { x : Int, y : Int } return { x : GATE_X, y : to > from ? GATE_UP : GATE_DOWN };
+
+	/**
+	 * la casilla x, y de un sector esta a menos de GATE_FREE de uno de sus pasajes: ahi no sale ningun sistema. Tambien del de arriba
+	 * de Beta, que aun no existe (Ceta): cuando llegue, ninguna partida tendra un sistema en su sitio
+	 */
+	public static function nearGate( sector : Int, x : Int, y : Int ) : Bool {
+		inline function near( gy : Int ) return (x - GATE_X) * (x - GATE_X) + (y - gy) * (y - gy) < GATE_FREE * GATE_FREE;
+		return near(GATE_UP) || (sector != ALPHA && near(GATE_DOWN));
+	}
+
+	/** la nave de la partida (en el sector, no en un sistema) esta junto al pasaje al otro sector */
 	public static function atGate( uni : UniInfo ) : Bool {
 		if( uni == null || uni.pos == null || uni.pos.length < 3 || uni.pos[0] != 0 ) return false;
 		var cell = ExpOffline.CELL, x = uni.pos[1] + 0.5, y = uni.pos[2] + 0.5;
@@ -91,7 +105,8 @@ class Sectors {
 			x = uni.ship.x / cell;
 			y = uni.ship.y / cell;
 		}
-		var dx = x - GATE_X - 0.5, dy = y - GATE_Y - 0.5;
+		var at = current(uni), gate = gateSpot(at, through(at));
+		var dx = x - gate.x - 0.5, dy = y - gate.y - 0.5;
 		return dx * dx + dy * dy <= GATE_REACH * GATE_REACH;
 	}
 
@@ -108,11 +123,12 @@ class Sectors {
 		return true;
 	}
 
-	/** la nave queda junto al pasaje del sector to (cross; en multijugador, el juego con lo que dice el servidor) */
+	/** la nave queda en el sector to, junto al pasaje que vuelve al otro (cross; en multijugador, el juego con lo que dice el servidor) */
 	public static function moveTo( uni : UniInfo, to : Int ) {
+		var gate = gateSpot(to, through(to));
 		uni.sector = to == ALPHA ? null : to;
 		uni.passage = true;
-		uni.pos = [0, GATE_X, GATE_Y];
+		uni.pos = [0, gate.x, gate.y];
 		uni.ship = null;
 	}
 

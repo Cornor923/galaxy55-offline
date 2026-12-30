@@ -563,12 +563,12 @@ class Explorer extends h2d.Object {
 			var pt = sector.room.gridToMap(x, y);
 			ship.x = pt.x;
 			ship.y = pt.y;
-			// llega por el pasaje: sale de el hacia abajo, donde estan los sistemas
+			// llega por el pasaje: sale de el hacia los sistemas
 			if( fromGate && gate != null ) {
 				ship.x = gate.e.x;
-				ship.y = gate.e.y + 30;
-				ship.rotation = 90;
-				ship.dx = 0;
+				ship.y = gate.e.y + 30 * gateSide();
+				ship.rotation = 90 * gateSide();
+				ship.dx = ship.dy = 0;
 			}
 		default:
 			ship.x = sector.room.center.x;
@@ -818,6 +818,9 @@ class Explorer extends h2d.Object {
 		refreshGate();
 	}
 
+	/** de que lado del pasaje estan los sistemas: 1, debajo (el del sector siguiente, arriba en el mapa), o -1, encima (el del anterior) */
+	function gateSide() : Int return gate.hole.targetId > infos.sector.id ? 1 : -1;
+
 	/** el pasaje como esta ahora, abierto o cerrado, y su flecha (GalaxyApp.openExplorer, al conectar gateOpen) */
 	public function refreshGate() {
 		if( gate == null ) return;
@@ -858,7 +861,7 @@ class Explorer extends h2d.Object {
 		locked = false;
 		loading(false);
 		shipVisible = true;
-		ship.y = gate.e.y + 40;
+		ship.y = gate.e.y + 40 * gateSide();
 		tw.create(this, "fadeAlpha", 0, TEaseIn, 400);
 		refreshGate();
 	}

@@ -157,6 +157,12 @@ class ExpOffline {
 		return i < 0 ? 0 : i;
 	}
 
+	/**
+	 * la primera fila de los sistemas de un sector (ocupan 20): en Alpha, la de siempre; en Beta algo mas arriba, para dejar sitio por
+	 * debajo al pasaje por el que se llega (Sectors.GATE_DOWN)
+	 */
+	static inline function systemsY( sector : Int ) : Int return sector == Sectors.ALPHA ? 25 : 20;
+
 	static function generateSystem( id : Int, seed : Int, names : StarNames ) : ExpSystem {
 		var rseed = new mt.Rand(seed);
 		var s : ExpSystem = {
@@ -165,7 +171,7 @@ class ExpOffline {
 			name : systemName(names, id),
 			planets : [],
 			x : 20 + Sectors.local(id) * 3,
-			y : 25,
+			y : systemsY(Sectors.ofSystem(id)),
 			status : SOpen,
 		};
 		var total = 0, biomes = SECTOR_BIOMES[Sectors.ofSystem(id)];
@@ -213,11 +219,11 @@ class ExpOffline {
 	public static function make( seed : Int, ?start : { seed : Int, biome : String, size : Int }, ?visited : Array<Int>, ?pos : Array<Int>, ?abandoned : Array<Int>, ?gone : Array<Int>, sector = 0 ) : ExpInfos {
 		var galaxy = 1 + Std.int(Math.abs(seed)) % 999998, first = Sectors.first(sector);
 		seed = Sectors.seedOf(galaxy, sector);
-		var names = names(galaxy, sector);
+		var names = names(galaxy, sector), to = Sectors.through(sector), gate = Sectors.gateSpot(sector, to);
 		var d : ExpInfos = {
 			sector : { id : sector, seed : seed, width : 50, height : 50, name : sectorName(names, sector), galaxy : galaxy },
 			systems : [],
-			holes : [{ x : Sectors.GATE_X, y : Sectors.GATE_Y, targetId : Sectors.through(sector), targetName : sectorShort(Sectors.through(sector)) }],
+			holes : [{ x : gate.x, y : gate.y, targetId : to, targetName : sectorShort(to) }],
 			shipPos : PInSector(30, 30),
 			energy : 100,
 			freeLicense : true,
@@ -350,8 +356,8 @@ class ExpOffline {
 			for( dx in -5...6 ) {
 				var x = old.x + dx, y = old.y + dy, dd = dx * dx + dy * dy;
 				if( dd < 9 || dd > 25 || x < 2 || y < 2 || x > d.sector.width - 3 || y > d.sector.height - 3 ) continue;
-				// ni en el pasaje, ni con su nombre encima (Sectors)
-				if( Lambda.exists(d.holes, h -> (h.x - x) * (h.x - x) + (h.y - y) * (h.y - y) < Sectors.GATE_FREE * Sectors.GATE_FREE) ) continue;
+				// ni en un pasaje, ni con su nombre encima
+				if( Sectors.nearGate(d.sector.id, x, y) ) continue;
 				if( !Lambda.exists(d.systems, function(o) return (o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) < 9) ) free.push({ x : x, y : y });
 			}
 		var at = free.length > 0 ? free[new mt.Rand(d.sector.seed + Sectors.local(newId) * 97).random(free.length)] : { x : old.x, y : old.y };
