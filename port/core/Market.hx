@@ -124,7 +124,8 @@ class Market {
 		// cajas de plantas: se fabrican con lo que se encuentra (la dryade en caja, como la calendula en caja)
 		"BAcidHerbBox", "BGlassBoxHighHerb1", "BGlassBoxHighHerb3", "BGlassBoxHighHerb5", "BGlassBoxAcidHerb1",
 		"BGlassBoxAcidHerbCeil", "BGlassBoxHealPlant", "BGlassBoxCavePlantCeil", "BGlassBoxHollowsStalactite", "BGlassBoxHollowsStalagmite",
-		"BGlassBoxHollowsFern", "BGlassBoxHollowsBells", "BGlassBoxAzureBellflower", "BGlassBoxAzureCottonTuft", "BGlassBoxAzureCloudStar",
+		"BGlassBoxHollowsFern", "BGlassBoxHollowsBells", "BGlassBoxEmberGrass", "BGlassBoxEmberFlower",
+		"BGlassBoxAzureBellflower", "BGlassBoxAzureCottonTuft", "BGlassBoxAzureCloudStar",
 		"BGlassBoxAbyssSeagrass", "BGlassBoxAbyssSeaFan", "BGlassBoxAbyssFlameCoral", "BGlassBoxAbyssAnemone",
 		"BGlassBoxAbyssTubeWorms", "BGlassBoxAbyssThreads", "BGlassBoxAbyssStarfish", "BGlassBoxAbyssClam",
 		// evento de Navidad (CalendarEvents): solo sale en el Sapin de Noel
