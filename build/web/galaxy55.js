@@ -84574,6 +84574,9 @@ Dev.prototype = {
 		if(this.fadeLog != null && g != null) {
 			this.logFade(app,g);
 		}
+		if(this.sway != null && g != null) {
+			this.logSway(g);
+		}
 		if(this.tapKey >= 0) {
 			Dev.keyEvent(false,this.tapKey);
 			this.tapKey = -1;
@@ -86354,6 +86357,14 @@ Dev.prototype = {
 						app.invBar.refresh();
 					}
 					break;
+				case "vaiven":
+					if(a[1] == "on") {
+						this.sway = { frames : 0, lo : [], hi : [], swim : g.swimming, swims : 0, veil : g.liquidFade != null, veils : 0, snd : haxe_ds_StringMap.createCopy(Snd.played.h)};
+					} else if(this.sway != null) {
+						this.swaySummary(a.length > 2 ? a[2] : "");
+						this.sway = null;
+					}
+					break;
 				case "vitals":
 					Sys.println("vida " + (Math.floor(g.life * 10 + 0.5) | 0) / 10 + " oxigeno " + (Math.floor(g.oxygen * 10 + 0.5) | 0) / 10 + " fundido " + (Math.floor(g.fadeAlpha() * 100 + 0.5) | 0) / 100 + " pos " + (Math.floor(g.px * 10 + 0.5) | 0) / 10 + "," + (Math.floor(g.py * 10 + 0.5) | 0) / 10 + "," + (Math.floor(g.pz * 10 + 0.5) | 0) / 10 + " nadando " + (g.swimming == null ? "null" : "" + g.swimming) + " ojos " + (Math.floor(g.viewZ * 100 + 0.5) | 0) / 100 + " tele " + (Math.floor(g.enteringShip * 100 + 0.5) | 0) / 100);
 					break;
@@ -86539,6 +86550,47 @@ Dev.prototype = {
 		Sys.println("formulario: bioma " + biome.choices[biome.index] + " (" + biome.index + "), semilla " + app.nSeed);
 		create.activate();
 		Sys.println("partida creada: " + app.loadInfo.name + " bioma " + app.loadInfo.biome + " semilla " + app.loadInfo.seed);
+	}
+	,logSway: function(g) {
+		var L = this.sway;
+		var v = [g.px,g.py,g.pz,g.s3d.camera.pos.z];
+		var _g = 0;
+		var _g1 = v.length;
+		while(_g < _g1) {
+			var i = _g++;
+			if(L.frames == 0 || v[i] < L.lo[i]) {
+				L.lo[i] = v[i];
+			}
+			if(L.frames == 0 || v[i] > L.hi[i]) {
+				L.hi[i] = v[i];
+			}
+		}
+		L.frames++;
+		if(g.swimming != L.swim) {
+			L.swims++;
+		}
+		L.swim = g.swimming;
+		var veil = g.liquidFade != null;
+		if(veil != L.veil) {
+			L.veils++;
+		}
+		L.veil = veil;
+	}
+	,swaySummary: function(name) {
+		var L = this.sway;
+		var snd = [];
+		var k_keys = Object.keys(Snd.played.h);
+		var k_length = k_keys.length;
+		var k_current = 0;
+		while(k_current < k_length) {
+			var k = k_keys[k_current++];
+			var n = Snd.played.h[k] - (Object.prototype.hasOwnProperty.call(L.snd.h,k) ? L.snd.h[k] : 0);
+			if(n > 0) {
+				snd.push(k + "x" + n);
+			}
+		}
+		snd.sort(Reflect.compare);
+		Sys.println("vaiven " + name + ": " + L.frames + " imagenes, pies x " + Dev.r3(L.hi[0] - L.lo[0]) + " y " + Dev.r3(L.hi[1] - L.lo[1]) + " z " + Dev.r3(L.hi[2] - L.lo[2]) + ", camara z " + Dev.r3(L.hi[3] - L.lo[3]) + ", nadar cambia " + L.swims + ", velo cambia " + L.veils + ", nadando " + (L.swim == null ? "null" : "" + L.swim) + ", velo " + (L.veil == null ? "null" : "" + L.veil) + ", sonidos " + (snd.length == 0 ? "ninguno" : snd.join(" ")));
 	}
 	,logFade: function(app,g) {
 		var L = this.fadeLog;
@@ -108374,13 +108426,107 @@ var GameRenderer = function() {
 };
 $hxClasses["GameRenderer"] = GameRenderer;
 GameRenderer.__name__ = "GameRenderer";
+GameRenderer.layerOf = function(p,m) {
+	if(m == null || m.side == 0 || m.side == 2 == GameRenderer.eyesInWater) {
+		return p.pass.layer;
+	} else {
+		return p.pass.layer - 6;
+	}
+};
 GameRenderer.__super__ = h3d_scene_fwd_Renderer;
 GameRenderer.prototype = $extend(h3d_scene_fwd_Renderer.prototype,{
 	renderPass: function(p,passes,sort) {
 		if(sort == null && GameRenderer.sortChunks && p == this.defaultPass) {
 			sort = $bind(this,this.nearToFar);
+		} else if(sort == this.backToFront) {
+			sort = $bind(this,this.farToNear);
 		}
 		p.draw(passes,sort);
+	}
+	,farToNear: function(passes) {
+		var cam = this.ctx.camera.m;
+		var _g_o = passes.current;
+		while(_g_o != null) {
+			var tmp = _g_o;
+			_g_o = _g_o.next;
+			var value = tmp.obj;
+			var m = ((value) instanceof ChunkMesh) ? value : null;
+			var d;
+			if(m != null) {
+				d = m.key;
+			} else {
+				var t = tmp.obj.getAbsPos();
+				var z = t._41 * cam._13 + t._42 * cam._23 + t._43 * cam._33 + cam._43;
+				var w = t._41 * cam._14 + t._42 * cam._24 + t._43 * cam._34 + cam._44;
+				d = Math.max(w > 0 ? z / w : -z / w,-250000.);
+			}
+			tmp.depth = GameRenderer.layerOf(tmp,m) * 1e6 - d;
+		}
+		var list = passes.current;
+		var tmp;
+		if(list == null) {
+			tmp = null;
+		} else {
+			var insize = 1;
+			var nmerges;
+			var psize = 0;
+			var qsize = 0;
+			var p;
+			var q;
+			var e;
+			var tail;
+			while(true) {
+				p = list;
+				list = null;
+				tail = null;
+				nmerges = 0;
+				while(p != null) {
+					++nmerges;
+					q = p;
+					psize = 0;
+					var _g = 0;
+					var _g1 = insize;
+					while(_g < _g1) {
+						++_g;
+						++psize;
+						q = q.next;
+						if(q == null) {
+							break;
+						}
+					}
+					qsize = insize;
+					while(psize > 0 || qsize > 0 && q != null) {
+						if(psize == 0) {
+							e = q;
+							q = q.next;
+							--qsize;
+						} else if(qsize == 0 || q == null || (p.depth < q.depth ? -1 : p.depth > q.depth ? 1 : 0) <= 0) {
+							e = p;
+							p = p.next;
+							--psize;
+						} else {
+							e = q;
+							q = q.next;
+							--qsize;
+						}
+						if(tail != null) {
+							tail.next = e;
+						} else {
+							list = e;
+						}
+						tail = e;
+					}
+					p = q;
+				}
+				tail.next = null;
+				if(nmerges <= 1) {
+					break;
+				}
+				insize *= 2;
+			}
+			tmp = list;
+		}
+		passes.current = tmp;
 	}
 	,nearToFar: function(passes) {
 		var _g_o = passes.current;
@@ -110667,6 +110813,7 @@ GameVersion.contentHash = function() {
 	return GameVersion.hash;
 };
 var GameView = function(s3d,world,info,atlas,shipWorld) {
+	this.swayK = 0.;
 	this.liquidTime = 0.;
 	this.liquidFade = null;
 	this.robots = [];
@@ -111547,6 +111694,7 @@ GameView.prototype = {
 		this.jetSound = this.laserSound = null;
 	}
 	,dispose: function() {
+		GameRenderer.eyesInWater = false;
 		this.stopSounds();
 		if(this.net != null) {
 			this.net.dispose();
@@ -111834,6 +111982,8 @@ GameView.prototype = {
 			var maxHit = GameView.damageOf(this.standingBlock,0.);
 			maxHit = GameView.damageOf(this.world.block(Math.floor(this.px) | 0,Math.floor(this.py) | 0,this.pz + 0.1 | 0),maxHit);
 			maxHit = GameView.damageOf(this.world.block(Math.floor(this.px) | 0,Math.floor(this.py) | 0,this.pz + this.viewZ + 0.15 | 0),maxHit);
+			maxHit = GameView.damageOf(this.world.liquidBlock(Math.floor(this.px) | 0,Math.floor(this.py) | 0,this.pz + 0.1 | 0),maxHit);
+			maxHit = GameView.damageOf(this.world.liquidBlock(Math.floor(this.px) | 0,Math.floor(this.py) | 0,this.pz + this.viewZ + 0.15 | 0),maxHit);
 			var _g = 0;
 			while(_g < side.length) maxHit = GameView.damageOf(side[_g++],maxHit);
 			if(maxHit > 0) {
@@ -111864,6 +112014,9 @@ GameView.prototype = {
 			while(_g < side.length) this.healFrom(side[_g++]);
 		}
 	}
+	,wetAt: function(z) {
+		return this.world.liquidBlock(Math.floor(this.px) | 0,Math.floor(this.py) | 0,z | 0);
+	}
 	,damageCause: function(dmg,side) {
 		var feet = this.world.block(Math.floor(this.px) | 0,Math.floor(this.py) | 0,this.pz + 0.1 | 0);
 		var head = this.world.block(Math.floor(this.px) | 0,Math.floor(this.py) | 0,this.pz + this.viewZ + 0.15 | 0);
@@ -111876,6 +112029,14 @@ GameView.prototype = {
 		}
 		if(GameView.damageOf(head,0.) == dmg) {
 			return DeathCause.ofBlock(head);
+		}
+		var b = this.world.liquidBlock(Math.floor(this.px) | 0,Math.floor(this.py) | 0,this.pz + 0.1 | 0);
+		if(GameView.damageOf(b,0.) == dmg) {
+			return DeathCause.ofBlock(b);
+		}
+		var b = this.world.liquidBlock(Math.floor(this.px) | 0,Math.floor(this.py) | 0,this.pz + this.viewZ + 0.15 | 0);
+		if(GameView.damageOf(b,0.) == dmg) {
+			return DeathCause.ofBlock(b);
 		}
 		var _g = 0;
 		while(_g < side.length) {
@@ -112016,6 +112177,13 @@ GameView.prototype = {
 		}
 		return 0;
 	}
+	,footCollide: function(fx,fy,z) {
+		if(!(this.world.collidePoint(fx[0],fy[0],z) || this.world.collidePoint(fx[1],fy[1],z))) {
+			return this.world.collidePoint(fx[2],fy[2],z);
+		} else {
+			return true;
+		}
+	}
 	,doMove: function(dt,speed,strafe,useJetpack) {
 		if(this.stun > 0) {
 			this.stun -= dt;
@@ -112143,6 +112311,15 @@ GameView.prototype = {
 						break;
 					}
 					h += 0.03125;
+				}
+				var _g = 0;
+				while(_g < 8) {
+					++_g;
+					var z = h - 0.00390625;
+					if(this.world.collidePoint(fx[0],fy[0],z) || this.world.collidePoint(fx[1],fy[1],z) || this.world.collidePoint(fx[2],fy[2],z)) {
+						break;
+					}
+					h -= 0.00390625;
 				}
 				if(this.standingBlock != null && h > this.pz) {
 					this.viewZ -= h - this.pz;
@@ -113770,6 +113947,7 @@ GameView.prototype = {
 		this.liquidTime += 0.016666666666666666;
 		this.liquidFade = null;
 		var b = this.world.liquidBlock(Math.floor(this.px) | 0,Math.floor(this.py) | 0,ez | 0);
+		GameRenderer.eyesInWater = b != null && b.type == BlockType.BTWater;
 		if(b != null && b.hasFlag(BlockFlag.BFLiquid)) {
 			var _g = 0;
 			var _g1 = b.flags;
@@ -113810,8 +113988,9 @@ GameView.prototype = {
 		var c = this.s3d.camera;
 		var ez = this.pz + this.viewZ + Math.sin(this.walkBobbing) * 0.05;
 		var wv = this.world.wave;
-		if(wv != null && (this.inWater(0.01) || this.inWater())) {
-			ez -= Math.sin(this.px * wv.width__ + wv.time__) * Math.cos(this.py * wv.width__ + wv.time__) * wv.amp__;
+		this.swayK += ((wv != null && this.standingBlock == null && (this.inWater(0.01) || this.inWater()) ? 1 : 0) - this.swayK) * 0.1;
+		if(wv != null && this.swayK > 0.01) {
+			ez -= Math.sin(this.px * wv.width__ + wv.time__) * Math.cos(this.py * wv.width__ + wv.time__) * wv.amp__ * this.swayK;
 		}
 		var lowered = 0.;
 		while(lowered < 0.3 && this.headCollide(ez + 0.12)) {
@@ -113912,6 +114091,7 @@ GameView.prototype = {
 		this.world.sky.follow(c.pos.x,c.pos.y,c.pos.z);
 		this.world.sky.update(0.016666666666666666);
 		this.world.sky.setLiquid(null,0);
+		GameRenderer.eyesInWater = false;
 		var _g = 0;
 		var _g1 = this.robots;
 		while(_g < _g1.length) _g1[_g++].update(0.016666666666666666,this.px,this.py,this.pz);
@@ -140069,7 +140249,8 @@ Parts.prototype = {
 			var top = vz + 1;
 			while(top <= vz + 8) {
 				var w = this.world.liquidBlock(vx,vy,top);
-				if(w == null || (w.props & 8) == 0) {
+				var b = this.world.block(vx,vy,top);
+				if(w == null || (w.props & 8) == 0 || b.get_collide()) {
 					break;
 				}
 				++top;
@@ -140798,6 +140979,108 @@ var WorldData = function(seed,biomeName,sizeChunks,savedEdits,shipData,genVersio
 };
 $hxClasses["WorldData"] = WorldData;
 WorldData.__name__ = "WorldData";
+WorldData.soakKind = function(b) {
+	switch(b.type._hx_index) {
+	case 1:
+		if((b.props & 8) != 0 || b.k == BlockKind.BIce || b.k == BlockKind.BBlackIce || b.k == BlockKind.BKubeInvisible) {
+			return 0;
+		} else {
+			return 1;
+		}
+		break;
+	case 2:
+		return 2;
+	case 3:case 4:case 5:case 6:case 8:
+		return 3;
+	case 9:
+		return 1;
+	default:
+		return 0;
+	}
+};
+WorldData.seals = function(b,d) {
+	if(b.type != BlockType.BTReduced) {
+		return false;
+	}
+	if(b.stair >= 0) {
+		if(d != 5) {
+			return d == b.stair;
+		} else {
+			return true;
+		}
+	}
+	var s = b.size;
+	if(s == null) {
+		return true;
+	}
+	switch(d) {
+	case 0:
+		if(s.y2 >= 1 && (s.x1 <= 0 && s.x2 >= 1)) {
+			if(s.z1 <= 0) {
+				return s.z2 >= 1;
+			} else {
+				return false;
+			}
+		} else {
+			return false;
+		}
+		break;
+	case 1:
+		if(s.x1 <= 0 && (s.y1 <= 0 && s.y2 >= 1)) {
+			if(s.z1 <= 0) {
+				return s.z2 >= 1;
+			} else {
+				return false;
+			}
+		} else {
+			return false;
+		}
+		break;
+	case 2:
+		if(s.y1 <= 0 && (s.x1 <= 0 && s.x2 >= 1)) {
+			if(s.z1 <= 0) {
+				return s.z2 >= 1;
+			} else {
+				return false;
+			}
+		} else {
+			return false;
+		}
+		break;
+	case 3:
+		if(s.x2 >= 1 && (s.y1 <= 0 && s.y2 >= 1)) {
+			if(s.z1 <= 0) {
+				return s.z2 >= 1;
+			} else {
+				return false;
+			}
+		} else {
+			return false;
+		}
+		break;
+	case 4:
+		if(s.z2 >= 1 && (s.x1 <= 0 && s.x2 >= 1)) {
+			if(s.y1 <= 0) {
+				return s.y2 >= 1;
+			} else {
+				return false;
+			}
+		} else {
+			return false;
+		}
+		break;
+	default:
+		if(s.z1 <= 0 && (s.x1 <= 0 && s.x2 >= 1)) {
+			if(s.y1 <= 0) {
+				return s.y2 >= 1;
+			} else {
+				return false;
+			}
+		} else {
+			return false;
+		}
+	}
+};
 WorldData.prototype = {
 	anomalies: function() {
 		return this.gen.placed;
@@ -141097,53 +141380,310 @@ WorldData.prototype = {
 		}
 	}
 	,liquidBlock: function(x,y,z) {
-		var b = this.block(x,y,z);
-		if(b == null || z >= 130 || this.seaBlock == null || !((b.props & 2048) != 0 || this.soaked(x,y,z,b))) {
-			return b;
+		if(z >= 130) {
+			return this.shipBlock(x,y,z);
 		}
-		return this.underwaterLiquid();
+		var x1 = x;
+		var y1 = y;
+		if(x < 0) {
+			x1 = x + this.size;
+		} else if(x >= this.size) {
+			x1 = x - this.size;
+		}
+		if(y < 0) {
+			y1 = y + this.size;
+		} else if(y >= this.size) {
+			y1 = y - this.size;
+		}
+		var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+		if(id <= 0) {
+			return null;
+		}
+		var w = this.soakedId(x,y,z,id);
+		return this.gen.blocks[w > 0 ? w : id];
 	}
-	,soaked: function(x,y,z,b) {
-		if((b.props & 4096) == 0 || z >= 129 || this.seaBlock == null) {
-			return false;
+	,soakSource: function(x,y,z) {
+		var x1 = x;
+		var y1 = y;
+		if(x < 0) {
+			x1 = x + this.size;
+		} else if(x >= this.size) {
+			x1 = x - this.size;
 		}
-		var tmp;
-		var tmp1;
-		var tmp2;
-		var z1 = z + 1;
-		var w = this.block(x,y,z1);
-		if(!(w != null && w.type == BlockType.BTWater && ((b.props & 4096) != 0 && (w.props & 16) == 0 && (b.waterproofIn == null || b.waterproofIn == w.k)) && this.waterLevelAt(x,y,z1) == 0)) {
-			var x1 = x - 1;
-			var w = this.block(x1,y,z);
-			tmp2 = w != null && w.type == BlockType.BTWater && ((b.props & 4096) != 0 && (w.props & 16) == 0 && (b.waterproofIn == null || b.waterproofIn == w.k)) && this.waterLevelAt(x1,y,z) == 0;
-		} else {
-			tmp2 = true;
+		if(y < 0) {
+			y1 = y + this.size;
+		} else if(y >= this.size) {
+			y1 = y - this.size;
 		}
-		if(!tmp2) {
-			var x1 = x + 1;
-			var w = this.block(x1,y,z);
-			tmp1 = w != null && w.type == BlockType.BTWater && ((b.props & 4096) != 0 && (w.props & 16) == 0 && (b.waterproofIn == null || b.waterproofIn == w.k)) && this.waterLevelAt(x1,y,z) == 0;
-		} else {
-			tmp1 = true;
-		}
-		if(!tmp1) {
-			var y1 = y - 1;
-			var w = this.block(x,y1,z);
-			tmp = w != null && w.type == BlockType.BTWater && ((b.props & 4096) != 0 && (w.props & 16) == 0 && (b.waterproofIn == null || b.waterproofIn == w.k)) && this.waterLevelAt(x,y1,z) == 0;
-		} else {
-			tmp = true;
-		}
-		if(!tmp) {
-			var y1 = y + 1;
-			var w = this.block(x,y1,z);
-			if(w != null && w.type == BlockType.BTWater && ((b.props & 4096) != 0 && (w.props & 16) == 0 && (b.waterproofIn == null || b.waterproofIn == w.k))) {
-				return this.waterLevelAt(x,y1,z) == 0;
-			} else {
-				return false;
+		var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+		var r = 0;
+		if(id > 0) {
+			var b = this.gen.blocks[id];
+			if(b.type == BlockType.BTWater) {
+				var l = this.waterLevelAt(x,y,z);
+				if(l == 0 || l == 9) {
+					r = id;
+				}
+			} else if((b.props & 2048) != 0) {
+				r = this.underLiquidId;
 			}
-		} else {
+		}
+		return r;
+	}
+	,soakBeside: function(x,y,z,b) {
+		var _g = 0;
+		while(_g < 6) {
+			var k = _g++;
+			var d = k == 0 ? 4 : k == 5 ? 5 : k - 1;
+			if(d == 5 && z > this.seaLevel) {
+				continue;
+			}
+			var x1 = x + WorldData.SOAK_DX[d];
+			var y1 = y + WorldData.SOAK_DY[d];
+			var z1 = z + WorldData.SOAK_DZ[d];
+			var x2 = x1;
+			var y2 = y1;
+			if(x1 < 0) {
+				x2 = x1 + this.size;
+			} else if(x1 >= this.size) {
+				x2 = x1 - this.size;
+			}
+			if(y1 < 0) {
+				y2 = y1 + this.size;
+			} else if(y1 >= this.size) {
+				y2 = y1 - this.size;
+			}
+			var id = z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x2 + y2 * this.size << 7 | z1) << 1);
+			var r = 0;
+			if(id > 0) {
+				var b1 = this.gen.blocks[id];
+				if(b1.type == BlockType.BTWater) {
+					var l = this.waterLevelAt(x1,y1,z1);
+					if(l == 0 || l == 9) {
+						r = id;
+					}
+				} else if((b1.props & 2048) != 0) {
+					r = this.underLiquidId;
+				}
+			}
+			var w = r;
+			if(w > 0 && !WorldData.seals(b,d)) {
+				return w;
+			}
+		}
+		return 0;
+	}
+	,airBeside: function(x,y,z,b) {
+		var x1 = x + WorldData.SOAK_DX[0];
+		var y1 = y + WorldData.SOAK_DY[0];
+		var z1 = z + WorldData.SOAK_DZ[0];
+		if(x1 < 0) {
+			x1 += this.size;
+		} else if(x1 >= this.size) {
+			x1 -= this.size;
+		}
+		if(y1 < 0) {
+			y1 += this.size;
+		} else if(y1 >= this.size) {
+			y1 -= this.size;
+		}
+		if((z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1)) == 0 && !WorldData.seals(b,0)) {
 			return true;
 		}
+		var x1 = x + WorldData.SOAK_DX[1];
+		var y1 = y + WorldData.SOAK_DY[1];
+		var z1 = z + WorldData.SOAK_DZ[1];
+		if(x1 < 0) {
+			x1 += this.size;
+		} else if(x1 >= this.size) {
+			x1 -= this.size;
+		}
+		if(y1 < 0) {
+			y1 += this.size;
+		} else if(y1 >= this.size) {
+			y1 -= this.size;
+		}
+		if((z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1)) == 0 && !WorldData.seals(b,1)) {
+			return true;
+		}
+		var x1 = x + WorldData.SOAK_DX[2];
+		var y1 = y + WorldData.SOAK_DY[2];
+		var z1 = z + WorldData.SOAK_DZ[2];
+		if(x1 < 0) {
+			x1 += this.size;
+		} else if(x1 >= this.size) {
+			x1 -= this.size;
+		}
+		if(y1 < 0) {
+			y1 += this.size;
+		} else if(y1 >= this.size) {
+			y1 -= this.size;
+		}
+		if((z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1)) == 0 && !WorldData.seals(b,2)) {
+			return true;
+		}
+		var x1 = x + WorldData.SOAK_DX[3];
+		var y1 = y + WorldData.SOAK_DY[3];
+		var z1 = z + WorldData.SOAK_DZ[3];
+		if(x1 < 0) {
+			x1 += this.size;
+		} else if(x1 >= this.size) {
+			x1 -= this.size;
+		}
+		if(y1 < 0) {
+			y1 += this.size;
+		} else if(y1 >= this.size) {
+			y1 -= this.size;
+		}
+		if((z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1)) == 0 && !WorldData.seals(b,3)) {
+			return true;
+		}
+		var tmp;
+		if(z < this.seaLevel) {
+			var x1 = x + WorldData.SOAK_DX[4];
+			var y1 = y + WorldData.SOAK_DY[4];
+			var z1 = z + WorldData.SOAK_DZ[4];
+			if(x1 < 0) {
+				x1 += this.size;
+			} else if(x1 >= this.size) {
+				x1 -= this.size;
+			}
+			if(y1 < 0) {
+				y1 += this.size;
+			} else if(y1 >= this.size) {
+				y1 -= this.size;
+			}
+			tmp = (z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1)) == 0;
+		} else {
+			tmp = false;
+		}
+		if(tmp && !WorldData.seals(b,4)) {
+			return true;
+		}
+		var x1 = x + WorldData.SOAK_DX[5];
+		var y1 = y + WorldData.SOAK_DY[5];
+		var z1 = z + WorldData.SOAK_DZ[5];
+		if(x1 < 0) {
+			x1 += this.size;
+		} else if(x1 >= this.size) {
+			x1 -= this.size;
+		}
+		if(y1 < 0) {
+			y1 += this.size;
+		} else if(y1 >= this.size) {
+			y1 -= this.size;
+		}
+		if((z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1)) == 0 && !WorldData.seals(b,5)) {
+			return true;
+		}
+		return false;
+	}
+	,soakedId: function(x,y,z,id,seen) {
+		var b = this.gen.blocks[id];
+		if(b == null || this.seaBlock == null || z < 1 || z >= 129) {
+			return 0;
+		}
+		if((b.props & 2048) != 0) {
+			return this.underLiquidId;
+		}
+		var kind = WorldData.soakKind(b);
+		if(kind == 0 || kind == 3 && this.airBeside(x,y,z,b)) {
+			return 0;
+		}
+		var w = this.soakBeside(x,y,z,b);
+		if(w > 0 || z > this.seaLevel) {
+			return w;
+		} else {
+			return this.soakSearch(x,y,z,b,kind,seen);
+		}
+	}
+	,soakSearch: function(x,y,z,b,kind,seen) {
+		var list = [x,y,z];
+		var i = 0;
+		var glass = kind == 1;
+		while(i < list.length) {
+			var cx = list[i];
+			var cy = list[i + 1];
+			var cz = list[i + 2];
+			var cb;
+			if(i == 0) {
+				cb = b;
+			} else {
+				var x1 = cx;
+				var y1 = cy;
+				if(cx < 0) {
+					x1 = cx + this.size;
+				} else if(cx >= this.size) {
+					x1 = cx - this.size;
+				}
+				if(cy < 0) {
+					y1 = cy + this.size;
+				} else if(cy >= this.size) {
+					y1 = cy - this.size;
+				}
+				cb = this.gen.blocks[cz < 0 ? 1 : cz >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | cz) << 1)];
+			}
+			i += 3;
+			var _g = 0;
+			while(_g < 6) {
+				var d = _g++;
+				var nx = cx + WorldData.SOAK_DX[d];
+				var ny = cy + WorldData.SOAK_DY[d];
+				var nz = cz + WorldData.SOAK_DZ[d];
+				if(nz < 1 || nz > this.seaLevel || nx - x > 60 || x - nx > 60 || ny - y > 60 || y - ny > 60) {
+					continue;
+				}
+				var x2 = nx < 0 ? nx + this.size : nx >= this.size ? nx - this.size : nx;
+				var y2 = ny < 0 ? ny + this.size : ny >= this.size ? ny - this.size : ny;
+				if(x2 < 0) {
+					x2 += this.size;
+				} else if(x2 >= this.size) {
+					x2 -= this.size;
+				}
+				if(y2 < 0) {
+					y2 += this.size;
+				} else if(y2 >= this.size) {
+					y2 -= this.size;
+				}
+				var id = nz < 0 ? 1 : nz >= 128 ? 0 : this.cells.getUInt16((x2 + y2 * this.size << 7 | nz) << 1);
+				if(id <= 0) {
+					continue;
+				}
+				var n = this.gen.blocks[id];
+				var nk = WorldData.soakKind(n);
+				if(nk == 0 || glass != (nk == 1) || WorldData.seals(cb,d) || WorldData.seals(n,WorldData.SOAK_BACK[d])) {
+					continue;
+				}
+				var known = false;
+				var j = 0;
+				while(j < list.length) {
+					if(list[j] == nx && list[j + 1] == ny && list[j + 2] == nz) {
+						known = true;
+						break;
+					}
+					j += 3;
+				}
+				if(known || nk == 3 && this.airBeside(nx < 0 ? nx + this.size : nx >= this.size ? nx - this.size : nx,ny < 0 ? ny + this.size : ny >= this.size ? ny - this.size : ny,nz,n)) {
+					continue;
+				}
+				var w = this.soakBeside(nx < 0 ? nx + this.size : nx >= this.size ? nx - this.size : nx,ny < 0 ? ny + this.size : ny >= this.size ? ny - this.size : ny,nz,n);
+				if(w > 0 || list.length >= 384) {
+					if(seen != null && w > 0) {
+						var _g1 = 0;
+						while(_g1 < list.length) seen.push(list[_g1++]);
+					}
+					return w;
+				}
+				list.push(nx);
+				list.push(ny);
+				list.push(nz);
+			}
+		}
+		if(seen != null) {
+			var _g = 0;
+			while(_g < list.length) seen.push(list[_g++]);
+		}
+		return 0;
 	}
 	,inBubbles: function(x,y,z) {
 		var _g = 1;
@@ -170090,6 +170630,8 @@ WaterDepthBias.prototype = $extend(hxsl_Shader.prototype,{
 	,__class__: WaterDepthBias
 });
 var WaterGrazing = function() {
+	this.full__ = 0;
+	this.curve__ = 0;
 	this.flatLod__ = 0;
 	hxsl_Shader.call(this);
 };
@@ -170109,6 +170651,18 @@ WaterGrazing.prototype = $extend(hxsl_Shader.prototype,{
 	,set_flatLod: function(_v) {
 		return this.flatLod__ = _v;
 	}
+	,get_curve: function() {
+		return this.curve__;
+	}
+	,set_curve: function(_v) {
+		return this.curve__ = _v;
+	}
+	,get_full: function() {
+		return this.full__;
+	}
+	,set_full: function(_v) {
+		return this.full__ = _v;
+	}
 	,updateConstants: function(globals) {
 		this.constBits = 0;
 		this.updateConstantsFinal(globals);
@@ -170119,13 +170673,23 @@ WaterGrazing.prototype = $extend(hxsl_Shader.prototype,{
 			return this.texture__;
 		case 1:
 			return this.flatLod__;
+		case 2:
+			return this.curve__;
+		case 3:
+			return this.full__;
 		default:
 		}
 		return null;
 	}
 	,getParamFloatValue: function(index) {
-		if(index == 1) {
+		switch(index) {
+		case 1:
 			return this.flatLod__;
+		case 2:
+			return this.curve__;
+		case 3:
+			return this.full__;
+		default:
 		}
 		return 0.;
 	}
@@ -170137,12 +170701,27 @@ WaterGrazing.prototype = $extend(hxsl_Shader.prototype,{
 		case 1:
 			this.flatLod__ = val;
 			break;
+		case 2:
+			this.curve__ = val;
+			break;
+		case 3:
+			this.full__ = val;
+			break;
 		default:
 		}
 	}
 	,setParamIndexFloatValue: function(index,val) {
-		if(index == 1) {
+		switch(index) {
+		case 1:
 			this.flatLod__ = val;
+			break;
+		case 2:
+			this.curve__ = val;
+			break;
+		case 3:
+			this.full__ = val;
+			break;
+		default:
 		}
 	}
 	,writeParam: function(index,type,out,pos) {
@@ -170152,6 +170731,12 @@ WaterGrazing.prototype = $extend(hxsl_Shader.prototype,{
 			break;
 		case 1:
 			out[pos] = this.flatLod__;
+			break;
+		case 2:
+			out[pos] = this.curve__;
+			break;
+		case 3:
+			out[pos] = this.full__;
 			break;
 		default:
 			hxsl_Shader.prototype.writeParam.call(this,index,type,out,pos);
@@ -170163,10 +170748,12 @@ WaterGrazing.prototype = $extend(hxsl_Shader.prototype,{
 		s.priority = this.priority;
 		s.texture__ = this.texture__;
 		s.flatLod__ = this.flatLod__;
+		s.curve__ = this.curve__;
+		s.full__ = this.full__;
 		return s;
 	}
 	,__class__: WaterGrazing
-	,__properties__: {set_flatLod:"set_flatLod",get_flatLod:"get_flatLod",set_texture:"set_texture",get_texture:"get_texture"}
+	,__properties__: {set_full:"set_full",get_full:"get_full",set_curve:"set_curve",get_curve:"get_curve",set_flatLod:"set_flatLod",get_flatLod:"get_flatLod",set_texture:"set_texture",get_texture:"get_texture"}
 });
 var TileScroll = function() {
 	this.speed__ = 0;
@@ -170224,6 +170811,139 @@ TileScroll.prototype = $extend(hxsl_Shader.prototype,{
 	}
 	,__class__: TileScroll
 	,__properties__: {set_speed:"set_speed",get_speed:"get_speed"}
+});
+var WaterLine = function(sign) {
+	this.sign__ = 0;
+	this.amp__ = 0;
+	this.width__ = 0;
+	this.time__ = 0;
+	hxsl_Shader.call(this);
+	this.sign__ = sign;
+};
+$hxClasses["WaterLine"] = WaterLine;
+WaterLine.__name__ = "WaterLine";
+WaterLine.__super__ = hxsl_Shader;
+WaterLine.prototype = $extend(hxsl_Shader.prototype,{
+	get_time: function() {
+		return this.time__;
+	}
+	,set_time: function(_v) {
+		return this.time__ = _v;
+	}
+	,get_width: function() {
+		return this.width__;
+	}
+	,set_width: function(_v) {
+		return this.width__ = _v;
+	}
+	,get_amp: function() {
+		return this.amp__;
+	}
+	,set_amp: function(_v) {
+		return this.amp__ = _v;
+	}
+	,get_sign: function() {
+		return this.sign__;
+	}
+	,set_sign: function(_v) {
+		return this.sign__ = _v;
+	}
+	,updateConstants: function(globals) {
+		this.constBits = 0;
+		this.updateConstantsFinal(globals);
+	}
+	,getParamValue: function(index) {
+		switch(index) {
+		case 0:
+			return this.time__;
+		case 1:
+			return this.width__;
+		case 2:
+			return this.amp__;
+		case 3:
+			return this.sign__;
+		default:
+		}
+		return null;
+	}
+	,getParamFloatValue: function(index) {
+		switch(index) {
+		case 0:
+			return this.time__;
+		case 1:
+			return this.width__;
+		case 2:
+			return this.amp__;
+		case 3:
+			return this.sign__;
+		default:
+		}
+		return 0.;
+	}
+	,setParamIndexValue: function(index,val) {
+		switch(index) {
+		case 0:
+			this.time__ = val;
+			break;
+		case 1:
+			this.width__ = val;
+			break;
+		case 2:
+			this.amp__ = val;
+			break;
+		case 3:
+			this.sign__ = val;
+			break;
+		default:
+		}
+	}
+	,setParamIndexFloatValue: function(index,val) {
+		switch(index) {
+		case 0:
+			this.time__ = val;
+			break;
+		case 1:
+			this.width__ = val;
+			break;
+		case 2:
+			this.amp__ = val;
+			break;
+		case 3:
+			this.sign__ = val;
+			break;
+		default:
+		}
+	}
+	,writeParam: function(index,type,out,pos) {
+		switch(index) {
+		case 0:
+			out[pos] = this.time__;
+			break;
+		case 1:
+			out[pos] = this.width__;
+			break;
+		case 2:
+			out[pos] = this.amp__;
+			break;
+		case 3:
+			out[pos] = this.sign__;
+			break;
+		default:
+			hxsl_Shader.prototype.writeParam.call(this,index,type,out,pos);
+		}
+	}
+	,clone: function() {
+		var s = Object.create(WaterLine.prototype);
+		s.shader = this.shader;
+		s.priority = this.priority;
+		s.time__ = this.time__;
+		s.width__ = this.width__;
+		s.amp__ = this.amp__;
+		s.sign__ = this.sign__;
+		return s;
+	}
+	,__class__: WaterLine
+	,__properties__: {set_sign:"set_sign",get_sign:"get_sign",set_amp:"set_amp",get_amp:"get_amp",set_width:"set_width",get_width:"get_width",set_time:"set_time",get_time:"get_time"}
 });
 var AlphaCut = function(threshold) {
 	this.threshold__ = 0;
@@ -173493,6 +174213,10 @@ ChunkBuf.prototype = {
 	,__class__: ChunkBuf
 };
 var MeshCtx = function() {
+	this.wetY = 0;
+	this.wetX = 0;
+	this.wetSeen = [];
+	this.wetMemo = new haxe_io_Bytes(new ArrayBuffer(41472));
 	this.faces = 0;
 	var _g = [];
 	_g.push(0.);
@@ -173533,13 +174257,29 @@ var MeshCtx = function() {
 $hxClasses["MeshCtx"] = MeshCtx;
 MeshCtx.__name__ = "MeshCtx";
 MeshCtx.prototype = {
-	__class__: MeshCtx
+	startWet: function(x,y) {
+		this.wetX = x - 1;
+		this.wetY = y - 1;
+		this.wetMemo.fill(0,this.wetMemo.length,0);
+	}
+	,wetAt: function(x,y,z) {
+		var dx = x - this.wetX;
+		var dy = y - this.wetY;
+		if(dx < 0 || dy < 0 || dx > 17 || dy > 17) {
+			return -1;
+		} else {
+			return (dx + dy * 18) * 128 + z;
+		}
+	}
+	,__class__: MeshCtx
 };
 var ChunkMeshes = function() {
 	this.faces = 0;
 	this.scrolls = [];
 	this.mark = new ChunkBuf();
 	this.invis = new ChunkBuf();
+	this.blendLine = new ChunkBuf();
+	this.blendWet = new ChunkBuf();
 	this.blend = new ChunkBuf();
 	this.waterTouch = new ChunkBuf();
 	this.water = new ChunkBuf();
@@ -173879,6 +174619,7 @@ h3d_scene_Mesh.prototype = $extend(h3d_scene_Object.prototype,{
 	,__properties__: $extend(h3d_scene_Object.prototype.__properties__,{set_primitive:"set_primitive"})
 });
 var ChunkMesh = function(prim,mat,parent) {
+	this.side = 0;
 	this.cutout = false;
 	this.key = 0.;
 	h3d_scene_Mesh.call(this,prim,mat,parent);
@@ -174922,6 +175663,8 @@ var World = function(seed,biomeName,sizeChunks,parent,atlas,menuFog,savedEdits,s
 	this.meshes = [];
 	this.chunk = 0;
 	this.phase = 0;
+	this.lineOver = new WaterLine(-1);
+	this.lineUnder = new WaterLine(1);
 	this.progress = 0.;
 	this.failed = false;
 	this.faces = 0;
@@ -175369,10 +176112,15 @@ World.prototype = $extend(WorldData.prototype,{
 	}
 	,unlit: function(id,x,y,z) {
 		var b = this.gen.blocks[id];
-		if(b.waterLight != null) {
-			return !this.soaked(x,y,z,b);
-		} else {
+		if(b.waterLight == null) {
 			return false;
+		}
+		var w = this.soakedId(x,y,z,id);
+		if(w > 0) {
+			var liquid = this.gen.blocks[w];
+			return !((b.props & 4096) != 0 && (liquid.props & 16) == 0 && (b.waterproofIn == null || b.waterproofIn == liquid.k));
+		} else {
+			return true;
 		}
 	}
 	,unlitCell: function(id,p) {
@@ -175486,7 +176234,7 @@ World.prototype = $extend(WorldData.prototype,{
 			return true;
 		}
 	}
-	,waterOpen: function(x,y,z) {
+	,waterOpen: function(c,x,y,z) {
 		var x1 = x;
 		var y1 = y;
 		if(x < 0) {
@@ -175502,16 +176250,60 @@ World.prototype = $extend(WorldData.prototype,{
 		var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
 		if(id == 0) {
 			return z > 0;
+		} else if(this.tagOf(id) != BlockType.BTFull && this.tagOf(id) != BlockType.BTWater) {
+			return !this.wet(c,x,y,z,id);
+		} else {
+			return false;
 		}
+	}
+	,wet: function(c,x,y,z,id) {
 		var t = this.tagOf(id);
 		if(t == BlockType.BTFull || t == BlockType.BTWater) {
 			return false;
 		}
-		var b = this.gen.blocks[id];
-		if(b != null) {
-			return !((b.props & 2048) != 0 || this.soaked(x,y,z,b));
+		var dx = x - c.wetX;
+		var dy = y - c.wetY;
+		var p = dx < 0 || dy < 0 || dx > 17 || dy > 17 ? -1 : (dx + dy * 18) * 128 + z;
+		var v = c.wetMemo.b[p];
+		if(v == 0) {
+			c.wetSeen.length = 0;
+			v = this.soakedId(x,y,z,id,c.wetSeen) > 0 ? 2 : 1;
+			var i = 0;
+			while(i < c.wetSeen.length) {
+				var dx = c.wetSeen[i] - c.wetX;
+				var dy = c.wetSeen[i + 1] - c.wetY;
+				var q = dx < 0 || dy < 0 || dx > 17 || dy > 17 ? -1 : (dx + dy * 18) * 128 + c.wetSeen[i + 2];
+				if(q >= 0) {
+					c.wetMemo.b[q] = v;
+				}
+				i += 3;
+			}
+			c.wetMemo.b[p] = v;
+		}
+		return v == 2;
+	}
+	,blendSide: function(c,r,dry,x,y,z,up) {
+		var x1 = x;
+		var y1 = y;
+		if(x < 0) {
+			x1 = x + this.size;
+		} else if(x >= this.size) {
+			x1 = x - this.size;
+		}
+		if(y < 0) {
+			y1 = y + this.size;
+		} else if(y >= this.size) {
+			y1 = y - this.size;
+		}
+		var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+		var fam = this.liquidFam(id);
+		if((fam == 0 && id != 0 && this.wet(c,x,y,z,id) ? 1 : fam) != 1) {
+			return dry;
+		}
+		if(up || this.liquidFull(c,x,y,z,1)) {
+			return r.blendWet;
 		} else {
-			return true;
+			return r.blendLine;
 		}
 	}
 	,debugStats: function() {
@@ -176647,9 +177439,6 @@ World.prototype = $extend(WorldData.prototype,{
 		if(b == null) {
 			return 0;
 		}
-		if((b.props & 2048) != 0) {
-			return 1;
-		}
 		switch(b.k._hx_index) {
 		case 104:case 105:case 106:case 107:case 108:
 			return 2;
@@ -176657,11 +177446,25 @@ World.prototype = $extend(WorldData.prototype,{
 			return 0;
 		}
 	}
-	,isWaterId: function(id) {
-		if(id != 0) {
-			return this.tagOf(id) == BlockType.BTWater;
+	,liquidAt: function(c,x,y,z) {
+		var x1 = x;
+		var y1 = y;
+		if(x < 0) {
+			x1 = x + this.size;
+		} else if(x >= this.size) {
+			x1 = x - this.size;
+		}
+		if(y < 0) {
+			y1 = y + this.size;
+		} else if(y >= this.size) {
+			y1 = y - this.size;
+		}
+		var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+		var fam = this.liquidFam(id);
+		if(fam == 0 && id != 0 && this.wet(c,x,y,z,id)) {
+			return 1;
 		} else {
-			return false;
+			return fam;
 		}
 	}
 	,liquidCellH: function(x,y,z,fam) {
@@ -176701,7 +177504,7 @@ World.prototype = $extend(WorldData.prototype,{
 		}
 		return 0.9 - step * 0.15;
 	}
-	,liquidFull: function(x,y,z,fam) {
+	,liquidFull: function(c,x,y,z,fam) {
 		var x1 = x;
 		var y1 = y;
 		var z1 = z + 1;
@@ -176716,7 +177519,22 @@ World.prototype = $extend(WorldData.prototype,{
 			y1 = y - this.size;
 		}
 		var up = z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1);
-		if(this.liquidFam(up) == fam) {
+		var z1 = z + 1;
+		var x1 = x;
+		var y1 = y;
+		if(x < 0) {
+			x1 = x + this.size;
+		} else if(x >= this.size) {
+			x1 = x - this.size;
+		}
+		if(y < 0) {
+			y1 = y + this.size;
+		} else if(y >= this.size) {
+			y1 = y - this.size;
+		}
+		var id = z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1);
+		var fam1 = this.liquidFam(id);
+		if((fam1 == 0 && id != 0 && this.wet(c,x,y,z1,id) ? 1 : fam1) == fam) {
 			return true;
 		}
 		if(fam == 1 && up != 0) {
@@ -176725,7 +177543,31 @@ World.prototype = $extend(WorldData.prototype,{
 			return false;
 		}
 	}
-	,liquidCorner: function(cx,cy,z,fam) {
+	,touchSide: function(x,y,z) {
+		var x1 = x;
+		var y1 = y;
+		if(x < 0) {
+			x1 = x + this.size;
+		} else if(x >= this.size) {
+			x1 = x - this.size;
+		}
+		if(y < 0) {
+			y1 = y + this.size;
+		} else if(y >= this.size) {
+			y1 = y - this.size;
+		}
+		var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+		if(id != 0) {
+			if(this.tagOf(id) != BlockType.BTFull) {
+				return this.tagOf(id) == BlockType.BTAlpha;
+			} else {
+				return true;
+			}
+		} else {
+			return false;
+		}
+	}
+	,liquidCorner: function(c,cx,cy,z,fam) {
 		var sum = 0.;
 		var n = 0;
 		var _g = 0;
@@ -176745,10 +177587,12 @@ World.prototype = $extend(WorldData.prototype,{
 			} else if(iy >= this.size) {
 				y = iy - this.size;
 			}
-			if(this.liquidFam(z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x + y * this.size << 7 | z) << 1)) != fam) {
+			var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x + y * this.size << 7 | z) << 1);
+			var fam1 = this.liquidFam(id);
+			if((fam1 == 0 && id != 0 && this.wet(c,ix,iy,z,id) ? 1 : fam1) != fam) {
 				continue;
 			}
-			if(this.liquidFull(ix,iy,z,fam)) {
+			if(this.liquidFull(c,ix,iy,z,fam)) {
 				return 1.;
 			}
 			sum += this.liquidCellH(ix,iy,z,fam);
@@ -176760,19 +177604,76 @@ World.prototype = $extend(WorldData.prototype,{
 			return sum / n;
 		}
 	}
-	,addLiquid: function(c,m,b,fam,x,y,z,open,su,sd,sx,sy,neg,touch) {
-		var full = this.liquidFull(x,y,z,fam);
-		var h00 = z + (full ? 1. : this.liquidCorner(x,y,z,fam));
-		var h10 = z + (full ? 1. : this.liquidCorner(x + 1,y,z,fam));
-		var h11 = z + (full ? 1. : this.liquidCorner(x + 1,y + 1,z,fam));
-		var h01 = z + (full ? 1. : this.liquidCorner(x,y + 1,z,fam));
+	,addLiquid: function(c,m,b,fam,x,y,z,su,sd,sx,sy,neg,touch) {
+		var full = this.liquidFull(c,x,y,z,fam);
+		var h00 = z + (full ? 1. : this.liquidCorner(c,x,y,z,fam));
+		var h10 = z + (full ? 1. : this.liquidCorner(c,x + 1,y,z,fam));
+		var h11 = z + (full ? 1. : this.liquidCorner(c,x + 1,y + 1,z,fam));
+		var h01 = z + (full ? 1. : this.liquidCorner(c,x,y + 1,z,fam));
 		var tmp;
-		if(!(!full || open(x,y,z + 1))) {
-			var tmp1;
-			if(fam == 1 && this.wave != null) {
+		var tmp1;
+		if(full) {
+			var nz = z + 1;
+			if(fam == 1) {
 				var x1 = x;
 				var y1 = y;
+				if(x < 0) {
+					x1 = x + this.size;
+				} else if(x >= this.size) {
+					x1 = x - this.size;
+				}
+				if(y < 0) {
+					y1 = y + this.size;
+				} else if(y >= this.size) {
+					y1 = y - this.size;
+				}
+				var id = nz < 0 ? 1 : nz >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | nz) << 1);
+				tmp1 = id == 0 ? nz > 0 : this.tagOf(id) != BlockType.BTFull && this.tagOf(id) != BlockType.BTWater && !this.wet(c,x,y,nz,id);
+			} else {
+				var x1 = x;
+				var y1 = y;
+				if(x < 0) {
+					x1 = x + this.size;
+				} else if(x >= this.size) {
+					x1 = x - this.size;
+				}
+				if(y < 0) {
+					y1 = y + this.size;
+				} else if(y >= this.size) {
+					y1 = y - this.size;
+				}
+				var id = nz < 0 ? 1 : nz >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | nz) << 1);
+				var x1 = x;
+				var y1 = y;
+				if(x < 0) {
+					x1 = x + this.size;
+				} else if(x >= this.size) {
+					x1 = x - this.size;
+				}
+				if(y < 0) {
+					y1 = y + this.size;
+				} else if(y >= this.size) {
+					y1 = y - this.size;
+				}
+				var id1 = nz < 0 ? 1 : nz >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | nz) << 1);
+				var tmp2;
+				if(id1 == 0) {
+					tmp2 = true;
+				} else {
+					var t = this.tagOf(id1);
+					tmp2 = t != BlockType.BTFull && t != BlockType.BTAlpha;
+				}
+				tmp1 = tmp2 || this.tagOf(id) == BlockType.BTAlpha && this.liquidFam(id) != 2;
+			}
+		} else {
+			tmp1 = true;
+		}
+		if(!tmp1) {
+			var tmp1;
+			if(fam == 1 && this.wave != null) {
 				var z1 = z + 1;
+				var x1 = x;
+				var y1 = y;
 				if(x < 0) {
 					x1 = x + this.size;
 				} else if(x >= this.size) {
@@ -176784,7 +177685,8 @@ World.prototype = $extend(WorldData.prototype,{
 					y1 = y - this.size;
 				}
 				var id = z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1);
-				tmp1 = !(id != 0 && this.tagOf(id) == BlockType.BTWater);
+				var fam1 = this.liquidFam(id);
+				tmp1 = (fam1 == 0 && id != 0 && this.wet(c,x,y,z1,id) ? 1 : fam1) != 1;
 			} else {
 				tmp1 = false;
 			}
@@ -176810,17 +177712,71 @@ World.prototype = $extend(WorldData.prototype,{
 					} else if(y >= this.size) {
 						y1 = y - this.size;
 					}
-					tmp1 = (nz < 0 ? 1 : nz >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | nz) << 1)) == 0;
+					var id = nz < 0 ? 1 : nz >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | nz) << 1);
+					tmp1 = id != 0 && (this.tagOf(id) == BlockType.BTFull || this.tagOf(id) == BlockType.BTAlpha);
 				} else {
-					tmp1 = true;
+					tmp1 = false;
 				}
-				tmp = tmp1 ? m : touch;
+				tmp = tmp1 ? touch : m;
 			} else {
 				tmp = m;
 			}
 			this.addQuadL(c,tmp,[x,y,h00,x + 1,y,h10,x + 1,y + 1,h11,x,y + 1,h01],b.tu,su,neg,0,0,1,x,y,z);
 		}
-		if(open(x,y,z - 1)) {
+		var nz = z - 1;
+		var tmp;
+		if(fam == 1) {
+			var x1 = x;
+			var y1 = y;
+			if(x < 0) {
+				x1 = x + this.size;
+			} else if(x >= this.size) {
+				x1 = x - this.size;
+			}
+			if(y < 0) {
+				y1 = y + this.size;
+			} else if(y >= this.size) {
+				y1 = y - this.size;
+			}
+			var id = nz < 0 ? 1 : nz >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | nz) << 1);
+			tmp = id == 0 ? nz > 0 : this.tagOf(id) != BlockType.BTFull && this.tagOf(id) != BlockType.BTWater && !this.wet(c,x,y,nz,id);
+		} else {
+			var x1 = x;
+			var y1 = y;
+			if(x < 0) {
+				x1 = x + this.size;
+			} else if(x >= this.size) {
+				x1 = x - this.size;
+			}
+			if(y < 0) {
+				y1 = y + this.size;
+			} else if(y >= this.size) {
+				y1 = y - this.size;
+			}
+			var id = nz < 0 ? 1 : nz >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | nz) << 1);
+			var x1 = x;
+			var y1 = y;
+			if(x < 0) {
+				x1 = x + this.size;
+			} else if(x >= this.size) {
+				x1 = x - this.size;
+			}
+			if(y < 0) {
+				y1 = y + this.size;
+			} else if(y >= this.size) {
+				y1 = y - this.size;
+			}
+			var id1 = nz < 0 ? 1 : nz >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | nz) << 1);
+			var tmp1;
+			if(id1 == 0) {
+				tmp1 = true;
+			} else {
+				var t = this.tagOf(id1);
+				tmp1 = t != BlockType.BTFull && t != BlockType.BTAlpha;
+			}
+			tmp = tmp1 || this.tagOf(id) == BlockType.BTAlpha && this.liquidFam(id) != 2;
+		}
+		if(tmp) {
 			var nz = z - 1;
 			var tmp;
 			if(touch != null) {
@@ -176836,13 +177792,67 @@ World.prototype = $extend(WorldData.prototype,{
 				} else if(y >= this.size) {
 					y1 = y - this.size;
 				}
-				tmp = (nz < 0 ? 1 : nz >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | nz) << 1)) == 0;
+				var id = nz < 0 ? 1 : nz >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | nz) << 1);
+				tmp = id != 0 && (this.tagOf(id) == BlockType.BTFull || this.tagOf(id) == BlockType.BTAlpha);
 			} else {
-				tmp = true;
+				tmp = false;
 			}
-			this.addQuadL(c,tmp ? m : touch,[x,y + 1,z,x + 1,y + 1,z,x + 1,y,z,x,y,z],b.td,sd,neg,0,0,-1,x,y,z);
+			this.addQuadL(c,tmp ? touch : m,[x,y + 1,z,x + 1,y + 1,z,x + 1,y,z,x,y,z],b.td,sd,neg,0,0,-1,x,y,z);
 		}
-		if(open(x - 1,y,z)) {
+		var nx = x - 1;
+		var tmp;
+		if(fam == 1) {
+			var x1 = nx;
+			var y1 = y;
+			if(nx < 0) {
+				x1 = nx + this.size;
+			} else if(nx >= this.size) {
+				x1 = nx - this.size;
+			}
+			if(y < 0) {
+				y1 = y + this.size;
+			} else if(y >= this.size) {
+				y1 = y - this.size;
+			}
+			var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			tmp = id == 0 ? z > 0 : this.tagOf(id) != BlockType.BTFull && this.tagOf(id) != BlockType.BTWater && !this.wet(c,nx,y,z,id);
+		} else {
+			var x1 = nx;
+			var y1 = y;
+			if(nx < 0) {
+				x1 = nx + this.size;
+			} else if(nx >= this.size) {
+				x1 = nx - this.size;
+			}
+			if(y < 0) {
+				y1 = y + this.size;
+			} else if(y >= this.size) {
+				y1 = y - this.size;
+			}
+			var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			var x1 = nx;
+			var y1 = y;
+			if(nx < 0) {
+				x1 = nx + this.size;
+			} else if(nx >= this.size) {
+				x1 = nx - this.size;
+			}
+			if(y < 0) {
+				y1 = y + this.size;
+			} else if(y >= this.size) {
+				y1 = y - this.size;
+			}
+			var id1 = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			var tmp1;
+			if(id1 == 0) {
+				tmp1 = true;
+			} else {
+				var t = this.tagOf(id1);
+				tmp1 = t != BlockType.BTFull && t != BlockType.BTAlpha;
+			}
+			tmp = tmp1 || this.tagOf(id) == BlockType.BTAlpha && this.liquidFam(id) != 2;
+		}
+		if(tmp) {
 			var tmp;
 			if(touch != null) {
 				var x1 = x - 1;
@@ -176857,13 +177867,67 @@ World.prototype = $extend(WorldData.prototype,{
 				} else if(y >= this.size) {
 					y1 = y - this.size;
 				}
-				tmp = (z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1)) == 0;
+				var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+				tmp = id != 0 && (this.tagOf(id) == BlockType.BTFull || this.tagOf(id) == BlockType.BTAlpha);
 			} else {
-				tmp = true;
+				tmp = false;
 			}
-			this.addQuadL(c,tmp ? m : touch,[x,y + 1,z,x,y,z,x,y,h00,x,y + 1,h01],b.tlr,sx,neg,-1,0,0,x,y,z);
+			this.addQuadL(c,tmp ? touch : m,[x,y + 1,z,x,y,z,x,y,h00,x,y + 1,h01],b.tlr,sx,neg,-1,0,0,x,y,z);
 		}
-		if(open(x + 1,y,z)) {
+		var nx = x + 1;
+		var tmp;
+		if(fam == 1) {
+			var x1 = nx;
+			var y1 = y;
+			if(nx < 0) {
+				x1 = nx + this.size;
+			} else if(nx >= this.size) {
+				x1 = nx - this.size;
+			}
+			if(y < 0) {
+				y1 = y + this.size;
+			} else if(y >= this.size) {
+				y1 = y - this.size;
+			}
+			var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			tmp = id == 0 ? z > 0 : this.tagOf(id) != BlockType.BTFull && this.tagOf(id) != BlockType.BTWater && !this.wet(c,nx,y,z,id);
+		} else {
+			var x1 = nx;
+			var y1 = y;
+			if(nx < 0) {
+				x1 = nx + this.size;
+			} else if(nx >= this.size) {
+				x1 = nx - this.size;
+			}
+			if(y < 0) {
+				y1 = y + this.size;
+			} else if(y >= this.size) {
+				y1 = y - this.size;
+			}
+			var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			var x1 = nx;
+			var y1 = y;
+			if(nx < 0) {
+				x1 = nx + this.size;
+			} else if(nx >= this.size) {
+				x1 = nx - this.size;
+			}
+			if(y < 0) {
+				y1 = y + this.size;
+			} else if(y >= this.size) {
+				y1 = y - this.size;
+			}
+			var id1 = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			var tmp1;
+			if(id1 == 0) {
+				tmp1 = true;
+			} else {
+				var t = this.tagOf(id1);
+				tmp1 = t != BlockType.BTFull && t != BlockType.BTAlpha;
+			}
+			tmp = tmp1 || this.tagOf(id) == BlockType.BTAlpha && this.liquidFam(id) != 2;
+		}
+		if(tmp) {
 			var tmp;
 			if(touch != null) {
 				var x1 = x + 1;
@@ -176878,13 +177942,67 @@ World.prototype = $extend(WorldData.prototype,{
 				} else if(y >= this.size) {
 					y1 = y - this.size;
 				}
-				tmp = (z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1)) == 0;
+				var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+				tmp = id != 0 && (this.tagOf(id) == BlockType.BTFull || this.tagOf(id) == BlockType.BTAlpha);
 			} else {
-				tmp = true;
+				tmp = false;
 			}
-			this.addQuadL(c,tmp ? m : touch,[x + 1,y,z,x + 1,y + 1,z,x + 1,y + 1,h11,x + 1,y,h10],b.tlr,sx,neg,1,0,0,x,y,z);
+			this.addQuadL(c,tmp ? touch : m,[x + 1,y,z,x + 1,y + 1,z,x + 1,y + 1,h11,x + 1,y,h10],b.tlr,sx,neg,1,0,0,x,y,z);
 		}
-		if(open(x,y - 1,z)) {
+		var ny = y - 1;
+		var tmp;
+		if(fam == 1) {
+			var x1 = x;
+			var y1 = ny;
+			if(x < 0) {
+				x1 = x + this.size;
+			} else if(x >= this.size) {
+				x1 = x - this.size;
+			}
+			if(ny < 0) {
+				y1 = ny + this.size;
+			} else if(ny >= this.size) {
+				y1 = ny - this.size;
+			}
+			var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			tmp = id == 0 ? z > 0 : this.tagOf(id) != BlockType.BTFull && this.tagOf(id) != BlockType.BTWater && !this.wet(c,x,ny,z,id);
+		} else {
+			var x1 = x;
+			var y1 = ny;
+			if(x < 0) {
+				x1 = x + this.size;
+			} else if(x >= this.size) {
+				x1 = x - this.size;
+			}
+			if(ny < 0) {
+				y1 = ny + this.size;
+			} else if(ny >= this.size) {
+				y1 = ny - this.size;
+			}
+			var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			var x1 = x;
+			var y1 = ny;
+			if(x < 0) {
+				x1 = x + this.size;
+			} else if(x >= this.size) {
+				x1 = x - this.size;
+			}
+			if(ny < 0) {
+				y1 = ny + this.size;
+			} else if(ny >= this.size) {
+				y1 = ny - this.size;
+			}
+			var id1 = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			var tmp1;
+			if(id1 == 0) {
+				tmp1 = true;
+			} else {
+				var t = this.tagOf(id1);
+				tmp1 = t != BlockType.BTFull && t != BlockType.BTAlpha;
+			}
+			tmp = tmp1 || this.tagOf(id) == BlockType.BTAlpha && this.liquidFam(id) != 2;
+		}
+		if(tmp) {
 			var tmp;
 			if(touch != null) {
 				var x1 = x;
@@ -176899,13 +178017,67 @@ World.prototype = $extend(WorldData.prototype,{
 				} else if(y1 >= this.size) {
 					y1 -= this.size;
 				}
-				tmp = (z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1)) == 0;
+				var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+				tmp = id != 0 && (this.tagOf(id) == BlockType.BTFull || this.tagOf(id) == BlockType.BTAlpha);
 			} else {
-				tmp = true;
+				tmp = false;
 			}
-			this.addQuadL(c,tmp ? m : touch,[x,y,z,x + 1,y,z,x + 1,y,h10,x,y,h00],b.tlr,sy,neg,0,-1,0,x,y,z);
+			this.addQuadL(c,tmp ? touch : m,[x,y,z,x + 1,y,z,x + 1,y,h10,x,y,h00],b.tlr,sy,neg,0,-1,0,x,y,z);
 		}
-		if(open(x,y + 1,z)) {
+		var ny = y + 1;
+		var tmp;
+		if(fam == 1) {
+			var x1 = x;
+			var y1 = ny;
+			if(x < 0) {
+				x1 = x + this.size;
+			} else if(x >= this.size) {
+				x1 = x - this.size;
+			}
+			if(ny < 0) {
+				y1 = ny + this.size;
+			} else if(ny >= this.size) {
+				y1 = ny - this.size;
+			}
+			var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			tmp = id == 0 ? z > 0 : this.tagOf(id) != BlockType.BTFull && this.tagOf(id) != BlockType.BTWater && !this.wet(c,x,ny,z,id);
+		} else {
+			var x1 = x;
+			var y1 = ny;
+			if(x < 0) {
+				x1 = x + this.size;
+			} else if(x >= this.size) {
+				x1 = x - this.size;
+			}
+			if(ny < 0) {
+				y1 = ny + this.size;
+			} else if(ny >= this.size) {
+				y1 = ny - this.size;
+			}
+			var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			var x1 = x;
+			var y1 = ny;
+			if(x < 0) {
+				x1 = x + this.size;
+			} else if(x >= this.size) {
+				x1 = x - this.size;
+			}
+			if(ny < 0) {
+				y1 = ny + this.size;
+			} else if(ny >= this.size) {
+				y1 = ny - this.size;
+			}
+			var id1 = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			var tmp1;
+			if(id1 == 0) {
+				tmp1 = true;
+			} else {
+				var t = this.tagOf(id1);
+				tmp1 = t != BlockType.BTFull && t != BlockType.BTAlpha;
+			}
+			tmp = tmp1 || this.tagOf(id) == BlockType.BTAlpha && this.liquidFam(id) != 2;
+		}
+		if(tmp) {
 			var tmp;
 			if(touch != null) {
 				var x1 = x;
@@ -176920,17 +178092,18 @@ World.prototype = $extend(WorldData.prototype,{
 				} else if(y1 >= this.size) {
 					y1 -= this.size;
 				}
-				tmp = (z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1)) == 0;
+				var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+				tmp = id != 0 && (this.tagOf(id) == BlockType.BTFull || this.tagOf(id) == BlockType.BTAlpha);
 			} else {
-				tmp = true;
+				tmp = false;
 			}
-			this.addQuadL(c,tmp ? m : touch,[x + 1,y + 1,z,x,y + 1,z,x,y + 1,h01,x + 1,y + 1,h11],b.tlr,sy,neg,0,1,0,x,y,z);
+			this.addQuadL(c,tmp ? touch : m,[x + 1,y + 1,z,x,y + 1,z,x,y + 1,h01,x + 1,y + 1,h11],b.tlr,sy,neg,0,1,0,x,y,z);
 		}
 		if(full) {
-			var c00 = z + this.liquidCorner(x,y,z,fam);
-			var c10 = z + this.liquidCorner(x + 1,y,z,fam);
-			var c11 = z + this.liquidCorner(x + 1,y + 1,z,fam);
-			var c01 = z + this.liquidCorner(x,y + 1,z,fam);
+			var c00 = z + this.liquidCorner(c,x,y,z,fam);
+			var c10 = z + this.liquidCorner(c,x + 1,y,z,fam);
+			var c11 = z + this.liquidCorner(c,x + 1,y + 1,z,fam);
+			var c01 = z + this.liquidCorner(c,x,y + 1,z,fam);
 			var nx = x - 1;
 			var x1 = nx;
 			var y1 = y;
@@ -176944,7 +178117,9 @@ World.prototype = $extend(WorldData.prototype,{
 			} else if(y >= this.size) {
 				y1 = y - this.size;
 			}
-			if(this.liquidFam(z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1)) == fam && !this.liquidFull(nx,y,z,fam)) {
+			var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			var fam1 = this.liquidFam(id);
+			if((fam1 == 0 && id != 0 && this.wet(c,nx,y,z,id) ? 1 : fam1) == fam && !this.liquidFull(c,nx,y,z,fam)) {
 				this.addQuadL(c,m,[x,y + 1,c01,x,y,c00,x,y,h00,x,y + 1,h01],b.tlr,sx,neg,-1,0,0,x,y,z);
 			}
 			var nx = x + 1;
@@ -176960,7 +178135,9 @@ World.prototype = $extend(WorldData.prototype,{
 			} else if(y >= this.size) {
 				y1 = y - this.size;
 			}
-			if(this.liquidFam(z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1)) == fam && !this.liquidFull(nx,y,z,fam)) {
+			var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			var fam1 = this.liquidFam(id);
+			if((fam1 == 0 && id != 0 && this.wet(c,nx,y,z,id) ? 1 : fam1) == fam && !this.liquidFull(c,nx,y,z,fam)) {
 				this.addQuadL(c,m,[x + 1,y,c10,x + 1,y + 1,c11,x + 1,y + 1,h11,x + 1,y,h10],b.tlr,sx,neg,1,0,0,x,y,z);
 			}
 			var ny = y - 1;
@@ -176976,7 +178153,9 @@ World.prototype = $extend(WorldData.prototype,{
 			} else if(ny >= this.size) {
 				y1 = ny - this.size;
 			}
-			if(this.liquidFam(z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1)) == fam && !this.liquidFull(x,ny,z,fam)) {
+			var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			var fam1 = this.liquidFam(id);
+			if((fam1 == 0 && id != 0 && this.wet(c,x,ny,z,id) ? 1 : fam1) == fam && !this.liquidFull(c,x,ny,z,fam)) {
 				this.addQuadL(c,m,[x,y,c00,x + 1,y,c10,x + 1,y,h10,x,y,h00],b.tlr,sy,neg,0,-1,0,x,y,z);
 			}
 			var ny = y + 1;
@@ -176992,7 +178171,9 @@ World.prototype = $extend(WorldData.prototype,{
 			} else if(ny >= this.size) {
 				y1 = ny - this.size;
 			}
-			if(this.liquidFam(z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1)) == fam && !this.liquidFull(x,ny,z,fam)) {
+			var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+			var fam1 = this.liquidFam(id);
+			if((fam1 == 0 && id != 0 && this.wet(c,x,ny,z,id) ? 1 : fam1) == fam && !this.liquidFull(c,x,ny,z,fam)) {
 				this.addQuadL(c,m,[x + 1,y + 1,c11,x,y + 1,c01,x,y + 1,h01,x + 1,y + 1,h11],b.tlr,sy,neg,0,1,0,x,y,z);
 			}
 		}
@@ -180378,7 +181559,7 @@ World.prototype = $extend(WorldData.prototype,{
 			this.emitInvisible(poly,kind == 5);
 			return;
 		}
-		var mat = h3d_mat_Material.create(kind == 3 || ts != null || Atlas.mipped == null ? this.atlas : Atlas.mipped);
+		var mat = h3d_mat_Material.create(kind == 3 || kind >= 8 || ts != null || Atlas.mipped == null ? this.atlas : Atlas.mipped);
 		mat.set_castShadows(false);
 		mat.set_receiveShadows(false);
 		mat.passes.set_enableLights(false);
@@ -180389,6 +181570,8 @@ World.prototype = $extend(WorldData.prototype,{
 				this.waterGrazing = new WaterGrazing();
 				this.waterGrazing.texture__ = Atlas.mipped;
 				this.waterGrazing.flatLod__ = 5;
+				this.waterGrazing.curve__ = this.sky.fog.curve__;
+				this.waterGrazing.full__ = 0.9;
 			}
 			mat.passes.addShader(this.waterGrazing);
 		}
@@ -180404,7 +181587,7 @@ World.prototype = $extend(WorldData.prototype,{
 			if(kind == 7) {
 				mat.passes.set_culling(h3d_mat_Face.Back);
 			}
-		} else if(kind == 3) {
+		} else if(kind == 3 || kind >= 8) {
 			mat.set_blendMode(h2d_BlendMode.Alpha);
 			mat.passes.set_depthWrite(false);
 			mat.passes.setPassName("alpha");
@@ -180417,17 +181600,19 @@ World.prototype = $extend(WorldData.prototype,{
 			mat.mshader.color__.w = 0.6;
 			mat.passes.set_depthWrite(false);
 			mat.passes.setPassName("alpha");
+			mat.passes.set_depthTest(h3d_mat_Compare.LessEqual);
 			if(kind == 6) {
-				mat.passes.set_depthTest(h3d_mat_Compare.LessEqual);
+				mat.passes.set_culling(h3d_mat_Face.Back);
 			}
-			mat.passes.layer = kind == 2 ? -6 : -4;
+			mat.passes.layer = -5;
 			if(this.wave != null) {
 				mat.passes.addShader(this.wave);
 			}
 			mat.passes.addShader(new WaterDepthBias());
-			this.addChunkMesh(poly,this.waterDepth(mat.get_texture(),ts));
+			this.addChunkMesh(poly,this.waterDepth(mat.get_texture(),ts,mat.passes.culling));
 		}
-		if(kind == 3) {
+		var side = kind == 3 ? 1 : kind >= 8 ? 2 : 0;
+		if(kind == 3 || kind >= 8) {
 			var cut = h3d_mat_Material.create(this.atlas);
 			cut.set_castShadows(false);
 			cut.set_receiveShadows(false);
@@ -180440,31 +181625,57 @@ World.prototype = $extend(WorldData.prototype,{
 			}
 			cut.passes.addShader(new AlphaCut(0.9));
 			this.addChunkMesh(poly,cut);
-			var depth = h3d_mat_Material.create(this.atlas);
-			depth.set_castShadows(false);
-			depth.set_receiveShadows(false);
-			depth.passes.set_enableLights(false);
-			depth.passes.set_culling(h3d_mat_Face.Back);
-			depth.passes.addShader(new h3d_shader_VertexColor());
-			depth.passes.addShader(this.sky.fog);
-			if(ts != null) {
-				depth.passes.addShader(ts);
+			this.addChunkMesh(poly,this.alphaDepth(ts,kind == 9 ? this.lineUnder : null),side);
+			if(kind == 9) {
+				this.addChunkMesh(poly,this.alphaDepth(ts,this.lineOver),1);
+				var over = h3d_mat_Material.create(this.atlas);
+				over.set_castShadows(false);
+				over.set_receiveShadows(false);
+				over.set_blendMode(h2d_BlendMode.Alpha);
+				this.alphaPass(over.passes,ts);
+				over.passes.set_depthWrite(false);
+				over.passes.setPassName("alpha");
+				over.passes.set_depthTest(h3d_mat_Compare.LessEqual);
+				over.passes.layer = -1;
+				over.passes.addShader(new AlphaCut(0));
+				over.passes.addShader(this.lineOver);
+				this.addChunkMesh(poly,over,1);
+				mat.passes.addShader(this.lineUnder);
 			}
-			depth.passes.addShader(new AlphaCut(0.25));
-			depth.passes.setPassName("alpha");
-			World.keepColor(depth.passes);
-			depth.passes.layer = -2;
-			this.addChunkMesh(poly,depth);
 		}
-		this.addChunkMesh(poly,mat);
+		this.addChunkMesh(poly,mat,side);
 	}
-	,waterDepth: function(tex,ts) {
+	,alphaPass: function(p,ts) {
+		p.set_enableLights(false);
+		p.set_culling(h3d_mat_Face.Back);
+		p.addShader(new h3d_shader_VertexColor());
+		p.addShader(this.sky.fog);
+		if(ts != null) {
+			p.addShader(ts);
+		}
+	}
+	,alphaDepth: function(ts,line) {
+		var depth = h3d_mat_Material.create(this.atlas);
+		depth.set_castShadows(false);
+		depth.set_receiveShadows(false);
+		var p = depth.passes;
+		this.alphaPass(p,ts);
+		p.addShader(new AlphaCut(0.25));
+		if(line != null) {
+			p.addShader(line);
+		}
+		p.setPassName("alpha");
+		World.keepColor(p);
+		p.layer = -2;
+		return depth;
+	}
+	,waterDepth: function(tex,ts,culling) {
 		var depth = h3d_mat_Material.create(tex);
 		depth.set_castShadows(false);
 		depth.set_receiveShadows(false);
 		var p = depth.passes;
 		p.set_enableLights(false);
-		p.set_culling(h3d_mat_Face.None);
+		p.set_culling(culling);
 		p.addShader(new h3d_shader_VertexColor());
 		if(tex == Atlas.mipped) {
 			p.addShader(this.waterGrazing);
@@ -180475,15 +181686,19 @@ World.prototype = $extend(WorldData.prototype,{
 		}
 		p.setPassName("alpha");
 		World.keepColor(p);
-		p.layer = -5;
+		p.layer = -6;
 		if(this.wave != null) {
 			p.addShader(this.wave);
 		}
 		p.addShader(new WaterDepthBias());
 		return depth;
 	}
-	,addChunkMesh: function(poly,mat) {
+	,addChunkMesh: function(poly,mat,side) {
+		if(side == null) {
+			side = 0;
+		}
 		var m = new ChunkMesh(poly,mat,this.root);
+		m.side = side;
 		var i = this.freeMeshes.pop();
 		if(i == null) {
 			i = this.meshes.length;
@@ -180514,7 +181729,7 @@ World.prototype = $extend(WorldData.prototype,{
 	}
 	,emitInvisible: function(poly,mark) {
 		if(mark) {
-			var mk = this.invisMaterial(this.atlas,-8);
+			var mk = this.invisMaterial(this.atlas,-11);
 			mk.passes.set_culling(h3d_mat_Face.Back);
 			mk.passes.set_depthWrite(false);
 			World.keepColor(mk.passes);
@@ -180524,14 +181739,14 @@ World.prototype = $extend(WorldData.prototype,{
 			return;
 		}
 		var tex = Atlas.mipped == null ? this.atlas : Atlas.mipped;
-		var sk = this.invisMaterial(tex,-9);
+		var sk = this.invisMaterial(tex,-12);
 		sk.passes.set_culling(h3d_mat_Face.None);
 		sk.passes.set_depthWrite(true);
 		sk.passes.addShader(this.sky.invisSky);
 		sk.passes.stencil.setFunc(h3d_mat_Compare.Always,1,255,1);
 		sk.passes.stencil.setOp(h3d_mat_StencilOp.Keep,h3d_mat_StencilOp.Keep,h3d_mat_StencilOp.Replace);
 		this.addChunkMesh(poly,sk);
-		var rv = this.invisMaterial(tex,-7);
+		var rv = this.invisMaterial(tex,-10);
 		rv.passes.set_culling(h3d_mat_Face.None);
 		rv.passes.set_depthWrite(false);
 		this.sky.invisReveal.tex__ = tex;
@@ -180541,6 +181756,16 @@ World.prototype = $extend(WorldData.prototype,{
 		this.addChunkMesh(poly,rv);
 	}
 	,cullChunks: function(ctx) {
+		if(this.wave != null) {
+			var l = this.lineUnder;
+			l.time__ = this.wave.time__;
+			l.width__ = this.wave.width__;
+			l.amp__ = this.wave.amp__;
+			var l = this.lineOver;
+			l.time__ = this.wave.time__;
+			l.width__ = this.wave.width__;
+			l.amp__ = this.wave.amp__;
+		}
 		var fr = ctx.camera.frustum;
 		var ex = ctx.camera.pos.x;
 		var ey = ctx.camera.pos.y;
@@ -180700,6 +181925,7 @@ World.prototype = $extend(WorldData.prototype,{
 							ex = this.meshExtra[i] = _g4;
 						}
 						c = ex[k] = new ChunkMesh(m.primitive,m.material,this.root);
+						c.side = m.side;
 					}
 					if(c != null) {
 						if(show) {
@@ -180779,6 +182005,8 @@ World.prototype = $extend(WorldData.prototype,{
 		this.emitMesh(r.water,2);
 		this.emitMesh(r.waterTouch,6);
 		this.emitMesh(r.blend,3);
+		this.emitMesh(r.blendWet,8);
+		this.emitMesh(r.blendLine,9);
 		var _g = 0;
 		var _g1 = r.scrolls;
 		while(_g < _g1.length) {
@@ -180815,6 +182043,7 @@ World.prototype = $extend(WorldData.prototype,{
 			return buf;
 		};
 		c.faces = 0;
+		c.startWet(cx * 16,cy * 16);
 		var _g = cy * 16;
 		var _g1 = (cy + 1) * 16;
 		while(_g < _g1) {
@@ -180859,7 +182088,7 @@ World.prototype = $extend(WorldData.prototype,{
 					switch(b.type._hx_index) {
 					case 1:
 						if(this.liquidFam(id) == 2) {
-							this.addLiquid(c,blendBuf,b,2,x,y,z,$bind(this,this.openCascade),su,sd,sx,sy,neg);
+							this.addLiquid(c,blendBuf,b,2,x,y,z,su,sd,sx,sy,neg);
 						} else {
 							var m = b.type == BlockType.BTFull ? solidBuf : b.type == BlockType.BTAlpha ? blendBuf : transpBuf;
 							var sp = World.scrollOf(b);
@@ -181221,6 +182450,8 @@ World.prototype = $extend(WorldData.prototype,{
 									m = markBuf;
 								}
 								if(oU) {
+									var nz = z + 1;
+									var tmp = m == blendBuf ? this.blendSide(c,r,m,x,y,nz,nz != z) : m;
 									var q = c.quadA;
 									q[0] = x;
 									q[1] = y;
@@ -181234,9 +182465,11 @@ World.prototype = $extend(WorldData.prototype,{
 									q[9] = x;
 									q[10] = y + 1;
 									q[11] = z + 1;
-									this.addQuadL(c,m,q,b.tu,su,neg,0,0,1,x,y,z);
+									this.addQuadL(c,tmp,q,b.tu,su,neg,0,0,1,x,y,z);
 								}
 								if(oD) {
+									var nz1 = z - 1;
+									var tmp1 = m == blendBuf ? this.blendSide(c,r,m,x,y,nz1,nz1 != z) : m;
 									var q1 = c.quadA;
 									q1[0] = x;
 									q1[1] = y + 1;
@@ -181250,9 +182483,10 @@ World.prototype = $extend(WorldData.prototype,{
 									q1[9] = x;
 									q1[10] = y;
 									q1[11] = z;
-									this.addQuadL(c,m,q1,b.td,sd,neg,0,0,-1,x,y,z);
+									this.addQuadL(c,tmp1,q1,b.td,sd,neg,0,0,-1,x,y,z);
 								}
 								if(oW) {
+									var tmp2 = m == blendBuf ? this.blendSide(c,r,m,x - 1,y,z,z != z) : m;
 									var q2 = c.quadA;
 									q2[0] = x;
 									q2[1] = y + 1;
@@ -181266,9 +182500,10 @@ World.prototype = $extend(WorldData.prototype,{
 									q2[9] = x;
 									q2[10] = y + 1;
 									q2[11] = z + 1;
-									this.addQuadL(c,m,q2,b.tlr,sx,neg,-1,0,0,x,y,z);
+									this.addQuadL(c,tmp2,q2,b.tlr,sx,neg,-1,0,0,x,y,z);
 								}
 								if(oE) {
+									var tmp3 = m == blendBuf ? this.blendSide(c,r,m,x + 1,y,z,z != z) : m;
 									var q3 = c.quadA;
 									q3[0] = x + 1;
 									q3[1] = y;
@@ -181282,9 +182517,10 @@ World.prototype = $extend(WorldData.prototype,{
 									q3[9] = x + 1;
 									q3[10] = y;
 									q3[11] = z + 1;
-									this.addQuadL(c,m,q3,b.tlr,sx,neg,1,0,0,x,y,z);
+									this.addQuadL(c,tmp3,q3,b.tlr,sx,neg,1,0,0,x,y,z);
 								}
 								if(oS) {
+									var tmp4 = m == blendBuf ? this.blendSide(c,r,m,x,y - 1,z,z != z) : m;
 									var q4 = c.quadA;
 									q4[0] = x;
 									q4[1] = y;
@@ -181298,9 +182534,10 @@ World.prototype = $extend(WorldData.prototype,{
 									q4[9] = x;
 									q4[10] = y;
 									q4[11] = z + 1;
-									this.addQuadL(c,m,q4,b.tlr,sy,neg,0,-1,0,x,y,z);
+									this.addQuadL(c,tmp4,q4,b.tlr,sy,neg,0,-1,0,x,y,z);
 								}
 								if(oN) {
+									var tmp5 = m == blendBuf ? this.blendSide(c,r,m,x,y + 1,z,z != z) : m;
 									var q5 = c.quadA;
 									q5[0] = x + 1;
 									q5[1] = y + 1;
@@ -181314,7 +182551,7 @@ World.prototype = $extend(WorldData.prototype,{
 									q5[9] = x + 1;
 									q5[10] = y + 1;
 									q5[11] = z + 1;
-									this.addQuadL(c,m,q5,b.tlr,sy,neg,0,1,0,x,y,z);
+									this.addQuadL(c,tmp5,q5,b.tlr,sy,neg,0,1,0,x,y,z);
 								}
 							}
 						}
@@ -181680,6 +182917,8 @@ World.prototype = $extend(WorldData.prototype,{
 								m1 = markBuf;
 							}
 							if(oU2) {
+								var nz2 = z + 1;
+								var tmp6 = m1 == blendBuf ? this.blendSide(c,r,m1,x,y,nz2,nz2 != z) : m1;
 								var q6 = c.quadA;
 								q6[0] = x;
 								q6[1] = y;
@@ -181693,9 +182932,11 @@ World.prototype = $extend(WorldData.prototype,{
 								q6[9] = x;
 								q6[10] = y + 1;
 								q6[11] = z + 1;
-								this.addQuadL(c,m1,q6,b.tu,su,neg,0,0,1,x,y,z);
+								this.addQuadL(c,tmp6,q6,b.tu,su,neg,0,0,1,x,y,z);
 							}
 							if(oD2) {
+								var nz3 = z - 1;
+								var tmp7 = m1 == blendBuf ? this.blendSide(c,r,m1,x,y,nz3,nz3 != z) : m1;
 								var q7 = c.quadA;
 								q7[0] = x;
 								q7[1] = y + 1;
@@ -181709,9 +182950,10 @@ World.prototype = $extend(WorldData.prototype,{
 								q7[9] = x;
 								q7[10] = y;
 								q7[11] = z;
-								this.addQuadL(c,m1,q7,b.td,sd,neg,0,0,-1,x,y,z);
+								this.addQuadL(c,tmp7,q7,b.td,sd,neg,0,0,-1,x,y,z);
 							}
 							if(oW2) {
+								var tmp8 = m1 == blendBuf ? this.blendSide(c,r,m1,x - 1,y,z,z != z) : m1;
 								var q8 = c.quadA;
 								q8[0] = x;
 								q8[1] = y + 1;
@@ -181725,9 +182967,10 @@ World.prototype = $extend(WorldData.prototype,{
 								q8[9] = x;
 								q8[10] = y + 1;
 								q8[11] = z + 1;
-								this.addQuadL(c,m1,q8,b.tlr,sx,neg,-1,0,0,x,y,z);
+								this.addQuadL(c,tmp8,q8,b.tlr,sx,neg,-1,0,0,x,y,z);
 							}
 							if(oE2) {
+								var tmp9 = m1 == blendBuf ? this.blendSide(c,r,m1,x + 1,y,z,z != z) : m1;
 								var q9 = c.quadA;
 								q9[0] = x + 1;
 								q9[1] = y;
@@ -181741,9 +182984,10 @@ World.prototype = $extend(WorldData.prototype,{
 								q9[9] = x + 1;
 								q9[10] = y;
 								q9[11] = z + 1;
-								this.addQuadL(c,m1,q9,b.tlr,sx,neg,1,0,0,x,y,z);
+								this.addQuadL(c,tmp9,q9,b.tlr,sx,neg,1,0,0,x,y,z);
 							}
 							if(oS2) {
+								var tmp10 = m1 == blendBuf ? this.blendSide(c,r,m1,x,y - 1,z,z != z) : m1;
 								var q10 = c.quadA;
 								q10[0] = x;
 								q10[1] = y;
@@ -181757,9 +183001,10 @@ World.prototype = $extend(WorldData.prototype,{
 								q10[9] = x;
 								q10[10] = y;
 								q10[11] = z + 1;
-								this.addQuadL(c,m1,q10,b.tlr,sy,neg,0,-1,0,x,y,z);
+								this.addQuadL(c,tmp10,q10,b.tlr,sy,neg,0,-1,0,x,y,z);
 							}
 							if(oN2) {
+								var tmp11 = m1 == blendBuf ? this.blendSide(c,r,m1,x,y + 1,z,z != z) : m1;
 								var q11 = c.quadA;
 								q11[0] = x + 1;
 								q11[1] = y + 1;
@@ -181773,7 +183018,7 @@ World.prototype = $extend(WorldData.prototype,{
 								q11[9] = x + 1;
 								q11[10] = y + 1;
 								q11[11] = z + 1;
-								this.addQuadL(c,m1,q11,b.tlr,sy,neg,0,1,0,x,y,z);
+								this.addQuadL(c,tmp11,q11,b.tlr,sy,neg,0,1,0,x,y,z);
 							}
 						}
 						break;
@@ -181781,7 +183026,7 @@ World.prototype = $extend(WorldData.prototype,{
 						this.addModel(c,alphaBuf,b,x,y,z);
 						break;
 					case 7:
-						this.addLiquid(c,waterBuf,b,1,x,y,z,$bind(this,this.waterOpen),su,sd,sx,sy,neg,waterTouchBuf);
+						this.addLiquid(c,waterBuf,b,1,x,y,z,su,sd,sx,sy,neg,waterTouchBuf);
 						break;
 					case 8:
 						if(b.stair >= 0) {
@@ -181796,7 +183041,7 @@ World.prototype = $extend(WorldData.prototype,{
 							var y210 = y + s.y2;
 							var z21 = z + s.z2;
 							c.redB = [x110,y110,x210,y210,z21];
-							var tmp;
+							var tmp12;
 							if(!(s.z2 < 1)) {
 								var z9 = z + 1;
 								var x42 = x;
@@ -181812,11 +183057,11 @@ World.prototype = $extend(WorldData.prototype,{
 									y42 = y - this.size;
 								}
 								var id25 = z9 < 0 ? 1 : z9 >= 128 ? 0 : this.cells.getUInt16((x42 + y42 * this.size << 7 | z9) << 1);
-								tmp = id25 == 0 || this.tagOf(id25) != BlockType.BTFull && id25 != this.invisId;
+								tmp12 = id25 == 0 || this.tagOf(id25) != BlockType.BTFull && id25 != this.invisId;
 							} else {
-								tmp = true;
+								tmp12 = true;
 							}
-							if(tmp) {
+							if(tmp12) {
 								c.redFace = 0;
 								var q12 = c.quadA;
 								q12[0] = x110;
@@ -181846,7 +183091,7 @@ World.prototype = $extend(WorldData.prototype,{
 								q13[11] = z + 1;
 								this.addQuadL(c,alphaBuf,q12,b.tu,su,neg,0,0,1,x,y,z,lamp,q13);
 							}
-							var tmp1;
+							var tmp13;
 							if(!(s.z1 > 0)) {
 								var z10 = z - 1;
 								var x43 = x;
@@ -181862,11 +183107,11 @@ World.prototype = $extend(WorldData.prototype,{
 									y43 = y - this.size;
 								}
 								var id26 = z10 < 0 ? 1 : z10 >= 128 ? 0 : this.cells.getUInt16((x43 + y43 * this.size << 7 | z10) << 1);
-								tmp1 = id26 == 0 || this.tagOf(id26) != BlockType.BTFull && id26 != this.invisId;
+								tmp13 = id26 == 0 || this.tagOf(id26) != BlockType.BTFull && id26 != this.invisId;
 							} else {
-								tmp1 = true;
+								tmp13 = true;
 							}
-							if(tmp1) {
+							if(tmp13) {
 								c.redFace = 1;
 								var q14 = c.quadA;
 								q14[0] = x110;
@@ -181896,7 +183141,7 @@ World.prototype = $extend(WorldData.prototype,{
 								q15[11] = z;
 								this.addQuadL(c,alphaBuf,q14,b.td,sd,neg,0,0,-1,x,y,z,lamp,q15);
 							}
-							var tmp2;
+							var tmp14;
 							if(!(s.x1 > 0)) {
 								var x44 = x - 1;
 								var y44 = y;
@@ -181911,11 +183156,11 @@ World.prototype = $extend(WorldData.prototype,{
 									y44 = y - this.size;
 								}
 								var id27 = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x44 + y44 * this.size << 7 | z) << 1);
-								tmp2 = id27 == 0 || this.tagOf(id27) != BlockType.BTFull && id27 != this.invisId;
+								tmp14 = id27 == 0 || this.tagOf(id27) != BlockType.BTFull && id27 != this.invisId;
 							} else {
-								tmp2 = true;
+								tmp14 = true;
 							}
-							if(tmp2) {
+							if(tmp14) {
 								c.redFace = 2;
 								var q16 = c.quadA;
 								q16[0] = x110;
@@ -181945,7 +183190,7 @@ World.prototype = $extend(WorldData.prototype,{
 								q17[11] = z + 1;
 								this.addQuadL(c,alphaBuf,q16,b.tlr,sx,neg,-1,0,0,x,y,z,lamp,q17);
 							}
-							var tmp3;
+							var tmp15;
 							if(!(s.x2 < 1)) {
 								var x45 = x + 1;
 								var y45 = y;
@@ -181960,11 +183205,11 @@ World.prototype = $extend(WorldData.prototype,{
 									y45 = y - this.size;
 								}
 								var id28 = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x45 + y45 * this.size << 7 | z) << 1);
-								tmp3 = id28 == 0 || this.tagOf(id28) != BlockType.BTFull && id28 != this.invisId;
+								tmp15 = id28 == 0 || this.tagOf(id28) != BlockType.BTFull && id28 != this.invisId;
 							} else {
-								tmp3 = true;
+								tmp15 = true;
 							}
-							if(tmp3) {
+							if(tmp15) {
 								c.redFace = 3;
 								var q18 = c.quadA;
 								q18[0] = x210;
@@ -181994,7 +183239,7 @@ World.prototype = $extend(WorldData.prototype,{
 								q19[11] = z + 1;
 								this.addQuadL(c,alphaBuf,q18,b.tlr,sx,neg,1,0,0,x,y,z,lamp,q19);
 							}
-							var tmp4;
+							var tmp16;
 							if(!(s.y1 > 0)) {
 								var x46 = x;
 								var y46 = y - 1;
@@ -182009,11 +183254,11 @@ World.prototype = $extend(WorldData.prototype,{
 									y46 -= this.size;
 								}
 								var id29 = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x46 + y46 * this.size << 7 | z) << 1);
-								tmp4 = id29 == 0 || this.tagOf(id29) != BlockType.BTFull && id29 != this.invisId;
+								tmp16 = id29 == 0 || this.tagOf(id29) != BlockType.BTFull && id29 != this.invisId;
 							} else {
-								tmp4 = true;
+								tmp16 = true;
 							}
-							if(tmp4) {
+							if(tmp16) {
 								c.redFace = 4;
 								var q20 = c.quadA;
 								q20[0] = x110;
@@ -182043,7 +183288,7 @@ World.prototype = $extend(WorldData.prototype,{
 								q21[11] = z + 1;
 								this.addQuadL(c,alphaBuf,q20,b.tlr,sy,neg,0,-1,0,x,y,z,lamp,q21);
 							}
-							var tmp5;
+							var tmp17;
 							if(!(s.y2 < 1)) {
 								var x47 = x;
 								var y47 = y + 1;
@@ -182058,11 +183303,11 @@ World.prototype = $extend(WorldData.prototype,{
 									y47 -= this.size;
 								}
 								var id30 = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x47 + y47 * this.size << 7 | z) << 1);
-								tmp5 = id30 == 0 || this.tagOf(id30) != BlockType.BTFull && id30 != this.invisId;
+								tmp17 = id30 == 0 || this.tagOf(id30) != BlockType.BTFull && id30 != this.invisId;
 							} else {
-								tmp5 = true;
+								tmp17 = true;
 							}
-							if(tmp5) {
+							if(tmp17) {
 								c.redFace = 5;
 								var q22 = c.quadA;
 								q22[0] = x210;
@@ -182274,14 +183519,14 @@ World.prototype = $extend(WorldData.prototype,{
 						break;
 					default:
 					}
-					if(this.underLiquidId > 0 && ((b.props & 2048) != 0 || this.soaked(x,y,z,b))) {
-						var w = this.gen.blocks[this.underLiquidId];
-						var id37 = this.underLiquidId;
-						if(id37 << 2 >= this.shadeTab.length) {
+					if(this.wet(c,x,y,z,id)) {
+						var wid = this.soakedId(x,y,z,id);
+						var w = this.gen.blocks[wid];
+						if(wid << 2 >= this.shadeTab.length) {
 							this.fillShades();
 						}
-						var wi = id37 << 2;
-						this.addLiquid(c,waterBuf,w,1,x,y,z,$bind(this,this.waterOpen),this.shadeTab[wi],this.shadeTab[wi + 1],this.shadeTab[wi + 2],this.shadeTab[wi + 3],w.hasFlag(BlockFlag.BFNoShade),waterTouchBuf);
+						var wi = wid << 2;
+						this.addLiquid(c,waterBuf,w,1,x,y,z,this.shadeTab[wi],this.shadeTab[wi + 1],this.shadeTab[wi + 2],this.shadeTab[wi + 3],w.hasFlag(BlockFlag.BFNoShade),waterTouchBuf);
 					}
 				}
 			}
@@ -182292,6 +183537,8 @@ World.prototype = $extend(WorldData.prototype,{
 		waterBuf.finish();
 		waterTouchBuf.finish();
 		blendBuf.finish();
+		r.blendWet.finish();
+		r.blendLine.finish();
 		invisBuf.finish();
 		markBuf.finish();
 		var _g = 0;
@@ -308364,6 +309611,7 @@ GalaxyApp.BUSY_FPS = 144;
 GalaxyApp.SNOW_AREA_REACH = 48.;
 GameRenderer.CUTOUT = 1e6;
 GameRenderer.sortChunks = Sys.args().indexOf("--nochunksort") < 0;
+GameRenderer.eyesInWater = false;
 GameServer.TIMEOUT = 30.;
 GameServer.HELLOS_PER_PUMP = 1;
 GameServer.ACCEPTS_PER_PUMP = 16;
@@ -308389,6 +309637,7 @@ GameView.COMET_OVER_TOAST = 5.;
 GameView.ANOMALY_MARGIN = 12;
 GameView.ANOMALY_ABOVE = 2;
 GameView.TOUCH = 0.47;
+GameView.FOOT_STEP = 0.00390625;
 GameView.PILOT_ACCEL = 1.8;
 GameView.PILOT_BRAKE = 3.5;
 GameView.PILOT_TURN = 2.2;
@@ -310186,6 +311435,15 @@ WorldData.HEIGHT = 128;
 WorldData.SHIP_Z = 130;
 WorldData.SEA_LEVEL = -1;
 WorldData.SEA_FLOOD = -2;
+WorldData.SOAK_NONE = 0;
+WorldData.SOAK_GLASS = 1;
+WorldData.SOAK_LEAVES = 2;
+WorldData.SOAK_PART = 3;
+WorldData.SOAK_MAX = 128;
+WorldData.SOAK_DX = [0,-1,0,1,0,0];
+WorldData.SOAK_DY = [1,0,-1,0,0,0];
+WorldData.SOAK_DZ = [0,0,0,0,1,-1];
+WorldData.SOAK_BACK = [2,3,0,1,5,4];
 WorldData.VENT_HEIGHT = 8;
 RareFind.IDS = ["capsule","bigmush","bigcrater","pillars","pyramid","robot"];
 RareFind.LINES = 4;
@@ -310742,14 +312000,16 @@ WheelSteps.browser = new WheelSteps();
 WheelSteps.STEP_PX = 50.;
 WheelSteps.GAP_MS = 300.;
 WheelSteps.MAC_NOTCH = 4.000244140625;
-WaterWave.SRC = "HXSMCVdhdGVyV2F2ZQUBE3RyYW5zZm9ybWVkUG9zaXRpb24FCwQAAAIEdGltZQMCAAADBXdpZHRoAwIAAAQDYW1wAwIAAAUGdmVydGV4DgYAAAEABQAABQEGgwoCAQULCAADBgEEBgAGAQkDAg4BBgAGAQoCAQULAAADAgMDAwICAwMDCQMDDgEGAAYBCgIBBQsEAAMCAwMDAgIDAwMDAQMAAAAAAADwPwMDAwIEAwMDAA";
+WaterWave.SRC = "HXSMCVdhdGVyV2F2ZQUBE3RyYW5zZm9ybWVkUG9zaXRpb24FCwQAAAIEdGltZQMCAAADBXdpZHRoAwIAAAQDYW1wAwIAAAUGdmVydGV4DgYAAAEABQAABQIIBgN0b3ADBAAACQMaDgIBA3sUrkfhepQ/AwkDEw4BCgIBBQsIAAMDAwAGgwoCAQULCAADBgEGAQQGAAYBCQMCDgEGAAYBCgIBBQsAAAMCAwMDAgIDAwMJAwMOAQYABgEKAgEFCwQAAwIDAwMCAgMDAwMBAwAAAAAAAPA/AwMDAgQDAwIGAwMDAA";
 WaterWave._MODULE = "World";
 WaterDepthBias.SRC = "HXSMDldhdGVyRGVwdGhCaWFzAgERcHJvamVjdGVkUG9zaXRpb24FDAQAAAIGdmVydGV4DgYAAAEAAgAABQEGgAoCAQUMCAADAQPxaOOItfj0PgMDAA";
 WaterDepthBias._MODULE = "World";
-WaterGrazing.SRC = "HXSMDFdhdGVyR3JhemluZwgBBmNhbWVyYQ0BAQIIcG9zaXRpb24FCwABAAAAAAMTdHJhbnNmb3JtZWRQb3NpdGlvbgULBAAABBF0cmFuc2Zvcm1lZE5vcm1hbAULBAAABQxjYWxjdWxhdGVkVVYFCgQAAAYKcGl4ZWxDb2xvcgUMBAAABwd0ZXh0dXJlCgICAAAIB2ZsYXRMb2QDAgAACQhmcmFnbWVudA4GAAABAQkAAAUFCAoBYwMEAAAJAw8OAQkDHg4CCQMgDgEGAwICBQsCAwULBQsFCwIEBQsDAwAICwFrAwQAAAYDAQMAAAAAAADwPwMJAxsOAwEDmpmZmZmZuT8DAQMAAAAAAADgPwMCCgMDAwAIDAF0BQwEAAAJAyIOAgIHCgICBQUKBQwACA0BbQUMBAAACQMjDgMCBwoCAgUFCgIIAwUMAAaBAgYFDAkDGA4DCQMrDgEBAwAAAAAAAPA/AwUMBgICDQUMCQMWDgICDAUMCQMrDgEGAgEDAAAAAAAA8D8DAQMAAAAAAOBvQAMDBQwFDAUMAgsDBQwFDAA";
+WaterGrazing.SRC = "HXSMDFdhdGVyR3JhemluZwsBBmNhbWVyYQ0BAQIIcG9zaXRpb24FCwABAAAAAAMTdHJhbnNmb3JtZWRQb3NpdGlvbgULBAAABBF0cmFuc2Zvcm1lZE5vcm1hbAULBAAABQxjYWxjdWxhdGVkVVYFCgQAAAYKcGl4ZWxDb2xvcgUMBAAABwd0ZXh0dXJlCgICAAAIB2ZsYXRMb2QDAgAACQVjdXJ2ZQMCAAAKBGZ1bGwDAgAACwhmb2dEZWx0YQULAwAADAhmcmFnbWVudA4GAAABAQwAAAUICA0BYwMEAAAJAw8OAQkDHg4CCQMgDgEGAwICBQsCAwULBQsFCwIEBQsDAwAIDgFrAwQAAAYDAQMAAAAAAADwPwMJAxsOAwEDmpmZmZmZuT8DAQMAAAAAAADgPwMCDQMDAwAIDwF0BQwEAAAJAyIOAgIHCgICBQUKBQwACBABbQUMBAAACQMjDgMCBwoCAgUFCgIIAwUMAAaBAgYFDAkDGA4DCQMrDgEBAwAAAAAAAPA/AwUMBgICEAUMCQMWDgICDwUMCQMrDgEGAgEDAAAAAAAA8D8DAQMAAAAAAOBvQAMDBQwFDAUMAg4DBQwFDAgRAW4FCwQAAAkDIA4BBgACBAULCQMqDgIGAQoCCwULEQAFCgQGAQYBAQMAAAAAAAAAQAMCCQMDCgIEBQsIAAMDAwUKAQMAAAAAAAAAAAMFCwULBQsACBIBZwMEAAAJAw8OAQkDHg4CCQMgDgECCwULBQsCEQULAwMABgQKAgYFDAwAAwkDGA4DCQMWDgIKAgYFDAwAAwIKAwMKAgYFDAwAAwkDGw4DAQMAAAAAAAAAAAMBA5qZmZmZmdk/AwISAwMDAwA";
 WaterGrazing._MODULE = "World";
 TileScroll.SRC = "HXSMClRpbGVTY3JvbGwEAQZnbG9iYWwNAQECBHRpbWUDAAEAAAAAAwxjYWxjdWxhdGVkVVYFCgQAAAQFc3BlZWQDAgAABQhmcmFnbWVudA4GAAABAQUAAAUECAYFc2hpZnQDBAAABgIJAxEOAQYBBgEGAQkDEQ4BBgECAgMBAwAAAAAAABBAAwMDAQMAAAAAAADQPwMDAgQDAwEDAAAAAAAA4D8DAwMBAwAAAAAAADBAAwMACAcBYwUKBAAABgECAwUKAQMAAAAAAABQQAMFCgAICAR0aWxlBQoEAAAJAxEOAQIHBQoFCgAGBAIDBQoGAgQGAAIIBQoJAykOAgYDCgIHBQoAAAMKAggFCgAAAwMJAxMOAQYDBgMKAgcFCgQAAwoCCAUKBAADAwIGAwMDBQoFCgUKAQMAAAAAAABQQAMFCgUKAA";
 TileScroll._MODULE = "World";
+WaterLine.SRC = "HXSMCVdhdGVyTGluZQYBE3RyYW5zZm9ybWVkUG9zaXRpb24FCwQAAAIEdGltZQMCAAADBXdpZHRoAwIAAAQDYW1wAwIAAAUEc2lnbgMCAAAGCGZyYWdtZW50DgYAAAEBBgAABQMIBwFwBQsEAAACAQULAAgIA3RvcAMEAAAGAwEDzczMzMzM7D8DBgEEBgAGAQkDAg4BBgAGAQoCBwULAAADAgMDAwICAwMDCQMDDgEGAAYBCgIHBQsEAAMCAwMDAgIDAwMDAQMAAAAAAADwPwMDAwIEAwMDAAsGCQYBBAYDAggDCQMTDgEKAgcFCwgAAwMDAwIFAwMBAwAAAAAAAAAAAwIMAAAAAA";
+WaterLine._MODULE = "World";
 AlphaCut.SRC = "HXSMCEFscGhhQ3V0AwEKcGl4ZWxDb2xvcgUMBAAAAgl0aHJlc2hvbGQDAgAAAwhmcmFnbWVudA4GAAABAQMAAAUBCwYJCgIBBQwMAAMCAgMCDAAAAAA";
 AlphaCut._MODULE = "World";
 h3d_MatrixImpl.tmp = new h3d_MatrixImpl();
@@ -310763,11 +312023,15 @@ h3d_scene_Object.VELOCITY = 0;
 h3d_scene_Object.tmpMat = new h3d_MatrixImpl();
 ChunkBuf.STRIDE = 11;
 h3d_scene_Mesh.tmpMat = new h3d_MatrixImpl();
+ChunkMesh.NO_SIDE = 0;
+ChunkMesh.AIR_SIDE = 1;
+ChunkMesh.WATER_SIDE = 2;
 World.CSIZE = 16;
 World.ZBITS = 7;
 World.HEIGHT = 128;
 World.TE = 0.999;
 World.CURVE_K = 0.6;
+World.WATER_FULL = 0.9;
 World.WAVE_AMP = 0.15;
 World.VIEW_RADIUS = 180.;
 World.LOAD_TIME = Sys.args().indexOf("--loadtime") >= 0;
@@ -310779,9 +312043,9 @@ World.SHIP_Z = 130;
 World.INV_NORMAL = 0;
 World.INV_KUBE = 1;
 World.INV_REVEAL = 2;
-World.LAYER_INVIS = -9;
-World.LAYER_INVIS_MARK = -8;
-World.LAYER_INVIS_REVEAL = -7;
+World.LAYER_INVIS = -12;
+World.LAYER_INVIS_MARK = -11;
+World.LAYER_INVIS_REVEAL = -10;
 World.STENCIL_INVIS = 1;
 World.STENCIL_REVEAL = 2;
 World.FLOOD_CHUNK = 4096;
@@ -310793,12 +312057,12 @@ World.unbounded = Lambda.exists(Sys.args(),function(a) {
 World.FACE_UP = 0;
 World.FACE_DOWN = 1;
 World.FACE_SIDE = 2;
-World.LAYER_WATER = -6;
-World.LAYER_WATER_DEPTH = -5;
-World.LAYER_WATER_TOUCH = -4;
+World.LAYER_WATER_DEPTH = -6;
+World.LAYER_WATER = -5;
 World.LAYER_SKY = -3;
 World.LAYER_ALPHA_DEPTH = -2;
 World.LAYER_ALPHA = -1;
+World.ALPHA_BEFORE = 6;
 WorldProcess.PLACED = 9;
 WorldProcess.STEPS = 4;
 WorldProcess.RUN = 10;

@@ -4285,6 +4285,8 @@ WaterDepthBias.prototype = $extend(hxsl_Shader.prototype,{
 	,__class__: WaterDepthBias
 });
 var WaterGrazing = function() {
+	this.full__ = 0;
+	this.curve__ = 0;
 	this.flatLod__ = 0;
 	hxsl_Shader.call(this);
 };
@@ -4303,6 +4305,18 @@ WaterGrazing.prototype = $extend(hxsl_Shader.prototype,{
 	,set_flatLod: function(_v) {
 		return this.flatLod__ = _v;
 	}
+	,get_curve: function() {
+		return this.curve__;
+	}
+	,set_curve: function(_v) {
+		return this.curve__ = _v;
+	}
+	,get_full: function() {
+		return this.full__;
+	}
+	,set_full: function(_v) {
+		return this.full__ = _v;
+	}
 	,updateConstants: function(globals) {
 		this.constBits = 0;
 		this.updateConstantsFinal(globals);
@@ -4313,6 +4327,10 @@ WaterGrazing.prototype = $extend(hxsl_Shader.prototype,{
 			return this.texture__;
 		case 1:
 			return this.flatLod__;
+		case 2:
+			return this.curve__;
+		case 3:
+			return this.full__;
 		default:
 		}
 		return null;
@@ -4324,6 +4342,12 @@ WaterGrazing.prototype = $extend(hxsl_Shader.prototype,{
 			break;
 		case 1:
 			out[pos] = this.flatLod__;
+			break;
+		case 2:
+			out[pos] = this.curve__;
+			break;
+		case 3:
+			out[pos] = this.full__;
 			break;
 		default:
 			hxsl_Shader.prototype.writeParam.call(this,index,type,out,pos);
@@ -4362,6 +4386,79 @@ TileScroll.prototype = $extend(hxsl_Shader.prototype,{
 		}
 	}
 	,__class__: TileScroll
+});
+var WaterLine = function(sign) {
+	this.sign__ = 0;
+	this.amp__ = 0;
+	this.width__ = 0;
+	this.time__ = 0;
+	hxsl_Shader.call(this);
+	this.sign__ = sign;
+};
+WaterLine.__name__ = "WaterLine";
+WaterLine.__super__ = hxsl_Shader;
+WaterLine.prototype = $extend(hxsl_Shader.prototype,{
+	get_time: function() {
+		return this.time__;
+	}
+	,set_time: function(_v) {
+		return this.time__ = _v;
+	}
+	,get_width: function() {
+		return this.width__;
+	}
+	,set_width: function(_v) {
+		return this.width__ = _v;
+	}
+	,get_amp: function() {
+		return this.amp__;
+	}
+	,set_amp: function(_v) {
+		return this.amp__ = _v;
+	}
+	,get_sign: function() {
+		return this.sign__;
+	}
+	,set_sign: function(_v) {
+		return this.sign__ = _v;
+	}
+	,updateConstants: function(globals) {
+		this.constBits = 0;
+		this.updateConstantsFinal(globals);
+	}
+	,getParamValue: function(index) {
+		switch(index) {
+		case 0:
+			return this.time__;
+		case 1:
+			return this.width__;
+		case 2:
+			return this.amp__;
+		case 3:
+			return this.sign__;
+		default:
+		}
+		return null;
+	}
+	,writeParam: function(index,type,out,pos) {
+		switch(index) {
+		case 0:
+			out[pos] = this.time__;
+			break;
+		case 1:
+			out[pos] = this.width__;
+			break;
+		case 2:
+			out[pos] = this.amp__;
+			break;
+		case 3:
+			out[pos] = this.sign__;
+			break;
+		default:
+			hxsl_Shader.prototype.writeParam.call(this,index,type,out,pos);
+		}
+	}
+	,__class__: WaterLine
 });
 var AlphaCut = function(threshold) {
 	this.threshold__ = 0;
@@ -47326,14 +47423,16 @@ WebFs.dirs = (function($this) {
 	$r = _g;
 	return $r;
 }(this));
-WaterWave.SRC = "HXSMCVdhdGVyV2F2ZQUBE3RyYW5zZm9ybWVkUG9zaXRpb24FCwQAAAIEdGltZQMCAAADBXdpZHRoAwIAAAQDYW1wAwIAAAUGdmVydGV4DgYAAAEABQAABQEGgwoCAQULCAADBgEEBgAGAQkDAg4BBgAGAQoCAQULAAADAgMDAwICAwMDCQMDDgEGAAYBCgIBBQsEAAMCAwMDAgIDAwMDAQMAAAAAAADwPwMDAwIEAwMDAA";
+WaterWave.SRC = "HXSMCVdhdGVyV2F2ZQUBE3RyYW5zZm9ybWVkUG9zaXRpb24FCwQAAAIEdGltZQMCAAADBXdpZHRoAwIAAAQDYW1wAwIAAAUGdmVydGV4DgYAAAEABQAABQIIBgN0b3ADBAAACQMaDgIBA3sUrkfhepQ/AwkDEw4BCgIBBQsIAAMDAwAGgwoCAQULCAADBgEGAQQGAAYBCQMCDgEGAAYBCgIBBQsAAAMCAwMDAgIDAwMJAwMOAQYABgEKAgEFCwQAAwIDAwMCAgMDAwMBAwAAAAAAAPA/AwMDAgQDAwIGAwMDAA";
 WaterWave._MODULE = "World";
 WaterDepthBias.SRC = "HXSMDldhdGVyRGVwdGhCaWFzAgERcHJvamVjdGVkUG9zaXRpb24FDAQAAAIGdmVydGV4DgYAAAEAAgAABQEGgAoCAQUMCAADAQPxaOOItfj0PgMDAA";
 WaterDepthBias._MODULE = "World";
-WaterGrazing.SRC = "HXSMDFdhdGVyR3JhemluZwgBBmNhbWVyYQ0BAQIIcG9zaXRpb24FCwABAAAAAAMTdHJhbnNmb3JtZWRQb3NpdGlvbgULBAAABBF0cmFuc2Zvcm1lZE5vcm1hbAULBAAABQxjYWxjdWxhdGVkVVYFCgQAAAYKcGl4ZWxDb2xvcgUMBAAABwd0ZXh0dXJlCgICAAAIB2ZsYXRMb2QDAgAACQhmcmFnbWVudA4GAAABAQkAAAUFCAoBYwMEAAAJAw8OAQkDHg4CCQMgDgEGAwICBQsCAwULBQsFCwIEBQsDAwAICwFrAwQAAAYDAQMAAAAAAADwPwMJAxsOAwEDmpmZmZmZuT8DAQMAAAAAAADgPwMCCgMDAwAIDAF0BQwEAAAJAyIOAgIHCgICBQUKBQwACA0BbQUMBAAACQMjDgMCBwoCAgUFCgIIAwUMAAaBAgYFDAkDGA4DCQMrDgEBAwAAAAAAAPA/AwUMBgICDQUMCQMWDgICDAUMCQMrDgEGAgEDAAAAAAAA8D8DAQMAAAAAAOBvQAMDBQwFDAUMAgsDBQwFDAA";
+WaterGrazing.SRC = "HXSMDFdhdGVyR3JhemluZwsBBmNhbWVyYQ0BAQIIcG9zaXRpb24FCwABAAAAAAMTdHJhbnNmb3JtZWRQb3NpdGlvbgULBAAABBF0cmFuc2Zvcm1lZE5vcm1hbAULBAAABQxjYWxjdWxhdGVkVVYFCgQAAAYKcGl4ZWxDb2xvcgUMBAAABwd0ZXh0dXJlCgICAAAIB2ZsYXRMb2QDAgAACQVjdXJ2ZQMCAAAKBGZ1bGwDAgAACwhmb2dEZWx0YQULAwAADAhmcmFnbWVudA4GAAABAQwAAAUICA0BYwMEAAAJAw8OAQkDHg4CCQMgDgEGAwICBQsCAwULBQsFCwIEBQsDAwAIDgFrAwQAAAYDAQMAAAAAAADwPwMJAxsOAwEDmpmZmZmZuT8DAQMAAAAAAADgPwMCDQMDAwAIDwF0BQwEAAAJAyIOAgIHCgICBQUKBQwACBABbQUMBAAACQMjDgMCBwoCAgUFCgIIAwUMAAaBAgYFDAkDGA4DCQMrDgEBAwAAAAAAAPA/AwUMBgICEAUMCQMWDgICDwUMCQMrDgEGAgEDAAAAAAAA8D8DAQMAAAAAAOBvQAMDBQwFDAUMAg4DBQwFDAgRAW4FCwQAAAkDIA4BBgACBAULCQMqDgIGAQoCCwULEQAFCgQGAQYBAQMAAAAAAAAAQAMCCQMDCgIEBQsIAAMDAwUKAQMAAAAAAAAAAAMFCwULBQsACBIBZwMEAAAJAw8OAQkDHg4CCQMgDgECCwULBQsCEQULAwMABgQKAgYFDAwAAwkDGA4DCQMWDgIKAgYFDAwAAwIKAwMKAgYFDAwAAwkDGw4DAQMAAAAAAAAAAAMBA5qZmZmZmdk/AwISAwMDAwA";
 WaterGrazing._MODULE = "World";
 TileScroll.SRC = "HXSMClRpbGVTY3JvbGwEAQZnbG9iYWwNAQECBHRpbWUDAAEAAAAAAwxjYWxjdWxhdGVkVVYFCgQAAAQFc3BlZWQDAgAABQhmcmFnbWVudA4GAAABAQUAAAUECAYFc2hpZnQDBAAABgIJAxEOAQYBBgEGAQkDEQ4BBgECAgMBAwAAAAAAABBAAwMDAQMAAAAAAADQPwMDAgQDAwEDAAAAAAAA4D8DAwMBAwAAAAAAADBAAwMACAcBYwUKBAAABgECAwUKAQMAAAAAAABQQAMFCgAICAR0aWxlBQoEAAAJAxEOAQIHBQoFCgAGBAIDBQoGAgQGAAIIBQoJAykOAgYDCgIHBQoAAAMKAggFCgAAAwMJAxMOAQYDBgMKAgcFCgQAAwoCCAUKBAADAwIGAwMDBQoFCgUKAQMAAAAAAABQQAMFCgUKAA";
 TileScroll._MODULE = "World";
+WaterLine.SRC = "HXSMCVdhdGVyTGluZQYBE3RyYW5zZm9ybWVkUG9zaXRpb24FCwQAAAIEdGltZQMCAAADBXdpZHRoAwIAAAQDYW1wAwIAAAUEc2lnbgMCAAAGCGZyYWdtZW50DgYAAAEBBgAABQMIBwFwBQsEAAACAQULAAgIA3RvcAMEAAAGAwEDzczMzMzM7D8DBgEEBgAGAQkDAg4BBgAGAQoCBwULAAADAgMDAwICAwMDCQMDDgEGAAYBCgIHBQsEAAMCAwMDAgIDAwMDAQMAAAAAAADwPwMDAwIEAwMDAAsGCQYBBAYDAggDCQMTDgEKAgcFCwgAAwMDAwIFAwMBAwAAAAAAAAAAAwIMAAAAAA";
+WaterLine._MODULE = "World";
 AlphaCut.SRC = "HXSMCEFscGhhQ3V0AwEKcGl4ZWxDb2xvcgUMBAAAAgl0aHJlc2hvbGQDAgAAAwhmcmFnbWVudA4GAAABAQMAAAUBCwYJCgIBBQwMAAMCAgMCDAAAAAA";
 AlphaCut._MODULE = "World";
 h3d_impl_RenderContext.STRICT = true;

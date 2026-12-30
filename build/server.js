@@ -98214,6 +98214,108 @@ var WorldData = function(seed,biomeName,sizeChunks,savedEdits,shipData,genVersio
 };
 $hxClasses["WorldData"] = WorldData;
 WorldData.__name__ = true;
+WorldData.soakKind = function(b) {
+	switch(b.type._hx_index) {
+	case 1:
+		if((b.props & 8) != 0 || b.k == BlockKind.BIce || b.k == BlockKind.BBlackIce || b.k == BlockKind.BKubeInvisible) {
+			return 0;
+		} else {
+			return 1;
+		}
+		break;
+	case 2:
+		return 2;
+	case 3:case 4:case 5:case 6:case 8:
+		return 3;
+	case 9:
+		return 1;
+	default:
+		return 0;
+	}
+};
+WorldData.seals = function(b,d) {
+	if(b.type != BlockType.BTReduced) {
+		return false;
+	}
+	if(b.stair >= 0) {
+		if(d != 5) {
+			return d == b.stair;
+		} else {
+			return true;
+		}
+	}
+	var s = b.size;
+	if(s == null) {
+		return true;
+	}
+	switch(d) {
+	case 0:
+		if(s.y2 >= 1 && (s.x1 <= 0 && s.x2 >= 1)) {
+			if(s.z1 <= 0) {
+				return s.z2 >= 1;
+			} else {
+				return false;
+			}
+		} else {
+			return false;
+		}
+		break;
+	case 1:
+		if(s.x1 <= 0 && (s.y1 <= 0 && s.y2 >= 1)) {
+			if(s.z1 <= 0) {
+				return s.z2 >= 1;
+			} else {
+				return false;
+			}
+		} else {
+			return false;
+		}
+		break;
+	case 2:
+		if(s.y1 <= 0 && (s.x1 <= 0 && s.x2 >= 1)) {
+			if(s.z1 <= 0) {
+				return s.z2 >= 1;
+			} else {
+				return false;
+			}
+		} else {
+			return false;
+		}
+		break;
+	case 3:
+		if(s.x2 >= 1 && (s.y1 <= 0 && s.y2 >= 1)) {
+			if(s.z1 <= 0) {
+				return s.z2 >= 1;
+			} else {
+				return false;
+			}
+		} else {
+			return false;
+		}
+		break;
+	case 4:
+		if(s.z2 >= 1 && (s.x1 <= 0 && s.x2 >= 1)) {
+			if(s.y1 <= 0) {
+				return s.y2 >= 1;
+			} else {
+				return false;
+			}
+		} else {
+			return false;
+		}
+		break;
+	default:
+		if(s.z1 <= 0 && (s.x1 <= 0 && s.x2 >= 1)) {
+			if(s.y1 <= 0) {
+				return s.y2 >= 1;
+			} else {
+				return false;
+			}
+		} else {
+			return false;
+		}
+	}
+};
 WorldData.prototype = {
 	anomalies: function() {
 		return this.gen.placed;
@@ -98526,53 +98628,310 @@ WorldData.prototype = {
 		}
 	}
 	,liquidBlock: function(x,y,z) {
-		var b = this.block(x,y,z);
-		if(b == null || z >= 130 || this.seaBlock == null || !((b.props & 2048) != 0 || this.soaked(x,y,z,b))) {
-			return b;
+		if(z >= 130) {
+			return this.shipBlock(x,y,z);
 		}
-		return this.underwaterLiquid();
+		var x1 = x;
+		var y1 = y;
+		if(x < 0) {
+			x1 = x + this.size;
+		} else if(x >= this.size) {
+			x1 = x - this.size;
+		}
+		if(y < 0) {
+			y1 = y + this.size;
+		} else if(y >= this.size) {
+			y1 = y - this.size;
+		}
+		var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+		if(id <= 0) {
+			return null;
+		}
+		var w = this.soakedId(x,y,z,id);
+		return this.gen.blocks[w > 0 ? w : id];
 	}
-	,soaked: function(x,y,z,b) {
-		if((b.props & 4096) == 0 || z >= 129 || this.seaBlock == null) {
-			return false;
+	,soakSource: function(x,y,z) {
+		var x1 = x;
+		var y1 = y;
+		if(x < 0) {
+			x1 = x + this.size;
+		} else if(x >= this.size) {
+			x1 = x - this.size;
 		}
-		var tmp;
-		var tmp1;
-		var tmp2;
-		var z1 = z + 1;
-		var w = this.block(x,y,z1);
-		if(!(w != null && w.type == BlockType.BTWater && ((b.props & 4096) != 0 && (w.props & 16) == 0 && (b.waterproofIn == null || b.waterproofIn == w.k)) && this.waterLevelAt(x,y,z1) == 0)) {
-			var x1 = x - 1;
-			var w = this.block(x1,y,z);
-			tmp2 = w != null && w.type == BlockType.BTWater && ((b.props & 4096) != 0 && (w.props & 16) == 0 && (b.waterproofIn == null || b.waterproofIn == w.k)) && this.waterLevelAt(x1,y,z) == 0;
-		} else {
-			tmp2 = true;
+		if(y < 0) {
+			y1 = y + this.size;
+		} else if(y >= this.size) {
+			y1 = y - this.size;
 		}
-		if(!tmp2) {
-			var x1 = x + 1;
-			var w = this.block(x1,y,z);
-			tmp1 = w != null && w.type == BlockType.BTWater && ((b.props & 4096) != 0 && (w.props & 16) == 0 && (b.waterproofIn == null || b.waterproofIn == w.k)) && this.waterLevelAt(x1,y,z) == 0;
-		} else {
-			tmp1 = true;
-		}
-		if(!tmp1) {
-			var y1 = y - 1;
-			var w = this.block(x,y1,z);
-			tmp = w != null && w.type == BlockType.BTWater && ((b.props & 4096) != 0 && (w.props & 16) == 0 && (b.waterproofIn == null || b.waterproofIn == w.k)) && this.waterLevelAt(x,y1,z) == 0;
-		} else {
-			tmp = true;
-		}
-		if(!tmp) {
-			var y1 = y + 1;
-			var w = this.block(x,y1,z);
-			if(w != null && w.type == BlockType.BTWater && ((b.props & 4096) != 0 && (w.props & 16) == 0 && (b.waterproofIn == null || b.waterproofIn == w.k))) {
-				return this.waterLevelAt(x,y1,z) == 0;
-			} else {
-				return false;
+		var id = z < 0 ? 1 : z >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z) << 1);
+		var r = 0;
+		if(id > 0) {
+			var b = this.gen.blocks[id];
+			if(b.type == BlockType.BTWater) {
+				var l = this.waterLevelAt(x,y,z);
+				if(l == 0 || l == 9) {
+					r = id;
+				}
+			} else if((b.props & 2048) != 0) {
+				r = this.underLiquidId;
 			}
-		} else {
+		}
+		return r;
+	}
+	,soakBeside: function(x,y,z,b) {
+		var _g = 0;
+		while(_g < 6) {
+			var k = _g++;
+			var d = k == 0 ? 4 : k == 5 ? 5 : k - 1;
+			if(d == 5 && z > this.seaLevel) {
+				continue;
+			}
+			var x1 = x + WorldData.SOAK_DX[d];
+			var y1 = y + WorldData.SOAK_DY[d];
+			var z1 = z + WorldData.SOAK_DZ[d];
+			var x2 = x1;
+			var y2 = y1;
+			if(x1 < 0) {
+				x2 = x1 + this.size;
+			} else if(x1 >= this.size) {
+				x2 = x1 - this.size;
+			}
+			if(y1 < 0) {
+				y2 = y1 + this.size;
+			} else if(y1 >= this.size) {
+				y2 = y1 - this.size;
+			}
+			var id = z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x2 + y2 * this.size << 7 | z1) << 1);
+			var r = 0;
+			if(id > 0) {
+				var b1 = this.gen.blocks[id];
+				if(b1.type == BlockType.BTWater) {
+					var l = this.waterLevelAt(x1,y1,z1);
+					if(l == 0 || l == 9) {
+						r = id;
+					}
+				} else if((b1.props & 2048) != 0) {
+					r = this.underLiquidId;
+				}
+			}
+			var w = r;
+			if(w > 0 && !WorldData.seals(b,d)) {
+				return w;
+			}
+		}
+		return 0;
+	}
+	,airBeside: function(x,y,z,b) {
+		var x1 = x + WorldData.SOAK_DX[0];
+		var y1 = y + WorldData.SOAK_DY[0];
+		var z1 = z + WorldData.SOAK_DZ[0];
+		if(x1 < 0) {
+			x1 += this.size;
+		} else if(x1 >= this.size) {
+			x1 -= this.size;
+		}
+		if(y1 < 0) {
+			y1 += this.size;
+		} else if(y1 >= this.size) {
+			y1 -= this.size;
+		}
+		if((z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1)) == 0 && !WorldData.seals(b,0)) {
 			return true;
 		}
+		var x1 = x + WorldData.SOAK_DX[1];
+		var y1 = y + WorldData.SOAK_DY[1];
+		var z1 = z + WorldData.SOAK_DZ[1];
+		if(x1 < 0) {
+			x1 += this.size;
+		} else if(x1 >= this.size) {
+			x1 -= this.size;
+		}
+		if(y1 < 0) {
+			y1 += this.size;
+		} else if(y1 >= this.size) {
+			y1 -= this.size;
+		}
+		if((z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1)) == 0 && !WorldData.seals(b,1)) {
+			return true;
+		}
+		var x1 = x + WorldData.SOAK_DX[2];
+		var y1 = y + WorldData.SOAK_DY[2];
+		var z1 = z + WorldData.SOAK_DZ[2];
+		if(x1 < 0) {
+			x1 += this.size;
+		} else if(x1 >= this.size) {
+			x1 -= this.size;
+		}
+		if(y1 < 0) {
+			y1 += this.size;
+		} else if(y1 >= this.size) {
+			y1 -= this.size;
+		}
+		if((z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1)) == 0 && !WorldData.seals(b,2)) {
+			return true;
+		}
+		var x1 = x + WorldData.SOAK_DX[3];
+		var y1 = y + WorldData.SOAK_DY[3];
+		var z1 = z + WorldData.SOAK_DZ[3];
+		if(x1 < 0) {
+			x1 += this.size;
+		} else if(x1 >= this.size) {
+			x1 -= this.size;
+		}
+		if(y1 < 0) {
+			y1 += this.size;
+		} else if(y1 >= this.size) {
+			y1 -= this.size;
+		}
+		if((z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1)) == 0 && !WorldData.seals(b,3)) {
+			return true;
+		}
+		var tmp;
+		if(z < this.seaLevel) {
+			var x1 = x + WorldData.SOAK_DX[4];
+			var y1 = y + WorldData.SOAK_DY[4];
+			var z1 = z + WorldData.SOAK_DZ[4];
+			if(x1 < 0) {
+				x1 += this.size;
+			} else if(x1 >= this.size) {
+				x1 -= this.size;
+			}
+			if(y1 < 0) {
+				y1 += this.size;
+			} else if(y1 >= this.size) {
+				y1 -= this.size;
+			}
+			tmp = (z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1)) == 0;
+		} else {
+			tmp = false;
+		}
+		if(tmp && !WorldData.seals(b,4)) {
+			return true;
+		}
+		var x1 = x + WorldData.SOAK_DX[5];
+		var y1 = y + WorldData.SOAK_DY[5];
+		var z1 = z + WorldData.SOAK_DZ[5];
+		if(x1 < 0) {
+			x1 += this.size;
+		} else if(x1 >= this.size) {
+			x1 -= this.size;
+		}
+		if(y1 < 0) {
+			y1 += this.size;
+		} else if(y1 >= this.size) {
+			y1 -= this.size;
+		}
+		if((z1 < 0 ? 1 : z1 >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | z1) << 1)) == 0 && !WorldData.seals(b,5)) {
+			return true;
+		}
+		return false;
+	}
+	,soakedId: function(x,y,z,id,seen) {
+		var b = this.gen.blocks[id];
+		if(b == null || this.seaBlock == null || z < 1 || z >= 129) {
+			return 0;
+		}
+		if((b.props & 2048) != 0) {
+			return this.underLiquidId;
+		}
+		var kind = WorldData.soakKind(b);
+		if(kind == 0 || kind == 3 && this.airBeside(x,y,z,b)) {
+			return 0;
+		}
+		var w = this.soakBeside(x,y,z,b);
+		if(w > 0 || z > this.seaLevel) {
+			return w;
+		} else {
+			return this.soakSearch(x,y,z,b,kind,seen);
+		}
+	}
+	,soakSearch: function(x,y,z,b,kind,seen) {
+		var list = [x,y,z];
+		var i = 0;
+		var glass = kind == 1;
+		while(i < list.length) {
+			var cx = list[i];
+			var cy = list[i + 1];
+			var cz = list[i + 2];
+			var cb;
+			if(i == 0) {
+				cb = b;
+			} else {
+				var x1 = cx;
+				var y1 = cy;
+				if(cx < 0) {
+					x1 = cx + this.size;
+				} else if(cx >= this.size) {
+					x1 = cx - this.size;
+				}
+				if(cy < 0) {
+					y1 = cy + this.size;
+				} else if(cy >= this.size) {
+					y1 = cy - this.size;
+				}
+				cb = this.gen.blocks[cz < 0 ? 1 : cz >= 128 ? 0 : this.cells.getUInt16((x1 + y1 * this.size << 7 | cz) << 1)];
+			}
+			i += 3;
+			var _g = 0;
+			while(_g < 6) {
+				var d = _g++;
+				var nx = cx + WorldData.SOAK_DX[d];
+				var ny = cy + WorldData.SOAK_DY[d];
+				var nz = cz + WorldData.SOAK_DZ[d];
+				if(nz < 1 || nz > this.seaLevel || nx - x > 60 || x - nx > 60 || ny - y > 60 || y - ny > 60) {
+					continue;
+				}
+				var x2 = nx < 0 ? nx + this.size : nx >= this.size ? nx - this.size : nx;
+				var y2 = ny < 0 ? ny + this.size : ny >= this.size ? ny - this.size : ny;
+				if(x2 < 0) {
+					x2 += this.size;
+				} else if(x2 >= this.size) {
+					x2 -= this.size;
+				}
+				if(y2 < 0) {
+					y2 += this.size;
+				} else if(y2 >= this.size) {
+					y2 -= this.size;
+				}
+				var id = nz < 0 ? 1 : nz >= 128 ? 0 : this.cells.getUInt16((x2 + y2 * this.size << 7 | nz) << 1);
+				if(id <= 0) {
+					continue;
+				}
+				var n = this.gen.blocks[id];
+				var nk = WorldData.soakKind(n);
+				if(nk == 0 || glass != (nk == 1) || WorldData.seals(cb,d) || WorldData.seals(n,WorldData.SOAK_BACK[d])) {
+					continue;
+				}
+				var known = false;
+				var j = 0;
+				while(j < list.length) {
+					if(list[j] == nx && list[j + 1] == ny && list[j + 2] == nz) {
+						known = true;
+						break;
+					}
+					j += 3;
+				}
+				if(known || nk == 3 && this.airBeside(nx < 0 ? nx + this.size : nx >= this.size ? nx - this.size : nx,ny < 0 ? ny + this.size : ny >= this.size ? ny - this.size : ny,nz,n)) {
+					continue;
+				}
+				var w = this.soakBeside(nx < 0 ? nx + this.size : nx >= this.size ? nx - this.size : nx,ny < 0 ? ny + this.size : ny >= this.size ? ny - this.size : ny,nz,n);
+				if(w > 0 || list.length >= 384) {
+					if(seen != null && w > 0) {
+						var _g1 = 0;
+						while(_g1 < list.length) seen.push(list[_g1++]);
+					}
+					return w;
+				}
+				list.push(nx);
+				list.push(ny);
+				list.push(nz);
+			}
+		}
+		if(seen != null) {
+			var _g = 0;
+			while(_g < list.length) seen.push(list[_g++]);
+		}
+		return 0;
 	}
 	,inBubbles: function(x,y,z) {
 		var _g = 1;
@@ -125331,6 +125690,15 @@ WorldData.HEIGHT = 128;
 WorldData.SHIP_Z = 130;
 WorldData.SEA_LEVEL = -1;
 WorldData.SEA_FLOOD = -2;
+WorldData.SOAK_NONE = 0;
+WorldData.SOAK_GLASS = 1;
+WorldData.SOAK_LEAVES = 2;
+WorldData.SOAK_PART = 3;
+WorldData.SOAK_MAX = 128;
+WorldData.SOAK_DX = [0,-1,0,1,0,0];
+WorldData.SOAK_DY = [1,0,-1,0,0,0];
+WorldData.SOAK_DZ = [0,0,0,0,1,-1];
+WorldData.SOAK_BACK = [2,3,0,1,5,4];
 WorldData.VENT_HEIGHT = 8;
 RareFind.IDS = ["capsule","bigmush","bigcrater","pillars","pyramid","robot"];
 RareFind.LINES = 4;
