@@ -12,8 +12,8 @@ class MapTrack {
 	/** lo que aun puede contar como recorrido (px, ServerMap.travel) y desde cuando se suma (MonoClock) */
 	public var budget = ServerMap.TRAVEL_SLACK;
 	public var at = MonoClock.now();
-	/** sistemas de las galaxias de otros jugadores que le ha mandado el servidor (ServerWorlds.sendForeign): su mapa los pone en filas */
-	public var foreign = 0;
+	/** sistemas de las galaxias de otros jugadores que le ha mandado el servidor (ServerWorlds.sendForeign), por sector: su mapa los pone en filas */
+	public var foreign = [for( _ in 0...Sectors.COUNT ) 0];
 
 	public function new() {}
 }
@@ -99,6 +99,21 @@ class ServerMap {
 	}
 
 	/**
+	 * CGate: s cruza el pasaje al otro sector (Sectors.cross), con lo que el servidor sabe: en el mapa (como moved), con la nave junto al
+	 * pasaje (su ultimo CMap) y abierto para el. Contesta siempre con el sector en el que queda (SPatch "sector")
+	 */
+	public function gate( s : Session ) {
+		var r = s.record;
+		if( r == null || r.uni == null ) return;
+		var u = r.uni;
+		if( u.space == true && s.instance == null && s.clientPlace == WNone && Sectors.atGate(u) && Sectors.cross(r) ) {
+			worlds.saveRecord(s);
+			worlds.server.files.log(s.display + " crosses the passage to sector " + Sectors.current(u));
+		}
+		s.send(SPatch("sector", "" + Sectors.current(u)));
+	}
+
+	/**
 	 * lo recorrido que dice el juego (UniInfo.traveled, Space.travel): lo de mas desde su ultimo CMap (o, el primero de la conexion,
 	 * desde el de su partida, que recibio al entrar), y como mucho lo que la nave de su partida puede haber recorrido desde entonces
 	 * (Hangar.mapSpeed, MAP_PX, con margen; se acumula hasta TRAVEL_HOLD s). Lo de mas no cuenta: el siguiente sigue desde lo que dijo.
@@ -121,10 +136,10 @@ class ServerMap {
 		return take > 0;
 	}
 
-	/** el sistema sys de su mapa: uno de su galaxia, o uno de las de otros jugadores si se las ha mandado (sendForeign) */
+	/** el sistema sys de su mapa (d: el del sector donde esta): uno de su galaxia, o uno de las de otros jugadores si se las ha mandado (sendForeign) */
 	function validSystem( s : Session, d : ExpInfos, sys : Int ) : Bool {
 		if( ExpOffline.system(d, sys) != null ) return true;
-		return track(s).foreign > 0 && sys >= ExpOffline.FOREIGN_FIRST && sys < ExpOffline.FOREIGN_FIRST + ExpOffline.FOREIGN_SLOTS;
+		return track(s).foreign[Sectors.current(s.record.uni)] > 0 && sys >= ExpOffline.FOREIGN_FIRST && sys < ExpOffline.FOREIGN_FIRST + ExpOffline.FOREIGN_SLOTS;
 	}
 
 	/** UniInfo.pos: [0, x, y] una casilla del sector, [1, sistema] uno de su mapa, [2, planeta] uno de sus sistemas o su cometa; vacia, nada */
@@ -152,7 +167,7 @@ class ServerMap {
 
 	/** casillas de alto del sector en su mapa: el del sector o, con muchos sistemas de otros jugadores, hasta el ultimo (foreignSpot) */
 	function rows( s : Session, d : ExpInfos ) : Int {
-		var n = track(s).foreign;
+		var n = track(s).foreign[Sectors.current(s.record.uni)];
 		return n == 0 ? d.sector.height : Std.int(Math.max(d.sector.height, ExpOffline.foreignSpot(n - 1).y + 1));
 	}
 }

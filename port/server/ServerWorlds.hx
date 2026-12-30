@@ -9,7 +9,7 @@ import Transport;
 typedef PlanetAccess = { serverVisit : Bool, guests : Array<String> };
 
 /** la galaxia de un jugador para los mapas de los demas (ServerWorlds.galaxyOf): semilla, planeta de inicio, sistemas desaparecidos, su mapa y el pseudo */
-typedef ForeignGalaxy = { seed : Int, start : { seed : Int, biome : String, size : Int }, gone : Array<Int>, map : ExpData.ExpInfos, display : String };
+typedef ForeignGalaxy = { seed : Int, start : { seed : Int, biome : String, size : Int }, gone : Array<Int>, display : String };
 
 /**
  * El mundo compartido del servidor (anadido del port, multijugador): la partida de cada jugador (su SaveInfo, guardado en la
@@ -369,7 +369,7 @@ class ServerWorlds {
 		saveRecord(s);
 	}
 
-	function saveRecord( s : Session ) {
+	public function saveRecord( s : Session ) {
 		if( s.record == null ) return;
 		dirtyRecords.set(s.uid, s);
 	}
@@ -499,12 +499,12 @@ class ServerWorlds {
 		var uni = s.record.uni;
 		if( uni == null ) return null;
 		// abandonado (CAbandon): como en solo (Space.canLand) ya no se va a el. Si no, volvia nuevo (menas otra vez) y con licencia
-		var d = ExpData.ExpOffline.make(uni.seed, uni.start, null, null, uni.abandoned, uni.gone);
-		var f = ExpData.ExpOffline.planet(d, pid);
+		var f = ExpData.ExpOffline.find(uni, pid);
 		if( f == null || f.p.status == ExpData.ExpPlanetStatus.PAbandonned ) return null;
 		// licencias: el servidor cuenta los planetas que tiene (tambien los cedidos por otros); con el derecho GLicenses o en una
-		// partida creativa, sin limite
-		if( !s.has(GLicenses) && s.record.creative != true && ownedCount(s.uid) >= Licenses.max(s.record) ) return null;
+		// partida creativa, sin limite. Cada sector tiene las suyas (Sectors)
+		var sector = Sectors.ofPlanet(pid);
+		if( !s.has(GLicenses) && s.record.creative != true && ownedCount(s.uid, sector) >= Licenses.max(s.record, sector) ) return null;
 		row = { gkey : gkey, owner : s.uid, galaxy : s.uid, pid : pid, seed : f.p.seed, biome : f.p.biome, size : f.p.size,
 			gen : gen.Generator.VERSION, shipAt : "", access : "", events : CalendarEvents.encode(CalendarEvents.active()) };
 		// lo de una partida solo (la del anfitrion, al hospedarla): el planeta guardado pasa al servidor la primera vez
@@ -559,9 +559,10 @@ class ServerWorlds {
 		for( c => l in chunks ) db.saveEditChunk(row.gkey, c, l);
 	}
 
-	function ownedCount( uid : String ) : Int {
+	/** cuantos planetas tiene uid en un sector (Sectors), de su galaxia o cedidos por otros */
+	function ownedCount( uid : String, sector : Int ) : Int {
 		var n = 0;
-		for( p in db.allPlanets() ) if( p.owner == uid ) n++;
+		for( p in db.allPlanets() ) if( p.owner == uid && Sectors.ofPlanet(p.pid) == sector ) n++;
 		return n;
 	}
 
@@ -663,6 +664,11 @@ class ServerWorlds {
 		// tutorial en curso: como en solo (Space.canLand) solo se aterriza en su planeta, ni en otro, ni en una cometa, ni en el de otro
 		if( s.record.tuto != null && (galaxy != "" || pid != TutoSetup.PLANET) ) {
 			s.send(SPlanetLost("mp.land.denied"));
+			return;
+		}
+		// su nave esta en el otro sector (Sectors): solo se va por el pasaje. Tambien con el de otro jugador, que sigue en su sector
+		if( Sectors.ofPlanet(pid) != Sectors.current(s.record.uni) ) {
+			s.send(SPlanetLost("mp.land.sector"));
 			return;
 		}
 		if( galaxy == "" && pid % 10 == Comets.ID ) {
@@ -928,7 +934,7 @@ class ServerWorlds {
 	 */
 	function cometLand( s : Session, sys : Int ) {
 		var info = s.record, uni = s.record.uni;
-		var d = ExpData.ExpOffline.make(uni.seed, uni.start, null, null, null, uni.gone);
+		var d = ExpData.ExpOffline.make(uni.seed, uni.start, null, null, null, uni.gone, Sectors.ofSystem(sys));
 		var sobj : ExpData.ExpSystem = null;
 		for( q in d.systems ) if( q.id == sys ) sobj = q;
 		var p = sobj == null ? null : Comets.of(uni, sobj);
@@ -1181,7 +1187,7 @@ class ServerWorlds {
 		}
 		var uni = info == null ? null : info.uni;
 		if( uni == null ) return;
-		var f = ExpData.ExpOffline.planet(ExpData.ExpOffline.make(uni.seed, uni.start, null, null, null, uni.gone), pid);
+		var f = ExpData.ExpOffline.find(uni, pid);
 		if( f == null ) return;
 		Licenses.abandon(info, f.p, f.s);
 		// se fue estando en el (de explorador): al volver, en el espacio
@@ -1263,20 +1269,23 @@ class ServerWorlds {
 			if( l == null ) byGalaxy.set(p.galaxy, l = []);
 			l.push(p);
 		}
-		var out = [], systemCount = 0;
+		var out = [], systemCount = [for( _ in 0...Sectors.COUNT ) 0];
 		for( g => rows in byGalaxy ) {
 			var gx = galaxyOf(g);
 			if( gx == null ) continue;
-			var seed = gx.seed, start = gx.start, gone = gx.gone, d = gx.map;
+			var seed = gx.seed, start = gx.start, gone = gx.gone;
 			var planets = new Array<NetForeignPlanet>();
-			var systems = new Map<Int, Bool>();
+			// los de los dos sectores: cada mapa pone los del suyo (ForeignMap)
+			for( sector in 0...Sectors.COUNT ) {
+			if( !Lambda.exists(rows, r -> Sectors.ofPlanet(r.pid) == sector) ) continue;
+			var d = sectorMap(gx, sector), systems = new Map<Int, Bool>();
 			for( r in rows ) {
 				var f = ExpData.ExpOffline.planet(d, r.pid);
 				if( f != null ) systems.set(f.s.id, true);
 			}
 			for( sys in d.systems ) {
 				if( !systems.exists(sys.id) ) continue;
-				systemCount++;
+				systemCount[sector]++;
 				for( p in sys.planets ) {
 					var row = Lambda.find(rows, r -> r.pid == p.id);
 					var status : ExpData.ExpPlanetStatus = PForbidden;
@@ -1288,6 +1297,7 @@ class ServerWorlds {
 					}
 					planets.push({ pid : p.id, status : Type.enumIndex(status), guest : guest });
 				}
+			}
 			}
 			out.push({ pub : db.pubOf(g), owner : gx.display, seed : seed, startSeed : start == null ? 0 : start.seed,
 				startBiome : start == null ? "" : start.biome, startSize : start == null ? 0 : start.size, gone : gone, planets : planets });
@@ -1327,24 +1337,29 @@ class ServerWorlds {
 		var seed = Std.int(uni.seed), st : Dynamic = uni.start;
 		var gone : Array<Int> = uni.gone == null ? [] : [for( v in (uni.gone : Array<Dynamic>) ) Std.int(v)];
 		var start = st == null ? null : { seed : Std.int(st.seed), biome : SaveNames.biome(Std.string(st.biome)), size : Std.int(st.size) };
-		var key = seed + "|" + (start == null ? "" : start.seed + "," + start.biome + "," + start.size) + "|" + gone.join(",");
+		var g : ForeignGalaxy = { seed : seed, start : start, gone : gone, display : display };
+		if( !Lambda.exists(server.playing(), p -> p.uid == uid) ) offlineGalaxies.set(uid, g);
+		return g;
+	}
+
+	/** el mapa de un sector de la galaxia g: el mismo para todos con la misma galaxia, hecho una vez (galaxyMaps) */
+	function sectorMap( g : ForeignGalaxy, sector : Int ) : ExpData.ExpInfos {
+		var key = sector + "|" + g.seed + "|" + (g.start == null ? "" : g.start.seed + "," + g.start.biome + "," + g.start.size) + "|" + g.gone.join(",");
 		var d = galaxyMaps.get(key);
 		if( d == null ) {
 			if( ++galaxyMapCount > 256 ) {
 				galaxyMaps = new Map();
 				galaxyMapCount = 1;
 			}
-			galaxyMaps.set(key, d = ExpData.ExpOffline.make(seed, start, null, null, null, gone));
+			galaxyMaps.set(key, d = ExpData.ExpOffline.make(g.seed, g.start, null, null, null, g.gone, sector));
 		}
-		var g : ForeignGalaxy = { seed : seed, start : start, gone : gone, map : d, display : display };
-		if( !Lambda.exists(server.playing(), p -> p.uid == uid) ) offlineGalaxies.set(uid, g);
-		return g;
+		return d;
 	}
 
-	/** el mapa de la galaxia de s, el de su partida (galaxyOf: el mismo para todos con la misma galaxia, hecho una vez) */
+	/** el mapa del sector donde esta la nave de s, en la galaxia de su partida (galaxyOf, sectorMap) */
 	public function galaxyMap( s : Session ) : ExpData.ExpInfos {
 		var g = galaxyOf(s.uid);
-		return g == null ? null : g.map;
+		return g == null ? null : sectorMap(g, Sectors.current(s.record.uni));
 	}
 
 	/**
@@ -1386,7 +1401,7 @@ class ServerWorlds {
 		// un planeta de su galaxia: pierde la licencia y, si era el ultimo del sistema, el sistema (Licenses.abandon; el cliente
 		// hace lo mismo en su copia al recibir el SPatch); uno cedido por otro queda abandonado en la galaxia de la que es
 		if( own ) {
-			var f = ExpData.ExpOffline.planet(ExpData.ExpOffline.make(uni.seed, uni.start, null, null, null, uni.gone), pid);
+			var f = ExpData.ExpOffline.find(uni, pid);
 			if( f != null ) Licenses.abandon(s.record, f.p, f.s);
 			saveRecord(s);
 			s.send(SPatch("licenses", haxe.Json.stringify({ licenses : uni.licenses, main : uni.main, abandoned : uni.abandoned, gone : uni.gone })));
@@ -1425,7 +1440,7 @@ class ServerWorlds {
 			if( a.guests.indexOf(t.uid) < 0 ) {
 				a.guests.push(t.uid);
 				saveAccess(row, a);
-				t.send(SNotice("mp.invited", [s.display]));
+				t.send(SNotice(Sectors.ofPlanet(pid) == Sectors.BETA ? "mp.invited.beta" : "mp.invited", [s.display]));
 				server.files.log(s.display + " invites " + t.display + " to " + row.gkey);
 			}
 			sendAccess(s, row);
@@ -1447,7 +1462,13 @@ class ServerWorlds {
 				return;
 			}
 			// el que lo recibe necesita una licencia libre, salvo con licencias sin limite (GLicenses, partida creativa)
-			if( !t.has(GLicenses) && t.record.creative != true && ownedCount(t.uid) >= Licenses.max(t.record) ) {
+			// en el sector del planeta, que tiene que haber abierto (Sectors)
+			var sector = Sectors.ofPlanet(pid);
+			if( !Sectors.isOpen(t.record, sector) ) {
+				s.send(SNotice("mp.transfer.sector", [t.display]));
+				return;
+			}
+			if( !t.has(GLicenses) && t.record.creative != true && ownedCount(t.uid, sector) >= Licenses.max(t.record, sector) ) {
 				s.send(SNotice("mp.transfer.full", [t.display]));
 				return;
 			}
@@ -1643,6 +1664,8 @@ class ServerWorlds {
 			if( s.record != null ) land(s, galaxy, pid);
 		case CTakeoff:
 			takeoff(s);
+		case CGate:
+			map.gate(s);
 		case CMap(m):
 			map.moved(s, m);
 		case CLife(v):

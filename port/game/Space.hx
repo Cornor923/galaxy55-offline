@@ -45,6 +45,9 @@ class Space {
 	/** la nave ha entrado en un sistema o ha salido al sector: [0, x, y] o [1, sistema], como UniInfo.pos */
 	public function moved( pos : Array<Int> ) {}
 
+	/** antes de cruzar el pasaje al otro sector (Sectors): false = cerrado. Lo decide Sectors.isOpen; en multijugador, el servidor */
+	public function canCross( sector : Int ) : Bool return !tutorial && Sectors.isOpen(info, sector);
+
 	/** antes de aterrizar en un planeta (al pulsar Aterrizar o Escanear): false = no se puede */
 	public function canLand( p : ExpPlanet ) : Bool {
 		if( Licenses.isAbandoned(uni, p.id) ) return false;
@@ -59,7 +62,9 @@ class Space {
 	public function canScan( p : ExpPlanet ) : Bool {
 		// una cometa no gasta licencia (Comets, añadido del port)
 		if( tutorial || p.comet != null || unlimited() || Licenses.canClaim(info) ) return true;
-		onRefuse(Lang.t("license.full"));
+		// con el sector Beta abierto, cada sector tiene las suyas (Licenses.max): se dice cual
+		onRefuse(!Sectors.isOpen(info, Sectors.BETA) ? Lang.t("license.full")
+			: Lang.t("license.full.sector").split("%s%").join(ExpOffline.sectorShort(Sectors.current(uni))));
 		return false;
 	}
 

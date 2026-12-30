@@ -17,7 +17,7 @@ class ForeignMap {
 	static inline var FIRST = ExpOffline.FOREIGN_FIRST;
 	/** huecos para los sistemas (un primo) */
 	static inline var SLOTS = ExpOffline.FOREIGN_SLOTS;
-	static var targets = new Map<Int, { pub : String, pid : Int, owner : String, mine : Bool, sector : Int }>();
+	static var targets = new Map<Int, { pub : String, pid : Int, owner : String, mine : Bool, galaxy : Int }>();
 	static var STATUSES = Type.getEnumConstructs(ExpPlanetStatus).length;
 
 	public static inline function isForeign( systemId : Int ) return systemId >= BASE;
@@ -50,7 +50,7 @@ class ForeignMap {
 	/** nombre de un planeta de otro jugador (el de su galaxia), en el idioma actual */
 	public static function planetName( mapId : Int ) : String {
 		var t = targets.get(mapId);
-		return t == null ? "?" : new StarNames(t.sector).planet(Std.int(t.pid / 10), t.pid % 10);
+		return t == null ? "?" : ExpOffline.planetName(t.galaxy, t.pid);
 	}
 
 	/**
@@ -58,7 +58,7 @@ class ForeignMap {
 	 * volver a una partida que estaba en el planeta de otro jugador (ServerWorlds.sendRecord: foreignAt) el mapa aun no se ha hecho
 	 */
 	public static function mapIdOf( list : Array<NetForeign>, pub : String, pid : Int ) : Int {
-		var d : ExpInfos = { sector : null, systems : [], shipPos : null, energy : 0, freeLicense : false };
+		var d : ExpInfos = { sector : null, systems : [], holes : [], shipPos : null, energy : 0, freeLicense : false };
 		inject(d, list);
 		for( id => t in targets ) if( t.pub == pub && t.pid == pid ) return id;
 		return -1;
@@ -87,6 +87,7 @@ class ForeignMap {
 		return free;
 	}
 
+	/** los sistemas de list que son del sector de d (Sectors: un planeta compartido sigue en su sector); sin sector (mapIdOf), todos */
 	public static function inject( d : ExpInfos, list : Array<NetForeign> ) {
 		targets = new Map();
 		if( list == null ) return;
@@ -97,7 +98,9 @@ class ForeignMap {
 		var k = 0;
 		for( f in sorted ) {
 			var start = f.startSize == 0 ? null : { seed : f.startSeed, biome : f.startBiome, size : f.startSize };
-			var fd = ExpOffline.make(f.seed, start, null, null, null, f.gone);
+			for( sector in 0...Sectors.COUNT ) {
+			if( (d.sector != null && d.sector.id != sector) || !Lambda.exists(f.planets, p -> Sectors.ofPlanet(p.pid) == sector) ) continue;
+			var fd = ExpOffline.make(f.seed, start, null, null, null, f.gone, sector);
 			var systems = new Map<Int, Bool>();
 			for( p in f.planets ) {
 				var at = ExpOffline.planet(fd, p.pid);
@@ -126,9 +129,10 @@ class ForeignMap {
 					var id = sid * 10 + i;
 					copy.planets.push({ id : id, seed : p.seed, size : p.size, distance : p.distance, name : p.name, status : status,
 						gas : p.gas, biome : p.biome });
-					targets.set(id, { pub : f.pub, pid : p.id, owner : f.owner, mine : status == PActive, sector : fd.sector.seed });
+					targets.set(id, { pub : f.pub, pid : p.id, owner : f.owner, mine : status == PActive, galaxy : fd.sector.galaxy });
 				}
 				d.systems.push(copy);
+			}
 			}
 		}
 	}
@@ -142,7 +146,7 @@ class ForeignMap {
 				var t = targets.get(p.id);
 				if( t == null ) continue;
 				s.name = Lang.t("mp.system.of").split("%n%").join(t.owner);
-				p.name = new StarNames(t.sector).planet(Std.int(t.pid / 10), t.pid % 10);
+				p.name = ExpOffline.planetName(t.galaxy, t.pid);
 			}
 		}
 	}

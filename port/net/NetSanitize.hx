@@ -20,14 +20,14 @@ class NetSanitize {
 	 * se quedaba sin estrellas para los que los sustituyen y ExpOffline.make no acababa nunca
 	 */
 	public static inline var GONE_MAX = 1024;
-	/** planetas de una galaxia de otro jugador como mucho (SForeign): todos los de sus sistemas (de 2 a StarNames.SLOTS cada uno) */
-	public static inline var FOREIGN_PLANETS = ExpData.ExpOffline.SYSTEMS * StarNames.SLOTS;
+	/** planetas de una galaxia de otro jugador como mucho (SForeign): todos los de los sistemas de sus dos sectores (de 2 a StarNames.SLOTS cada uno) */
+	public static inline var FOREIGN_PLANETS = ExpData.ExpOffline.SYSTEMS * Sectors.COUNT * StarNames.SLOTS;
 	/**
 	 * sistemas que el mapa hace como mucho para las galaxias de otros jugadores (SForeign, ForeignMap.inject): los SYSTEMS de cada
 	 * una mas uno por sistema desaparecido (ExpOffline.make). Los de la lista mas larga que cabe en Msg sin desaparecidos
 	 * (PLAYERS_MAX galaxias): con 2000 galaxias de 1000 desaparecidos (una trama de 4 Mio) el mapa tardaba minutos
 	 */
-	public static inline var FOREIGN_SYSTEMS = Msg.PLAYERS_MAX * ExpData.ExpOffline.SYSTEMS;
+	public static inline var FOREIGN_SYSTEMS = Msg.PLAYERS_MAX * ExpData.ExpOffline.SYSTEMS * Sectors.COUNT;
 	/** la Base de datos ESCorp en JSON como mucho: la misma que el servidor toma del juego (ServerWorlds.KUB_MAX) */
 	public static inline var KUB_MAX = 256 << 10;
 	/** sitio en altura que se toma (como en Msg: z de -1e3 a 1e4) */
@@ -269,7 +269,7 @@ class NetSanitize {
 		sorted.sort((a, b) -> a.pub < b.pub ? -1 : (a.pub > b.pub ? 1 : 0));
 		var fits = new Map<String, Bool>(), systems = 0;
 		for( f in sorted ) {
-			var n = ExpData.ExpOffline.SYSTEMS + f.gone.length;
+			var n = ExpData.ExpOffline.SYSTEMS * Sectors.COUNT + f.gone.length;
 			if( systems + n > FOREIGN_SYSTEMS ) continue;
 			systems += n;
 			fits.set(f.pub, true);

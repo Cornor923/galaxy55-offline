@@ -6,7 +6,8 @@ import ExpData;
  * Licencias de la ESCorp (anadido del port). En el original el servidor daba una licencia libre (ExploreInfos.freeLicense: sin
  * ella, "Pas de licence" al escanear) y los planetas se abandonaban desde la web (ADiscardPlanet); esa parte no se publico.
  * - Escanear un planeta gasta una licencia. En aventura hay MAX (1 principal y MAX - 1 de exploracion), mas una por nivel de la
- *   mejora EscorpUpgrades.LICENSES (max); en creativo no hay limite.
+ *   mejora EscorpUpgrades.LICENSES (max); en creativo no hay limite. Cada sector (Sectors) tiene las suyas, igual: las mismas de
+ *   serie y su propia mejora (LICENSES_BETA). El planeta principal, uno para toda la partida, cuenta en las del suyo.
  * - El primer planeta escaneado pasa a ser el principal; con el tutorial, su planeta al acabarlo (Tutorial.finish). En aventura
  *   es el unico sobre el que se pilota la nave (GameView.pilotLicensed; en los demas el ordenador de a bordo no lo ofrece), y por
  *   tanto el unico en el que se elige donde aparece.
@@ -66,16 +67,23 @@ class Licenses {
 	/** las licencias que se liberan desde el ordenador de a bordo: ni la del principal ni la del planeta en el que estas */
 	public static function releasable( uni : UniInfo ) : Array<Int> return [for( id in uni.licenses ) if( id != uni.main && id != uni.planetId ) id];
 
-	/** licencias de la partida: las de serie, las de la mejora de la ESCorp y las dadas en el servidor */
-	public static function max( info : SaveInfo ) : Int return MAX + EscorpUpgrades.level(info, EscorpUpgrades.LICENSES) + bonus(info.uni);
+	/** licencias de la partida en un sector: las de serie, las de su mejora de la ESCorp y las dadas en el servidor (en cada uno) */
+	public static function max( info : SaveInfo, sector = 0 ) : Int
+		return MAX + EscorpUpgrades.level(info, sector == Sectors.ALPHA ? EscorpUpgrades.LICENSES : EscorpUpgrades.LICENSES_BETA) + bonus(info.uni);
+
+	/** las licencias en uso en un sector */
+	public static function used( uni : UniInfo, sector : Int ) : Int return Sectors.count(uni.licenses, sector);
 
 	/** las licencias de mas dadas en el servidor (0 en solo) */
 	public static function bonus( uni : UniInfo ) : Int return uni == null || uni.licenseBonus == null ? 0 : clampBonus(uni.licenseBonus);
 
 	public static function clampBonus( n : Int ) : Int return n < 0 ? 0 : n > BONUS_MAX ? BONUS_MAX : n;
 
-	/** se puede escanear un planeta nuevo (queda una licencia libre) */
-	public static function canClaim( info : SaveInfo ) return unlimited(info) || info.uni.licenses.length < max(info);
+	/** se puede escanear un planeta nuevo en el sector donde esta la nave (queda una licencia libre) */
+	public static function canClaim( info : SaveInfo ) {
+		var sector = Sectors.current(info.uni);
+		return unlimited(info) || used(info.uni, sector) < max(info, sector);
+	}
 
 	/** al aterrizar: el planeta gasta su licencia si aun no la tenia; el primero pasa a ser el principal (no en el tutorial) */
 	public static function claim( info : SaveInfo, id : Int ) {
@@ -133,20 +141,26 @@ class Licenses {
 		DeathDrops.forget(info, "p" + p.id);
 		p.status = PAbandonned;
 		if( Lambda.exists(s.planets, function(q) return !isAbandoned(uni, q.id)) ) return false;
+		// el sector ya no tiene numeros para otro (Sectors.IDS: casi 300 sistemas abandonados): se queda, con todo abandonado
+		var sector = Sectors.ofSystem(s.id);
+		if( ExpOffline.SYSTEMS + Sectors.gone(uni.gone, sector).length >= Sectors.IDS ) return false;
 		uni.gone.push(s.id);
 		return true;
 	}
 
-	/** id del sistema que dejo el ultimo que desaparecio (ExpOffline.make los numera asi) */
-	public static function newSystem( uni : UniInfo ) return ExpOffline.SYSTEMS + uni.gone.length - 1;
+	/** id del sistema que dejo el ultimo que desaparecio en un sector (ExpOffline.make los numera asi) */
+	public static function newSystem( uni : UniInfo, sector : Int ) return Sectors.first(sector) + ExpOffline.SYSTEMS + Sectors.gone(uni.gone, sector).length - 1;
 
 	/** los planetas con licencia (nombre en el idioma actual y bioma) */
 	public static function planets( uni : UniInfo ) : Map<Int, ExpPlanet> {
-		var d = ExpOffline.make(uni.seed, uni.start, null, null, null, uni.gone);
 		var out = new Map();
-		for( id in uni.licenses ) {
-			var f = ExpOffline.planet(d, id);
-			if( f != null ) out.set(id, f.p);
+		for( sector in 0...Sectors.COUNT ) {
+			if( used(uni, sector) == 0 ) continue;
+			var d = ExpOffline.make(uni.seed, uni.start, null, null, null, uni.gone, sector);
+			for( id in uni.licenses ) {
+				var f = ExpOffline.planet(d, id);
+				if( f != null ) out.set(id, f.p);
+			}
 		}
 		return out;
 	}

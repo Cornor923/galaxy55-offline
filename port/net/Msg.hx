@@ -502,6 +502,11 @@ enum ClientMsg {
 	 * (Esc). El servidor lo acepta una sola vez, del que lo puso (ServerSigns), y lo manda limpio a todos los del planeta (SSigns)
 	 */
 	CSignSet( x : Int, y : Int, z : Int, l1 : String, l2 : String, l3 : String );
+	/**
+	 * cruzar el pasaje al otro sector (Sectors): sin nada dentro, el servidor ya sabe en que sector esta su nave, donde (el CMap que va
+	 * antes) y si lo tiene abierto (ServerMap.gate). Siempre contesta con SPatch "sector", el sector en el que esta: el mismo si no cruza
+	 */
+	CGate;
 }
 
 enum ServerMsg {
@@ -620,7 +625,7 @@ enum ServerMsg {
  */
 class Msg {
 
-	public static inline var PROTOCOL = 37;
+	public static inline var PROTOCOL = 38;
 	/** cambios de celdas en un mensaje, y bytes de un terreno descomprimido */
 	public static inline var CHANGES_MAX = 1 << 16;
 	public static inline var EDITS_MAX = 64 << 20;
@@ -929,6 +934,7 @@ class Msg {
 			w.uint(op); text(w, key, KUB_KEY_MAX); w.uint(n);
 		case CTuto(step):
 			w.uint(step);
+		case CGate:
 		case CSignSet(x, y, z, l1, l2, l3):
 			w.uint(x); w.uint(y); w.uint(z); text(w, l1, SIGN_LINE_READ); text(w, l2, SIGN_LINE_READ); text(w, l3, SIGN_LINE_READ);
 		}
@@ -1082,6 +1088,7 @@ class Msg {
 			var x = r.uintIn(0, COORD_MAX); var y = r.uintIn(0, COORD_MAX); var z = r.uintIn(0, Z_MAX);
 			var l1 = r.string(SIGN_LINE_READ); var l2 = r.string(SIGN_LINE_READ); var l3 = r.string(SIGN_LINE_READ);
 			CSignSet(x, y, z, l1, l2, l3);
+		case 52: CGate;
 		case k: throw new NetReader.NetError("unknown client message " + k);
 		}
 		r.done();

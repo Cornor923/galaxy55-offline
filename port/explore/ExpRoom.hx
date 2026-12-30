@@ -218,6 +218,46 @@ class ExpRoom {
 		center = new Point(width * 0.5, height * 0.5);
 	}
 
+	/**
+	 * colores de fondo del sector Beta y de sus nebulosas (anadido del port): violetas. Los de Alpha salen de su semilla (BG_COLORS), como
+	 * en el original: si ya es violeta (VIOLET_BG, una galaxia de cada cuatro), Beta va en verde azulado
+	 */
+	static var BETA_BG = [0x6A4C9C, 0x7D4FA0, 0x5B4BA6];
+	static var BETA_GALAXY = [0x8A56A9, 0xBE4183, 0x6F5BD0, 0xA44FC4];
+	static var VIOLET_BG = [0x77559F, 0xAB6FAC];
+	static var TEAL_BG = [0x2C7F7A, 0x2A7088];
+	static var TEAL_GALAXY = [0x2D99AC, 0x2F9F80, 0x4C8FC4, 0x5DB08A];
+
+	/**
+	 * Los colores del sector (anadido del port, Sectors): Beta tiene los suyos, para que se distinga de Alpha a primera vista. Sin tirar
+	 * del azar de la habitacion: las casillas y las estrellas salen igual
+	 */
+	public function sectorColors( s : ExpSector ) {
+		if( s.id != Sectors.BETA ) return;
+		var violet = VIOLET_BG.indexOf(new ExpRoom(s.galaxy).bgColor) < 0;
+		var bg = violet ? BETA_BG : TEAL_BG;
+		bgColor = bg[seed % bg.length];
+		galaxySet = violet ? BETA_GALAXY : TEAL_GALAXY;
+	}
+	/** colores de las nebulosas del sector */
+	var galaxySet : Array<Int> = GALAXY_COLORS;
+
+	static inline var GATE_SEED = 5517;
+	/** el remolino del pasaje entre sectores (gateBitmap), hecho una vez */
+	static var gateBmp : BitmapData;
+
+	/**
+	 * El remolino del pasaje entre los sectores (anadido del port, Sectors): el maelstrom de los soles del original, pequeno, siempre
+	 * el mismo y en gris (el mapa lo tine). size : lado en pixeles
+	 */
+	public static function gateBitmap() : BitmapData {
+		if( gateBmp != null ) return gateBmp;
+		var room = new ExpRoom(GATE_SEED), q = new ExpSteps();
+		room.maelstromSteps(0.26, 0xFFFFFF, 2, 0.75, 1, q, function( l ) gateBmp = l.bd);
+		q.run();
+		return gateBmp;
+	}
+
 	/** posicion en el mapa de una casilla de la rejilla (Room.gridToMap) */
 	public function gridToMap( gx : Int, gy : Int ) {
 		return {
@@ -419,7 +459,7 @@ class ExpRoom {
 		var size = 0., scale = 0.;
 		q.add(function() {
 			initRandom();
-			galaxyColors = GALAXY_COLORS.copy();
+			galaxyColors = galaxySet.copy();
 			size = quality * 0.8 + 0.2;
 			scale = rseed.rand() * 1 + 1.25;
 			scale += 1 / size - 1;

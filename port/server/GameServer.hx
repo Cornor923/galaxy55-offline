@@ -722,7 +722,7 @@ class GameServer {
 			CLeaveAccess(_, _), CSaveShip(_, _, _):
 			return s.heavyRate.take();
 		// ir al planeta de otro jugador (moderadores): como aterrizar; /join (administradores) busca un sitio junto a el
-		case CStaffJoin(_), CJoinByName(_):
+		case CStaffJoin(_), CJoinByName(_), CGate:
 			return s.heavyRate.take();
 		// entrar y salir del hangar o de la nodriza: se manda a todos (whereChanged)
 		case CWhere(_):

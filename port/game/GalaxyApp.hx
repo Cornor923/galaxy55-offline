@@ -3713,7 +3713,12 @@ class GalaxyApp extends hxd.App {
 		var count = Licenses.unlimited(info) ? Lang.t("licenses.unlimited")
 			: grantedLicenses() ? Lang.t("licenses.unlimited.grant")
 			: Lang.t("licenses.count").split("%max%").join("" + Licenses.max(info));
-		line(count.split("%n%").join("" + uni.licenses.length), 1.8, Theme.TEXT);
+		// con el sector Beta abierto, cada sector tiene las suyas (Sectors)
+		if( !Licenses.unlimited(info) && !grantedLicenses() && Sectors.isOpen(info, Sectors.BETA) )
+			for( sector in 0...Sectors.COUNT )
+				line(Lang.t("licenses.count.sector").split("%s%").join(ExpData.ExpOffline.sectorShort(sector)).split("%n%").join("" + Licenses.used(uni, sector))
+					.split("%max%").join("" + Licenses.max(info, sector)), 1.8, Theme.TEXT);
+		else line(count.split("%n%").join("" + uni.licenses.length), 1.8, Theme.TEXT);
 		// licencias de mas dadas en el servidor (multijugador)
 		if( Licenses.bonus(uni) > 0 && !Licenses.unlimited(info) && !grantedLicenses() )
 			line(Lang.t("licenses.bonus").split("%b%").join("" + Licenses.bonus(uni)), 1.6, Theme.CYAN);
@@ -3792,11 +3797,15 @@ class GalaxyApp extends hxd.App {
 		var planets = Licenses.planets(uni);
 		var multi = mp != null && mp.isPlaying();
 		releaseRows = [];
-		for( id in Licenses.releasable(uni) ) {
+		// con planetas en los dos sectores, los de Alpha primero y cada uno con el suyo
+		var ids = Licenses.releasable(uni), both = Licenses.used(uni, Sectors.BETA) > 0;
+		ids.sort(function(a, b) return Sectors.ofPlanet(a) - Sectors.ofPlanet(b));
+		for( id in ids ) {
 			var pid = id;
 			var p = planets.get(pid);
 			var name = p != null ? p.name : "?";
-			var row = new ServerRow(s, name, p != null ? ExpData.ExpOffline.biomeName(p.biome) : "", multi ? ["release", "access"] : ["release"], false);
+			var row = new ServerRow(s, name, (p != null ? ExpData.ExpOffline.biomeName(p.biome) : "") + (both ? "  ·  " + ExpData.ExpOffline.sectorShort(Sectors.ofPlanet(pid)) : ""),
+				multi ? ["release", "access"] : ["release"], false);
 			row.setInfo("", Theme.DIM);
 			row.onAction = function( act ) {
 				if( act == "access" ) openAccess(pid, name, openRelease);
@@ -4394,9 +4403,9 @@ class GalaxyApp extends hxd.App {
 		if( uni.abandoned != null ) for( id in uni.abandoned ) before.set(id, true);
 		// solo los planetas del mapa, una vez cada uno: applyRelease rehace el mapa por cada uno, y un servidor roto u hostil podia
 		// mandar cientos de miles de numeros (minutos parado)
-		var d = ExpData.ExpOffline.make(uni.seed, uni.start, null, null, null, uni.gone);
+		var maps = [for( sector in 0...Sectors.COUNT ) ExpData.ExpOffline.make(uni.seed, uni.start, null, null, null, uni.gone, sector)];
 		for( id in l.abandoned )
-			if( !before.exists(id) && ExpData.ExpOffline.planet(d, id) != null ) {
+			if( !before.exists(id) && ExpData.ExpOffline.planet(maps[Sectors.ofPlanet(id)], id) != null ) {
 				before.set(id, true);
 				applyRelease(info, id);
 			}
@@ -4409,13 +4418,15 @@ class GalaxyApp extends hxd.App {
 	function applyRelease( info : SaveInfo, pid : Int ) {
 		var uni = info.uni;
 		if( uni == null ) return;
-		var onMap = game == null && explorer != null && info == spaceInfo;
-		var d = onMap ? explorer.infos : ExpData.ExpOffline.make(uni.seed, uni.start, null, null, null, uni.gone);
+		// con el mapa del otro sector abierto, no hay nada que apagar en el
+		var sector = Sectors.ofPlanet(pid);
+		var onMap = game == null && explorer != null && info == spaceInfo && explorer.infos.sector.id == sector;
+		var d = onMap ? explorer.infos : ExpData.ExpOffline.make(uni.seed, uni.start, null, null, null, uni.gone, sector);
 		var f = ExpData.ExpOffline.planet(d, pid);
 		if( f == null ) return;
 		var gone = Licenses.abandon(info, f.p, f.s);
 		if( onMap ) {
-			if( gone ) explorer.abandoned(f.p, f.s.id, ExpData.ExpOffline.replaceSystem(explorer.infos, f.s.id, Licenses.newSystem(uni)));
+			if( gone ) explorer.abandoned(f.p, f.s.id, ExpData.ExpOffline.replaceSystem(explorer.infos, f.s.id, Licenses.newSystem(uni, sector)));
 			else explorer.abandoned(f.p);
 		}
 		showToast(Lang.t(gone ? "abandon.gone" : "abandon.freed"), gone ? 7 : 4);
@@ -4770,7 +4781,7 @@ class GalaxyApp extends hxd.App {
 		var uni = universe();
 		Explorer.shipBytes = Hangar.currentShip(spaceInfo);
 		// activos: los planetas con licencia de la ESCorp (Licenses)
-		var infos = ExpData.ExpOffline.make(uni.seed, uni.start, uni.licenses, uni.pos, uni.abandoned, uni.gone);
+		var infos = ExpData.ExpOffline.make(uni.seed, uni.start, uni.licenses, uni.pos, uni.abandoned, uni.gone, Sectors.current(uni));
 		// multijugador: los sistemas de otros jugadores donde este tiene planetas abiertos (ForeignMap)
 		if( mp != null ) ForeignMap.inject(infos, mp.foreign);
 		mapForeign = foreignKey();
@@ -4848,6 +4859,15 @@ class GalaxyApp extends hxd.App {
 			mpMap(true);
 		};
 		explorer.onDock = dockRobot;
+		// el pasaje al otro sector (Sectors): lo que falta no cambia con el mapa abierto, se mira una vez
+		var to = Sectors.through(Sectors.current(uni)), open = space.canCross(to), need = open || tuto ? null : Sectors.progress(spaceInfo);
+		explorer.gateOpen = function(h) return open;
+		explorer.gateInfo = function(h) return open ? Lang.t("exp.gate.to").split("%s%").join(h.targetName)
+			: need == null ? Lang.t("exp.gate.closed")
+			: Lang.t("exp.gate.need").split("%b%").join("" + need.biomes).split("%bm%").join("" + need.biomesMax)
+				.split("%a%").join("" + need.anomalies).split("%am%").join("" + need.anomaliesMax);
+		explorer.onGate = function(h) crossGate();
+		explorer.refreshGate();
 		state = Exploring;
 		dim.visible = false;
 		captureMouse(false);
@@ -4914,6 +4934,48 @@ class GalaxyApp extends hxd.App {
 		spaceInfo = info;
 		Explorer.shipStart = info.uni.ship;
 		startExplorer();
+	}
+
+	/**
+	 * Cruzar el pasaje al otro sector (Sectors.cross, anadido del port): la partida cambia de sector y el mapa se rehace. En multijugador
+	 * solo se pide (CGate): el servidor lo mira con lo que sabe y contesta con SPatch "sector" (sectorPatch)
+	 */
+	function crossGate() {
+		storeMapPos();
+		if( mp != null ) {
+			// donde esta la nave, antes de pedirlo
+			mpMap(true);
+			if( !mp.client.send(CGate) ) explorer.gateRefused();
+			return;
+		}
+		if( Sectors.atGate(universe()) && Sectors.cross(spaceInfo) ) sectorCrossed();
+		else explorer.gateRefused();
+	}
+
+	/** ya en el otro sector: su mapa, con la nave saliendo del pasaje */
+	function sectorCrossed() {
+		if( explorer != null ) explorer.dispose();
+		explorer = null;
+		space = null;
+		Explorer.shipStart = null;
+		Explorer.fromGate = true;
+		saveOnMap = true;
+		startExplorer();
+	}
+
+	/** multijugador, SPatch "sector": en que sector esta la nave segun el servidor; si es el otro, se ha cruzado el pasaje */
+	function sectorPatch( info : SaveInfo, json : String ) {
+		var sector : Dynamic = try haxe.Json.parse(json) catch( e : Dynamic ) null;
+		if( info.uni == null || !Std.isOfType(sector, Int) || sector < 0 || sector >= Sectors.COUNT ) return;
+		if( sector == Sectors.current(info.uni) ) {
+			if( explorer != null ) {
+				explorer.gateRefused();
+				showToast(Lang.t("exp.gate.refused"));
+			}
+			return;
+		}
+		Sectors.moveTo(info.uni, sector);
+		if( explorer != null && info == spaceInfo ) sectorCrossed();
 	}
 
 	/** la posicion de la nave y del robot en el mapa pasan a la partida (para guardarla) */
@@ -6505,7 +6567,8 @@ class GalaxyApp extends hxd.App {
 			var info = game != null ? game.info : spaceInfo != null ? spaceInfo : pendingLand != null ? pendingLand : loadInfo;
 			// un abandono que el servidor ha hecho (CAbandon): aqui tambien, antes de tomar sus listas
 			if( info != null && key == "licenses" ) releasedByServer(info, json);
-			if( info != null ) applyPatch(info, key, json);
+			if( info != null && key == "sector" ) sectorPatch(info, json);
+			else if( info != null ) applyPatch(info, key, json);
 			if( shop != null && key == "credits" && game != null ) shop.setCredits(game.info.credits);
 			if( contracts != null ) contracts.serverChanged();
 		case SMode(c):

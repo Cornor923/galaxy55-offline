@@ -48,7 +48,7 @@ class SaveTest {
 			{ n : "migracion", f : migration }, { n : "recuperacion", f : recovery }, { n : "mejoras", f : upgrades },
 			{ n : "eventos", f : calendarEvents }, { n : "remplazo en el terreno", f : replacementCells }, { n : "bioma desconocido", f : unknownBiome },
 			{ n : "servidor", f : serverRecord }, { n : "mapa de otros jugadores", f : foreignMapIds }, { n : "mapa ajeno hostil", f : foreignHostile },
-			{ n : "ajustes", f : settingsBounds }] ) {
+			{ n : "sectores", f : sectors }, { n : "ajustes", f : settingsBounds }] ) {
 			var t = haxe.Timer.stamp();
 			try f.f() catch( e : Dynamic ) check(f.n + ": sin excepciones", false, Std.string(e) + haxe.CallStack.toString(haxe.CallStack.exceptionStack()));
 			times.push(f.n + " " + Std.int((haxe.Timer.stamp() - t) * 1000));
@@ -695,6 +695,192 @@ class SaveTest {
 		if( before == null ) sys.FileSystem.deleteFile(path) else sys.io.File.saveContent(path, before);
 	}
 
+	// ---------------------------------------------------------------- sectores
+
+	/** una partida de aventura en el espacio de su galaxia, sin nada descubierto */
+	static function newGalaxy( seed : Int ) : SaveInfo {
+		var info = SaveData.create("Sectores", seed, "BIAutumn", 1);
+		info.creative = null;
+		info.tuto = null;
+		info.kub = null;
+		info.uni = { seed : seed, planetId : 0, pos : [0, 30, 30], start : { seed : seed, biome : "BIAutumn", size : 1 }, planets : [], space : true,
+			licenses : [0], main : 0, mainChanges : 0, abandoned : [], gone : [] };
+		return info;
+	}
+
+	/** lo descubre todo menos skip tipos de planeta, y n tipos de anomalias */
+	static function discover( info : SaveInfo, n : Int, skip = 0 ) {
+		var base = ExpData.ExpOffline.baseBiomes(), list = [for( a in KubData.get().anomalies ) if( a.event == null && !a.byBlocks ) a.id];
+		for( i in 0...base.length - skip ) Kubindex.visitAt(info, base[i], i, null);
+		for( i in 0...n ) Kubindex.encounter(info, list[i]);
+	}
+
+	/**
+	 * Los dos sectores (Sectors): Alpha, igual que en la version publicada; Beta, con todos los tipos nuevos y sus numeros aparte; los
+	 * sistemas desaparecidos, las licencias y las mejoras de cada uno; el pasaje (cuando se abre, cruzarlo, volver) y la partida guardada
+	 */
+	static function sectors() {
+		var Off = ExpData.ExpOffline, NEW = ["BIGrayHaven", "BIHollows", "BIEmber", "BIAzure", "BIAbyss"];
+		// 1) Alpha: planetas, tamanos, semillas y sitios de 399 galaxias, con dos sistemas desaparecidos: lo que da upstream/main (48389f51)
+		var h = 0;
+		for( s in 1...400 )
+			for( y in Off.make(s * 37, null, null, null, null, [s % 10, (s + 3) % 10]).systems )
+				for( p in y.planets ) h = gen.Rng.hash(h, p.id + ":" + p.biome + ":" + p.size + ":" + p.seed + ":" + y.x + ":" + y.y);
+		check("sector Alpha: igual que en la version publicada", h == -623455855, "" + h);
+
+		// 2) Beta: numeros, semillas, nombres, tipos
+		var missing = 0, wrong = 0, sameName = 0, near = 0, counts = new Map<String, Int>(), total = 0;
+		for( seed in 1...800 ) {
+			var a = Off.make(seed * 101), b = Off.make(seed * 101, null, null, null, null, null, Sectors.BETA), there = new Map<String, Bool>();
+			if( Math.abs(a.sector.seed - b.sector.seed) < 1000 || b.sector.galaxy != a.sector.seed ) near++;
+			if( a.sector.name.split(" · ")[1] == b.sector.name.split(" · ")[1] ) sameName++;
+			for( i in 0...b.systems.length ) {
+				var s = b.systems[i];
+				if( s.id != Sectors.IDS + i || s.x < 20 || s.x > 49 || s.y > 49 ) wrong++;
+				for( p in s.planets ) {
+					if( Sectors.ofPlanet(p.id) != Sectors.BETA || Std.int(p.id / 10) != s.id ) wrong++;
+					there.set(p.biome, true);
+					counts.set(p.biome, (counts.exists(p.biome) ? counts.get(p.biome) : 0) + 1);
+					total++;
+				}
+			}
+			for( n in NEW ) if( !there.exists(n) ) missing++;
+			for( s in a.systems ) for( p in s.planets ) if( NEW.indexOf(p.biome) >= 0 || Sectors.ofPlanet(p.id) != Sectors.ALPHA ) wrong++;
+		}
+		check("sector Beta: siempre los cinco tipos nuevos", missing == 0, "" + missing);
+		check("sectores: numeros de sistema y de planeta de cada uno", wrong == 0, "" + wrong);
+		check("sectores: otra constelacion y otra semilla", sameName == 0 && near == 0, sameName + " " + near);
+		var news = 0;
+		for( n in NEW ) news += counts.get(n);
+		check("sector Beta: 7 de cada 10 planetas son de los nuevos", Math.abs(news / total - 0.7) < 0.02, "" + news / total);
+		check("sectores: los de otros jugadores no son de ninguno", Sectors.ofSystem(Off.FOREIGN) == 0 && Sectors.ofSystem(Off.FOREIGN_FIRST + 350) == 0
+			&& Sectors.COUNT * Sectors.IDS <= Off.FOREIGN);
+
+		// 3) sistemas desaparecidos de los dos, mezclados: cada sector sigue su serie y no cambia por los del otro
+		function ids( d : ExpData.ExpInfos ) return [for( s in d.systems ) s.id + "@" + s.x + "," + s.y].join(" ");
+		var mixed = [2, 302, 0, 305, 10, 310];
+		check("desaparecidos: Alpha no cambia por los de Beta", ids(Off.make(5, null, null, null, null, mixed)) == ids(Off.make(5, null, null, null, null, [2, 0, 10])));
+		var b = Off.make(5, null, null, null, null, mixed, Sectors.BETA);
+		check("desaparecidos: Beta sigue con 310, 311 y 312", ids(b) == ids(Off.make(5, null, null, null, null, [302, 305, 310], Sectors.BETA))
+			&& Off.system(b, 312) != null && Off.system(b, 311) != null && Off.system(b, 310) == null, ids(b));
+		// los que sustituyen a otros nunca salen en el pasaje
+		var close = 0;
+		for( seed in 1...60 )
+			for( sector in 0...Sectors.COUNT ) {
+				var gone = [];
+				for( _ in 0...25 ) {
+					var d = Off.make(seed, null, null, null, null, gone, sector), up = d.systems[0];
+					for( s in d.systems ) {
+						if( s.y < up.y ) up = s;
+						if( (s.x - Sectors.GATE_X) * (s.x - Sectors.GATE_X) + (s.y - Sectors.GATE_Y) * (s.y - Sectors.GATE_Y) < Sectors.GATE_FREE * Sectors.GATE_FREE ) close++;
+					}
+					gone.push(up.id);
+				}
+			}
+		check("desaparecidos: ninguno junto al pasaje", close == 0, "" + close);
+		for( k in 0...200 ) {
+			var at = Off.foreignSpot(k);
+			if( Math.abs(at.x - Sectors.GATE_X) < Sectors.GATE_FREE ) close++;
+		}
+		check("pasaje: lejos de los sistemas de otros jugadores", close == 0, "" + close);
+
+		// 4) cuando se abre
+		var info = newGalaxy(12345), full = Off.make(12345, info.uni.start);
+		check("pasaje: esa galaxia tiene los cinco tipos de base", Sectors.progress(info).biomesMax == 5, "" + Sectors.progress(info).biomesMax);
+		check("pasaje: cerrado al empezar", !Sectors.isOpen(info, Sectors.BETA) && Sectors.isOpen(info, Sectors.ALPHA) && !Sectors.isOpen(info, 2));
+		discover(info, 9);
+		check("pasaje: con 9 anomalias, cerrado", !Sectors.isOpen(info, Sectors.BETA) && Sectors.progress(info).anomalies == 9, "" + Sectors.progress(info).anomalies);
+		discover(info, 10);
+		check("pasaje: con los cinco tipos y 10 anomalias, abierto", Sectors.isOpen(info, Sectors.BETA));
+		var short = newGalaxy(12345);
+		discover(short, 12, 1);
+		check("pasaje: sin un tipo de planeta, cerrado", !Sectors.isOpen(short, Sectors.BETA) && Sectors.progress(short).biomes == 4);
+		// una galaxia sin Bosque acido no lo pide
+		var lack = 0;
+		for( s in 1...2000 ) if( lack == 0 && !Lambda.exists(Off.make(s, info.uni.start).systems, y -> Lambda.exists(y.planets, p -> p.biome == "BIAcidForest")) ) lack = s;
+		var poor = newGalaxy(lack);
+		poor.uni.start = info.uni.start;
+		discover(poor, 10, 1);
+		check("pasaje: un tipo que no hay en su sector no se pide", lack > 0 && Sectors.isOpen(poor, Sectors.BETA), "semilla " + lack);
+		var crea = newGalaxy(12345);
+		crea.creative = true;
+		check("pasaje: en creativo, abierto", Sectors.isOpen(crea, Sectors.BETA));
+		short.tuto = { step : 0 };
+		check("pasaje: en el tutorial, cerrado", !Sectors.isOpen(short, Sectors.BETA) && !Sectors.cross(short));
+
+		// 5) cruzarlo y volver
+		var uni = info.uni;
+		check("pasaje: lejos de el", !Sectors.atGate(uni));
+		uni.ship = { x : (Sectors.GATE_X + 0.5) * Off.CELL + 40, y : (Sectors.GATE_Y + 0.5) * Off.CELL };
+		check("pasaje: al lado", Sectors.atGate(uni));
+		uni.ship.sys = 3;
+		check("pasaje: dentro de un sistema, no", !Sectors.atGate(uni));
+		uni.robot = { x : 700.5, y : 820.5 };
+		check("pasaje: cruza a Beta", Sectors.cross(info) && Sectors.current(uni) == Sectors.BETA && uni.ship == null && Sectors.atGate(uni)
+			&& uni.main == 0 && uni.robot.x == 700.5);
+		info.kub = null;
+		check("pasaje: cruzado una vez, queda abierto", Sectors.isOpen(info, Sectors.BETA));
+
+		// 6) licencias de cada sector
+		for( id in [1, 10, 11] ) Licenses.claim(info, id);
+		check("licencias: Alpha llena, Beta vacia", Licenses.used(uni, 0) == 4 && Licenses.used(uni, 1) == 0 && Licenses.canClaim(info));
+		for( id in [3000, 3001, 3010, 3011] ) Licenses.claim(info, id);
+		check("licencias: Beta llena con las suyas", Licenses.used(uni, 1) == 4 && !Licenses.canClaim(info) && uni.main == 0);
+		info.upgradeLevels = new haxe.DynamicAccess<Int>();
+		info.upgradeLevels.set(EscorpUpgrades.LICENSES, 2);
+		check("licencias: la mejora de Alpha no vale en Beta", !Licenses.canClaim(info) && Licenses.max(info) == 6 && Licenses.max(info, 1) == 4);
+		info.upgradeLevels.set(EscorpUpgrades.LICENSES_BETA, 7);
+		check("licencias: la de Beta, si, hasta 11", Licenses.canClaim(info) && Licenses.max(info, 1) == 11);
+		var ctx = { creative : false, freeLicenses : false }, up = EscorpUpgrades.get(EscorpUpgrades.LICENSES_BETA);
+		check("licencias: su mejora sale con el pasaje abierto", EscorpUpgrades.shown(info, up, ctx) && !EscorpUpgrades.shown(newGalaxy(12345), up, ctx));
+		var names = Licenses.planets(uni);
+		check("licencias: los planetas de los dos sectores", [for( _ in names.keys() ) 1].length == 8 && names.get(3000).name == Off.planetName(full.sector.galaxy, 3000)
+			&& names.get(3000).name != names.get(0).name);
+
+		// 7) abandonar todo un sistema de Beta: su sustituto es de Beta
+		var beta = Off.make(uni.seed, uni.start, null, null, null, uni.gone, 1), sys = Off.system(beta, 300), last = false;
+		for( p in sys.planets ) last = Licenses.abandon(info, p, sys);
+		check("abandono: el sistema de Beta deja sitio al 310", last && uni.gone.join(",") == "300" && Licenses.newSystem(uni, 1) == 310
+			&& Off.find(uni, 3100) != null && Off.find(uni, 3000) == null && Off.find(uni, 0) != null);
+		// sin numeros libres, el sistema se queda
+		var many = newGalaxy(7);
+		many.uni.gone = [for( i in 0...Sectors.IDS - Off.SYSTEMS ) i];
+		var end = Off.make(7, null, null, null, null, many.uni.gone), one = end.systems[0], went = false;
+		for( p in one.planets ) went = Licenses.abandon(many, p, one);
+		check("abandono: sin mas numeros en el sector, el sistema se queda", !went && Lambda.foreach(end.systems, s -> Sectors.ofSystem(s.id) == 0));
+
+		// 8) la partida guardada
+		var j = SaveData.fromObject(haxe.Json.parse(haxe.Json.stringify(info)), info.id), z = SaveArchive.decode(SaveArchive.encode(info, THUMB), info.id);
+		check("guardada en Beta: ida y vuelta", Sectors.current(j.uni) == 1 && j.uni.passage == true && Sectors.current(z.uni) == 1 && z.uni.passage == true);
+		var o : Dynamic = haxe.Json.parse(haxe.Json.stringify(info));
+		Reflect.deleteField(o.uni, "sector");
+		Reflect.deleteField(o.uni, "passage");
+		check("partida de la version publicada: en Alpha", Sectors.current(SaveData.fromObject(o, "antes").uni) == 0);
+		o.uni.pos = [1, 304];
+		check("guardada en un sistema de Beta: en Beta", Sectors.current(SaveData.fromObject(o, "x").uni) == 1);
+		o.uni.sector = 1;
+		o.uni.pos = [2, 41];
+		check("guardada junto a un planeta de Alpha: en Alpha", Sectors.current(SaveData.fromObject(o, "x").uni) == 0);
+		o.uni.sector = 7;
+		o.uni.pos = [0, 3, 3];
+		check("guardada en un sector que no existe: en Alpha", Sectors.current(SaveData.fromObject(o, "x").uni) == 0);
+		uni.ship = null;
+		check("pasaje: vuelve a Alpha", Sectors.atGate(uni) && Sectors.cross(info) && Sectors.current(uni) == 0 && uni.sector == null);
+
+		// 9) los planetas de otros jugadores, en el mapa de su sector
+		var f : Msg.NetForeign = { pub : "a1b2c3d4e5f60718", owner : "Geodude", seed : 111, startSeed : 0, startBiome : "", startSize : 0, gone : [],
+			planets : [for( pid in [0, 3010] ) { pid : pid, status : Type.enumIndex(ExpData.ExpPlanetStatus.PInvited), guest : true }] };
+		function seen( sector : Int ) : String {
+			var d = Off.make(1, null, null, null, null, null, sector);
+			ForeignMap.inject(d, [f]);
+			return [for( s in d.systems ) if( ForeignMap.isForeign(s.id) ) for( p in s.planets ) if( p.status == PInvited ) ForeignMap.target(p.id).pid].join(",");
+		}
+		check("mapa ajeno: cada planeta en su sector", seen(0) == "0" && seen(1) == "3010", seen(0) + " / " + seen(1));
+		var id = ForeignMap.mapIdOf([f], f.pub, 3010);
+		check("mapa ajeno: al volver a uno de Beta, el mismo id que en su mapa", id >= 0 && seen(1) == "3010" && ForeignMap.target(id) != null
+			&& ForeignMap.planetName(id) == Off.planetName(Off.make(111).sector.galaxy, 3010));
+	}
+
 	// ---------------------------------------------------------------- multijugador
 
 	/**
@@ -765,11 +951,11 @@ class SaveTest {
 		heavy.reverse();
 		var kept2 = NetSanitize.foreign(heavy);
 		var total = 0;
-		for( f in kept ) total += ExpData.ExpOffline.SYSTEMS + f.gone.length;
+		for( f in kept ) total += ExpData.ExpOffline.SYSTEMS * Sectors.COUNT + f.gone.length;
 		var names = [for( f in kept ) f.pub], names2 = [for( f in kept2 ) f.pub];
 		names.sort(Reflect.compare);
 		names2.sort(Reflect.compare);
-		var fit = Std.int(NetSanitize.FOREIGN_SYSTEMS / (ExpData.ExpOffline.SYSTEMS + 1000));
+		var fit = Std.int(NetSanitize.FOREIGN_SYSTEMS / (ExpData.ExpOffline.SYSTEMS * Sectors.COUNT + 1000));
 		check("mapa ajeno hostil: con muchos desaparecidos, las galaxias que caben en " + NetSanitize.FOREIGN_SYSTEMS + " sistemas, las mismas en cualquier orden",
 			kept.length == fit && total <= NetSanitize.FOREIGN_SYSTEMS && names.join(",") == names2.join(",")
 			&& names.join(",") == [for( i in 0...fit ) StringTools.hex(i, 16)].join(","), kept.length + " " + total + " " + names.slice(0, 3));

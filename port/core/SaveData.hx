@@ -36,7 +36,11 @@ typedef UniInfo = {
 	var start : { seed : Int, biome : String, size : Int };
 	/** planetas visitados distintos del actual, con sus cambios */
 	var planets : Array<UniPlanet>;
-	/** donde esta el robot comerciante en el sector (anadido del port) */
+	/** el sector donde esta la nave (Sectors, anadido del port): 1 = Beta; null = Alpha, el del principio (y las partidas de antes) */
+	@:optional var sector : Null<Int>;
+	/** ya se ha cruzado el pasaje entre los sectores (Sectors.cross): queda abierto */
+	@:optional var passage : Bool;
+	/** donde esta el robot comerciante en el sector Alpha (anadido del port) */
 	@:optional var robot : { x : Float, y : Float };
 	/** la partida esta en el espacio (despegaste y no has aterrizado): al cargarla se abre el mapa */
 	@:optional var space : Bool;
@@ -329,6 +333,8 @@ class SaveData {
 				id : int(p.id), edits : ints(p.edits), shipAt : readSpot(p.shipAt), genVersion : genVersion(p.genVersion), events : strs(p.events),
 				seed : p.seed != null ? int(p.seed) : null, biome : p.biome != null ? SaveNames.biome(Std.string(p.biome)) : null, size : p.size != null ? chunks(p.size) : null,
 			}],
+			sector : readSector(o),
+			passage : o.passage == true ? true : null,
 			robot : o.robot != null ? { x : num(o.robot.x), y : num(o.robot.y) } : null,
 			space : o.space == true ? true : null,
 			visit : Std.isOfType(o.visit, String) ? o.visit : null,
@@ -343,6 +349,20 @@ class SaveData {
 			gone : ints(o.gone),
 			comets : ints(o.comets),
 		};
+	}
+
+	/**
+	 * UniInfo.sector: en un sistema o junto a un planeta de su galaxia, el de ese sistema (si no, la nave no estaria en el mapa que se
+	 * abre); en el sector o en el sistema de otro jugador, el guardado
+	 */
+	static function readSector( o : Dynamic ) : Null<Int> {
+		var s = o.sector != null && int(o.sector) == Sectors.BETA ? Sectors.BETA : Sectors.ALPHA;
+		var pos = ints(o.pos);
+		if( pos.length > 1 && pos[0] > 0 ) {
+			var sys = pos[0] == 1 ? pos[1] : Std.int(pos[1] / 10);
+			if( sys >= 0 && sys < ExpData.ExpOffline.FOREIGN ) s = Sectors.ofSystem(sys);
+		}
+		return s == Sectors.ALPHA ? null : s;
 	}
 
 	/** sitio de la nave en el mapa (UniInfo.ship): null si no lo hay */

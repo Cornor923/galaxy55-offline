@@ -72,6 +72,8 @@ private class Spot {
 	public var half = 20.;
 	public var system : ExpSystem;
 	public var planet : ExpPlanet;
+	/** el pasaje a otro sector (anadido del port, Sectors) */
+	public var hole : ExpHole;
 	/** nombre de un sistema abierto en el sector (SectorLabels lo pone debajo o encima del icono) */
 	public var label : h2d.Text;
 	/** la imagen de un planeta, solo suya: se libera al quitarlo del mapa (Explorer.removeSpot) */
@@ -155,6 +157,14 @@ class Explorer extends h2d.Object {
 	}
 	/** boton del candado de un sistema cerrado (el original lo abria pagando la licencia): para Space */
 	public dynamic function onUnlock( s : ExpSystem ) {}
+	/** el pasaje al sector h.targetId esta abierto (Sectors.isOpen; anadido del port) */
+	public dynamic function gateOpen( h : ExpHole ) : Bool return false;
+	/** lo que dice la ventana del pasaje debajo de su nombre */
+	public dynamic function gateInfo( h : ExpHole ) : String return "";
+	/** se ha pulsado Cruzar y la pantalla ya esta en negro: pasar al otro sector (o gateRefused si no se puede) */
+	public dynamic function onGate( h : ExpHole ) {}
+	/** el mapa que se abre es el de la llegada por el pasaje: la nave sale disparada de el */
+	public static var fromGate = false;
 	/** posicion guardada del robot comerciante (la pone el juego antes de abrir el mapa; null = en un sistema al azar) */
 	public static var robotStart : { x : Float, y : Float } = null;
 	/** donde aparece la nave (UniInfo.ship): en el sector (al volver de la nave del robot, donde se acoplo) o, con sys, dentro de ese
@@ -192,6 +202,13 @@ class Explorer extends h2d.Object {
 	var robot : Spot;
 	var robotWait = 0.;
 	var robotStopped = false;
+	/** el pasaje al otro sector (anadido del port, Sectors): su remolino gira; cerrado, en gris y quieto */
+	var gate : Spot;
+	var gateGfx : h2d.Object;
+	var gateSwirl : h2d.Bitmap;
+	var gateOn = false;
+	static inline var GATE_COLOR = 0xB070FF;
+	static inline var GATE_CLOSED = 0x8088A0;
 	var cursor : h2d.Graphics;
 	var cursorE = new ExpEntity();
 	var cursorAlpha = 1.;
@@ -264,10 +281,14 @@ class Explorer extends h2d.Object {
 		// fondo comun (Room.generateCommon) y fondo del sector: se generan en otro hilo y sus capas se crean en prepare
 		common = makeView(new ExpRoom(infos.sector.seed, VW, VH));
 		sector = makeView(new ExpRoom(infos.sector.seed, VW, VH));
+		common.room.sectorColors(infos.sector);
+		sector.room.sectorColors(infos.sector);
 		worldSector = new h2d.Object(content);
 		for( si in infos.systems ) addSystem(si);
 		placeSystemLabels();
-		addRobot();
+		for( h in infos.holes ) addGate(h);
+		// el robot comerciante solo viaja por el sector Alpha (Sectors)
+		if( infos.sector.id == Sectors.ALPHA ) addRobot();
 
 		// nave y cursor
 		shipWorld = new h2d.Object(content);
@@ -542,6 +563,13 @@ class Explorer extends h2d.Object {
 			var pt = sector.room.gridToMap(x, y);
 			ship.x = pt.x;
 			ship.y = pt.y;
+			// llega por el pasaje: sale de el hacia abajo, donde estan los sistemas
+			if( fromGate && gate != null ) {
+				ship.x = gate.e.x;
+				ship.y = gate.e.y + 30;
+				ship.rotation = 90;
+				ship.dx = 0;
+			}
 		default:
 			ship.x = sector.room.center.x;
 			ship.y = sector.room.center.y;
@@ -575,6 +603,8 @@ class Explorer extends h2d.Object {
 		}
 		layout();
 		update(0);
+		if( fromGate && gate != null && !inSolar ) hyperjumpArrivalFx(8);
+		fromGate = false;
 		// Manager.start: la mascara negra se desvanece en 1 s y el icono de carga se va
 		fadeAlpha = 1;
 		tw.create(this, "fadeAlpha", 0, TEaseIn, 1000);
@@ -759,7 +789,82 @@ class Explorer extends h2d.Object {
 	function openSystems() return [for( sp in sectorSpots ) if( sp.system != null && sp.system.status == SOpen ) sp];
 
 	/** los objetos del sector en los saltos (sector.entities del original): los sistemas y el robot, que no entra en los sistemas */
-	function sectorEntities() return robot == null ? sectorSpots : sectorSpots.concat([robot]);
+	function sectorEntities() {
+		var l = robot == null ? sectorSpots : sectorSpots.concat([robot]);
+		return gate == null ? l : l.concat([gate]);
+	}
+
+	// ---------------------------------------------------------------- pasaje entre sectores (anadido del port, Sectors)
+
+	function addGate( h : ExpHole ) {
+		var pt = sector.room.gridToMap(h.x, h.y);
+		gate = new Spot();
+		gate.hole = h;
+		gate.half = 34;
+		gate.e.x = pt.x;
+		gate.e.y = pt.y;
+		gate.obj = new h2d.Object(worldSector);
+		gateGfx = new h2d.Object(gate.obj);
+		var tile = bmpTile(ExpRoom.gateBitmap(), true);
+		ownTextures.push(tile.getTexture());
+		gateSwirl = new h2d.Bitmap(tile.center(), gateGfx);
+		gateSwirl.smooth = true;
+		gateSwirl.blendMode = Add;
+		var ring = new h2d.Graphics(gateGfx);
+		ring.lineStyle(2, 0xFFFFFF, 0.55);
+		ring.drawCircle(0, 0, 25);
+		ring.name = "ring";
+		nameLabel(gate.obj, function() return Lang.t("exp.gate"), SectorLabels.SCALE, 0xE4D4FF).y = 32;
+		refreshGate();
+	}
+
+	/** el pasaje como esta ahora, abierto o cerrado, y su flecha (GalaxyApp.openExplorer, al conectar gateOpen) */
+	public function refreshGate() {
+		if( gate == null ) return;
+		gateOn = gateOpen(gate.hole);
+		var c = gateOn ? GATE_COLOR : GATE_CLOSED;
+		gateSwirl.color.setColor(0xFF000000 | c);
+		gateSwirl.alpha = gateOn ? 1 : 0.5;
+		cast(gateGfx.getObjectByName("ring"), h2d.Graphics).color.setColor(0xFF000000 | c);
+		gpsCount = -1;
+	}
+
+	/** boton Cruzar: la nave entra en el remolino y la pantalla se va a negro; onGate hace el resto */
+	function crossGate() {
+		if( locked || serverLock || !gateOpen(gate.hole) ) return;
+		closeWindow();
+		locked = true;
+		stopShip(true);
+		var fromX = ship.x, fromY = ship.y, go = { t : 0. };
+		tw.create(go, "t", 1, TEaseIn, 350).onUpdateT = function(t) {
+			ship.x = fromX + (gate.e.x - fromX) * t;
+			ship.y = fromY + (gate.e.y - fromY) * t;
+		};
+		tw.delay(360, function() hyperjumpFx3D(function() {
+			tw.create(this, "fadeAlpha", 1, TEaseIn, 500).onEnd = function() {
+				serverLock = true;
+				loading(true);
+				onGate(gate.hole);
+			};
+		}));
+	}
+
+	/** no se ha podido cruzar: el mapa sigue donde estaba, con la nave al lado del pasaje */
+	public function gateRefused() {
+		if( gate == null || !serverLock ) return;
+		serverLock = false;
+		locked = false;
+		loading(false);
+		shipVisible = true;
+		ship.y = gate.e.y + 40;
+		tw.create(this, "fadeAlpha", 0, TEaseIn, 400);
+		refreshGate();
+	}
+
+	/** pruebas: pulsar el pasaje */
+	public function devClickGate() if( gate != null && !inSolar ) moveShip(gate);
+	public function devGateInfo() : String return gate == null ? "sin pasaje" : "pasaje en " + Std.int(gate.e.x) + "," + Std.int(gate.e.y) + " abierto=" + gateOn + " a=" + gate.hole.targetName
+		+ " sector=" + infos.sector.id + " " + infos.sector.name + " robot=" + (robot != null) + " " + gateInfo(gate.hole);
 
 	function addRobot() {
 		var open = openSystems();
@@ -1795,6 +1900,10 @@ class Explorer extends h2d.Object {
 			openWindow(sp, Lang.t("exp.robot"), "ESCorp", Lang.t("exp.dock"), dockRobot);
 			return;
 		}
+		if( sp.hole != null ) {
+			openWindow(sp, Lang.t("exp.gate"), gateInfo(sp.hole), gateOpen(sp.hole) ? Lang.t("exp.gate.cross") : null, crossGate);
+			return;
+		}
 		if( sp.planet == null ) {
 			switch( sp.system.status ) {
 			case SLocked(cost): openWindow(sp, sp.system.name, sp.system.x + "," + sp.system.y, "" + cost, function() onUnlock(sp.system));
@@ -1908,7 +2017,7 @@ class Explorer extends h2d.Object {
 			ship.target = { x : sp.e.x, y : sp.e.y };
 			cursorAlpha = 1;
 			cursorE.scale = 4;
-			if( !inSolar ) {
+			if( !inSolar && sp.hole == null ) {
 				switch( sp.system.status ) {
 				case SOpen:
 					pregen(sp.system);
@@ -2016,6 +2125,7 @@ class Explorer extends h2d.Object {
 
 	function hit( pt : { x : Float, y : Float } ) : Spot {
 		if( !inSolar && robot != null && Math.abs(pt.x - robot.e.x) <= robot.half && Math.abs(pt.y - robot.e.y) <= robot.half ) return robot;
+		if( !inSolar && gate != null && Math.abs(pt.x - gate.e.x) <= gate.half && Math.abs(pt.y - gate.e.y) <= gate.half ) return gate;
 		var list = inSolar ? solarSpots : sectorSpots;
 		for( sp in list )
 			if( Math.abs(pt.x - sp.e.x) <= sp.half && Math.abs(pt.y - sp.e.y) <= sp.half ) return sp;
@@ -2100,6 +2210,8 @@ class Explorer extends h2d.Object {
 		}
 		// el robot comerciante, con una flecha naranja (anadido del port)
 		if( !inSolar && robot != null ) gps.push({ arrow : gpsArrow(0xFFA040), target : robot.e });
+		// el pasaje abierto, en violeta
+		if( !inSolar && gate != null && gateOn ) gps.push({ arrow : gpsArrow(GATE_COLOR), target : gate.e });
 		gpsView = current;
 		gpsCount = list.length;
 	}
@@ -2217,6 +2329,13 @@ class Explorer extends h2d.Object {
 			sp.obj.setPosition(Std.int(screenX(sp.e.x, vx, z)), Std.int(screenY(sp.e.y, vy, z)));
 			sp.obj.setScale(1 + z);
 			sp.obj.alpha = sp.e.alpha;
+		}
+		if( gate != null && !inSolar ) {
+			var z = zoomT + gate.e.zoom;
+			gate.obj.setPosition(Std.int(screenX(gate.e.x, vx, z)), Std.int(screenY(gate.e.y, vy, z)));
+			gate.obj.setScale(1 + z);
+			gate.obj.alpha = gate.e.alpha;
+			if( gateOn ) gateSwirl.rotation += 0.05 * tmod;
 		}
 		if( !paused ) updateRobot(tmod, dt);
 		if( robot != null && !inSolar ) {

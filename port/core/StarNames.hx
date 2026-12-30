@@ -150,10 +150,13 @@ class StarNames {
 	/** hash de cada nombre de las tablas ya usadas (best los pide para cada hueco) */
 	var hashes : Array<{ names : Array<String>, h : Array<Int> }> = [];
 
-	/** nombres del sector de semilla sectorSeed (ExpSector.seed, la de ExpOffline.make ya normalizada) */
-	public function new( sectorSeed : Int ) {
+	/**
+	 * nombres del sector de semilla sectorSeed (ExpSector.seed, la de ExpOffline.make ya normalizada); not: la constelacion que no puede
+	 * ser la suya (la del otro sector de la galaxia: ExpOffline.names)
+	 */
+	public function new( sectorSeed : Int, ?not : String ) {
 		seed = sectorSeed;
-		home = best(SALT_HOME, [for( c in CONSTELLATIONS ) c[0]], null);
+		home = best(SALT_HOME, [for( c in CONSTELLATIONS ) c[0]], not == null ? null : [for( c in CONSTELLATIONS ) c[0] == not]);
 	}
 
 	/** nombre del sector (sin "Secteur"): su constelacion */

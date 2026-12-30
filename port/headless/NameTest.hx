@@ -22,10 +22,10 @@ class NameTest {
 
 	/** nombres de referencia (frances): sector, sistemas 0..2 y sus planetas */
 	static var REF : Array<{ seed : Int, names : String }> = [
-		{ seed : 1, names : "Secteur Capricornus / Système Sigma Capricorni: Sigma Capricorni I, Nemesis, Sigma Capricorni III / "
+		{ seed : 1, names : "Secteur Alpha · Capricornus / Système Sigma Capricorni: Sigma Capricorni I, Nemesis, Sigma Capricorni III / "
 			+ "Système Electra: Electra I, Clytie, Electra III, Pandora Silens / Système Omicron Capricorni: Omicron Capricorni I, "
 			+ "Omicron Capricorni II" },
-		{ seed : 253725, names : "Secteur Dorado / Système Phi Doradus: Phi Doradus I, Empusa, Phi Doradus III / Système Capulus: "
+		{ seed : 253725, names : "Secteur Alpha · Dorado / Système Phi Doradus: Phi Doradus I, Empusa, Phi Doradus III / Système Capulus: "
 			+ "Nestor, Capulus II, Aphrodite, Isonoe Australis / Système Regulus: Regulus I, Perses" },
 	];
 
@@ -82,6 +82,7 @@ class NameTest {
 				for( i in 0...es.length ) check("idiomas " + seed, sameButGreek(es[i], o[i], l), es[i] + " / " + o[i]);
 			}
 		}
+		beta(seeds.slice(0, 300));
 		variety(seeds);
 		retouch();
 		reference();
@@ -90,6 +91,23 @@ class NameTest {
 		for( s in [1, 2, 3, 1040] ) show(s, 2);
 		Sys.println("NameTest: " + checks + " comprobaciones, " + fails + " fallos");
 		Sys.exit(fails > 0 ? 1 : 0);
+	}
+
+	/** los nombres del sector Beta (Sectors): sin repetir, otra constelacion que Alpha y, al cambiar de idioma, los de ese idioma */
+	static function beta( seeds : Array<Int> ) {
+		for( seed in seeds ) {
+			Lang.cur = 0;
+			var a = ExpOffline.make(seed), d = ExpOffline.make(seed, null, null, null, null, [2, 302], Sectors.BETA);
+			var sys = [for( s in d.systems ) s.name], pl = [for( s in d.systems ) for( p in s.planets ) p.name];
+			check("Beta: sin repetir " + seed, distinct(sys) && distinct(pl), sys.join(" | "));
+			check("Beta: otra constelacion " + seed, names(a)[0] != names(d)[0], d.sector.name);
+			for( s in d.systems ) for( p in s.planets ) check("Beta: planetName " + p.id, ExpOffline.planetName(d.sector.galaxy, p.id) == p.name, p.name);
+			for( l in 1...3 ) {
+				Lang.cur = l;
+				ExpOffline.relabel(d);
+				same("Beta: relabel " + seed + " " + LANGS[l], all(d), all(ExpOffline.make(seed, null, null, null, null, [2, 302], Sectors.BETA)));
+			}
+		}
 	}
 
 	/**
@@ -293,7 +311,8 @@ class NameTest {
 	static function all1( s : ExpSystem ) : String return s.name + ":" + [for( p in s.planets ) p.name].join(",");
 
 	static function names( d : ExpInfos ) : Array<String> {
-		var out = [d.sector.name];
+		// del sector, su constelacion: "Sector Alfa", "Alpha Sector" y "Secteur Alpha" van delante
+		var out = [d.sector.name.split(" · ")[1]];
 		for( s in d.systems ) {
 			out.push(s.name);
 			for( p in s.planets ) out.push(p.name);

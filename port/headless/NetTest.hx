@@ -101,6 +101,13 @@ class NetTest {
 			Sys.println(fails == 0 ? "FIN OK" : "FALLOS: " + fails);
 			Sys.exit(fails == 0 ? 0 : 1);
 		}
+		// solo los sectores y el pasaje (Sectors, CGate): hl port/out/net_test.hl --secteur
+		if( Sys.args().indexOf("--secteur") >= 0 ) {
+			ServerWorlds.fixedSeed = 4242;
+			sectorTest("port/out/net_test_secteur");
+			Sys.println(fails == 0 ? "FIN OK" : "FALLOS: " + fails);
+			Sys.exit(fails == 0 ? 0 : 1);
+		}
 		// solo el sitio en el planeta de otro jugador, que no pasa a la partida: hl port/out/net_test.hl --ajeno
 		if( Sys.args().indexOf("--ajeno") >= 0 ) {
 			ServerWorlds.fixedSeed = 4242;
@@ -325,6 +332,7 @@ class NetTest {
 		serverRecordTest(Sys.args().length > 0 ? Sys.args()[0] + "_partida_servidor" : "port/out/net_test_partida_servidor");
 		placeTest(Sys.args().length > 0 ? Sys.args()[0] + "_sitio" : "port/out/net_test_sitio");
 		mapTest(Sys.args().length > 0 ? Sys.args()[0] + "_carte" : "port/out/net_test_carte");
+		sectorTest(Sys.args().length > 0 ? Sys.args()[0] + "_secteur" : "port/out/net_test_secteur");
 		lifeTest(Sys.args().length > 0 ? Sys.args()[0] + "_vie" : "port/out/net_test_vie");
 		craftsKeptTest(Sys.args().length > 0 ? Sys.args()[0] + "_crafts" : "port/out/net_test_crafts");
 		noSaveTest(Sys.args().length > 0 ? Sys.args()[0] + "_sans_sauvegarde" : "port/out/net_test_sans_sauvegarde");
@@ -3456,7 +3464,7 @@ class NetTest {
 		var lost = Lambda.count(u.msgs, m -> m.match(SPlanetLost(_)));
 		u.client.send(CLand("", pid3));
 		check("mejoras: sin licencia libre no se aterriza en otro planeta", until(() -> Lambda.count(u.msgs, m -> m.match(SPlanetLost(_))) > lost) && us.instance == null,
-			"propios " + @:privateAccess server.worlds.ownedCount(us.uid) + " instancia " + (us.instance == null ? "-" : us.instance.key));
+			"propios " + @:privateAccess server.worlds.ownedCount(us.uid, 0) + " instancia " + (us.instance == null ? "-" : us.instance.key));
 		// la hexalita se fue en el contenedor (es una carga): otra vez
 		setHex(20000);
 		act(EscorpUpgrades.LICENSES, UBuy);
@@ -5030,6 +5038,141 @@ class NetTest {
 	}
 
 	/**
+	 * Los dos sectores en el servidor (Sectors, CGate): el pasaje solo se cruza al lado y abierto, con lo que sabe el servidor (su Base de
+	 * datos ESCorp y su ultimo CMap); cada sector con sus planetas y sus licencias; no se aterriza en el otro, ni en un planeta
+	 * compartido; un invitado sin el pasaje abierto no llega a uno de Beta; la partida vuelve al sector donde estaba
+	 */
+	static function sectorTest( dir : String ) {
+		deleteDir(dir);
+		sys.FileSystem.createDirectory(dir);
+		server = new GameServer(dir);
+		server.genBudgetMs = 50;
+		server.listen("127.0.0.1", 55221);
+		clients = [];
+		var CELL = ExpData.ExpOffline.CELL;
+		function join( name : String, n : Int ) : { c : TestClient, s : GameServer.Session, rec : Dynamic } {
+			var c = add(new TestClient(name, secret(n)));
+			c.tcp(55221);
+			until(() -> c.welcome != null);
+			if( c.firstTime == true ) c.client.send(CNewGame(false));
+			var rec : Dynamic = null;
+			until(() -> { for( m in c.msgs ) switch( m ) { case SRecord(d): rec = haxe.Json.parse(NetZip.unpackString(d, 1 << 24)); default: } rec != null; }, 30);
+			return { c : c, s : @:privateAccess server.sessionById(c.id), rec : rec };
+		}
+		// la nave en el sector, a dx casillas del pasaje
+		function at( j : { c : TestClient, s : GameServer.Session, rec : Dynamic }, dx : Float ) {
+			j.c.client.send(CMap({ pos : [0, 30, 30], ship : { x : (Sectors.GATE_X + 0.5 + dx) * CELL, y : (Sectors.GATE_Y + 0.5) * CELL, sys : -1 }, robot : null, traveled : 0., mother : null }));
+			synced(j.c);
+		}
+		// pide cruzar: el sector que contesta el servidor
+		function gate( j : { c : TestClient, s : GameServer.Session, rec : Dynamic } ) : Int {
+			function count() return Lambda.count(j.c.msgs, m -> m.match(SPatch("sector", _)));
+			var n = count();
+			j.c.client.send(CGate);
+			return until(() -> count() > n) ? patched(j.c, "sector") : -1;
+		}
+		// el resultado de aterrizar: "" o el motivo
+		function land( c : TestClient, pub : String, pid : Int ) : String {
+			var from = c.msgs.length, r : String = null;
+			c.client.send(CLand(pub, pid));
+			until(() -> {
+				for( i in from...c.msgs.length ) switch( c.msgs[i] ) {
+					case SPlanetData(_, _, _, _, _, _, _, _, _, _): r = "";
+					case SPlanetLost(why): r = why;
+					default:
+				}
+				r != null;
+			}, 10);
+			return r;
+		}
+		function takeoff( j : { c : TestClient, s : GameServer.Session, rec : Dynamic } ) {
+			j.c.client.send(CTakeoff);
+			until(() -> j.s.instance == null);
+		}
+		function open( info : SaveData.SaveInfo ) {
+			var i = 0;
+			for( b in ExpData.ExpOffline.baseBiomes() ) Kubindex.visitAt(info, b, i++, null);
+			for( a in KubData.get().anomalies ) if( a.event == null ) Kubindex.encounter(info, a.id);
+		}
+
+		// el primero en entrar es gestor del servidor, con licencias sin limite: que no sea ninguno de los dos
+		join("Zoe", 609);
+		var a = join("Ada", 610), uni = a.s.record.uni;
+		check("secteur: partida nueva en Alpha", uni.sector == null && Sectors.current(uni) == 0);
+		check("secteur: aterriza en su planeta", land(a.c, "", TutoSetup.PLANET) == "");
+		check("secteur: en un planeta no se cruza", gate(a) == 0);
+		takeoff(a);
+		at(a, 0.5);
+		check("secteur: junto al pasaje cerrado, no se cruza", Sectors.atGate(uni) && gate(a) == 0 && uni.sector == null);
+		check("secteur: un planeta de Beta, no", land(a.c, "", 3000) == "mp.land.sector" && a.s.instance == null);
+		open(a.s.record);
+		at(a, 12);
+		check("secteur: abierto pero lejos, no se cruza", gate(a) == 0 && uni.sector == null);
+		at(a, 1);
+		a.c.client.send(CWhere(WHangar));
+		synced(a.c);
+		check("secteur: desde el hangar, no", gate(a) == 0);
+		a.c.client.send(CWhere(WNone));
+		synced(a.c);
+		check("secteur: abierto y al lado, cruza", gate(a) == 1 && Sectors.current(uni) == 1 && uni.passage == true && uni.ship == null);
+
+		// en Beta: su mapa y no el de Alpha
+		a.c.client.send(CMap({ pos : [1, 3], ship : { x : 900.5, y : 900.5, sys : 3 }, robot : null, traveled : 0., mother : null }));
+		synced(a.c);
+		check("secteur: en Beta, un sistema de Alpha se ignora", uni.pos[0] == 0, "" + uni.pos);
+		a.c.client.send(CMap({ pos : [1, 303], ship : { x : 900.5, y : 900.5, sys : 303 }, robot : null, traveled : 0., mother : null }));
+		synced(a.c);
+		check("secteur: en Beta, uno de Beta vale", uni.pos.join(",") == "1,303" && uni.ship.sys == 303, "" + uni.pos);
+		check("secteur: dentro de un sistema no se cruza", gate(a) == 1 && uni.pos.join(",") == "1,303");
+		check("secteur: en Beta no se aterriza en Alpha, ni en su principal", land(a.c, "", TutoSetup.PLANET) == "mp.land.sector");
+		// las licencias de Alpha, todas gastadas: en Beta quedan las suyas
+		for( k in 0...Licenses.MAX ) server.db.putPlanet({ gkey : a.s.uid + ":" + (2900 + k), owner : a.s.uid, galaxy : a.s.uid, pid : 2900 + k, seed : 1, biome : "BIAutumn",
+			size : 1, gen : gen.Generator.VERSION, shipAt : "", access : "", events : "" });
+		var d = ExpData.ExpOffline.make(uni.seed, uni.start, null, null, null, uni.gone, 1), pids = [for( s in d.systems ) for( p in s.planets ) p.id];
+		check("secteur: aterriza en Beta con las licencias de Alpha gastadas", land(a.c, "", pids[0]) == "" && Licenses.has(uni, pids[0]) && uni.main == TutoSetup.PLANET);
+		var row = server.db.getPlanet(a.s.uid + ":" + pids[0]);
+		check("secteur: el planeta es el del mapa de Beta", row != null && row.biome == d.systems[0].planets[0].biome && row.seed == d.systems[0].planets[0].seed);
+
+		// otra vez dentro: en el mismo sector
+		@:privateAccess a.c.client.channel.transport.close("cable cut");
+		until(() -> a.s.state == SClosed);
+		a = join("Ada", 610);
+		uni = a.s.record.uni;
+		check("secteur: al volver, en su planeta de Beta", a.rec.uni.sector == 1 && a.rec.planetData == true && Sectors.current(uni) == 1);
+		takeoff(a);
+		for( k in 1...Licenses.MAX ) {
+			check("secteur: otro de Beta " + k, land(a.c, "", pids[k]) == "");
+			takeoff(a);
+		}
+		check("secteur: sin licencias en Beta, no", land(a.c, "", pids[Licenses.MAX]) == "mp.land.denied", "" + Licenses.used(uni, 1));
+
+		// un invitado: hasta que no abre el pasaje, no llega
+		var b = join("Bob", 611), pub = server.db.pubOf(a.s.uid);
+		a.c.client.send(CInvite(pids[1], b.c.id));
+		check("secteur: invitado a uno de Beta, el aviso dice el sector", until(() -> b.c.notice("mp.invited.beta")));
+		check("secteur: su mapa lleva el planeta con su numero de Beta", until(() -> b.c.has(m -> switch( m ) {
+			case SForeign(l): Lambda.exists(l, f -> f.pub == pub && Lambda.exists(f.planets, p -> p.pid == pids[1] && p.guest)); default: false; }))
+			&& ServerMap.track(b.s).foreign.join(",") == "0,1", "" + ServerMap.track(b.s).foreign);
+		check("secteur: el invitado, desde Alpha, no aterriza", land(b.c, pub, pids[1]) == "mp.land.sector" && b.s.instance == null);
+		at(b, 1);
+		check("secteur: el invitado con el pasaje cerrado no cruza", gate(b) == 0);
+		check("secteur: a quien no lo ha abierto no se le cede uno de Beta", newNotice(a.c, "mp.transfer.sector", () -> a.c.client.send(CTransfer(pids[1], b.c.id)))
+			&& server.db.getPlanet(a.s.uid + ":" + pids[1]).owner == a.s.uid);
+		open(b.s.record);
+		at(b, 1);
+		check("secteur: con el pasaje abierto, cruza y aterriza", gate(b) == 1 && land(b.c, pub, pids[1]) == "" && b.s.instance != null && b.s.instance.row.pid == pids[1]);
+		check("secteur: es del otro: ni licencia ni planeta suyo", Licenses.used(b.s.record.uni, 1) == 0);
+		takeoff(b);
+
+		// de vuelta
+		at(a, 1);
+		check("secteur: vuelve a Alpha", gate(a) == 0 && uni.sector == null && uni.passage == true);
+		check("secteur: en Alpha, su principal otra vez", land(a.c, "", TutoSetup.PLANET) == "");
+		server.stop();
+		clients = [];
+	}
+
+	/**
 	 * El mapa de estrellas en el servidor (CMap, ServerMap): lo que dice el juego en el espacio va a su partida (sistemas y planetas de
 	 * su mapa, dentro del sector o del sistema, lo recorrido sin saltos, unos pocos por segundo); en un planeta o en el hangar, nada; en
 	 * la nodriza llegando del mapa, tambien el sitio de dentro (mother), solo alli y dentro de su mundo. No se escribe en la base con cada
@@ -5241,7 +5384,7 @@ class NetTest {
 		var p = join("Pia", 601);
 		check("mapa: Pia aterriza en su planeta", lands(p.c) == true);
 		p.c.client.send(CInvite(TutoSetup.PLANET, j.c.id));
-		check("mapa: Mia ve el sistema de Pia en su mapa", until(() -> ServerMap.track(j.s).foreign == 1), "" + ServerMap.track(j.s).foreign);
+		check("mapa: Mia ve el sistema de Pia en su mapa", until(() -> ServerMap.track(j.s).foreign.join(",") == "1,0"), "" + ServerMap.track(j.s).foreign);
 		j.c.client.send(CTakeoff);
 		until(() -> j.s.instance == null);
 		var fsys = ExpData.ExpOffline.FOREIGN_FIRST + 17;
@@ -10595,7 +10738,7 @@ class NetTest {
 			CGiftSend("0123456789abcdef", [{ k : 5, n : 20 }, null, { k : 7, n : 1 }, null], [null, { k : 3, n : 2 }]), CGiftClaim(12), CJoinByName("Éloïse#2"), CActive, CAdmin(AIdle, 0, "15"),
 			CMap({ pos : [1, 3], ship : { x : 812.5, y : 64.25, sys : 3 }, robot : { x : 100.5, y : -20.75 }, traveled : 123456.125, mother : null }),
 			CMap({ pos : [], ship : null, robot : null, traveled : 0., mother : null }),
-			CMap({ pos : [], ship : null, robot : null, traveled : 77.5, mother : { x : 40.5, y : 70.25, z : 21, yaw : -2.5, pitch : 0.75 } }), CLife(73), CKub(KViewed, "editor:kube_de_la_galeria_numero_1.kube#3", 4096), CTuto(TutoSetup.STEP_MAX)];
+			CMap({ pos : [], ship : null, robot : null, traveled : 77.5, mother : { x : 40.5, y : 70.25, z : 21, yaw : -2.5, pitch : 0.75 } }), CLife(73), CKub(KViewed, "editor:kube_de_la_galeria_numero_1.kube#3", 4096), CTuto(TutoSetup.STEP_MAX), CGate];
 		var ss : Array<ServerMsg> = [SServerHello("srv", b32, b32, b64, true), SWelcome(3, "Bob#2", Manager, true, 123.5, false),
 			SRefuse(RBanned, "x"), SPong(1.25, 2.5), SPlayers([{ id : 1, name : "a", role : 2, grants : 3, bonus : 0, place : "" }]),
 			SUserJoin({ id : 2, name : "b", role : 0, grants : 1, bonus : 10, place : "BIMars|3" }), SUserLeave(9), STalk(-1, "srv", CServer, "m"),

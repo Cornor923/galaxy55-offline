@@ -5,7 +5,12 @@ typedef ExpSector = {
 	var width : Int;
 	var height : Int;
 	var name : String;
+	/** semilla de la galaxia (anadido del port): la del sector Alpha; la de los otros sale de ella (Sectors.seedOf) */
+	var galaxy : Int;
 }
+
+/** un agujero del sector: lleva al sector targetId (el pasaje: Sectors) */
+typedef ExpHole = { x : Int, y : Int, targetId : Int, targetName : String };
 
 enum ExpSystemStatus {
 	SLocked( cost : Int );
@@ -54,6 +59,7 @@ enum ExpShipPos {
 typedef ExpInfos = {
 	var sector : ExpSector;
 	var systems : Array<ExpSystem>;
+	var holes : Array<ExpHole>;
 	var shipPos : ExpShipPos;
 	var energy : Int;
 	var freeLicense : Bool;
@@ -62,16 +68,35 @@ typedef ExpInfos = {
 /** Datos de sector y sistemas generados en local (exp.OfflineData del original sin servidor): todos los sistemas abiertos y planetas sin explorar. */
 class ExpOffline {
 	static var SYS(get, never) : String; static inline function get_SYS() return Lang.t("exp.system");
-	static var SEC(get, never) : String; static inline function get_SEC() return Lang.t("exp.sector");
 	/**
-	 * Los tipos de planeta del espacio y su parte, por mil (cambio del port: antes 100, 100, 80, 80, 50 y Gray Haven aparte, con su
-	 * propio azar). Con los tres planetas del sector Beta (v1.2, el sector Beta no esta programado: van en la misma tabla): Otono y
-	 * Cumbres 18,5 %, Marte y Luna 12,5 %, Bosque acido 8 %, Gray Haven y los Treefonds 7,5 %, Monts Azur, Abysses y la Fournaise
-	 * 5 % cada uno. En una partida ya empezada, los planetas aun sin visitar pueden cambiar de tipo en el
-	 * mapa (los visitados se quedan con el suyo)
+	 * Los tipos de planeta de cada sector (Sectors) y su parte. Alpha: los de base, con los pesos de la version publicada (sobre 410:
+	 * 24,4 %, 24,4 %, 19,5 %, 19,5 % y 12,2 %), asi que en una partida de antes ningun planeta cambia de tipo. Beta, por mil: los de base
+	 * entre ellos como en Alpha (el 30 %: 7,3 %, 7,3 %, 5,9 %, 5,9 % y 3,6 %) y los nuevos (el 70 %: 14 % cada uno). Para equilibrarlos
+	 * basta con cambiar un numero aqui; cambiar los de Alpha si cambia los planetas sin visitar de las partidas ya empezadas
 	 */
-	static var BIOMES = ["BIAutumn", "BIWinterPeaks", "BIMars", "BIMoon", "BIAcidForest", "BIGrayHaven", "BIHollows", "BIEmber", "BIAzure", "BIAbyss"];
-	static var BWEIGHTS = [185, 185, 125, 125, 80, 75, 75, 50, 50, 50];
+	static var SECTOR_BIOMES = [
+		[
+			{ b : "BIAutumn", w : 100 },
+			{ b : "BIWinterPeaks", w : 100 },
+			{ b : "BIMars", w : 80 },
+			{ b : "BIMoon", w : 80 },
+			{ b : "BIAcidForest", w : 50 },
+		],
+		[
+			{ b : "BIAutumn", w : 73 },
+			{ b : "BIWinterPeaks", w : 73 },
+			{ b : "BIMars", w : 59 },
+			{ b : "BIMoon", w : 59 },
+			{ b : "BIAcidForest", w : 36 },
+			{ b : "BIGrayHaven", w : 140 },
+			{ b : "BIHollows", w : 140 },
+			{ b : "BIEmber", w : 140 },
+			{ b : "BIAzure", w : 140 },
+			{ b : "BIAbyss", w : 140 },
+		],
+	];
+	/** todos los tipos de planeta del espacio */
+	static var BIOMES = [for( e in SECTOR_BIOMES[Sectors.BETA] ) e.b];
 	/** sistemas del sector; los que sustituyen a uno desaparecido (Licenses) siguen con los ids SYSTEMS, SYSTEMS + 1... */
 	public static inline var SYSTEMS = 10;
 
@@ -94,9 +119,31 @@ class ExpOffline {
 	 */
 	public static function foreignSpot( k : Int ) : { x : Int, y : Int } return { x : 4 + (k % 6) * 4, y : 4 + Std.int(k / 6) * 5 };
 
+	/** los tipos de planeta de base, los del sector Alpha */
+	public static function baseBiomes() : Array<String> return [for( e in SECTOR_BIOMES[Sectors.ALPHA] ) e.b];
+
+	/**
+	 * los nombres de un sector de la galaxia de semilla galaxy (ExpSector.galaxy): salen de la semilla del sector, y su constelacion
+	 * nunca es la de Alpha
+	 */
+	public static function names( galaxy : Int, sector : Int ) : StarNames {
+		return sector == Sectors.ALPHA ? new StarNames(galaxy) : new StarNames(Sectors.seedOf(galaxy, sector), new StarNames(galaxy).sector());
+	}
+
+	/** nombre de un sector en el idioma actual: "Secteur Alpha", sin su constelacion */
+	public static function sectorShort( sector : Int ) : String return Lang.t("exp.sector." + sector);
+
+	/** nombre del sector: "Secteur Alpha · Lyra" */
+	static function sectorName( names : StarNames, sector : Int ) : String return sectorShort(sector) + " · " + names.sector();
+
+	/** nombre del planeta id de la galaxia de semilla galaxy (ExpSector.galaxy) en el idioma actual */
+	public static function planetName( galaxy : Int, id : Int ) : String {
+		return names(galaxy, Sectors.ofPlanet(id)).planet(Sectors.local(Std.int(id / 10)), id % 10);
+	}
+
 	/** nombre del sistema id en el idioma actual (StarNames: sale de la semilla del sector) */
 	public static function systemName( names : StarNames, id : Int ) : String {
-		return SYS + " " + names.star(id);
+		return SYS + " " + names.star(Sectors.local(id));
 	}
 	/** nombre del bioma en el idioma actual; tambien los que no salen al azar (las cometas) */
 	public static function biomeName( biome : String ) : String {
@@ -116,17 +163,17 @@ class ExpOffline {
 			seed : seed,
 			name : systemName(names, id),
 			planets : [],
-			x : 20 + id * 3,
+			x : 20 + Sectors.local(id) * 3,
 			y : 25,
 			status : SOpen,
 		};
-		var total = 0;
-		for( w in BWEIGHTS ) total += w;
+		var total = 0, biomes = SECTOR_BIOMES[Sectors.ofSystem(id)];
+		for( e in biomes ) total += e.w;
 		for( i in 0...rseed.random(3) + 2 ) {
 			var roll = rseed.random(total);
 			var bi = 0;
-			while( roll >= BWEIGHTS[bi] ) {
-				roll -= BWEIGHTS[bi];
+			while( roll >= biomes[bi].w ) {
+				roll -= biomes[bi].w;
 				bi++;
 			}
 			s.planets.push({
@@ -134,10 +181,10 @@ class ExpOffline {
 				seed : seed + i,
 				size : [1, 2, 2, 3][rseed.random(4)], // pequena 128, normal 256, grande 384
 				distance : i,
-				name : names.planet(id, i),
+				name : names.planet(Sectors.local(id), i),
 				status : PUnexplored,
 				gas : false,
-				biome : BIOMES[bi],
+				biome : biomes[bi].b,
 			});
 		}
 		return s;
@@ -146,49 +193,56 @@ class ExpOffline {
 	/** nombres del sector, los sistemas y los planetas en el idioma actual (al cambiar de idioma con el mapa abierto); los de otros
 	    jugadores (ids desde FOREIGN) los pone ForeignMap.relabel: antes salian como los del jugador ("Sistema Eskel...") */
 	public static function relabel( d : ExpInfos ) {
-		var names = new StarNames(d.sector.seed);
-		d.sector.name = SEC + " " + names.sector();
+		var names = names(d.sector.galaxy, d.sector.id);
+		d.sector.name = sectorName(names, d.sector.id);
+		for( h in d.holes ) h.targetName = sectorShort(h.targetId);
 		for( s in d.systems ) {
 			if( s.id >= FOREIGN ) continue;
 			s.name = systemName(names, s.id);
-			for( i in 0...s.planets.length ) s.planets[i].name = names.planet(s.id, i);
+			for( i in 0...s.planets.length ) s.planets[i].name = names.planet(Sectors.local(s.id), i);
 		}
 	}
 
 	/**
 	 * `start` sustituye al planeta 0 del sistema 0 (con el que empieza la partida), `visited` son los planetas con licencia
 	 * (activos), `pos` donde esta la nave en el mapa, `abandoned` los planetas abandonados y `gone` los sistemas que
-	 * desaparecieron, en orden (Licenses, anadido del port).
+	 * desaparecieron, en orden (Licenses, anadido del port). sector: cual de los dos (Sectors); de los demas parametros solo cuenta lo
+	 * que es de el (cada numero dice su sector), y start es siempre de Alpha.
 	 */
-	public static function make( seed : Int, ?start : { seed : Int, biome : String, size : Int }, ?visited : Array<Int>, ?pos : Array<Int>, ?abandoned : Array<Int>, ?gone : Array<Int> ) : ExpInfos {
-		seed = 1 + Std.int(Math.abs(seed)) % 999998;
-		var names = new StarNames(seed);
+	public static function make( seed : Int, ?start : { seed : Int, biome : String, size : Int }, ?visited : Array<Int>, ?pos : Array<Int>, ?abandoned : Array<Int>, ?gone : Array<Int>, sector = 0 ) : ExpInfos {
+		var galaxy = 1 + Std.int(Math.abs(seed)) % 999998, first = Sectors.first(sector);
+		seed = Sectors.seedOf(galaxy, sector);
+		var names = names(galaxy, sector);
 		var d : ExpInfos = {
-			sector : { id : 0, seed : seed, width : 50, height : 50, name : SEC + " " + names.sector() },
+			sector : { id : sector, seed : seed, width : 50, height : 50, name : sectorName(names, sector), galaxy : galaxy },
 			systems : [],
+			holes : [{ x : Sectors.GATE_X, y : Sectors.GATE_Y, targetId : Sectors.through(sector), targetName : sectorShort(Sectors.through(sector)) }],
 			shipPos : PInSector(30, 30),
 			energy : 100,
 			freeLicense : true,
 		};
-		for( i in 0...SYSTEMS ) d.systems.push(generateSystem(i, seed + i, names));
+		for( i in 0...SYSTEMS ) d.systems.push(generateSystem(first + i, seed + i, names));
 		var rseed = new mt.Rand(seed);
 		rseed.initSeed(seed);
 		for( s in d.systems ) {
 			s.x += rseed.random(2);
 			s.y += rseed.random(20);
 		}
-		if( start != null ) {
+		if( sector != Sectors.ALPHA ) everyBiome(d);
+		if( start != null && sector == Sectors.ALPHA ) {
 			var p = d.systems[0].planets[0];
 			p.seed = start.seed;
 			p.biome = start.biome;
 			p.size = start.size;
 		}
 		var removed : Array<ExpSystem> = [];
-		if( gone != null )
-			for( i in 0...gone.length ) {
-				var old = system(d, gone[i]);
-				if( replaceSystem(d, gone[i], SYSTEMS + i, names) != null ) removed.push(old);
-			}
+		var gone = Sectors.gone(gone, sector);
+		for( i in 0...gone.length ) {
+			// el sector ya no tiene mas numeros (Licenses.abandon no deja llegar aqui)
+			if( SYSTEMS + i >= Sectors.IDS ) break;
+			var old = system(d, gone[i]);
+			if( replaceSystem(d, gone[i], first + SYSTEMS + i, names) != null ) removed.push(old);
+		}
 		for( s in d.systems )
 			for( p in s.planets ) {
 				if( visited != null && visited.indexOf(p.id) >= 0 ) p.status = PActive;
@@ -210,6 +264,27 @@ class ExpOffline {
 			if( inside ) d.shipPos = PInSector(s.x, s.y);
 		}
 		return d;
+	}
+
+	/**
+	 * Beta tiene al menos un planeta de cada tipo nuevo (las misiones los piden): si en sus primeros sistemas falta alguno (el 2 % de
+	 * las galaxias), sustituye a uno de base, siempre el mismo para la misma semilla
+	 */
+	static function everyBiome( d : ExpInfos ) {
+		var base = baseBiomes(), rseed = new mt.Rand(0);
+		rseed.initSeed(d.sector.seed + 77);
+		for( e in SECTOR_BIOMES[d.sector.id] ) {
+			if( e.w == 0 || base.indexOf(e.b) >= 0 || Lambda.exists(d.systems, s -> Lambda.exists(s.planets, p -> p.biome == e.b)) ) continue;
+			var free = [for( s in d.systems ) for( p in s.planets ) if( base.indexOf(p.biome) >= 0 ) p];
+			if( free.length > 0 ) free[rseed.random(free.length)].biome = e.b;
+		}
+	}
+
+	/** el planeta pid de la galaxia de una partida y su sistema, en el sector que sea, y el mapa de ese sector; null si no esta */
+	public static function find( uni : SaveData.UniInfo, pid : Int ) : { p : ExpPlanet, s : ExpSystem, d : ExpInfos } {
+		var d = make(uni.seed, uni.start, null, null, uni.abandoned, uni.gone, Sectors.ofPlanet(pid));
+		var f = planet(d, pid);
+		return f == null ? null : { p : f.p, s : f.s, d : d };
 	}
 
 	public static function system( d : ExpInfos, id : Int ) : ExpSystem {
@@ -235,7 +310,7 @@ class ExpOffline {
 	static function joinSectorPos( uni : SaveData.UniInfo ) : Array<Int> {
 		var pos = uni.pos;
 		if( pos != null && pos.length >= 3 && pos[0] == 0 ) return [0, pos[1], pos[2]];
-		var d = make(uni.seed, uni.start, null, null, null, uni.gone);
+		var d = make(uni.seed, uni.start, null, null, null, uni.gone, Sectors.current(uni));
 		var s : ExpSystem = null;
 		if( pos != null && pos.length >= 2 ) {
 			if( pos[0] == 1 ) s = system(d, pos[1]);
@@ -274,10 +349,12 @@ class ExpOffline {
 			for( dx in -5...6 ) {
 				var x = old.x + dx, y = old.y + dy, dd = dx * dx + dy * dy;
 				if( dd < 9 || dd > 25 || x < 2 || y < 2 || x > d.sector.width - 3 || y > d.sector.height - 3 ) continue;
+				// ni en el pasaje, ni con su nombre encima (Sectors)
+				if( Lambda.exists(d.holes, h -> (h.x - x) * (h.x - x) + (h.y - y) * (h.y - y) < Sectors.GATE_FREE * Sectors.GATE_FREE) ) continue;
 				if( !Lambda.exists(d.systems, function(o) return (o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) < 9) ) free.push({ x : x, y : y });
 			}
-		var at = free.length > 0 ? free[new mt.Rand(d.sector.seed + newId * 97).random(free.length)] : { x : old.x, y : old.y };
-		var s = generateSystem(newId, d.sector.seed + newId, names != null ? names : new StarNames(d.sector.seed));
+		var at = free.length > 0 ? free[new mt.Rand(d.sector.seed + Sectors.local(newId) * 97).random(free.length)] : { x : old.x, y : old.y };
+		var s = generateSystem(newId, d.sector.seed + Sectors.local(newId), names != null ? names : ExpOffline.names(d.sector.galaxy, d.sector.id));
 		s.x = at.x;
 		s.y = at.y;
 		d.systems.push(s);

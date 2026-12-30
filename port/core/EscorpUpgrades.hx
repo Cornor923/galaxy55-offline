@@ -59,7 +59,8 @@ typedef UpgradeCtx = { creative : Bool, freeLicenses : Bool };
  *   - STORAGE_CHARGES (niveles, 300, sin tope): +24 amarillas, +12 azules y +2 rosas en el stockage por nivel (la hexalita ya no
  *     tiene limite): StorageData.chargeMax
  *   - LICENSES (niveles, 500 x nivel, 7): una licencia de exploracion mas por nivel, de 3 a 10 (11 planetas con el principal):
- *     Licenses.max. No sale con licencias sin limite (creativo, gestionnaires)
+ *     Licenses.max, para el sector Alpha. No sale con licencias sin limite (creativo, gestionnaires)
+ *   - LICENSES_BETA (igual): las del sector Beta (Sectors), con el pasaje abierto
  *   - ANOMALY_DETECTOR (interruptor, 600): la primera vez que se pasa cerca de una anomalia cuyo tipo ya esta identificado en la
  *     Base de datos ESCorp, un aviso arriba a la derecha (Kubindex.approach). No sale en creativo: alli la Base de datos lo sabe
  *     todo y no apunta nada
@@ -80,6 +81,7 @@ class EscorpUpgrades {
 	public static inline var STORAGE_SLOTS = "storage_slots";
 	public static inline var STORAGE_CHARGES = "storage_charges";
 	public static inline var LICENSES = "licenses";
+	public static inline var LICENSES_BETA = "licenses_beta";
 	public static inline var ANOMALY_DETECTOR = "anomaly_detector";
 	public static inline var KEEP_COMET = "keep_comet";
 	public static inline var KEEP_MAIN = "keep_main";
@@ -90,6 +92,7 @@ class EscorpUpgrades {
 		{ id : STORAGE_SLOTS, kind : KLevels, cost : 200, rising : true, max : 8 },
 		{ id : STORAGE_CHARGES, kind : KLevels, cost : 300 },
 		{ id : LICENSES, kind : KLevels, cost : 500, rising : true, max : 7 },
+		{ id : LICENSES_BETA, kind : KLevels, cost : 500, rising : true, max : 7 },
 		{ id : ANOMALY_DETECTOR, kind : KSwitch, cost : 600 },
 		{ id : KEEP_COMET, kind : KSwitch, cost : 250 },
 		{ id : KEEP_MAIN, kind : KSwitch, cost : 500 },
@@ -162,6 +165,7 @@ class EscorpUpgrades {
 		if( u == null ) return false;
 		return switch( u.id ) {
 		case LICENSES: !Licenses.unlimited(info) && !ctx.freeLicenses;
+		case LICENSES_BETA: !Licenses.unlimited(info) && !ctx.freeLicenses && Sectors.isOpen(info, Sectors.BETA);
 		case ANOMALY_DETECTOR: !ctx.creative;
 		case KEEP_COMET, KEEP_MAIN, BUOY: DeathDrops.enabled(info) && !ctx.creative;
 		default: true;

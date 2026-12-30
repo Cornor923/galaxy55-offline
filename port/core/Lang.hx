@@ -379,7 +379,15 @@ class Lang {
 		"biome.random" => ["Aleatorio", "Random", "Aléatoire"],
 		// mapa de estrellas (textos de exp.OfflineData)
 		"exp.system" => ["Sistema", "System", "Système"],
-		"exp.sector" => ["Sector", "Sector", "Secteur"],
+		"exp.sector.0" => ["Sector Alfa", "Alpha Sector", "Secteur Alpha"],
+		"exp.sector.1" => ["Sector Beta", "Beta Sector", "Secteur Beta"],
+		// el pasaje entre los sectores (Sectors)
+		"exp.gate" => ["Pasaje", "Passage", "Passage"],
+		"exp.gate.cross" => ["Cruzar", "Cross", "Traverser"],
+		"exp.gate.to" => ["Hacia: %s%", "To: %s%", "Vers : %s%"],
+		"exp.gate.closed" => ["Cerrado", "Closed", "Fermé"],
+		"exp.gate.need" => ["Cerrado  ·  Tipos de planetas: %b% / %bm%  ·  Tipos de anomalías: %a% / %am%", "Closed  ·  Planet types: %b% / %bm%  ·  Anomaly types: %a% / %am%", "Fermé  ·  Types de planètes : %b% / %bm%  ·  Types d'anomalies : %a% / %am%"],
+		"exp.gate.refused" => ["El pasaje no se abre.", "The passage will not open.", "Le passage ne s'ouvre pas."],
 		"exp.land" => ["Aterrizar", "Land", "Atterrir"],
 		"exp.robot" => ["Robot comerciante", "Merchant robot", "Robot marchand"],
 		"exp.dock" => ["Acoplarse", "Dock", "S'amarrer"],
@@ -399,6 +407,7 @@ class Lang {
 		"licenses.title" => ["LICENCIAS DE EXPLORACIÓN", "EXPLORATION LICENSES", "LICENCES D'EXPLORATION"],
 		// %n% en uso de %max%
 		"licenses.count" => ["Licencias en uso: %n% / %max%", "Licenses in use: %n% / %max%", "Licences utilisées : %n% / %max%"],
+		"licenses.count.sector" => ["%s%: %n% / %max% licencias", "%s%: %n% / %max% licenses", "%s% : %n% / %max% licences"],
 		"licenses.bonus" => ["%b% de ellas son licencias extra del servidor.", "%b% of them are bonus licenses from the server.", "Dont %b% licences bonus du serveur."],
 		"licenses.unlimited" => ["Licencias en uso: %n% (sin límite en creativo)", "Licenses in use: %n% (unlimited in creative)", "Licences utilisées : %n% (illimitées en créatif)"],
 		"licenses.unlimited.grant" => ["Licencias en uso: %n% (sin límite, derecho del servidor)", "Licenses in use: %n% (unlimited, server right)", "Licences utilisées : %n% (illimitées, droit du serveur)"],
@@ -428,6 +437,7 @@ class Lang {
 		"release.players" => ["En el planeta: %n%  ·  quita el acceso para expulsar", "On the planet: %n%  ·  remove access to expel", "Sur la planète : %n%  ·  retirez l'accès pour expulser"],
 		"release.ask" => ["¿Liberar la licencia de %name%?", "Release the license of %name%?", "Libérer la licence de %name% ?"],
 		"license.full" => ["No te queda ninguna licencia libre.\nAbandona uno de tus planetas para liberar una.", "You have no free license left.\nAbandon one of your planets to free one.", "Vous n'avez plus de licence libre.\nAbandonnez une de vos planètes pour en libérer une."],
+		"license.full.sector" => ["%s%: no te queda ninguna licencia libre.\nAbandona uno de tus planetas de este sector para liberar una.", "%s%: no free license left.\nAbandon one of your planets in this sector to free one.", "%s% : plus de licence libre.\nAbandonnez une de vos planètes de ce secteur pour en libérer une."],
 		"license.keepmain" => ["No puedes abandonar tu planeta principal.", "You cannot abandon your main planet.", "Vous ne pouvez pas abandonner votre planète principale."],
 		// multijugador: el servidor no deja abandonar el planeta en el que estas (se abandona desde el mapa, en el espacio)
 		"license.keephere" => ["No puedes abandonar el planeta en el que estás.", "You cannot abandon the planet you are on.", "Vous ne pouvez pas abandonner la planète où vous êtes."],
@@ -464,6 +474,8 @@ class Lang {
 		"upgrade.storage_charges.desc" => ["Por nivel, +24 cargas de citronox, +12 de eterium y +2 rosas en el almacén de la nave.", "Per level, +24 Citronox, +12 Etherium and +2 pink charges in the ship storage.", "Par niveau, +24 charges de Citronox, +12 d'étherium et +2 roses dans le stockage du vaisseau."],
 		"upgrade.licenses" => ["Licencia de exploración adicional", "Extra exploration license", "Licence d'exploration supplémentaire"],
 		"upgrade.licenses.desc" => ["Una licencia de exploración más por nivel, hasta 10 además de tu planeta principal.", "One more exploration license per level, up to 10 besides your main planet.", "Une licence d'exploration de plus par niveau, jusqu'à 10 en plus de votre planète principale."],
+		"upgrade.licenses_beta" => ["Licencia adicional del sector Beta", "Extra Beta Sector license", "Licence supplémentaire du secteur Beta"],
+		"upgrade.licenses_beta.desc" => ["Una licencia de exploración más por nivel en el sector Beta, hasta 11 planetas.", "One more exploration license per level in the Beta Sector, up to 11 planets.", "Une licence d'exploration de plus par niveau dans le secteur Beta, jusqu'à 11 planètes."],
 		"upgrade.anomaly_detector" => ["Detector de anomalías", "Anomaly detector", "Détecteur d'anomalies"],
 		"upgrade.anomaly_detector.desc" => ["Te avisa la primera vez que pasas cerca de una anomalía ya identificada.", "Alerts you the first time you pass near an anomaly you have already identified.", "Vous prévient la première fois que vous passez près d'une anomalie déjà identifiée."],
 		"upgrade.keep_comet" => ["Salvaguarda del equipo: cometas", "Equipment backup: comets", "Sauvegarde d'équipement : comètes"],
@@ -743,6 +755,7 @@ class Lang {
 		"mp.idle.never" => ["Nunca", "Never", "Jamais"],
 		"mp.badrecord" => ["La partida que ha mandado el servidor no se puede leer.", "The game sent by the server cannot be read.", "La partie envoyée par le serveur est illisible."],
 		"mp.land.denied" => ["No puedes aterrizar en este planeta.", "You cannot land on this planet.", "Vous ne pouvez pas atterrir sur cette planète."],
+		"mp.land.sector" => ["Este planeta está en el otro sector.", "This planet is in the other sector.", "Cette planète est dans l'autre secteur."],
 		// el propietario te ha quitado el acceso (o la visita de todo el servidor)
 		"mp.planet.removed" => ["Te han quitado el acceso a este planeta.", "Your access to this planet has been removed.", "Votre accès à cette planète a été retiré."],
 		// abandonar o liberar la licencia de un planeta con otros jugadores dentro (%n% = sus pseudos)
@@ -751,7 +764,9 @@ class Lang {
 		"mp.giveup.ask" => ["¿Renunciar a %name%?", "Give up %name%?", "Renoncer à %name% ?"],
 		"mp.giveup.done" => ["Has renunciado a este planeta.", "You gave up this planet.", "Vous avez renoncé à cette planète."],
 		"mp.invited" => ["%n% te invita a su planeta: ya está en tu mapa.", "%n% invites you to their planet: it is now on your map.", "%n% vous invite sur sa planète : elle est maintenant sur votre carte."],
+		"mp.invited.beta" => ["%n% te invita a su planeta, en el sector Beta.", "%n% invites you to their planet in the Beta Sector.", "%n% vous invite sur sa planète, dans le secteur Beta."],
 		"mp.transfer.full" => ["%n% no tiene licencia libre.", "%n% has no free license.", "%n% n'a pas de licence libre."],
+		"mp.transfer.sector" => ["%n% aún no ha abierto el sector Beta.", "%n% has not opened the Beta Sector yet.", "%n% n'a pas encore ouvert le secteur Beta."],
 		"mp.transfer.got" => ["%n% te cede su planeta.", "%n% hands you their planet.", "%n% vous cède sa planète."],
 		"mp.transfer.done" => ["Planeta cedido a %n%.", "Planet handed over to %n%.", "Planète cédée à %n%."],
 		"mp.transfer.main" => ["No puedes ceder tu planeta principal.", "You cannot hand over your main planet.", "Vous ne pouvez pas céder votre planète principale."],

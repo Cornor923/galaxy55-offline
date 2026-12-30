@@ -1446,6 +1446,15 @@ class Dev {
 					var c = g.ship.crafts[Std.parseInt(a[1])];
 					g.ship.activateCraft(c.out.x + sdx, c.out.y + sdy, c.out.z + sz, g);
 				case "explore": app.startExplorer();
+				case "expgate": app.explorer.devClickGate(); // el pasaje al otro sector; luego expbutton
+				case "expginfo": Sys.println(app.explorer.devGateInfo());
+				case "sector":
+					// sector open [N]: descubre los tipos de planeta de base y N tipos de anomalias (10): el pasaje se abre (al hacer el mapa)
+					var info = app.curInfo(), i = 0, n = a.length > 2 ? Std.parseInt(a[2]) : Sectors.ANOMALIES;
+					for( b in ExpData.ExpOffline.baseBiomes() ) Kubindex.visitAt(info, b, 900 + i++, null);
+					for( e in KubData.get().anomalies ) if( e.event == null && n-- > 0 ) Kubindex.encounter(info, e.id);
+					var p = Sectors.progress(info);
+					Sys.println("sector: " + Sectors.current(info.uni) + " planetas " + p.biomes + "/" + p.biomesMax + " anomalias " + p.anomalies + "/" + p.anomaliesMax + " abierto=" + Sectors.isOpen(info, Sectors.BETA));
 				case "expsys": app.explorer.devClickSystem(Std.parseInt(a[1]));
 				case "expplanet": app.explorer.devClickPlanet(Std.parseInt(a[1]));
 				case "expbutton": app.explorer.devPressButton(a.length > 1 ? Std.parseInt(a[1]) : 0);
