@@ -147737,6 +147737,23 @@ ServerAnticheat.cellAt = function(w,x,y,z) {
 		return w.block(Math.floor(x) | 0,Math.floor(y) | 0,z | 0);
 	}
 };
+ServerAnticheat.wetAt = function(w,x,y,z) {
+	if(z < 0 || z >= 128) {
+		return null;
+	} else {
+		return w.liquidBlock(Math.floor(x) | 0,Math.floor(y) | 0,z | 0);
+	}
+};
+ServerAnticheat.breathes = function(inst,x,y,z) {
+	var w = inst.world;
+	var ix = Math.floor(x) | 0;
+	var iy = Math.floor(y) | 0;
+	if(!(w.inBubbles(ix,iy,z + 1.3 | 0) || w.inBubbles(ix,iy,z + 1.6 | 0))) {
+		return inst.process.trackNear(TriggerEffect.TAirSupply,x,y,z,1);
+	} else {
+		return true;
+	}
+};
 ServerAnticheat.cushionRun = function(w,x,y,z0,z1) {
 	var n = 0;
 	var _g = z0 + 0.1 | 0;
@@ -147753,10 +147770,10 @@ ServerAnticheat.cushionRun = function(w,x,y,z0,z1) {
 ServerAnticheat.supported = function(w,x,y,z) {
 	var tmp;
 	var z1 = z + 0.1;
-	var b = z1 < 0 || z1 >= 128 ? null : w.block(Math.floor(x) | 0,Math.floor(y) | 0,z1 | 0);
+	var b = z1 < 0 || z1 >= 128 ? null : w.liquidBlock(Math.floor(x) | 0,Math.floor(y) | 0,z1 | 0);
 	if(!(b != null && b.hasFlag(BlockFlag.BFLiquid))) {
 		var z1 = z + 0.6;
-		var b = z1 < 0 || z1 >= 128 ? null : w.block(Math.floor(x) | 0,Math.floor(y) | 0,z1 | 0);
+		var b = z1 < 0 || z1 >= 128 ? null : w.liquidBlock(Math.floor(x) | 0,Math.floor(y) | 0,z1 | 0);
 		tmp = b != null && b.hasFlag(BlockFlag.BFLiquid);
 	} else {
 		tmp = true;
@@ -148585,7 +148602,7 @@ ServerAnticheat.prototype = {
 			var tmp;
 			if(tr.air && !tuto && fall >= lim.lethal) {
 				var z = p.z + 0.1;
-				var b = z < 0 || z >= 128 ? null : w.block(Math.floor(p.x) | 0,Math.floor(p.y) | 0,z | 0);
+				var b = z < 0 || z >= 128 ? null : w.liquidBlock(Math.floor(p.x) | 0,Math.floor(p.y) | 0,z | 0);
 				tmp = !(b != null && b.hasFlag(BlockFlag.BFLiquid) && b.k != BlockKind.BMarsQuickSand);
 			} else {
 				tmp = false;
@@ -148597,7 +148614,7 @@ ServerAnticheat.prototype = {
 				var tmp;
 				if(tr.air && !tuto) {
 					var z = p.z + 0.1;
-					var b = z < 0 || z >= 128 ? null : w.block(Math.floor(p.x) | 0,Math.floor(p.y) | 0,z | 0);
+					var b = z < 0 || z >= 128 ? null : w.liquidBlock(Math.floor(p.x) | 0,Math.floor(p.y) | 0,z | 0);
 					tmp = !(b != null && b.hasFlag(BlockFlag.BFLiquid) && b.k != BlockKind.BMarsQuickSand);
 				} else {
 					tmp = false;
@@ -148701,7 +148718,7 @@ ServerAnticheat.prototype = {
 		} else {
 			tmp = false;
 		}
-		if(tmp) {
+		if(tmp && !ServerAnticheat.breathes(s.instance,p.x,p.y,p.z)) {
 			if(tr.underSince < 0) {
 				tr.underSince = now;
 				tr.healNear = false;
@@ -148841,7 +148858,7 @@ ServerAnticheat.prototype = {
 		var now = ServerAnticheat.clock();
 		var inst = s.instance;
 		var p = s.pos;
-		if(inst != null && p != null && inst.process.turboNear(p.x,p.y,p.z + 0.75,3.)) {
+		if(inst != null && p != null && inst.process.trackNear(TriggerEffect.TMiningSpeed,p.x,p.y,p.z + 0.75,3.)) {
 			tr.turboAt = now;
 		}
 		var least = 1 / HeroStats.of(s.record).minePower(now - tr.turboAt <= 5. ? 3. : 1,mult,req) / 32;
@@ -184958,6 +184975,12 @@ WorldProcess.prototype = {
 		}
 	}
 	,turboNear: function(hx,hy,hz,extra) {
+		return this.trackNear(TriggerEffect.TMiningSpeed,hx,hy,hz,extra);
+	}
+	,airNear: function(hx,hy,hz,extra) {
+		return this.trackNear(TriggerEffect.TAirSupply,hx,hy,hz,extra);
+	}
+	,trackNear: function(kind,hx,hy,hz,extra) {
 		var s = this.world.size;
 		var x = hx - 0.5;
 		var y = hy - 0.5;
@@ -184967,20 +184990,20 @@ WorldProcess.prototype = {
 		while(_g < _g1.length) {
 			var t = _g1[_g];
 			++_g;
-			var speed = false;
+			var found = false;
 			var _g2 = 0;
 			var _g3 = t.b.flags;
 			while(_g2 < _g3.length) {
 				var f = _g3[_g2];
 				++_g2;
 				if(f._hx_index == 30) {
-					if(f.t._hx_index == 1) {
-						speed = true;
+					if(f.t == kind) {
+						found = true;
 					}
 				}
 			}
 			var tmp;
-			if(speed) {
+			if(found) {
 				var x1 = t.x;
 				var y1 = t.y;
 				var s1 = this.world.size;
