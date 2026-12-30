@@ -121,6 +121,12 @@ class NetTest {
 			Sys.println(fails == 0 ? "FIN OK" : "FALLOS: " + fails);
 			Sys.exit(fails == 0 ? 0 : 1);
 		}
+		// solo las dalles, las puertas y las rejas en el agua, la cascada y la lava: hl port/out/net_test.hl --dalles
+		if( Sys.args().indexOf("--dalles") >= 0 ) {
+			flowproofTest();
+			Sys.println(fails == 0 ? "FIN OK" : "FALLOS: " + fails);
+			Sys.exit(fails == 0 ? 0 : 1);
+		}
 		// solo /join del chat de los administradores: hl port/out/net_test.hl --commandes
 		if( Sys.args().indexOf("--commandes") >= 0 ) {
 			ServerWorlds.fixedSeed = 4242;
@@ -354,6 +360,7 @@ class NetTest {
 		staffJoinSpotTest(Sys.args().length > 0 ? Sys.args()[0] + "_rejoindre_sitio" : "port/out/net_test_rejoindre_sitio");
 		foreignPlaceTest(Sys.args().length > 0 ? Sys.args()[0] + "_ajeno" : "port/out/net_test_ajeno");
 		seaDropSaveTest();
+		flowproofTest();
 		joinCommandTest(Sys.args().length > 0 ? Sys.args()[0] + "_commandes" : "port/out/net_test_commandes");
 		hiddenTest(Sys.args().length > 0 ? Sys.args()[0] + "_invisible" : "port/out/net_test_invisible");
 		idleTest(Sys.args().length > 0 ? Sys.args()[0] + "_inactividad" : "port/out/net_test_inactividad");
@@ -7429,6 +7436,104 @@ class NetTest {
 		check("llegadas: Sam, en el espacio, nada en todo el rato", allPlanetLines(sa) == 0);
 		server.stop();
 		clients = [];
+	}
+
+	/**
+	 * Las dalles, las puertas (cerradas y abiertas), el grillage y los barrotes (BFFlowproof): ninguna agua (el mar, la puesta, la
+	 * cascada) ni la lava los rompe, ni al llegar de lado ni al caer encima; un cofre (BChest) al lado, si, como siempre
+	 */
+	static function flowproofTest() {
+		var liquids = Block.all.filter(b -> b.type == BTWater || b.k == BCascadeSource || b.k == BLava);
+		var proof = Block.all.filter(b -> b.hasProp(PFlowproof) && !BlockNames.isKube(b.k));
+		// toda dalle (tambien una nueva) y toda puerta, por su forma: lo ancho de la celda sin sujetarse a nada, y lo que se abre y cierra
+		var missing = Block.all.filter(b -> !b.hasProp(PFlowproof) && !BlockNames.isKube(b.k) && ((b.type == BTReduced && b.stair < 0 && b.collide
+			&& b.size != null && Block.slabSize(b.size) && b.anchors == 0) || (b.type == BTReduced && b.toggle != null)));
+		check("dalles: todas las dalles y las puertas resisten", missing.length == 0 && proof.length >= 13, proof.length + ", faltan " + [for( b in missing ) b.k].join(" "));
+		var kube = [for( _ in 0...KubeCore.PER ) new Block(BKubeEditor)];
+		function kubes( shape : String, box : Array<Int> ) {
+			KubeCore.setup(kube, "k", KubeCore.SHAPES[KubeCore.shapeIndex(shape)], 0, box, null, false, _ -> 0xFFF);
+			return Lambda.count(kube, b -> Lambda.foreach(liquids, l -> b.resists(l)));
+		}
+		var slab = kubes("box", [0, 0, 0, KubeCore.SIZE, KubeCore.SIZE, KubeCore.SIZE >> 1]), thin = kubes("box", [8, 8, 0, 24, 24, 16]), door = kubes("door", [13, 0, 0, 19, KubeCore.SIZE, KubeCore.SIZE]);
+		check("dalles: los kubes del editor con forma de dalle o de puerta tambien, una caja pequena no", slab == 1 && thin == 0 && door == 4, slab + " " + thin + " " + door);
+
+		var w = new PlanetInstance.ServerWorld(4242, "BIAbyss", 1, null, null, gen.Generator.VERSION, []);
+		while( !w.genStep(haxe.Timer.stamp(), 1000) ) {}
+		w.indexSaved();
+		var proc : WorldProcess = null;
+		var broken = new Map<BlockKind, Bool>();
+		proc = new WorldProcess(w, function( x, y, z, b ) {
+			broken.set(b.k, true);
+			w.setBlock(x, y, z, null);
+			proc.onSet(x, y, z, b, null);
+		});
+		function run( secs : Float ) for( _ in 0...Std.int(secs * 10) ) proc.update(0.1, -50, -50, 0);
+		function put( x : Int, y : Int, z : Int, b : Block ) {
+			var old = w.block(x, y, z);
+			if( b != null && b.type == BTWater ) w.setWater(x, y, z, b, WorldProcess.PLACED) else w.setBlock(x, y, z, b);
+			proc.onSet(x, y, z, old, b);
+		}
+		var rock = Block.get(BRock), chest = Block.get(BChest), cx = 30, cy = 30, z = 112;
+		// 1. en el aire, sobre un suelo de roca: el liquido corre contra el bloque por un lado y contra un cofre por el otro; y le cae encima
+		var bad = [], dry = [], n = 0;
+		for( l in liquids ) for( p in proof ) for( above in [false, true] ) {
+			if( above && p.anchors != 0 ) continue; // se sujeta tambien arriba: ahi hay roca
+			for( dx in -7...8 ) for( dy in -7...8 ) for( dz in 0...4 ) w.setBlock(cx + dx, cy + dy, z + dz, null);
+			for( dx in -7...8 ) for( dy in -7...8 ) w.setBlock(cx + dx, cy + dy, z - 1, rock);
+			broken = new Map();
+			w.setBlock(cx + 1, cy, z, p);
+			if( !above ) w.setBlock(cx + 1, cy, z + 1, rock);
+			w.setBlock(cx - 1, cy, z, chest);
+			put(above ? cx + 1 : cx, cy, above ? z + 1 : z, l);
+			run(4);
+			n++;
+			if( w.block(cx + 1, cy, z) != p || broken.exists(p.k) ) bad.push(p.k + " " + l.k + (above ? " encima" : ""));
+			if( !above && !broken.exists(BChest) ) dry.push("" + l.k);
+		}
+		for( dx in -7...8 ) for( dy in -7...8 ) for( dz in -1...4 ) w.setBlock(cx + dx, cy + dy, z + dz, null);
+		check("dalles: " + proof.length + " bloques contra " + liquids.length + " liquidos, de lado y encima: ninguno se rompe", n > 100 && bad.length == 0, n + " casos " + bad.join(", "));
+		check("dalles: y el liquido corre: el cofre del otro lado se rompe", dry.length == 0, dry.join(" "));
+		// 2. en el mar: puestos en el fondo con un hueco abierto al lado, que el mar llena; al quitarlos, su celda vuelve a ser mar
+		var sx = -1, sy = -1, sz = 0, sea = w.seaBlock;
+		for( y in 4...w.size - 4 ) for( x in 4...w.size - 4 ) if( sx < 0 ) {
+			for( zz in 20...w.waterLevel() - 4 )
+				if( w.block(x, y, zz) == sea && w.block(x + 1, y, zz) == sea && w.block(x + 2, y, zz) == sea && w.block(x, y, zz + 1) == sea && w.solid(x, y, zz - 1) ) {
+					sx = x;
+					sy = y;
+					sz = zz;
+					break;
+				}
+		}
+		check("dalles: un fondo del mar", sx >= 0);
+		if( sx < 0 ) return;
+		var lost = [], hollow = [], refill = [];
+		function inSea( p : Block ) {
+			broken = new Map();
+			w.setBlock(sx, sy, sz + 1, rock);
+			put(sx, sy, sz, p);
+			put(sx + 1, sy, sz, rock);
+			put(sx + 1, sy, sz, null);
+			run(4);
+			if( w.block(sx + 1, sy, sz) != sea ) hollow.push("" + p.k);
+			// una puerta que se abre o se cierra bajo el agua
+			if( p.toggle != null ) {
+				put(sx, sy, sz, p.toggle);
+				run(4);
+				if( w.block(sx, sy, sz) != p.toggle ) lost.push(p.k + " al abrir");
+				put(sx, sy, sz, p);
+				run(4);
+			}
+			var stays = w.block(sx, sy, sz) == p && !broken.exists(p.k);
+			put(sx, sy, sz, null);
+			run(4);
+			if( w.block(sx, sy, sz) != sea || w.waterLevelAt(sx, sy, sz) != 0 ) refill.push("" + p.k);
+			return stays;
+		}
+		for( p in proof ) if( !inSea(p) ) lost.push("" + p.k);
+		check("dalles: puestas en el fondo del mar, siguen ahi", lost.length == 0, lost.join(", "));
+		check("dalles: el mar llena el hueco de al lado", hollow.length == 0, hollow.join(" "));
+		check("dalles: al quitarlas, el mar vuelve", refill.length == 0, refill.join(" "));
+		check("dalles: un cofre en el fondo del mar se rompe, como siempre", !inSea(chest));
 	}
 
 	/**

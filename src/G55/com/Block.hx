@@ -32,6 +32,8 @@ enum BlockProp {
 	PUnderwater;
 	/** anadido del port: BFWaterproof */
 	PWaterproof;
+	/** anadido del port: BFFlowproof */
+	PFlowproof;
 }
 
 class Block {
@@ -194,9 +196,14 @@ class Block {
 		return props.has(PUnderwater);
 	}
 
-	/** anadido del port: ese liquido (agua o cascada, no la lava) no lo rompe (BFWaterproof) */
+	/** anadido del port: ese liquido no lo rompe: ninguno (BFFlowproof), o el agua y la cascada, no la lava (BFWaterproof) */
 	public inline function resists( liquid : Block ) {
-		return props.has(PWaterproof) && !liquid.hasProp(PLava) && (waterproofIn == null || waterproofIn == liquid.k);
+		return props.has(PFlowproof) || (props.has(PWaterproof) && !liquid.hasProp(PLava) && (waterproofIn == null || waterproofIn == liquid.k));
+	}
+
+	/** anadido del port: la caja de una dalle: lo ancho de la celda y hasta tres cuartos de alto (un kube del editor con esa caja lleva BFFlowproof) */
+	public static inline function slabSize( s : { x1 : Float, y1 : Float, z1 : Float, x2 : Float, y2 : Float, z2 : Float } ) {
+		return s.x1 <= 0 && s.y1 <= 0 && s.x2 >= 1 && s.y2 >= 1 && s.z2 - s.z1 <= 0.75;
 	}
 
 	/** anadido del port: cura o hace dano tambien al tocarlo de lado, no solo al pisarlo (BFSideContact: cajas de plantas) */
@@ -476,6 +483,8 @@ class Block {
 				case BFWaterproof(w):
 					b.props.set(PWaterproof);
 					b.waterproofIn = w;
+				case BFFlowproof:
+					b.props.set(PFlowproof);
 				case BFWaterLight(_):
 					b.waterLight = f;
 				case BFAlpha(_), BFColor(_), BFDamage(_), BFSlippy, BFHeal(_), BFJump(_), BFNoOptimize, BFScroll(_):

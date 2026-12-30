@@ -28,9 +28,10 @@ var BlockProp = $hxEnums["BlockProp"] = { __ename__:true,__constructs__:null
 	,PSoftLand: {_hx_name:"PSoftLand",_hx_index:10,__enum__:"BlockProp",toString:$estr}
 	,PUnderwater: {_hx_name:"PUnderwater",_hx_index:11,__enum__:"BlockProp",toString:$estr}
 	,PWaterproof: {_hx_name:"PWaterproof",_hx_index:12,__enum__:"BlockProp",toString:$estr}
+	,PFlowproof: {_hx_name:"PFlowproof",_hx_index:13,__enum__:"BlockProp",toString:$estr}
 };
-BlockProp.__constructs__ = [BlockProp.PCanPick,BlockProp.PCollide,BlockProp.PRequireCharge,BlockProp.PLiquid,BlockProp.PLava,BlockProp.PTrack,BlockProp.PContainer,BlockProp.PPlaceOver,BlockProp.PSideContact,BlockProp.PCushion,BlockProp.PSoftLand,BlockProp.PUnderwater,BlockProp.PWaterproof];
-BlockProp.__empty_constructs__ = [BlockProp.PCanPick,BlockProp.PCollide,BlockProp.PRequireCharge,BlockProp.PLiquid,BlockProp.PLava,BlockProp.PTrack,BlockProp.PContainer,BlockProp.PPlaceOver,BlockProp.PSideContact,BlockProp.PCushion,BlockProp.PSoftLand,BlockProp.PUnderwater,BlockProp.PWaterproof];
+BlockProp.__constructs__ = [BlockProp.PCanPick,BlockProp.PCollide,BlockProp.PRequireCharge,BlockProp.PLiquid,BlockProp.PLava,BlockProp.PTrack,BlockProp.PContainer,BlockProp.PPlaceOver,BlockProp.PSideContact,BlockProp.PCushion,BlockProp.PSoftLand,BlockProp.PUnderwater,BlockProp.PWaterproof,BlockProp.PFlowproof];
+BlockProp.__empty_constructs__ = [BlockProp.PCanPick,BlockProp.PCollide,BlockProp.PRequireCharge,BlockProp.PLiquid,BlockProp.PLava,BlockProp.PTrack,BlockProp.PContainer,BlockProp.PPlaceOver,BlockProp.PSideContact,BlockProp.PCushion,BlockProp.PSoftLand,BlockProp.PUnderwater,BlockProp.PWaterproof,BlockProp.PFlowproof];
 var BlockKind = $hxEnums["BlockKind"] = { __ename__:true,__constructs__:null
 	,BEmpty: {_hx_name:"BEmpty",_hx_index:0,__enum__:"BlockKind",toString:$estr}
 	,BBedrock: {_hx_name:"BBedrock",_hx_index:1,__enum__:"BlockKind",toString:$estr}
