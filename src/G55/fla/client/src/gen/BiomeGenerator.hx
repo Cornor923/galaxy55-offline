@@ -1062,8 +1062,8 @@ class BiomeGenerator extends Generator {
 		var leaves2Bubble = alloc(BAcidLeaves2Bubble);
 		var champi = alloc(BAcidMush);
 		var fruit = alloc(BStainGreen);
-		// anadido del port: desde la version 6, una champiteinte verde de cada cinco no se pone (sin gastar azar)
-		var nfruit = 0;
+		// anadido del port: desde la version 6, de cada 100 champiteintes de antes, 71 verdes y 21 muertas (STAIN_DEAD)
+		var deadFruit = version >= 6 ? alloc(BStainEmpty) : fruit;
 		
 		var trees = new Array<{x:Int,y:Int,z:Int,h:Int}>();
 		// anadido del port: los arboles ya puestos tambien por casillas de 16 x 16: uno a menos de 15 solo puede estar en la casilla
@@ -1163,8 +1163,11 @@ class BiomeGenerator extends Generator {
 						var dy = cy + dy - y;
 						var ray = Math.sqrt(dx * dx + dy * dy);
 						var b = light ? ( rnd.random(100)<5 ? leaves2Bubble : leaves2 ) : ( rnd.random(10)==0 ? leaves1Bubble : leaves1 );
-						if( oset(x + dx, y + dy, rz - Std.int(ray * falloff), b) && rnd.random(100) == 0 && ray > rnd.rand() * 10 && (version < 6 || ++nfruit % 5 != 0) )
-							oset(x + dx, y + dy, rz - Std.int(ray * falloff) + 1, fruit);
+						if( oset(x + dx, y + dy, rz - Std.int(ray * falloff), b) && rnd.random(100) == 0 && ray > rnd.rand() * 10 ) {
+							var k = version >= 6 ? rnd.random(100) : 0;
+							if( k < 71 + Std.int(71 * STAIN_DEAD / 100) )
+								oset(x + dx, y + dy, rz - Std.int(ray * falloff) + 1, k < 71 ? fruit : deadFruit);
+						}
 					});
 				}
 				

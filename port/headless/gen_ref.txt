@@ -149,16 +149,16 @@
 4242 BIWinterPeaks 2 6 4AE3D618 cavecascade,cavelava,crater
 15 BIWinterPeaks 1 6 09818A1B meadow
 2026 BIWinterPeaks 3 6 EB480B6C cavelava,cavecascade,cavegarden,cavelava,cavelava,cavegarden,artifact,tree,meadow
-31 BIAcidForest 2 6 218735FE -
-600 BIAcidForest 1 6 8482B194 -
-123 BIAcidForest 3 6 00B1B63C ruins,invisible
+31 BIAcidForest 2 6 2380C629 -
+600 BIAcidForest 1 6 1A745B67 -
+123 BIAcidForest 3 6 E8D5C214 ruins,invisible
 5 BIShed 3 6 E1BE6430 -
 1 BICometCinder 1 6 82E465F3 -
 777 BICometCinder 1 6 81C8742F -
 19 BIAutumn 2 6 CB5BF21B caveruins,cavegarden,ruins,heal,grove,ice
-26 BIAcidForest 2 6 9A4E1B83 volcano,robot
+26 BIAcidForest 2 6 B4226E00 volcano,robot
 602240 BIAutumn 2 6 70EC1121 cavecharges,cavecascade,cavelava,cascade,bigcrater,grove events=christmas
-18 BIAcidForest 2 6 AEC6A429 crater,fence
+18 BIAcidForest 2 6 D6DED1BD crater,fence
 # Version 6 (lo que cava como un cratere): un caso por anomalia, en las dos versiones. 67 BIWinterPeaks 2: una capsula en un lago;
 # 237 BIAcidForest 2: un pozo grande junto a un lago; 227 BIWinterPeaks 2: un pozo pequeno bajo un arbol, que se quedaba en el
 # aire; 8 BIWinterPeaks 2: una ruina en el fondo de un lago, inundada; 165 BIAcidForest 2: un cratere grande entre arboles con el
@@ -166,13 +166,13 @@
 67 BIWinterPeaks 2 5 B81AC25C cavegarden,cavegarden,cavegarden,capsule
 67 BIWinterPeaks 2 6 6A59C475 cavegarden,cavegarden,cavegarden,capsule
 237 BIAcidForest 2 5 1CF3594D grove,largepit
-237 BIAcidForest 2 6 CDFCAC7E grove,largepit
+237 BIAcidForest 2 6 A357D1AB grove,largepit
 227 BIWinterPeaks 2 5 96DB0450 caveruins,cavegarden,cascade,pit
 227 BIWinterPeaks 2 6 CFCA0D8B caveruins,cavegarden,cascade,pit
 8 BIWinterPeaks 2 5 F83EE47C caveveins,cavegarden,cavecascade,caveveins,ruins,heal
 8 BIWinterPeaks 2 6 8AE94440 cavegarden,cavecascade,ruins,heal
 165 BIAcidForest 2 5 51C8E83D crater,bigcrater,grove
-165 BIAcidForest 2 6 6216D1A4 crater,bigcrater,grove
+165 BIAcidForest 2 6 527D0D4D crater,bigcrater,grove
 # Gray Haven (anadido del port), que sale con la version 6: desde ahi sus planetas tampoco cambian. 59 pequeno y grande con el
 # crater rosa; 1040 normal: el planeta 2 del sistema 0 de la semilla 1040 (Gray Haven en el mapa); 64 normal: el crater rosa
 # junto a un lago (dryCraterFloor).
