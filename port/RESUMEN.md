@@ -176,8 +176,8 @@ etiqueta `flash-version` y la rama `flash`, con sus SWF y archivos de compilaci�
   - 101: orden de la Base de datos: por planeta (`KubData.PLANETS`, compartido con la pestaña Espacio), recetas por
     `recipeOrder` de `kubindex.json`, los fabricados en el orden de sus recetas. `print kuborder`. Guion `kub_orden`.
   - 102: "Conteneur ESCorp" en `BlockNames.FR_EXTRA` y en `LISEZMOI`.
-  - 103 (cambio del port): `Market.PRICES`, `NOT_SOLD` (solo los compra), `NOT_TRADED` (ni los vende ni los compra),
-    `SPECIAL_TRADED` (motor espacial y cantina, especiales pero a la venta) y `SHELF_MOVES` (orden del estante). `print shelf`.
+  - 103 (cambio del port): `Market.PRICES`, `NOT_SOLD` (solo los compra; desde el 30/12/2026, `ON_SALE`: lo que vende, todo lo demás solo lo compra), `NOT_TRADED` (ni los vende ni los compra),
+    `SPECIAL_TRADED` (motor espacial y cantina, especiales pero a la venta) y `SHELF_MOVES` (orden del estante, quitado con `ON_SALE`). `print shelf`.
   - 104 (cambio del port, WCAG 2.3.1): el fundido de la bomba se alarga desde su opacidad y su color actuales y solo vuelve a
     subir si ha pasado 1 s, con el color más rojo (como mucho 1 destello por segundo, 2 en un segundo cualquiera); sin el
     parpadeo aleatorio. El fundido de muerte conserva `lock`, `dz` y `done`. `fadelog on|off`. Guion `bomb_flash`.

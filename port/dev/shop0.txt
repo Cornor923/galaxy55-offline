@@ -9,9 +9,9 @@ sell BMinAluminium 20
 sell BMinAluminium 20
 sell BMinAluminium 10
 sell BMinAluminium 10
-buy BWood 40
-buy BWood 40
-buy c1 5
+buy BSoil 40
+buy BSoil 40
+buy BRock 5
 print inv
 print credits
 wait 5

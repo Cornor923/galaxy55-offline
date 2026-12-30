@@ -1,7 +1,7 @@
-# robot comerciante: lo que solo compra (Market.NOT_SOLD) no esta en su parte de la tienda; comprarlo no hace nada y
+# robot comerciante: lo que solo compra (todo menos Market.ON_SALE) no esta en su parte de la tienda; comprarlo no hace nada y
 # venderlo si. Ni NOT_TRADED (bloque borrado, citronox viejo, fragmentos de eterium) ni lo especial del Kubindex
-# (sintetizador, teletransportador...) salen en print wares, salvo el motor espacial y la cantina, que se venden.
-# print shelf: las dos cargas juntas, el hierro tras el aluminio, la cantina antes del motor.
+# (sintetizador, teletransportador...) salen en print wares, salvo el motor espacial (solo lo compra) y la cantina (tambien la vende).
+# print shelf: la tierra, la roca, las planchas y la cantina (24). Se compran BSoil y BChest; lo demas, no.
 # Captura port/out/tienda_solo_compra.png
 wait 3
 setlang fr
@@ -19,8 +19,9 @@ print credits
 buy BMinIron 5
 buy BYellowCrystalDense 5
 buy BIron 5
+buy BSoil 5
 buy BShipLight 1
-# el inventario de prueba esta lleno: vender todo el carbon deja una casilla para el motor
+# el inventario de prueba esta lleno: vender todo el carbon deja una casilla para la cantina
 sell BCoal 10
 buy BShipEngine 1
 buy BChest 1
