@@ -82367,7 +82367,7 @@ CraftEngine.prototype = {
 	}
 	,__class__: CraftEngine
 };
-var DatabasePanel = function(parent,atlas,info) {
+var DatabasePanel = function(parent,atlas,info,tutoBiome) {
 	this.tabTexts = [];
 	this.py = 0.;
 	this.px = 0.;
@@ -82376,6 +82376,7 @@ var DatabasePanel = function(parent,atlas,info) {
 	this.tab = -1;
 	var _gthis = this;
 	h2d_Object.call(this,parent);
+	this.tutoBiome = tutoBiome;
 	this.atlas = atlas;
 	this.info = info;
 	Kubindex.ensure(info);
@@ -82430,6 +82431,12 @@ var DatabasePanel = function(parent,atlas,info) {
 };
 $hxClasses["DatabasePanel"] = DatabasePanel;
 DatabasePanel.__name__ = "DatabasePanel";
+DatabasePanel.frame = function(g,x,y,w,h) {
+	Theme.rect(g,x - 3,y - 3,w + 6,2,8453888);
+	Theme.rect(g,x - 3,y + h + 3 - 2,w + 6,2,8453888);
+	Theme.rect(g,x - 3,y - 3,2,h + 6,8453888);
+	Theme.rect(g,x + w + 3 - 2,y - 3,2,h + 6,8453888);
+};
 DatabasePanel.__super__ = h2d_Object;
 DatabasePanel.prototype = $extend(h2d_Object.prototype,{
 	setTab: function(i) {
@@ -82466,6 +82473,9 @@ DatabasePanel.prototype = $extend(h2d_Object.prototype,{
 			this.view.refresh();
 		}
 		this.setHover(null);
+		this.drawTabs();
+	}
+	,drawTabs: function() {
 		this.tabsG.clear();
 		var _g = 0;
 		var _g1 = DatabasePanel.TABS.length;
@@ -82473,7 +82483,29 @@ DatabasePanel.prototype = $extend(h2d_Object.prototype,{
 			var j = _g++;
 			Theme.rect(this.tabsG,this.px + 24 + j * 210,this.py + 66,200,38,j == this.tab ? 16751135 : 16777215,j == this.tab ? 0.35 : 0.06);
 			this.tabTexts[j].set_textColor(j == this.tab ? 15265529 : 8819635);
+			if(j == 1 && this.tab != 1 && this.tutoBiome != null) {
+				DatabasePanel.frame(this.tabsG,this.px + 24 + j * 210,this.py + 66,200,38);
+			}
 		}
+	}
+	,biomeShown: function() {
+		var v;
+		if(this.tab == 1) {
+			var value = this.view;
+			v = ((value) instanceof KubPlanetsView) ? value : null;
+		} else {
+			v = null;
+		}
+		if(v == null) {
+			return null;
+		} else {
+			return v.biomeShown();
+		}
+	}
+	,tutorialDone: function() {
+		this.tutoBiome = null;
+		this.drawTabs();
+		this.setHover(this.hover);
 	}
 	,pick: function(e) {
 		if(e == null || Kubindex.state(this.info,e) == 0) {
@@ -82484,8 +82516,9 @@ DatabasePanel.prototype = $extend(h2d_Object.prototype,{
 	}
 	,setHover: function(s) {
 		this.hover = s;
-		this.infoText.set_text(s != null ? s : KubText.get("hint"));
-		this.infoText.set_textColor(s != null ? 15265529 : 8819635);
+		var tuto = s == null && this.tutoBiome != null;
+		this.infoText.set_text(s != null ? s : tuto ? TutoText.get("database.page").split("%planet%").join(ExpOffline.biomeName(this.tutoBiome)) : KubText.get("hint"));
+		this.infoText.set_textColor(s != null ? 15265529 : tuto ? 8453888 : 8819635);
 	}
 	,scroll: function(delta) {
 		this.view.scroll(delta);
@@ -82510,7 +82543,7 @@ DatabasePanel.prototype = $extend(h2d_Object.prototype,{
 			dt2 = hxd_Key.isDown(16) ? -1 : 1;
 		}
 		var ok = hxd_Key.isPressed(13) || hxd_Key.isPressed(108);
-		var back = hxd_Key.isPressed(27);
+		var back = hxd_Key.isPressed(27) || Keys.pressed("kubindex");
 		var page = hxd_Key.isPressed(33) ? -1 : hxd_Key.isPressed(34) ? 1 : 0;
 		if(pad != null) {
 			if(pad.isPressed(pad.config.dpadLeft)) {
@@ -83163,6 +83196,7 @@ var Dev = function(path) {
 	this.waitCond = null;
 	this.waiting = 0;
 	this.pc = 0;
+	this.tapPad = -1;
 	this.tapKey = -1;
 	this.webClock = 0.;
 	this.wheelLog = [];
@@ -83212,8 +83246,12 @@ Dev.modeInfo = function(app,g) {
 		var a = app.palette.children;
 		var _g_i = 0;
 		var _g_l = a.length;
-		while(_g_i < _g_l) if(((a[_g_i++]) instanceof Button)) {
-			palBtn = true;
+		while(_g_i < _g_l) {
+			var c = a[_g_i++];
+			var b = ((c) instanceof Button) ? c : null;
+			if(b != null && b.label.text != KubText.get("open")) {
+				palBtn = true;
+			}
 		}
 	}
 	return (g.creative ? "creativo" : "supervivencia") + (g.hangar != null ? " (hangar)" : g.info.mothership == true ? " (nodriza)" : "") + " | partida " + (g.info.creative == true ? "creativa" : "de aventura") + " survival=" + Std.string(g.info.survival) + " bascula=" + (g.canSwitchMode() ? "si" : "no") + " licencias=" + (g.info.creative == true ? "sin limite" : "limitadas") + " pilotar=" + (g.pilotLicensed() ? "si" : "no") + " kubindex=" + (g.info.creative == true ? "completo" : "parcial") + " | paleta=" + (app.palette != null ? "abierta" + (palBtn ? " con boton" : "") : "cerrada") + " inventario=" + (app.invScreen != null ? "abierto" + (app.invScreen.corner != null ? " con boton" : "") : "cerrado");
@@ -83805,6 +83843,8 @@ Dev.keyCode = function(n) {
 		return 116;
 	case "left":
 		return 37;
+	case "mouseleft":
+		return 0;
 	case "mousemiddle":
 		return 2;
 	case "mouseright":
@@ -84549,6 +84589,10 @@ Dev.prototype = {
 		}
 		if(this.sway != null && g != null) {
 			this.logSway(g);
+		}
+		if(this.tapPad >= 0) {
+			app.pad.buttons[this.tapPad] = false;
+			this.tapPad = -1;
 		}
 		if(this.tapKey >= 0) {
 			Dev.keyEvent(false,this.tapKey);
@@ -85731,6 +85775,16 @@ Dev.prototype = {
 						g.pz += Dev.f(a[3]);
 					}
 					break;
+				case "padtap":
+					if(app.pad == null) {
+						var p = hxd_Pad.createDummy();
+						p.connected = true;
+						app.pad = p;
+					}
+					var p1 = app.pad;
+					this.tapPad = Reflect.field(p1.config,a[1]);
+					p1.buttons[this.tapPad] = true;
+					break;
 				case "palette":
 					app.openPalette();
 					if(a.length > 1 && app.palette != null) {
@@ -86376,7 +86430,7 @@ Dev.prototype = {
 					}
 					this.webClock += 1000;
 					var steps = [];
-					var p = this.mousePos == null ? [0.,0.] : this.mousePos;
+					var p2 = this.mousePos == null ? [0.,0.] : this.mousePos;
 					var _g117 = 0;
 					var _g118 = a.slice(2);
 					while(_g117 < _g118.length) {
@@ -86385,7 +86439,7 @@ Dev.prototype = {
 						var wd = mode == "mac" ? Math.floor(-3 * d8 + 0.5) | 0 : mode == "win" ? Math.floor(-1.2 * d8 + 0.5) | 0 : 0;
 						var n7 = shift ? WheelSteps.browser.step(d8,0,true,mode == "lines" ? 1 : 0,wd,0,this.webClock) : WheelSteps.browser.step(0,d8,false,mode == "lines" ? 1 : 0,0,wd,this.webClock);
 						steps.push(n7);
-						WheelSteps.dispatch(n7,p[0],p[1]);
+						WheelSteps.dispatch(n7,p2[0],p2[1]);
 					}
 					var tmp7 = "webwheel " + a[1] + ": " + steps.length + " eventos, ";
 					var _g119 = [];
@@ -98578,6 +98632,8 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		Settings.keysSave = function() {
 			return Keys.save();
 		};
+		Settings.keysOld = Keys.keepOld;
+		KeyLayout.init(GalaxyApp.TEST_RUN);
 		Settings.firstLang = $bind(this,this.firstLang);
 		Settings.load();
 		try {
@@ -98899,6 +98955,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 				break;
 			case "new":
 				s = this.buildNew();
+				break;
+			case "newkeys":
+				s = this.buildNewKeys();
 				break;
 			case "options":
 				s = this.buildOptions();
@@ -102116,6 +102175,63 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		s.setFocus(Lang.cur);
 		return s;
 	}
+	,askNewKeys: function() {
+		if(Settings.newKeys || this.shotPath != null) {
+			return false;
+		}
+		if(Keys.isDefaultOf("palette")) {
+			return true;
+		}
+		Settings.newKeys = true;
+		Settings.save();
+		return false;
+	}
+	,buildNewKeys: function() {
+		var _gthis = this;
+		var lines = [Lang.t("newkeys.inventory")];
+		if(Keys.isDefaultOf("helmet")) {
+			lines.push(Lang.t("newkeys.helmet"));
+		}
+		if(Keys.has("kubindex")) {
+			lines.push(Lang.t("newkeys.kubindex"));
+		}
+		if(Keys.isDefaultOf("action")) {
+			lines.push(Lang.t("newkeys.action"));
+		}
+		lines.push(Lang.t("newkeys.options"));
+		var t = Theme.text(null,Keys.fill(lines.join("\n")),1.8,15265529);
+		t.set_maxWidth(700 / t.scaleX);
+		t.set_lineSpacing(6);
+		var textH = t.get_textHeight() * t.scaleY | 0;
+		var h = 110 + textH + 30 + 124 + 30;
+		var s = this.panelFor(780,h,Lang.t("newkeys.title"));
+		var y = (720 - h) * 0.5;
+		t.posChanged = true;
+		t.x = 290.;
+		t.posChanged = true;
+		t.y = y + 100;
+		s.addChild(t);
+		y += 100 + textH + 30;
+		var key = 69;
+		var b = new Button(s,Lang.t("newkeys.use").split("%k%").join(Keys.$name(key)),460,54);
+		s.add(b,410.,y);
+		b.onActivate = function() {
+			Keys.set("palette",0,key);
+			Settings.newKeys = true;
+			Settings.save();
+			_gthis.show("main");
+		};
+		var key1 = 73;
+		var b = new Button(s,Lang.t("newkeys.keep").split("%k%").join(Keys.$name(key1)),460,54);
+		s.add(b,410.,y + 62);
+		b.onActivate = function() {
+			Keys.set("palette",0,key1);
+			Settings.newKeys = true;
+			Settings.save();
+			_gthis.show("main");
+		};
+		return s;
+	}
 	,buildOptions: function() {
 		var _gthis = this;
 		var n = GalaxyApp.OPTION_SECTIONS.length;
@@ -102374,7 +102490,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		this.computerKey = this.computerLayout();
 		var info = this.game.info;
 		var tuto = info != null && info.tuto != null;
-		var shown = [!tuto,Tutorial.contractsAllowed(this.game.info),Tutorial.databaseAllowed(this.game.info),!tuto];
+		var shown = [!tuto,Tutorial.contractsAllowed(this.game.info),!tuto];
 		var _g = [];
 		var _g1 = 0;
 		while(_g1 < shown.length) {
@@ -102402,12 +102518,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		var licenses = new Button(s,Lang.t("computer.licenses"),460,bh);
 		licenses.set_enabled(!tuto);
 		this.computerLicenses = licenses;
-		var database = new Button(s,KubText.get("computer.database"),460,bh);
-		database.set_enabled(Tutorial.databaseAllowed(this.game.info));
-		this.computerDatabase = database;
 		var close = new Button(s,Lang.t("computer.close"));
 		var rows = [takeoff,ship];
-		var optional = [storageBtn,escorp,database,licenses];
+		var optional = [storageBtn,escorp,licenses];
 		var _g = 0;
 		var _g1 = optional.length;
 		while(_g < _g1) {
@@ -102462,7 +102575,6 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		storageBtn.onActivate = $bind(this,this.openStorage);
 		escorp.onActivate = $bind(this,this.openEscorp);
 		licenses.onActivate = $bind(this,this.openLicenses);
-		database.onActivate = $bind(this,this.openDatabase);
 		close.onActivate = function() {
 			_gthis.resume();
 		};
@@ -103444,8 +103556,6 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		switch(this.game.info.tuto.step) {
 		case 9:
 			return this.computerShip;
-		case 13:
-			return this.computerDatabase;
 		case 14:
 			return this.computerEscorp;
 		default:
@@ -104558,7 +104668,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 	}
 	,computerLayout: function() {
 		var info = this.game == null ? null : this.game.info;
-		return this.planetButton() + "|" + Std.string(info != null && info.tuto != null) + "|" + Std.string(Tutorial.contractsAllowed(info)) + "|" + Std.string(Tutorial.databaseAllowed(info));
+		return this.planetButton() + "|" + Std.string(info != null && info.tuto != null) + "|" + Std.string(Tutorial.contractsAllowed(info));
 	}
 	,showComputer: function() {
 		var old = this.screens.h["computer"];
@@ -105226,6 +105336,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		if(this.game.canSwitchMode()) {
 			this.palette.addCornerButton(ModeSwitch.button(null,true,$bind(this,this.switchMode)));
 		}
+		this.palette.addKubindexButton(ModeSwitch.labeled(null,[KubText.get("open")],$bind(this,this.kubindexFromInventory)));
 		var tmp;
 		if(this.game.net != null && this.mp != null) {
 			var _this = this.mp;
@@ -105311,8 +105422,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 			}
 		}
 		if(this.game.canSwitchMode()) {
-			this.invScreen.addCornerButton(ModeSwitch.button(null,this.game.creative,$bind(this,this.switchMode)));
+			this.invScreen.addCornerButton(ModeSwitch.button(null,this.game.creative,$bind(this,this.switchMode)),true);
 		}
+		this.invScreen.addCornerButton(ModeSwitch.labeled(null,[KubText.get("open")],$bind(this,this.kubindexFromInventory)),false);
 		this.paletteOpen = true;
 		this.captureMouse(false);
 		this.hud.set_visible(false);
@@ -105327,6 +105439,9 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		}
 		this.invScreen = null;
 		this.paletteOpen = false;
+		if(this.game != null) {
+			Tutorial.inventoryClosed(this.game.info);
+		}
 		if(this.game != null && this.state == State.Playing) {
 			this.hud.set_visible(true);
 			this.captureMouse(true);
@@ -105555,23 +105670,46 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		},this.s2d);
 	}
 	,openDatabase: function() {
-		if(this.game == null || this.database != null || !Tutorial.databaseAllowed(this.game.info)) {
+		if(this.game == null || this.database != null || this.paletteOpen || this.chest != null) {
 			return;
 		}
 		if(this.current != null) {
 			this.resume();
 		}
-		this.database = new DatabasePanel(this.s2d,this.atlas,this.game.info);
+		this.database = new DatabasePanel(this.s2d,this.atlas,this.game.info,Tutorial.kubindexPage(this.game.info));
 		this.database.onClose = $bind(this,this.closeDatabase);
-		Tutorial.databaseOpened(this.game.info);
 		this.paletteOpen = true;
 		this.captureMouse(false);
 		this.hud.set_visible(false);
 	}
-	,warmIcons: function(info) {
-		if(!Tutorial.databaseAllowed(info)) {
-			return;
+	,kubindexFromInventory: function() {
+		this.closeInventory();
+		this.closePalette();
+		this.openDatabase();
+	}
+	,swapPanels: function() {
+		if(this.database != null) {
+			if(this.game.piloting || !Keys.pressed("palette")) {
+				return false;
+			}
+			this.closeDatabase();
+			if(this.game.creative) {
+				this.openPalette();
+			} else {
+				this.openInventory();
+			}
+			return true;
 		}
+		if(this.invScreen == null && (this.palette == null || this.palette.typing())) {
+			return false;
+		}
+		if(!Keys.pressed("kubindex") && !(this.invScreen != null && this.pad != null && this.pad.isPressed(this.pad.config.dpadUp))) {
+			return false;
+		}
+		this.kubindexFromInventory();
+		return true;
+	}
+	,warmIcons: function(info) {
 		var d = KubData.get();
 		var _g = [];
 		var _g1 = 0;
@@ -106620,6 +106758,7 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 		_this.y = a.y + ((this.helmetOn ? this.helmetY : -190.) + 650) * a.h / 624 - 32 / scale + this.hudShake;
 	}
 	,updateTutorial: function(dt) {
+		Keys.padOn = this.pad != null && this.pad.connected;
 		var playing = this.state == State.Playing && this.game != null && !this.paletteOpen;
 		var info = playing ? this.game.info : this.state == State.Exploring && this.explorer != null && !this.explorer.paused && this.current == null ? this.spaceInfo : null;
 		var g = playing ? this.game : null;
@@ -107108,8 +107247,10 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 				}
 				if(Settings.firstRun && this.shotPath == null) {
 					this.show("firstlang");
+				} else if(this.askNewKeys()) {
+					this.show("newkeys");
 				} else {
-					this.show(this.shotScreen == "load" || this.shotScreen == "new" || StringTools.startsWith(this.shotScreen,"options") ? this.shotScreen : "main");
+					this.show(this.shotScreen == "load" || this.shotScreen == "new" || this.shotScreen == "newkeys" || StringTools.startsWith(this.shotScreen,"options") ? this.shotScreen : "main");
 				}
 			}
 		}
@@ -107163,28 +107304,33 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 				this.game.updateCamera();
 			} else if(this.paletteOpen) {
 				this.game.stopSounds();
-				if(this.shop != null) {
-					this.shop.update(dt,this.pad);
-				} else if(this.contracts != null) {
-					this.contracts.update(dt,this.pad);
-				} else if(this.database != null) {
-					this.database.update(dt,this.pad);
-				} else if(this.storage != null) {
-					this.storage.update(dt,this.pad);
-				} else if(this.invScreen != null) {
-					if(this.pad != null && this.pad.isPressed(this.pad.config.back) && this.game.canSwitchMode()) {
-						this.switchMode();
-					} else {
-						this.invScreen.update(dt,this.pad);
+				if(!this.swapPanels()) {
+					if(this.shop != null) {
+						this.shop.update(dt,this.pad);
+					} else if(this.contracts != null) {
+						this.contracts.update(dt,this.pad);
+					} else if(this.database != null) {
+						this.database.update(dt,this.pad);
+						if(this.database != null && Tutorial.pageShown(this.game,this.database.biomeShown())) {
+							this.database.tutorialDone();
+						}
+					} else if(this.storage != null) {
+						this.storage.update(dt,this.pad);
+					} else if(this.invScreen != null) {
+						if(this.pad != null && this.pad.isPressed(this.pad.config.back) && this.game.canSwitchMode()) {
+							this.switchMode();
+						} else {
+							this.invScreen.update(dt,this.pad);
+						}
+					} else if(this.palette != null) {
+						if(this.pad != null && this.pad.isPressed(this.pad.config.Y) && this.game.canSwitchMode()) {
+							this.switchMode();
+						} else {
+							this.palette.update(dt,this.pad);
+						}
+					} else if(hxd_Key.isPressed(27) || Keys.pressed("palette")) {
+						this.closePalette();
 					}
-				} else if(this.palette != null) {
-					if(this.pad != null && this.pad.isPressed(this.pad.config.Y) && this.game.canSwitchMode()) {
-						this.switchMode();
-					} else {
-						this.palette.update(dt,this.pad);
-					}
-				} else if(hxd_Key.isPressed(27) || Keys.pressed("palette")) {
-					this.closePalette();
 				}
 				if(this.shop != null || this.contracts != null || this.database != null || this.invScreen != null || this.storage != null || this.mpLive()) {
 					this.game.update(dt,false,this.pad);
@@ -107194,6 +107340,8 @@ GalaxyApp.prototype = $extend(hxd_App.prototype,{
 					this.updateJetHud(this.game);
 				}
 				this.game.updateCamera();
+			} else if(this.chest == null && (Keys.pressed("kubindex") || this.pad != null && this.pad.isPressed(this.pad.config.dpadUp))) {
+				this.openDatabase();
 			} else if(this.game.piloting && (hxd_Key.isPressed(27) || this.pad != null && this.pad.isPressed(this.pad.config.start))) {
 				this.game.stopPiloting();
 				this.pausedThisFrame = true;
@@ -110023,7 +110171,7 @@ GameServer.prototype = {
 				var _g1 = m.version;
 				var _g2 = m.content;
 				var _g3 = m.eph;
-				if(_g != 38 || _g1 != "1.1" || _g2 != GameVersion.contentHash()) {
+				if(_g != 39 || _g1 != "1.1" || _g2 != GameVersion.contentHash()) {
 					s.send(ServerMsg.SRefuse(0,"1.1"));
 					this.files.logConnection("connection " + s.id + " refused: version " + SafeText.clean(_g1,32) + " (protocol " + _g + ", content " + SafeText.clean(_g2,64) + ")",s.ip);
 					this.close(s);
@@ -118417,6 +118565,7 @@ InvBar.prototype = $extend(h2d_Object.prototype,{
 });
 var InvScreen = function(parent,atlas,inv) {
 	this.titleMid = 0.;
+	this.cornerRight = -1.;
 	this.my = -1000.;
 	this.mx = -1000.;
 	this.focus = -1;
@@ -118529,13 +118678,19 @@ InvScreen.prototype = $extend(h2d_Object.prototype,{
 		};
 		return it;
 	}
-	,addCornerButton: function(b) {
+	,addCornerButton: function(b,mode) {
 		this.addChildAt(b,this.getChildIndex(this.hand));
+		if(this.cornerRight < 0) {
+			this.cornerRight = this.panel.xMax - 24;
+		}
 		b.posChanged = true;
-		b.x = this.panel.xMax - 24 - b.w | 0;
+		b.x = this.cornerRight - b.w | 0;
 		b.posChanged = true;
 		b.y = this.titleMid - b.h * 0.5 | 0;
-		this.corner = b;
+		this.cornerRight = b.x - 12;
+		if(mode) {
+			this.corner = b;
+		}
 	}
 	,maxOf: function(k) {
 		return Block.all[k].getMax(this.inv.inv.maxWeight);
@@ -119210,22 +119365,73 @@ InvScreen.prototype = $extend(h2d_Object.prototype,{
 	}
 	,__class__: InvScreen
 });
+var KeyLayout = function() { };
+$hxClasses["KeyLayout"] = KeyLayout;
+KeyLayout.__name__ = "KeyLayout";
+KeyLayout.init = function(test) {
+	var _g = 0;
+	var _g1 = Sys.args();
+	while(_g < _g1.length) {
+		var a = _g1[_g];
+		++_g;
+		if(StringTools.startsWith(a,"--keyboard=")) {
+			if(HxOverrides.substr(a,11,null) == "auto") {
+				test = false;
+				break;
+			}
+			Keys.setAzerty(HxOverrides.substr(a,11,null) == "azerty");
+			return;
+		}
+	}
+	if(test) {
+		return;
+	}
+	var l = $global.navigator.language == null ? "" : $global.navigator.language.toLowerCase();
+	Keys.setAzerty(l == "fr" || l == "fr-fr" || l == "fr-be");
+	try {
+		var kb = Reflect.field($global.navigator,"keyboard");
+		if(kb != null && kb.getLayoutMap != null) {
+			kb.getLayoutMap().then(function(m) {
+				KeyLayout.learned("KeyQ",m.get("KeyQ"));
+			},function(_) {
+			});
+		}
+	} catch( _g ) {
+		haxe_NativeStackTrace.lastError = _g;
+	}
+	window.addEventListener("keydown",function(e) {
+		if(!e.ctrlKey && !e.altKey && !e.metaKey) {
+			KeyLayout.learned(e.code,e.key);
+		}
+	},true);
+};
+KeyLayout.learned = function(code,key) {
+	if(key == null) {
+		return;
+	}
+	var k = key.toLowerCase();
+	if(code == "KeyQ" && (k == "a" || k == "q")) {
+		Keys.setAzerty(k == "a");
+	} else if(code == "KeyA" && (k == "a" || k == "q")) {
+		Keys.setAzerty(k == "q");
+	}
+};
 var Keys = function() { };
 $hxClasses["Keys"] = Keys;
 Keys.__name__ = "Keys";
 Keys.build = function() {
-	var l = [{ id : "forward", group : "move", where : 3, def : [87,90,38,104]},{ id : "back", group : "move", where : 3, def : [83,40,98]},{ id : "left", group : "move", where : 3, def : [65,81,37,100]},{ id : "right", group : "move", where : 3, def : [68,39,102]},{ id : "slow", group : "move", where : 1, def : [88]},{ id : "jump", group : "move", where : 1, def : [32]},{ id : "action", group : "action", where : 1, def : [0,69,16]},{ id : "synth", group : "action", where : 1, def : [1]},{ id : "copy", group : "action", where : 1, def : [2]},{ id : "drop", group : "action", where : 1, def : [82,46]},{ id : "digger", group : "action", where : 1, def : [9]},{ id : "ship", group : "action", where : 1, def : [65611]}];
-	l.push({ id : "slot" + 1, group : "slots", where : 1, def : [48 + 1 % 10]});
-	l.push({ id : "slot" + 2, group : "slots", where : 1, def : [48 + 2 % 10]});
-	l.push({ id : "slot" + 3, group : "slots", where : 1, def : [48 + 3 % 10]});
-	l.push({ id : "slot" + 4, group : "slots", where : 1, def : [48 + 4 % 10]});
-	l.push({ id : "slot" + 5, group : "slots", where : 1, def : [48 + 5 % 10]});
-	l.push({ id : "slot" + 6, group : "slots", where : 1, def : [48 + 6 % 10]});
-	l.push({ id : "slot" + 7, group : "slots", where : 1, def : [48 + 7 % 10]});
-	l.push({ id : "slot" + 8, group : "slots", where : 1, def : [48 + 8 % 10]});
-	l.push({ id : "slot" + 9, group : "slots", where : 1, def : [48 + 9 % 10]});
-	l.push({ id : "slot" + 10, group : "slots", where : 1, def : [48 + 10 % 10]});
-	l = l.concat([{ id : "helmet", group : "interface", where : 3, def : [72]},{ id : "fps", group : "interface", where : 3, def : [70]},{ id : "palette", group : "interface", where : 1, def : [73]},{ id : "save", group : "interface", where : 3, def : [116]},{ id : "screenshot", group : "interface", where : 3, def : [113]},{ id : "leave", group : "pilot", where : 2, def : [32,13,69,108]}]);
+	var l = [{ id : "forward", group : "move", where : 3, def : [87,90,38,104], azerty : [90,87,38,104]},{ id : "back", group : "move", where : 3, def : [83,40,98], azerty : null},{ id : "left", group : "move", where : 3, def : [65,37,100], azerty : [81,37,100]},{ id : "right", group : "move", where : 3, def : [68,39,102], azerty : null},{ id : "slow", group : "move", where : 1, def : [88], azerty : null},{ id : "jump", group : "move", where : 1, def : [32], azerty : null},{ id : "action", group : "action", where : 1, def : [0], azerty : null},{ id : "synth", group : "action", where : 1, def : [1], azerty : null},{ id : "copy", group : "action", where : 1, def : [2], azerty : null},{ id : "drop", group : "action", where : 1, def : [82,46], azerty : null},{ id : "digger", group : "action", where : 1, def : [9], azerty : null},{ id : "ship", group : "action", where : 1, def : [65611], azerty : null}];
+	l.push({ id : "slot" + 1, group : "slots", where : 1, def : [48 + 1 % 10], azerty : null});
+	l.push({ id : "slot" + 2, group : "slots", where : 1, def : [48 + 2 % 10], azerty : null});
+	l.push({ id : "slot" + 3, group : "slots", where : 1, def : [48 + 3 % 10], azerty : null});
+	l.push({ id : "slot" + 4, group : "slots", where : 1, def : [48 + 4 % 10], azerty : null});
+	l.push({ id : "slot" + 5, group : "slots", where : 1, def : [48 + 5 % 10], azerty : null});
+	l.push({ id : "slot" + 6, group : "slots", where : 1, def : [48 + 6 % 10], azerty : null});
+	l.push({ id : "slot" + 7, group : "slots", where : 1, def : [48 + 7 % 10], azerty : null});
+	l.push({ id : "slot" + 8, group : "slots", where : 1, def : [48 + 8 % 10], azerty : null});
+	l.push({ id : "slot" + 9, group : "slots", where : 1, def : [48 + 9 % 10], azerty : null});
+	l.push({ id : "slot" + 10, group : "slots", where : 1, def : [48 + 10 % 10], azerty : null});
+	l = l.concat([{ id : "helmet", group : "interface", where : 3, def : [67], azerty : null},{ id : "fps", group : "interface", where : 3, def : [70], azerty : null},{ id : "palette", group : "interface", where : 1, def : [69], azerty : null},{ id : "kubindex", group : "interface", where : 3, def : [81], azerty : [65]},{ id : "save", group : "interface", where : 3, def : [116], azerty : null},{ id : "screenshot", group : "interface", where : 3, def : [113], azerty : null},{ id : "leave", group : "pilot", where : 2, def : [32,13,69,108], azerty : null}]);
 	var _g = new haxe_ds_StringMap();
 	var _g1 = 0;
 	while(_g1 < l.length) {
@@ -119240,11 +119446,40 @@ Keys.build = function() {
 		var x = l[_g1];
 		++_g1;
 		var key = x.id;
-		var value = Keys.padded(x.def);
+		var value = Keys.defaults(x);
 		_g.h[key] = value;
 	}
 	Keys.cur = _g;
 	return l;
+};
+Keys.defaults = function(a) {
+	return Keys.padded(Keys.azerty && a.azerty != null ? a.azerty : a.def);
+};
+Keys.setAzerty = function(on) {
+	if(on == Keys.azerty) {
+		return;
+	}
+	var _g = [];
+	var _g1 = 0;
+	var _g2 = Keys.ACTIONS;
+	while(_g1 < _g2.length) {
+		var a = _g2[_g1];
+		++_g1;
+		if(Keys.isDefaultOf(a.id)) {
+			_g.push(a);
+		}
+	}
+	Keys.azerty = on;
+	var _g1 = 0;
+	while(_g1 < _g.length) {
+		var a = _g[_g1];
+		++_g1;
+		var this1 = Keys.cur;
+		var key = a.id;
+		var value = Keys.defaults(a);
+		this1.h[key] = value;
+	}
+	Keys.filled = new haxe_ds_StringMap();
 };
 Keys.padded = function(keys) {
 	var _g = [];
@@ -119378,7 +119613,7 @@ Keys.reset = function() {
 		++_g;
 		var this1 = Keys.cur;
 		var key = a.id;
-		var value = Keys.padded(a.def);
+		var value = Keys.defaults(a);
 		this1.h[key] = value;
 	}
 	Keys.filled = new haxe_ds_StringMap();
@@ -119386,14 +119621,13 @@ Keys.reset = function() {
 Keys.isDefault = function() {
 	var _g = 0;
 	var _g1 = Keys.ACTIONS;
-	while(_g < _g1.length) {
-		var a = _g1[_g];
-		++_g;
-		if(!Keys.same(Keys.cur.h[a.id],Keys.padded(a.def))) {
-			return false;
-		}
+	while(_g < _g1.length) if(!Keys.isDefaultOf(_g1[_g++].id)) {
+		return false;
 	}
 	return true;
+};
+Keys.isDefaultOf = function(id) {
+	return Keys.same(Keys.cur.h[id],Keys.defaults(Keys.byId.h[id]));
 };
 Keys.same = function(x,y) {
 	if(x[0] != y[0]) {
@@ -119418,7 +119652,7 @@ Keys.save = function() {
 		var a = _g1[_g];
 		++_g;
 		var l = Keys.cur.h[a.id];
-		if(!Keys.same(l,Keys.padded(a.def))) {
+		if(!Keys.isDefaultOf(a.id)) {
 			o[a.id] = l.slice();
 		}
 	}
@@ -119445,6 +119679,37 @@ Keys.load = function(o) {
 		_g2.push(2 < src.length ? Keys.code(src[2]) : -1);
 		_g2.push(3 < src.length ? Keys.code(src[3]) : -1);
 		Keys.cur.h[id] = _g2;
+	}
+	Keys.filled = new haxe_ds_StringMap();
+};
+Keys.keepOld = function(o) {
+	if(o == null) {
+		return;
+	}
+	var _g = 0;
+	var _g1 = [{ id : "palette", old : [73]},{ id : "helmet", old : [72]},{ id : "kubindex", old : []}];
+	while(_g < _g1.length) {
+		var x = _g1[_g];
+		++_g;
+		if(Object.prototype.hasOwnProperty.call(o,x.id)) {
+			continue;
+		}
+		var taken = false;
+		var _g2 = 0;
+		var _g3 = Keys.cur.h[x.id];
+		while(_g2 < _g3.length) {
+			var _g4 = 0;
+			var _g5 = Keys.conflicts(x.id,_g3[_g2++]);
+			while(_g4 < _g5.length) if(Object.prototype.hasOwnProperty.call(o,_g5[_g4++])) {
+				taken = true;
+			}
+		}
+		if(taken) {
+			var this1 = Keys.cur;
+			var key = x.id;
+			var value = Keys.padded(x.old);
+			this1.h[key] = value;
+		}
 	}
 	Keys.filled = new haxe_ds_StringMap();
 };
@@ -119634,6 +119899,17 @@ Keys.first = function(id) {
 		}
 	}
 	return "?";
+};
+Keys.has = function(id) {
+	var _g = 0;
+	var _g1 = Keys.cur.h[id];
+	while(_g < _g1.length) if(_g1[_g++] != -1) {
+		return true;
+	}
+	return false;
+};
+Keys.tutoName = function(id) {
+	return Keys.first(id) + (Keys.padOn ? " (" + Lang.t("key.pad." + id) + ")" : "");
 };
 Keys.all = function(id) {
 	var _g = [];
@@ -122110,12 +122386,23 @@ KubPlanetsView.prototype = $extend(KubView.prototype,{
 			var r = this.rows[j];
 			r.g.clear();
 			Theme.rect(r.g,0,2,320,52,j == i ? 16751135 : 16777215,j == i ? 0.3 : 0.05);
+			if(j != i && this.types[j] == this.panel.tutoBiome) {
+				DatabasePanel.frame(r.g,3,5,314,46);
+			}
 		}
 		this.left.ensure(this.rows[i].y,56);
 		this.right.clear();
 		var y = StringTools.startsWith(this.types[i],"a:") ? this.showAnomaly(HxOverrides.substr(this.types[i],2,null)) : this.showBiome(this.types[i]);
 		this.right.contentH = y;
 		this.right.done();
+	}
+	,biomeShown: function() {
+		var t = this.types[this.sel];
+		if(t == null || StringTools.startsWith(t,"a:") || !Kubindex.biomeKnown(this.panel.info,t)) {
+			return null;
+		} else {
+			return t;
+		}
 	}
 	,title: function(s) {
 		var t = Theme.text(this.right.content,s,2.2,15265529,0,0);
@@ -132239,7 +132526,7 @@ Msg.decodeClient = function(b) {
 		m = ClientMsg.CKub(r.uintIn(0,3),r.string(64),r.uintIn(1,4096));
 		break;
 	case 50:
-		m = ClientMsg.CTuto(r.uintIn(0,14));
+		m = ClientMsg.CTuto(r.uintIn(0,15));
 		break;
 	case 51:
 		m = ClientMsg.CSignSet(r.uintIn(0,4096),r.uintIn(0,4096),r.uintIn(0,512),r.string(64),r.string(64),r.string(64));
@@ -138029,7 +138316,7 @@ NetClient.prototype = {
 	,start: function(t) {
 		this.channel = new Channel(t);
 		this.eph = Handshake.ephemeral();
-		this.channel.send(Msg.encodeClient(ClientMsg.CHello(38,"1.1",GameVersion.contentHash(),this.eph.pk)));
+		this.channel.send(Msg.encodeClient(ClientMsg.CHello(39,"1.1",GameVersion.contentHash(),this.eph.pk)));
 		this.channel.flush();
 		this.state = _$NetClient_ClientState.CHelloSent;
 	}
@@ -139592,6 +139879,7 @@ Painting.build = function(b) {
 };
 var Palette = function(parent,atlas) {
 	this.cornerRight = -1.;
+	this.footY = 0.;
 	this.stoppedFrame = -1;
 	this.searchW = 0.;
 	this.y0 = 0.;
@@ -139709,10 +139997,11 @@ var Palette = function(parent,atlas) {
 	this.names = _g;
 	this.x0 = 248.;
 	this.y0 = 131.;
-	var hint = Theme.text(null,"",1.5,8819635,252.,625.);
-	var lines = Palette.hintLines(hint,Keys.fill(Lang.t("palette.hint")),776);
+	var hint = Theme.text(null,"",1.5,8819635,252.,630.);
+	var lines = Palette.hintLines(hint,Keys.fill(Lang.t("palette.hint")),600);
 	hint.set_text(lines.join("\n"));
-	var more = (lines.length - 1) * (hint.font.lineHeight + hint.lineSpacing) * hint.scaleY;
+	var more = Math.max(26,(lines.length - 1) * (hint.font.lineHeight + hint.lineSpacing) * hint.scaleY);
+	this.footY = 631.;
 	var bg = new h2d_Graphics(this);
 	Theme.fullRect(bg,0,0.5);
 	Theme.rect(bg,228.,61.,824,598 + more,922918,0.96);
@@ -140111,6 +140400,13 @@ Palette.prototype = $extend(h2d_Object.prototype,{
 			}
 		}
 		this.setInfo(this.focus >= 0 && this.focus < this.pageCount() ? Palette.label(this.blocks[this.page * 14 * 8 + this.focus]) : "");
+	}
+	,addKubindexButton: function(b) {
+		this.addChild(b);
+		b.posChanged = true;
+		b.x = this.x0 + 784 - b.w | 0;
+		b.posChanged = true;
+		b.y = this.footY | 0;
 	}
 	,addCornerButton: function(b) {
 		this.addChild(b);
@@ -156195,7 +156491,7 @@ ServerWorlds.prototype = {
 	}
 	,tutoStep: function(s,step) {
 		var t = s.record == null ? null : s.record.tuto;
-		if(t == null || step < 0 || step > 14 || !s.tutoRate.take() || t.step == step) {
+		if(t == null || step < 0 || step > 15 || !s.tutoRate.take() || t.step == step) {
 			return;
 		}
 		t.step = step;
@@ -157576,6 +157872,7 @@ Settings.load = function() {
 	var path = AtomicFile.found(Settings.dir() + "/settings.json");
 	if(path == null) {
 		Settings.firstRun = true;
+		Settings.newKeys = true;
 		var l = Settings.firstLang != null ? Settings.firstLang() : null;
 		if(l != null && Lang.CODES.indexOf(l) >= 0) {
 			Settings.lang = l;
@@ -157679,6 +157976,10 @@ Settings.load = function() {
 		if(Settings.keysLoad != null) {
 			Settings.keysLoad(o.keys);
 		}
+		Settings.newKeys = o.newKeys == true;
+		if(!Settings.newKeys && Settings.keysOld != null) {
+			Settings.keysOld(o.keys);
+		}
 		Settings.stored = Settings.json();
 	} catch( _g ) {
 		haxe_NativeStackTrace.lastError = _g;
@@ -157709,7 +158010,7 @@ Settings.myPseudo = function() {
 	return Settings.pseudo;
 };
 Settings.json = function() {
-	return JSON.stringify({ lang : Settings.lang, mouseSens : Settings.mouseSens, fov : Settings.fov, volume : Settings.volume, fullscreen : Settings.fullscreen, invertY : Settings.invertY, turnKeys : Settings.turnKeys, wheelWrap : Settings.wheelWrap, helpText : Settings.showHelp, placePreview : Settings.placePreview, selectBox : Settings.selectBox, waterWaves : Settings.waterWaves, targetName : Settings.targetName, vsync : Settings.vsync, maxFps : Settings.maxFps, pseudo : Settings.pseudo, hostPort : Settings.hostPort, kubeInvited : Settings.kubeInvited, kubeGuided : Settings.kubeGuided, chatMyDeath : Settings.chatMyDeath, chatDeaths : Settings.chatDeaths, chatJoins : Settings.chatJoins, chatPlanet : Settings.chatPlanet, chatCleared : Settings.chatCleared, keys : Settings.keysSave != null ? Settings.keysSave() : null},null,"  ");
+	return JSON.stringify({ lang : Settings.lang, mouseSens : Settings.mouseSens, fov : Settings.fov, volume : Settings.volume, fullscreen : Settings.fullscreen, invertY : Settings.invertY, turnKeys : Settings.turnKeys, wheelWrap : Settings.wheelWrap, helpText : Settings.showHelp, placePreview : Settings.placePreview, selectBox : Settings.selectBox, waterWaves : Settings.waterWaves, targetName : Settings.targetName, vsync : Settings.vsync, maxFps : Settings.maxFps, pseudo : Settings.pseudo, hostPort : Settings.hostPort, kubeInvited : Settings.kubeInvited, kubeGuided : Settings.kubeGuided, chatMyDeath : Settings.chatMyDeath, chatDeaths : Settings.chatDeaths, chatJoins : Settings.chatJoins, chatPlanet : Settings.chatPlanet, chatCleared : Settings.chatCleared, newKeys : Settings.newKeys, keys : Settings.keysSave != null ? Settings.keysSave() : null},null,"  ");
 };
 Settings.save = function() {
 	var s = Settings.json();
@@ -167329,8 +167630,6 @@ TutoTargets.of = function(g) {
 	switch(s) {
 	case 0:case 1:
 		return [{ x : ship.x, y : ship.y, z : (ship.start.z | 0) - 1}];
-	case 2:
-		return [];
 	case 3:
 		return TutoTargets.nearest(g,BlockKind.BYellowCrystalLight);
 	case 4:
@@ -167346,7 +167645,7 @@ TutoTargets.of = function(g) {
 			return [{ x : ship.x, y : ship.y, z : ship.z | 0}];
 		}
 		break;
-	case 9:case 13:case 14:
+	case 9:case 14:
 		if(inShip) {
 			return TutoTargets.computerCell(g);
 		} else if(inShip) {
@@ -167355,6 +167654,8 @@ TutoTargets.of = function(g) {
 			return [{ x : ship.x, y : ship.y, z : ship.z | 0}];
 		}
 		break;
+	case 2:case 13:case 15:
+		return [];
 	default:
 		if(inShip) {
 			return [];
@@ -167779,6 +168080,13 @@ TutoText.get = function(key,n,max) {
 	if(s.indexOf("%click%") >= 0) {
 		s = s.split("%click%").join(Keys.clickVerb());
 	}
+	if(s.indexOf("%" + "kubindex" + "%") >= 0) {
+		s = s.split("%" + "kubindex" + "%").join(Keys.tutoName("kubindex"));
+	}
+	if(s.indexOf("%" + "palette" + "%") >= 0) {
+		s = s.split("%" + "palette" + "%").join(Keys.tutoName("palette"));
+	}
+	s = s.split("%space%").join(KubText.get("tab.planets"));
 	if(max >= 0) {
 		return s + " (" + n + "/" + max + ")";
 	} else {
@@ -167841,22 +168149,29 @@ Tutorial.synthRule = function(info,b) {
 	}
 	return TutoText.get("synthonly");
 };
-Tutorial.databaseAllowed = function(info) {
-	if(info != null && info.tuto != null) {
-		return info.tuto.step >= 9;
+Tutorial.kubindexPage = function(info) {
+	if(info != null && info.tuto != null && info.tuto.step == 13) {
+		return info.biome;
 	} else {
-		return true;
+		return null;
 	}
 };
-Tutorial.databaseOpened = function(info) {
-	if(info != null && info.tuto != null && info.tuto.step == 13) {
-		info.tuto.step = 14;
+Tutorial.pageShown = function(g,biome) {
+	if(biome == null || biome != Tutorial.kubindexPage(g.info)) {
+		return false;
+	}
+	g.info.tuto.step = Tutorial.hasPlates(g) ? 14 : 1;
+	return true;
+};
+Tutorial.inventoryClosed = function(info) {
+	if(info != null && info.tuto != null && info.tuto.step == 15) {
+		info.tuto.step = 6;
 	}
 };
 Tutorial.contractsAllowed = function(info) {
 	if(info != null && info.tuto != null) {
-		if(info.tuto.step >= 9) {
-			return info.tuto.step != 13;
+		if(info.tuto.step >= 9 && info.tuto.step != 13) {
+			return info.tuto.step != 15;
 		} else {
 			return false;
 		}
@@ -167906,6 +168221,9 @@ Tutorial.hangarRule = function(info) {
 		return TutoText.get("onlyholes");
 	};
 };
+Tutorial.touching = function() {
+	return TouchPad.active;
+};
 Tutorial.broken = function(g,k) {
 	var n = 0;
 	var _g = 0;
@@ -167919,6 +168237,9 @@ Tutorial.broken = function(g,k) {
 		}
 	}
 	return n;
+};
+Tutorial.hasPlates = function(g) {
+	return Tutorial.count(g,[BlockKind.BShipHull]) >= TutoSetup.HOLES.length;
 };
 Tutorial.count = function(g,ks) {
 	var n = 0;
@@ -167946,7 +168267,7 @@ Tutorial.prototype = {
 			return;
 		}
 		if(g.hangar != null) {
-			if(t.step == 9 || t.step == 13 || t.step == 14) {
+			if(t.step == 9 || t.step == 14 || t.step == 13 && Tutorial.hasPlates(g)) {
 				t.step = 10;
 			}
 			if(t.step == 10 && this.holesFilled(g) && g.hangarValid) {
@@ -167960,7 +168281,7 @@ Tutorial.prototype = {
 			TutoSeed.seedPlanet(g);
 		}
 		if(t.step == 0 && g.ship != null) {
-			t.step = 1;
+			t.step = 13;
 		}
 		switch(t.step) {
 		case 1:
@@ -167986,7 +168307,7 @@ Tutorial.prototype = {
 			break;
 		case 5:
 			if(Tutorial.count(g,[BlockKind.BMinAluminium,BlockKind.BAluminium,BlockKind.BShipHull]) >= TutoSetup.HOLES.length) {
-				t.step = 6;
+				t.step = 15;
 			}
 			break;
 		case 6:
@@ -168000,8 +168321,8 @@ Tutorial.prototype = {
 			}
 			break;
 		case 8:
-			if(Tutorial.count(g,[BlockKind.BShipHull]) >= TutoSetup.HOLES.length) {
-				t.step = 13;
+			if(Tutorial.hasPlates(g)) {
+				t.step = 14;
 			}
 			break;
 		case 10:case 11:
@@ -168069,9 +168390,11 @@ Tutorial.prototype = {
 		case 8:
 			return TutoText.get(g.pz < 130 ? "return" : "plates",Tutorial.count(g,[BlockKind.BShipHull]),TutoSetup.HOLES.length);
 		case 13:
-			return TutoText.get(g.pz < 130 ? "return" : "database");
+			return TutoText.get(Keys.has("kubindex") && !TouchPad.active ? "database" : "database.nokey").split("%planet%").join(ExpOffline.biomeName(info.biome));
 		case 14:
 			return TutoText.get(g.pz < 130 ? "return" : "contracts");
+		case 15:
+			return TutoText.get(Keys.has("palette") && !TouchPad.active ? "inventory" : "inventory.nokey");
 		default:
 			return TutoText.get(g.pz < 130 ? "return" : "computer");
 		}
@@ -310198,6 +310521,7 @@ DatabasePanel.PH = 660;
 DatabasePanel.CW = 1152;
 DatabasePanel.CH = 498;
 DatabasePanel.TABS = ["tab.kubindex","tab.planets","tab.recipes"];
+DatabasePanel.PLANETS = 1;
 DateTools.DAY_SHORT_NAMES = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 DateTools.DAY_NAMES = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 DateTools.MONTH_SHORT_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -310472,6 +310796,8 @@ Keys.MODS = 458752;
 Keys.CODE = 65535;
 Keys.FOOT = 1;
 Keys.PILOT = 2;
+Keys.azerty = false;
+Keys.padOn = false;
 Keys.filled = new haxe_ds_StringMap();
 Keys.GROUPS = ["move","action","slots","interface","pilot"];
 Keys.ACTIONS = Keys.build();
@@ -310543,9 +310869,9 @@ KubScroll.STICK = 900.;
 KubText.T = (function($this) {
 	var $r;
 	var _g = new haxe_ds_StringMap();
-	_g.h["computer.database"] = ["Base de datos ESCorp","ESCorp database","Base de données ESCorp"];
-	_g.h["title"] = ["BASE DE DATOS ESCORP","ESCORP DATABASE","BASE DE DONNÉES ESCORP"];
-	_g.h["tab.kubindex"] = ["Kubindex","Kubindex","Kubindex"];
+	_g.h["open"] = ["Kubindex","Kubindex","Kubindex"];
+	_g.h["title"] = ["KUBINDEX","KUBINDEX","KUBINDEX"];
+	_g.h["tab.kubindex"] = ["Kubes","Kubes","Kubes"];
 	_g.h["tab.planets"] = ["Espacio","Space","Espace"];
 	_g.h["tab.recipes"] = ["Recetas","Recipes","Recettes"];
 	_g.h["hint"] = ["Tab: pestaña   Flechas: elegir   Intro: abrir   Esc: cerrar","Tab: tab   Arrows: choose   Enter: open   Esc: close","Tab : onglet   Flèches : choisir   Entrée : ouvrir   Échap : fermer"];
@@ -310892,7 +311218,7 @@ Lang.T = (function($this) {
 	_g.h["mode.toCreative"] = ["Volver a creativo","Back to creative","Revenir en créatif"];
 	_g.h["mode.now.survival"] = ["Modo supervivencia","Survival mode","Mode survie"];
 	_g.h["mode.now.creative"] = ["Modo creativo","Creative mode","Mode créatif"];
-	_g.h["hud.survival"] = ["Supervivencia (partida creativa): %palette% abre el inventario, con el botón para volver a creativo","Survival (creative game): %palette% opens the inventory, with the button to go back to creative","Survie (partie créative) : %palette% ouvre l'inventaire, avec le bouton pour revenir en créatif"];
+	_g.h["hud.survival"] = ["Supervivencia (partida creativa): %palette% abre el inventario, con el botón para volver a creativo   %kubindex% Kubindex","Survival (creative game): %palette% opens the inventory, with the button to go back to creative   %kubindex% Kubindex","Survie (partie créative) : %palette% ouvre l'inventaire, avec le bouton pour revenir en créatif   %kubindex% Kubindex"];
 	_g.h["palette.title"] = ["Bloques","Blocks","Blocs"];
 	_g.h["palette.search"] = ["Buscar (Tab)","Search (Tab)","Rechercher (Tab)"];
 	_g.h["palette.none"] = ["Ningún bloque se llama \"%q%\"","No block is called \"%q%\"","Aucun bloc ne s'appelle \"%q%\""];
@@ -310900,9 +311226,9 @@ Lang.T = (function($this) {
 	_g.h["palette.editor.over"] = ["%n% kubes del editor no caben (%max% como mucho)","%n% editor kubes don't fit (%max% at most)","%n% kubes de l'éditeur ne tiennent pas (%max% au plus)"];
 	_g.h["palette.hint"] = ["Clic / A: poner en la casilla elegida   Rueda / LB RB: cambiar de pagina   %palette% / Esc / B: cerrar","Click / A: put in the selected slot   Wheel / LB RB: change page   %palette% / Esc / B: close","Clic / A : mettre dans la case choisie   Molette / LB RB : changer de page   %palette% / Échap / B : fermer"];
 	_g.h["hud.pilot"] = ["Pilotando: %move% mover la nave   Ratón girar la cámara   %leave% / Esc dejar la nave aquí","Piloting: %move% move the ship   Mouse turn the camera   %leave% / Esc leave the ship here","Pilotage : %move% déplacer le vaisseau   Souris tourner la caméra   %leave% / Échap laisser le vaisseau ici"];
-	_g.h["hud.creative"] = ["Creativo: %palette% abre la paleta de bloques","Creative: %palette% opens the block palette","Créatif : %palette% ouvre la palette de blocs"];
+	_g.h["hud.creative"] = ["Creativo: %palette% abre la paleta de bloques   %kubindex% Kubindex","Creative: %palette% opens the block palette   %kubindex% Kubindex","Créatif : %palette% ouvre la palette de blocs   %kubindex% Kubindex"];
 	_g.h["hud.anomaly"] = ["Anomalía: %n%","Anomaly: %n%","Anomalie : %n%"];
-	_g.h["hud.inventory"] = ["%palette% abre el inventario","%palette% opens the inventory","%palette% ouvre l'inventaire"];
+	_g.h["hud.inventory"] = ["%palette% inventario   %kubindex% Kubindex","%palette% inventory   %kubindex% Kubindex","%palette% inventaire   %kubindex% Kubindex"];
 	_g.h["invscreen.title"] = ["Inventario","Inventory","Inventaire"];
 	_g.h["invscreen.hint"] = ["Arrastrar: mover, juntar o cambiar   Clic derecho: la mitad, o dejar una   Mayús / Ctrl + clic: la mitad / una   Doble clic: juntar   Fuera del panel: tirar (clic derecho: una)   %slots% sobre una casilla: cambiarla   %drop%: tirar   Mando: A, X mitad/una, Y tirar   %palette% / Esc / B: cerrar","Drag: move, merge or swap   Right click: take half, or put one   Shift / Ctrl + click: half / one   Double click: gather   Outside the panel: throw (right click: one)   %slots% over a slot: swap with it   %drop%: throw   Gamepad: A, X half/one, Y throw   %palette% / Esc / B: close","Glisser : déplacer, regrouper ou échanger   Clic droit : la moitié, ou poser un   Maj / Ctrl + clic : la moitié / un   Double-clic : regrouper   Hors du panneau : jeter (clic droit : un)   %slots% sur une case : l'échanger   %drop% : jeter   Manette : A, X moitié/un, Y jeter   %palette% / Échap / B : fermer"];
 	_g.h["size.large"] = ["Grande (384)","Large (384)","Grand (384)"];
@@ -310959,6 +311285,14 @@ Lang.T = (function($this) {
 	_g.h["turnkeys.turn"] = ["Girar (como el original)","Turn (like the original)","Tourner (comme l'original)"];
 	_g.h["wheelwrap"] = ["Rueda del ratón en bucle","Mouse wheel wraps around","Molette en boucle"];
 	_g.h["options.keys"] = ["Configurar las teclas","Customize keys","Personnaliser les touches"];
+	_g.h["newkeys.title"] = ["TECLAS NUEVAS","NEW KEYS","NOUVELLES TOUCHES"];
+	_g.h["newkeys.inventory"] = ["El inventario se abre ahora con E. Si prefieres I, puedes dejarlo como estaba.","The inventory now opens with E. If you prefer I, you can leave it as it was.","L'inventaire s'ouvre maintenant avec E. Si vous préférez I, vous pouvez le laisser comme avant."];
+	_g.h["newkeys.helmet"] = ["Casco: %helmet%, en lugar de H.","Helmet: %helmet%, instead of H.","Casque : %helmet%, au lieu de H."];
+	_g.h["newkeys.kubindex"] = ["Kubindex: %kubindex%, desde cualquier sitio.","Kubindex: %kubindex%, from anywhere.","Kubindex : %kubindex%, n'importe où."];
+	_g.h["newkeys.action"] = ["Excavar o colocar: solo el clic izquierdo, ya no E ni Mayús.","Dig or place: left click only, no longer E or Shift.","Creuser ou poser : clic gauche seulement, plus E ni Maj."];
+	_g.h["newkeys.options"] = ["Todas las teclas se cambian en Opciones > Controles.","All the keys can be changed in Options > Controls.","Toutes les touches se changent dans Options > Commandes."];
+	_g.h["newkeys.use"] = ["Inventario con %k%","Inventory on %k%","Inventaire sur %k%"];
+	_g.h["newkeys.keep"] = ["Seguir con %k%","Keep %k%","Garder %k%"];
 	_g.h["keys.title"] = ["TECLAS","KEYS","TOUCHES"];
 	_g.h["keys.hint"] = ["Intro o clic: cambiar la tecla   Supr: borrarla   Esc: volver","Enter or click: change the key   Delete: clear it   Esc: back","Entrée ou clic : changer la touche   Suppr : l'effacer   Échap : retour"];
 	_g.h["keys.press"] = ["Pulsa una tecla o un botón del ratón para \"%a%\"   (Esc: cancelar)","Press a key or a mouse button for \"%a%\"   (Esc: cancel)","Appuyez sur une touche ou un bouton de la souris pour \"%a%\"   (Échap : annuler)"];
@@ -310988,6 +311322,9 @@ Lang.T = (function($this) {
 	_g.h["key.helmet"] = ["Casco","Helmet","Casque"];
 	_g.h["key.fps"] = ["Coordenadas y FPS","Coordinates and FPS","Coordonnées et FPS"];
 	_g.h["key.palette"] = ["Inventario / paleta de bloques (creativo)","Inventory / block palette (creative)","Inventaire / palette de blocs (créatif)"];
+	_g.h["key.kubindex"] = ["Kubindex","Kubindex","Kubindex"];
+	_g.h["key.pad.palette"] = ["mando: pulsa la palanca derecha","gamepad: press the right stick","manette : clic sur le stick droit"];
+	_g.h["key.pad.kubindex"] = ["mando: cruceta arriba","gamepad: d-pad up","manette : croix haut"];
 	_g.h["key.save"] = ["Guardar la partida","Save the game","Sauvegarder la partie"];
 	_g.h["key.screenshot"] = ["Captura de pantalla","Screenshot","Capture d'écran"];
 	_g.h["key.leave"] = ["Dejar la nave aquí","Leave the ship here","Laisser le vaisseau ici"];
@@ -312045,7 +312382,7 @@ ClientPlace.WNone = 0;
 ClientPlace.WHangar = 1;
 ClientPlace.WMother = 2;
 ClientPlace.MAX = 2;
-Msg.PROTOCOL = 38;
+Msg.PROTOCOL = 39;
 Msg.CHANGES_MAX = 65536;
 Msg.EDITS_MAX = 67108864;
 Msg.PLANET_FRAME = 67112960;
@@ -312195,6 +312532,7 @@ Palette.PX = 1280;
 Palette.PY = 720;
 Palette.SEARCH_MAX = 24;
 Palette.SEARCH_H = 38;
+Palette.KUBINDEX_W = 176;
 _$Parts_PartsPrim.STRIDE = 11;
 Parts.MAX = 20000;
 Parts.VENT_SCAN = 14;
@@ -312498,6 +312836,7 @@ Settings.chatCleared = 0.;
 Settings.firstRun = false;
 Settings.kubeInvited = false;
 Settings.kubeGuided = false;
+Settings.newKeys = false;
 ShipChests.PREFIX = "s:";
 ShipChests.BASE_MAX = 4;
 ShipChests.MAX_PER_LEVEL = 2;
@@ -312669,7 +313008,7 @@ TutoGuide.PANEL_W = 700;
 TutoSetup.PLANET = 0;
 TutoSetup.HOLES = [[4,7,4],[5,7,4]];
 TutoSetup.GIFT = 30;
-TutoSetup.STEP_MAX = 14;
+TutoSetup.STEP_MAX = 15;
 TutoText.T = (function($this) {
 	var $r;
 	var _g = new haxe_ds_StringMap();
@@ -312678,17 +313017,21 @@ TutoText.T = (function($this) {
 	_g.h["badplanet"] = ["Este planeta no sirve para un aterrizaje de emergencia.","This planet is not suitable for an emergency landing.","Cette planète n'est pas adaptée à un atterrissage d'urgence."];
 	_g.h["noleave"] = ["La nave está demasiado dañada para salir del sistema.","The ship is too damaged to leave the system.","Le vaisseau est trop endommagé pour quitter le système."];
 	_g.h["notakeoff"] = ["La nave está demasiado dañada para despegar: repara primero el casco.","The ship is too damaged to take off: repair the hull first.","Le vaisseau est trop endommagé pour décoller : réparez d'abord la coque."];
-	_g.h["exit"] = ["Ya has aterrizado. Para bajar al planeta, sal del teletransportador (en verde) y vuelve a subirte.","You have landed. To go down to the planet, step off the teleporter (in green), then step back on.","Vous voilà posé. Pour descendre sur la planète, quittez le téléporteur (en vert) puis remontez dessus."];
+	_g.h["exit"] = ["Para bajar al planeta, sal del teletransportador (en verde) y vuelve a subirte.","To go down to the planet, step off the teleporter (in green), then step back on.","Pour descendre sur la planète, quittez le téléporteur (en vert) puis remontez dessus."];
 	_g.h["hull"] = ["El techo de la nave tiene dos agujeros. Para taparlos necesitas %bauxite%. Se encuentra en la mayoría de los planetas, pero tu láser necesita cargas para extraerlo.","The ship's roof has two holes. To fill them you need %bauxite%. It is found on most planets, but your laser needs charges to mine it.","Le toit du vaisseau a deux trous. Pour les boucher, il vous faut de la %bauxite%. On en trouve sur la plupart des planètes, mais votre laser a besoin de charges pour la miner."];
 	_g.h["citronox"] = ["Recoge %cit% (en verde): dan cargas amarillas, necesarias para picar %rock%.","Pick up %cit% (in green): they give yellow charges, needed to mine %rock%.","Ramassez des %cit% (en vert) : ils donnent des charges jaunes, nécessaires pour miner la %rock%."];
 	_g.h["etherium"] = ["Pica %eth% con tus cargas amarillas: el eterium da cargas azules, necesarias para extraer %bauxite%.","Mine %eth% with your yellow charges: etherium gives blue charges, needed to mine %bauxite%.","Minez des %eth% avec vos charges jaunes : l'étherium donne les charges bleues, nécessaires pour miner la %bauxite%."];
 	_g.h["bauxite"] = ["Extrae el %bauxite% (en verde) y recógelo.","Mine the %bauxite% (in green) and pick it up.","Minez la %bauxite% (en vert) et ramassez-la."];
+	_g.h["inventory"] = ["Los bloques que recoges van al inventario. Pulsa %palette% para abrirlo: arrastra un bloque a otra casilla para ordenarlos, y ciérralo cuando acabes.","The blocks you pick up go into your inventory. Press %palette% to open it: drag a block to another slot to sort them, then close it when you are done.","Les blocs ramassés vont dans votre inventaire. Appuyez sur %palette% pour l'ouvrir : glissez un bloc vers une autre case pour les ranger, puis refermez-le."];
+	_g.h["inventory.nokey"] = ["Los bloques que recoges van al inventario. Ábrelo, arrastra un bloque a otra casilla para ordenarlos y ciérralo cuando acabes.","The blocks you pick up go into your inventory. Open it, drag a block to another slot to sort them, then close it when you are done.","Les blocs ramassés vont dans votre inventaire. Ouvrez-le, glissez un bloc vers une autre case pour les ranger, puis refermez-le."];
 	_g.h["return"] = ["Vuelve a la nave: ponte en el rayo de luz.","Go back to the ship: step into the light beam.","Retournez au vaisseau : placez-vous dans le rayon de lumière."];
 	_g.h["alu"] = ["Pon 1 %bauxite% en la zona del sintetizador (en verde), apunta al sintetizador con la mano vacía y %click% para fabricar %alu%. Recoge lo que salga.","Put 1 %bauxite% on the synthesis area (in green), then aim at the synthesizer with an empty hand and %click% to make %alu%. Pick up what comes out.","Posez 1 %bauxite% sur la zone de synthèse (en vert), puis visez le synthétiseur main vide et %click% pour fabriquer de l'%alu%. Ramassez ce qui en sort."];
 	_g.h["plates"] = ["Haz lo mismo con el %alu%: el sintetizador lo convierte en %hull%.","Do the same with the %alu%: the synthesizer turns it into %hull%.","Faites de même avec l'%alu% : le synthétiseur le transforme en %hull%."];
 	_g.h["craftonly"] = ["durante el tutorial, el sintetizador solo fabrica %alu% y %hull%","during the tutorial, the synthesizer only makes %alu% and %hull%","pendant le tutoriel, le synthétiseur ne fabrique que de l'%alu% et du %hull%"];
 	_g.h["synthonly"] = ["Durante el tutorial, en la zona del sintetizador solo se pone %bauxite% o %alu%.","During the tutorial, only %bauxite% or %alu% can be put on the synthesis area.","Pendant le tutoriel, seule la %bauxite% ou l'%alu% se pose sur la zone de synthèse."];
-	_g.h["database"] = ["Activa el ordenador de a bordo (en verde) y abre la \"Base de datos ESCorp\": allí quedan los kubes que has identificado con el láser y los que has recuperado, los planetas explorados y las recetas descubiertas.","Activate the on-board computer (in green) and open the \"ESCorp database\": it keeps the kubes you have identified with your laser and the ones you have collected, the planets you have explored and the recipes you have discovered.","Activez l'ordinateur de bord (en vert) et ouvrez la \"Base de données ESCorp\" : elle garde les kubes identifiés avec votre laser et ceux que vous avez récupérés, les planètes explorées et les recettes découvertes."];
+	_g.h["database"] = ["¡Has descubierto un nuevo tipo de planeta: %planet%! Pulsa %kubindex% para abrir el Kubindex y mira su página en la pestaña \"%space%\".","You have discovered a new type of planet: %planet%! Press %kubindex% to open the Kubindex and look at its page in the \"%space%\" tab.","Vous avez découvert un nouveau type de planète : %planet% ! Appuyez sur %kubindex% pour ouvrir le Kubindex et consultez sa page dans l'onglet \"%space%\"."];
+	_g.h["database.nokey"] = ["¡Has descubierto un nuevo tipo de planeta: %planet%! Abre el inventario, luego el Kubindex, y mira su página en la pestaña \"%space%\".","You have discovered a new type of planet: %planet%! Open the inventory, then the Kubindex, and look at its page in the \"%space%\" tab.","Vous avez découvert un nouveau type de planète : %planet% ! Ouvrez l'inventaire, puis le Kubindex, et consultez sa page dans l'onglet \"%space%\"."];
+	_g.h["database.page"] = ["Tutorial: en la pestaña \"%space%\", elige %planet%.","Tutorial: in the \"%space%\" tab, choose %planet%.","Tutoriel : dans l'onglet \"%space%\", choisissez %planet%."];
 	_g.h["contracts"] = ["Activa el ordenador de a bordo (en verde), abre \"Contactar con la ESCorp\" y luego \"Contratos ESCorp\": son encargos de la ESCorp que te cambian bloques por créditos, y pagan mucho más que vendérselos al robot comerciante. El contrato especial no caduca y te da una %chest%.","Activate the on-board computer (in green), open \"Contact ESCorp\", then \"ESCorp contracts\": these are ESCorp missions that trade your blocks for credits, and they pay much more than selling them to the merchant robot. The special contract never expires and gives you an %chest%.","Activez l'ordinateur de bord (en vert), ouvrez \"Contacter l'ESCorp\" puis \"Contrats ESCorp\" : ce sont des missions de l'ESCorp qui échangent vos blocs contre des crédits, bien plus rentables que de les vendre au robot marchand. Le contrat spécial n'expire pas et vous donne un %chest%."];
 	_g.h["computer"] = ["Activa el ordenador de a bordo (en verde), abre \"Nave\" y luego \"Modificar la nave\".","Activate the on-board computer (in green), open \"Ship\", then \"Modify the ship\".","Activez l'ordinateur de bord (en vert), ouvrez \"Vaisseau\" puis \"Modifier le vaisseau\"."];
 	_g.h["hangar"] = ["Apunta a la puerta de la nave y %click% una vez para abrirla. Luego tapa los agujeros del techo (en verde) con tu %hull%: la nave tiene que ser estanca.","Aim at the ship's door and %click% once to open it. Then fill the holes in the roof (in green) with your %hull%: the ship must be airtight.","Visez la porte du vaisseau et %click% une fois pour l'ouvrir. Bouchez ensuite les trous du toit (en vert) avec votre %hull% : le vaisseau doit être étanche."];
@@ -312734,6 +313077,7 @@ Tutorial.LEAVE = 11;
 Tutorial.DONE = 12;
 Tutorial.DATABASE = 13;
 Tutorial.CONTRACTS = 14;
+Tutorial.INVENTORY = 15;
 Tutorial.NEED_CITRONOX = 3;
 Tutorial.NEED_ETHERIUM = 2;
 Tutorial.HULL_TIME = 9.;

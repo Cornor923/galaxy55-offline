@@ -81320,7 +81320,7 @@ GameServer.prototype = {
 				var _g1 = m.version;
 				var _g2 = m.content;
 				var _g3 = m.eph;
-				if(_g != 38 || _g1 != "1.1" || _g2 != GameVersion.contentHash()) {
+				if(_g != 39 || _g1 != "1.1" || _g2 != GameVersion.contentHash()) {
 					s.send(ServerMsg.SRefuse(0,"1.1"));
 					this.files.logConnection("connection " + s.id + " refused: version " + SafeText.clean(_g1,32) + " (protocol " + _g + ", content " + SafeText.clean(_g2,64) + ")",s.ip);
 					this.close(s);
@@ -89733,7 +89733,7 @@ Msg.decodeClient = function(b) {
 		m = ClientMsg.CKub(r.uintIn(0,3),r.string(64),r.uintIn(1,4096));
 		break;
 	case 50:
-		m = ClientMsg.CTuto(r.uintIn(0,14));
+		m = ClientMsg.CTuto(r.uintIn(0,15));
 		break;
 	case 51:
 		m = ClientMsg.CSignSet(r.uintIn(0,4096),r.uintIn(0,4096),r.uintIn(0,512),r.string(64),r.string(64),r.string(64));
@@ -111990,7 +111990,7 @@ ServerWorlds.prototype = {
 	}
 	,tutoStep: function(s,step) {
 		var t = s.record == null ? null : s.record.tuto;
-		if(t == null || step < 0 || step > 14 || !s.tutoRate.take() || t.step == step) {
+		if(t == null || step < 0 || step > 15 || !s.tutoRate.take() || t.step == step) {
 			return;
 		}
 		t.step = step;
@@ -113408,6 +113408,7 @@ Settings.load = function() {
 	var path = AtomicFile.found(Settings.dir() + "/settings.json");
 	if(path == null) {
 		Settings.firstRun = true;
+		Settings.newKeys = true;
 		var l = Settings.firstLang != null ? Settings.firstLang() : null;
 		if(l != null && Lang.CODES.indexOf(l) >= 0) {
 			Settings.lang = l;
@@ -113511,6 +113512,10 @@ Settings.load = function() {
 		if(Settings.keysLoad != null) {
 			Settings.keysLoad(o.keys);
 		}
+		Settings.newKeys = o.newKeys == true;
+		if(!Settings.newKeys && Settings.keysOld != null) {
+			Settings.keysOld(o.keys);
+		}
 		Settings.stored = Settings.json();
 	} catch( _g ) {
 		haxe_NativeStackTrace.lastError = _g;
@@ -113541,7 +113546,7 @@ Settings.myPseudo = function() {
 	return Settings.pseudo;
 };
 Settings.json = function() {
-	return JSON.stringify({ lang : Settings.lang, mouseSens : Settings.mouseSens, fov : Settings.fov, volume : Settings.volume, fullscreen : Settings.fullscreen, invertY : Settings.invertY, turnKeys : Settings.turnKeys, wheelWrap : Settings.wheelWrap, helpText : Settings.showHelp, placePreview : Settings.placePreview, selectBox : Settings.selectBox, waterWaves : Settings.waterWaves, targetName : Settings.targetName, vsync : Settings.vsync, maxFps : Settings.maxFps, pseudo : Settings.pseudo, hostPort : Settings.hostPort, kubeInvited : Settings.kubeInvited, kubeGuided : Settings.kubeGuided, chatMyDeath : Settings.chatMyDeath, chatDeaths : Settings.chatDeaths, chatJoins : Settings.chatJoins, chatPlanet : Settings.chatPlanet, chatCleared : Settings.chatCleared, keys : Settings.keysSave != null ? Settings.keysSave() : null},null,"  ");
+	return JSON.stringify({ lang : Settings.lang, mouseSens : Settings.mouseSens, fov : Settings.fov, volume : Settings.volume, fullscreen : Settings.fullscreen, invertY : Settings.invertY, turnKeys : Settings.turnKeys, wheelWrap : Settings.wheelWrap, helpText : Settings.showHelp, placePreview : Settings.placePreview, selectBox : Settings.selectBox, waterWaves : Settings.waterWaves, targetName : Settings.targetName, vsync : Settings.vsync, maxFps : Settings.maxFps, pseudo : Settings.pseudo, hostPort : Settings.hostPort, kubeInvited : Settings.kubeInvited, kubeGuided : Settings.kubeGuided, chatMyDeath : Settings.chatMyDeath, chatDeaths : Settings.chatDeaths, chatJoins : Settings.chatJoins, chatPlanet : Settings.chatPlanet, chatCleared : Settings.chatCleared, newKeys : Settings.newKeys, keys : Settings.keysSave != null ? Settings.keysSave() : null},null,"  ");
 };
 Settings.save = function() {
 	var s = Settings.json();
@@ -124485,9 +124490,9 @@ KubData.UNLISTED = 100000.;
 KubText.T = (function($this) {
 	var $r;
 	var _g = new haxe_ds_StringMap();
-	_g.h["computer.database"] = ["Base de datos ESCorp","ESCorp database","Base de données ESCorp"];
-	_g.h["title"] = ["BASE DE DATOS ESCORP","ESCORP DATABASE","BASE DE DONNÉES ESCORP"];
-	_g.h["tab.kubindex"] = ["Kubindex","Kubindex","Kubindex"];
+	_g.h["open"] = ["Kubindex","Kubindex","Kubindex"];
+	_g.h["title"] = ["KUBINDEX","KUBINDEX","KUBINDEX"];
+	_g.h["tab.kubindex"] = ["Kubes","Kubes","Kubes"];
 	_g.h["tab.planets"] = ["Espacio","Space","Espace"];
 	_g.h["tab.recipes"] = ["Recetas","Recipes","Recettes"];
 	_g.h["hint"] = ["Tab: pestaña   Flechas: elegir   Intro: abrir   Esc: cerrar","Tab: tab   Arrows: choose   Enter: open   Esc: close","Tab : onglet   Flèches : choisir   Entrée : ouvrir   Échap : fermer"];
@@ -124780,7 +124785,7 @@ Lang.T = (function($this) {
 	_g.h["mode.toCreative"] = ["Volver a creativo","Back to creative","Revenir en créatif"];
 	_g.h["mode.now.survival"] = ["Modo supervivencia","Survival mode","Mode survie"];
 	_g.h["mode.now.creative"] = ["Modo creativo","Creative mode","Mode créatif"];
-	_g.h["hud.survival"] = ["Supervivencia (partida creativa): %palette% abre el inventario, con el botón para volver a creativo","Survival (creative game): %palette% opens the inventory, with the button to go back to creative","Survie (partie créative) : %palette% ouvre l'inventaire, avec le bouton pour revenir en créatif"];
+	_g.h["hud.survival"] = ["Supervivencia (partida creativa): %palette% abre el inventario, con el botón para volver a creativo   %kubindex% Kubindex","Survival (creative game): %palette% opens the inventory, with the button to go back to creative   %kubindex% Kubindex","Survie (partie créative) : %palette% ouvre l'inventaire, avec le bouton pour revenir en créatif   %kubindex% Kubindex"];
 	_g.h["palette.title"] = ["Bloques","Blocks","Blocs"];
 	_g.h["palette.search"] = ["Buscar (Tab)","Search (Tab)","Rechercher (Tab)"];
 	_g.h["palette.none"] = ["Ningún bloque se llama \"%q%\"","No block is called \"%q%\"","Aucun bloc ne s'appelle \"%q%\""];
@@ -124788,9 +124793,9 @@ Lang.T = (function($this) {
 	_g.h["palette.editor.over"] = ["%n% kubes del editor no caben (%max% como mucho)","%n% editor kubes don't fit (%max% at most)","%n% kubes de l'éditeur ne tiennent pas (%max% au plus)"];
 	_g.h["palette.hint"] = ["Clic / A: poner en la casilla elegida   Rueda / LB RB: cambiar de pagina   %palette% / Esc / B: cerrar","Click / A: put in the selected slot   Wheel / LB RB: change page   %palette% / Esc / B: close","Clic / A : mettre dans la case choisie   Molette / LB RB : changer de page   %palette% / Échap / B : fermer"];
 	_g.h["hud.pilot"] = ["Pilotando: %move% mover la nave   Ratón girar la cámara   %leave% / Esc dejar la nave aquí","Piloting: %move% move the ship   Mouse turn the camera   %leave% / Esc leave the ship here","Pilotage : %move% déplacer le vaisseau   Souris tourner la caméra   %leave% / Échap laisser le vaisseau ici"];
-	_g.h["hud.creative"] = ["Creativo: %palette% abre la paleta de bloques","Creative: %palette% opens the block palette","Créatif : %palette% ouvre la palette de blocs"];
+	_g.h["hud.creative"] = ["Creativo: %palette% abre la paleta de bloques   %kubindex% Kubindex","Creative: %palette% opens the block palette   %kubindex% Kubindex","Créatif : %palette% ouvre la palette de blocs   %kubindex% Kubindex"];
 	_g.h["hud.anomaly"] = ["Anomalía: %n%","Anomaly: %n%","Anomalie : %n%"];
-	_g.h["hud.inventory"] = ["%palette% abre el inventario","%palette% opens the inventory","%palette% ouvre l'inventaire"];
+	_g.h["hud.inventory"] = ["%palette% inventario   %kubindex% Kubindex","%palette% inventory   %kubindex% Kubindex","%palette% inventaire   %kubindex% Kubindex"];
 	_g.h["invscreen.title"] = ["Inventario","Inventory","Inventaire"];
 	_g.h["invscreen.hint"] = ["Arrastrar: mover, juntar o cambiar   Clic derecho: la mitad, o dejar una   Mayús / Ctrl + clic: la mitad / una   Doble clic: juntar   Fuera del panel: tirar (clic derecho: una)   %slots% sobre una casilla: cambiarla   %drop%: tirar   Mando: A, X mitad/una, Y tirar   %palette% / Esc / B: cerrar","Drag: move, merge or swap   Right click: take half, or put one   Shift / Ctrl + click: half / one   Double click: gather   Outside the panel: throw (right click: one)   %slots% over a slot: swap with it   %drop%: throw   Gamepad: A, X half/one, Y throw   %palette% / Esc / B: close","Glisser : déplacer, regrouper ou échanger   Clic droit : la moitié, ou poser un   Maj / Ctrl + clic : la moitié / un   Double-clic : regrouper   Hors du panneau : jeter (clic droit : un)   %slots% sur une case : l'échanger   %drop% : jeter   Manette : A, X moitié/un, Y jeter   %palette% / Échap / B : fermer"];
 	_g.h["size.large"] = ["Grande (384)","Large (384)","Grand (384)"];
@@ -124847,6 +124852,14 @@ Lang.T = (function($this) {
 	_g.h["turnkeys.turn"] = ["Girar (como el original)","Turn (like the original)","Tourner (comme l'original)"];
 	_g.h["wheelwrap"] = ["Rueda del ratón en bucle","Mouse wheel wraps around","Molette en boucle"];
 	_g.h["options.keys"] = ["Configurar las teclas","Customize keys","Personnaliser les touches"];
+	_g.h["newkeys.title"] = ["TECLAS NUEVAS","NEW KEYS","NOUVELLES TOUCHES"];
+	_g.h["newkeys.inventory"] = ["El inventario se abre ahora con E. Si prefieres I, puedes dejarlo como estaba.","The inventory now opens with E. If you prefer I, you can leave it as it was.","L'inventaire s'ouvre maintenant avec E. Si vous préférez I, vous pouvez le laisser comme avant."];
+	_g.h["newkeys.helmet"] = ["Casco: %helmet%, en lugar de H.","Helmet: %helmet%, instead of H.","Casque : %helmet%, au lieu de H."];
+	_g.h["newkeys.kubindex"] = ["Kubindex: %kubindex%, desde cualquier sitio.","Kubindex: %kubindex%, from anywhere.","Kubindex : %kubindex%, n'importe où."];
+	_g.h["newkeys.action"] = ["Excavar o colocar: solo el clic izquierdo, ya no E ni Mayús.","Dig or place: left click only, no longer E or Shift.","Creuser ou poser : clic gauche seulement, plus E ni Maj."];
+	_g.h["newkeys.options"] = ["Todas las teclas se cambian en Opciones > Controles.","All the keys can be changed in Options > Controls.","Toutes les touches se changent dans Options > Commandes."];
+	_g.h["newkeys.use"] = ["Inventario con %k%","Inventory on %k%","Inventaire sur %k%"];
+	_g.h["newkeys.keep"] = ["Seguir con %k%","Keep %k%","Garder %k%"];
 	_g.h["keys.title"] = ["TECLAS","KEYS","TOUCHES"];
 	_g.h["keys.hint"] = ["Intro o clic: cambiar la tecla   Supr: borrarla   Esc: volver","Enter or click: change the key   Delete: clear it   Esc: back","Entrée ou clic : changer la touche   Suppr : l'effacer   Échap : retour"];
 	_g.h["keys.press"] = ["Pulsa una tecla o un botón del ratón para \"%a%\"   (Esc: cancelar)","Press a key or a mouse button for \"%a%\"   (Esc: cancel)","Appuyez sur une touche ou un bouton de la souris pour \"%a%\"   (Échap : annuler)"];
@@ -124876,6 +124889,9 @@ Lang.T = (function($this) {
 	_g.h["key.helmet"] = ["Casco","Helmet","Casque"];
 	_g.h["key.fps"] = ["Coordenadas y FPS","Coordinates and FPS","Coordonnées et FPS"];
 	_g.h["key.palette"] = ["Inventario / paleta de bloques (creativo)","Inventory / block palette (creative)","Inventaire / palette de blocs (créatif)"];
+	_g.h["key.kubindex"] = ["Kubindex","Kubindex","Kubindex"];
+	_g.h["key.pad.palette"] = ["mando: pulsa la palanca derecha","gamepad: press the right stick","manette : clic sur le stick droit"];
+	_g.h["key.pad.kubindex"] = ["mando: cruceta arriba","gamepad: d-pad up","manette : croix haut"];
 	_g.h["key.save"] = ["Guardar la partida","Save the game","Sauvegarder la partie"];
 	_g.h["key.screenshot"] = ["Captura de pantalla","Screenshot","Capture d'écran"];
 	_g.h["key.leave"] = ["Dejar la nave aquí","Leave the ship here","Laisser le vaisseau ici"];
@@ -125911,7 +125927,7 @@ ClientPlace.WNone = 0;
 ClientPlace.WHangar = 1;
 ClientPlace.WMother = 2;
 ClientPlace.MAX = 2;
-Msg.PROTOCOL = 38;
+Msg.PROTOCOL = 39;
 Msg.CHANGES_MAX = 65536;
 Msg.EDITS_MAX = 67108864;
 Msg.PLANET_FRAME = 67112960;
@@ -126360,6 +126376,7 @@ Settings.chatCleared = 0.;
 Settings.firstRun = false;
 Settings.kubeInvited = false;
 Settings.kubeGuided = false;
+Settings.newKeys = false;
 ShipChests.PREFIX = "s:";
 ShipChests.BASE_MAX = 4;
 ShipChests.MAX_PER_LEVEL = 2;
@@ -126423,7 +126440,7 @@ LocalTransport.jitter = 0.;
 TutoSetup.PLANET = 0;
 TutoSetup.HOLES = [[4,7,4],[5,7,4]];
 TutoSetup.GIFT = 30;
-TutoSetup.STEP_MAX = 14;
+TutoSetup.STEP_MAX = 15;
 UnknownBlocks.BACKUPS = "backups";
 WebStore.SESSION_DAYS = 30;
 WebStore.MAX_FILE = 2097152;
