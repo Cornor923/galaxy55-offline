@@ -435,6 +435,20 @@ class ServerAnticheat {
 		return z < 0 || z >= WorldData.HEIGHT ? null : w.block(Math.floor(x), Math.floor(y), Std.int(z));
 	}
 
+	/** la celda, o el agua que la llena (una planta, una dalle, una puerta abierta...): lo que el juego trata como agua (GameView.wetAt) */
+	static inline function wetAt( w : WorldData, x : Float, y : Float, z : Float ) : Block {
+		return z < 0 || z >= WorldData.HEIGHT ? null : w.liquidBlock(Math.floor(x), Math.floor(y), Std.int(z));
+	}
+
+	/**
+	 * anadido del port (los Abismos): bajo el agua se respira en las burbujas de una fuente de aire, y cerca de una campana de aire el
+	 * aire no baja (GameView.doMove). Los ojos con el mismo margen que en body, y la campana un bloque mas lejos
+	 */
+	static function breathes( inst : PlanetInstance, x : Float, y : Float, z : Float ) : Bool {
+		var w = inst.world, ix = Math.floor(x), iy = Math.floor(y);
+		return w.inBubbles(ix, iy, Std.int(z + 1.3)) || w.inBubbles(ix, iy, Std.int(z + 1.6)) || inst.process.airNear(x, y, z, 1);
+	}
+
 	/**
 	 * anadido del port: los Corazones de nube (BFCushion) de la columna de x, y desde la celda de los pies en z0 (+ 0.1) hasta la
 	 * de z1, sin esta (contada en el estado anterior): lo atravesado bajando de z1 a z0
@@ -456,7 +470,7 @@ class ServerAnticheat {
 	 * (la posicion llega con retraso al aterrizar)
 	 */
 	static function supported( w : WorldData, x : Float, y : Float, z : Float ) : Bool {
-		if( liquid(cellAt(w, x, y, z + 0.1)) || liquid(cellAt(w, x, y, z + 0.6)) ) return true;
+		if( liquid(wetAt(w, x, y, z + 0.1)) || liquid(wetAt(w, x, y, z + 0.6)) ) return true;
 		for( dz in [0.05, 0.35, 0.6] )
 			for( f in FEET )
 				if( w.collidePoint(x + f.x, y + f.y, z - dz) ) return true;
@@ -789,10 +803,10 @@ class ServerAnticheat {
 			// aterriza: tras una caida que mata, la muerte debe llegar (no en un liquido; si en la arena movediza). La altura de la
 			// caida, sin los Corazones de nube atravesados
 			var fall = tr.air && softLanding(w, p.x, p.y, p.z) ? 0. : tr.peakZ - p.z - tr.cushion;
-			if( tr.air && !tuto && fall >= lim.lethal && !softLiquid(cellAt(w, p.x, p.y, p.z + 0.1)) && now - tr.deathAt > 2 ) {
+			if( tr.air && !tuto && fall >= lim.lethal && !softLiquid(wetAt(w, p.x, p.y, p.z + 0.1)) && now - tr.deathAt > 2 ) {
 				tr.lethalAt = now;
 				tr.lethalFall = fall;
-			} else if( tr.air && !tuto && !softLiquid(cellAt(w, p.x, p.y, p.z + 0.1)) && now - tr.deathAt > 2 ) {
+			} else if( tr.air && !tuto && !softLiquid(wetAt(w, p.x, p.y, p.z + 0.1)) && now - tr.deathAt > 2 ) {
 				// una caida que no mata tambien hace dano (GameView.fallImpact)
 				var dmg = lim.fallHurt(fall);
 				if( dmg > 0 ) hurt(tr, dmg, DFall, now, lim);
@@ -863,8 +877,8 @@ class ServerAnticheat {
 			tr.hurt = 0;
 			tr.hurtAt = -1;
 		}
-		// los ojos (1.5, con margen) bajo un liquido
-		if( !tuto && liquid(cellAt(w, p.x, p.y, p.z + 1.3)) && liquid(cellAt(w, p.x, p.y, p.z + 1.6)) ) {
+		// los ojos (1.5, con margen) bajo un liquido, sin nada con que respirar
+		if( !tuto && liquid(cellAt(w, p.x, p.y, p.z + 1.3)) && liquid(cellAt(w, p.x, p.y, p.z + 1.6)) && !breathes(s.instance, p.x, p.y, p.z) ) {
 			if( tr.underSince < 0 ) {
 				tr.underSince = now;
 				tr.healNear = false;

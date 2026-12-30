@@ -842,18 +842,23 @@ class WorldProcess {
 	 * anti-triche del servidor (ServerAnticheat.mine): algun turbo minero (BFTrack TMiningSpeed) a menos de su radio y extra
 	 * bloques de (hx, hy, hz), contado como en updateTrack
 	 */
-	public function turboNear( hx : Float, hy : Float, hz : Float, extra : Float ) : Bool {
+	public inline function turboNear( hx : Float, hy : Float, hz : Float, extra : Float ) : Bool return trackNear(TMiningSpeed, hx, hy, hz, extra);
+
+	/** lo mismo con una campana de aire (TAirSupply): bajo el agua, el aire no baja (airSupply; ServerAnticheat.body) */
+	public inline function airNear( hx : Float, hy : Float, hz : Float, extra : Float ) : Bool return trackNear(TAirSupply, hx, hy, hz, extra);
+
+	function trackNear( kind : TriggerEffect, hx : Float, hy : Float, hz : Float, extra : Float ) : Bool {
 		var s = world.size;
 		inline function realDist( d : Float ) return d > s * 0.5 ? d - s : (d < -s * 0.5 ? d + s : d);
 		var x = hx - 0.5, y = hy - 0.5, z = hz - 0.5;
 		for( t in tracks ) {
-			var speed = false;
+			var found = false;
 			for( f in t.b.flags )
 				switch( f ) {
-				case BFTrack(TMiningSpeed, _): speed = true;
+				case BFTrack(k, _): if( k == kind ) found = true;
 				default:
 				}
-			if( !speed || get(t.x, t.y, t.z) != t.b ) continue;
+			if( !found || get(t.x, t.y, t.z) != t.b ) continue;
 			var dx = realDist(t.x - x), dy = realDist(t.y - y), dz = t.z - z, r = t.dist + extra;
 			if( dx * dx + dy * dy + dz * dz < r * r ) return true;
 		}

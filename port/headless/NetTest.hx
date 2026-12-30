@@ -2430,6 +2430,35 @@ class NetTest {
 		for( _ in 0...40 ) play(ls, sx, sy, surf - 1.0);
 		wait(8);
 		check("anticheat: bajo el agua con el juego parado 2 min (pestana de fondo): nada", total() == 0 && fixed == 0, countsText());
+		// los Abismos: se respira bajo el agua en las burbujas de una fuente de aire y cerca de una campana de aire (3 min cada vez).
+		// Lejos de ellas, el aire se acaba como siempre (la comprobacion "sin aire mas de lo posible", mas abajo)
+		function cell( x : Int, y : Int, z : Int, b : Block ) : Block {
+			var old = w.block(x, y, z);
+			w.setBlock(x, y, z, b);
+			ls.instance.process.onSet(x, y, z, old, b);
+			return old;
+		}
+		function dive( what : String, z : Float, secs : Int ) {
+			var t0 = total(), f0 = fixed;
+			place(ls, sx, sy, z);
+			for( _ in 0...secs * 20 ) play(ls, sx, sy, z);
+			for( _ in 0...40 ) play(ls, sx, sy, surf - 1.0);
+			wait(8);
+			check("anticheat: " + secs + " s bajo el agua " + what + ": nada", total() == t0 && fixed == f0, countsText() + " (" + (fixed - f0) + ")");
+		}
+		var bed = cell(sea.x, sea.y, seaBottom - 1, Block.get(BAbyssVent));
+		dive("en las burbujas de una fuente de aire", seaBottom + 0.01, 180);
+		cell(sea.x, sea.y, seaBottom - 1, bed);
+		bed = cell(sea.x + 5, sea.y, seaBottom - 1, Block.get(BAbyssAirBell));
+		dive("a 5 bloques de una campana de aire", seaBottom + 0.01, 180);
+		cell(sea.x + 5, sea.y, seaBottom - 1, bed);
+		// la celda de una planta, de una puerta abierta... metida en el agua es agua (WorldData.soakedId): se nada en ella sin caer
+		for( k in [BAbyssSeagrass, BShipDoorOpen] ) {
+			var was = [for( z in 0...3 ) w.block(sea.x, sea.y, seaBottom + z)];
+			for( z in 0...3 ) w.setBlock(sea.x, sea.y, seaBottom + z, Block.get(k));
+			dive("dentro de " + k, seaBottom + 1.2, 20);
+			for( z in 0...3 ) w.setBlock(sea.x, sea.y, seaBottom + z, was[z]);
+		}
 		// pilotar la nave 20 s a toda velocidad y bajar donde se para; morir a 150 bloques de ella y volver a ella
 		place(ls, gx + 3, gy, gz);
 		cheat.onShipOffset(ls, Std.int(gx + 3), Std.int(gy));
