@@ -752,7 +752,7 @@ class SaveTest {
 		check("sectores: otra constelacion y otra semilla", sameName == 0 && near == 0, sameName + " " + near);
 		var news = 0;
 		for( n in NEW ) news += counts.get(n);
-		check("sector Beta: 7 de cada 10 planetas son de los nuevos", Math.abs(news / total - 0.7) < 0.02, "" + news / total);
+		check("sector Beta: 8 de cada 10 planetas son de los nuevos", Math.abs(news / total - 0.8) < 0.02, "" + news / total);
 		check("sectores: los de otros jugadores no son de ninguno", Sectors.ofSystem(Off.FOREIGN) == 0 && Sectors.ofSystem(Off.FOREIGN_FIRST + 350) == 0
 			&& Sectors.COUNT * Sectors.IDS <= Off.FOREIGN);
 
