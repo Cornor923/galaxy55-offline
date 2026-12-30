@@ -222,9 +222,9 @@ class ExpRoom {
 	 * Color de cada sector, el mismo en todas las galaxias (cambio del port, Sectors: en el original salia de su semilla, uno de
 	 * BG_COLORS): Alpha azul verdoso, Beta violeta. Los de sus nebulosas van en el mismo tono. Los sistemas siguen con los suyos
 	 */
-	static var SECTOR_BG = [0x368189, 0x6A4C9C];
+	static var SECTOR_BG = [0x34767D, 0x6A4C9C];
 	static var SECTOR_GALAXY = [
-		[0x314E79, 0x6480CA, 0x2D99AC, 0x2F9F80, 0x4C8FC4],
+		[0x293D5B, 0x526598, 0x2A7582, 0x2B7862, 0x416F93],
 		[0x8A56A9, 0xBE4183, 0x6F5BD0, 0xA44FC4],
 	];
 	/** colores de las nebulosas del sector */
