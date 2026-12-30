@@ -31,7 +31,7 @@ computer
 wait 3
 print menu
 shot mp_renoncer_ordinateur
-button 6
+button 5
 wait 3
 print menu
 shot mp_renoncer_question

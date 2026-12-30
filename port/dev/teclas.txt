@@ -25,7 +25,7 @@ print keyinfo
 shot teclas_espera
 tap j
 wait 2
-# casilla 2: E, que ya usa Excavar o colocar: las dos en rojo y abajo el aviso
+# casilla 2: E, que ya usa el inventario: las dos en rojo y abajo el aviso
 keyrow jump 1
 tap enter
 wait 1

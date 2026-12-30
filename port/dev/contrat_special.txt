@@ -6,7 +6,7 @@
 # tablero sigue debajo (captura special_livre). El aviso de arriba a la derecha espera a que se cierre el panel (avisos=...
 # esperan 1) y sale al volver al juego (captura special_aviso). Se guarda y se recarga: sigue cumplido y el panel ya no lo
 # ofrece (el tablero vuelve arriba, captura special_recarga). Despues, el tutorial: el boton Contratos sigue
-# desactivado en el paso de la Base de datos (13), se activa al abrirla (paso 14, texto "contracts") y abrir los contratos
+# desactivado en el paso del Kubindex (13), se activa en el suyo (paso 14, texto "contracts") y abrir los contratos
 # pasa al paso del ordenador (9). Con -Extra "--lang=fr". Unos 3 minutos: -Timeout 300
 wait 3
 contracts empty
@@ -90,9 +90,7 @@ wait 3
 contracts
 wait 3
 print contracts
-kub
-wait 5
-kub close
+tuto step 14
 wait 3
 print tuto
 computer

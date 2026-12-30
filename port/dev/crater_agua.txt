@@ -11,7 +11,7 @@ winsize 1280 720
 wait 30
 creative
 helptext 0
-tap h
+tap c
 wait 300
 # desde arriba: la franja del borde este del cratere (x 170..200, y 26)
 tp 186 8 75

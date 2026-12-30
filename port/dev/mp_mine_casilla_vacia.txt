@@ -26,16 +26,16 @@ print inv
 print select
 trace
 # 1) el boton pulsado mucho despues de recoger el bloque
-press e
+press mouseleft
 wait 90
 print inv
-release e
+release mouseleft
 wait 30
 print inv
 # 2) un clic nuevo: se pone lo recogido
-press e
+press mouseleft
 wait 10
-release e
+release mouseleft
 wait 30
 print inv
 mp leave

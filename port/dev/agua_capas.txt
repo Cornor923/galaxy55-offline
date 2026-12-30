@@ -12,7 +12,7 @@ winsize 1280 720
 wait 30
 creative
 helptext 0
-tap h
+tap c
 filla 30 30 98 98 58 95 none
 filla 30 30 98 98 58 68 BRock
 filla 31 31 97 97 69 72 BWater

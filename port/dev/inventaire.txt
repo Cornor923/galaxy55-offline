@@ -1,7 +1,7 @@
-# pantalla de inventario del modo aventura (InvScreen, tecla I): arrastrar, juntar, cambiar, mitad, una a una, doble clic,
-# tirar fuera del panel, teclas 1-0 y R sobre una casilla, mando, cerrar con I y Esc. La pila del cursor sigue en su casilla
+# pantalla de inventario del modo aventura (InvScreen, tecla E): arrastrar, juntar, cambiar, mitad, una a una, doble clic,
+# tirar fuera del panel, teclas 1-0 y R sobre una casilla, mando, cerrar con E y Esc. La pila del cursor sigue en su casilla
 # hasta dejarla: "print inv" (el inventario de verdad) la cuenta siempre; "print invscreen" muestra lo que se ve y el cursor.
-# Casillas 0-9 = las de la barra (1-0). En creativo, I sigue abriendo la paleta.
+# Casillas 0-9 = las de la barra (1-0). En creativo, E sigue abriendo la paleta.
 wait 3
 planet
 wait 30
@@ -9,7 +9,7 @@ contracts empty
 give BIron 40
 slot 1
 wait 2
-tap i
+tap e
 wait 3
 print invscreen
 # arrastrar a una casilla vacia: el hierro pasa de 0 a 3; la casilla elegida (1) no cambia
@@ -110,13 +110,13 @@ invscreen move 6
 print invscreen
 wait 2
 shot inventaire_ouvert
-# I cierra; lo del cursor no se ha ido del inventario
-tap i
+# E cierra; lo del cursor no se ha ido del inventario
+tap e
 wait 3
 print invscreen
 print inv
 # Esc tambien cierra (sin pausar)
-tap i
+tap e
 wait 3
 print invscreen
 tap esc
@@ -133,11 +133,11 @@ tp 58.5 61.5 111 0 0
 wait 10
 contracts empty
 give BGlass 10
-tap i
+tap e
 wait 3
 invscreen drag 0 out
 print inv
-tap i
+tap e
 wait 90
 print loose
 walk 1
@@ -150,20 +150,20 @@ tap r
 wait 3
 print inv
 print loose
-# en creativo, I abre la paleta
+# en creativo, E abre la paleta
 creative
-tap i
+tap e
 wait 3
 print palette
 print invscreen
 close
 wait 3
-# partida creativa en supervivencia: I abre esta pantalla con el boton "Volver a creativo" arriba a la derecha; el boton
-# vuelve a creativo y la cierra; en creativo, I abre la paleta con "Pasar a supervivencia"
+# partida creativa en supervivencia: E abre esta pantalla con el boton "Volver a creativo" arriba a la derecha; el boton
+# vuelve a creativo y la cierra; en creativo, E abre la paleta con "Pasar a supervivencia"
 creativegame
 mode survival
 give BGlass 8
-tap i
+tap e
 wait 3
 print mode
 print invscreen
@@ -173,7 +173,7 @@ shot inventaire_survie
 modebutton
 wait 3
 print mode
-tap i
+tap e
 wait 3
 print mode
 close

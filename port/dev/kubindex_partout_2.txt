@@ -1,0 +1,80 @@
+# El Kubindex con su tecla (Q), segunda parte (kubindex_partout): en el hangar, en la nodriza, con la cantina abierta (nada) y desde la
+# paleta del modo creativo, salvo escribiendo en la busqueda. print kub: panel=cerrado / pestana 0. -Timeout 300 -Extra "--lang=fr"
+wait 3
+ship
+wait 10
+# el hangar
+hangar
+waitfor ready
+wait 30
+tap q
+wait 5
+print kub
+tap q
+wait 5
+hangarexit
+waitfor planet
+wait 30
+# la nodriza
+mothership
+waitfor ready
+wait 60
+print mode
+tap q
+wait 5
+print kub
+tap esc
+wait 5
+print kub
+newgame 4242
+waitfor planet 6000
+wait 30
+# creativo: la paleta y su busqueda
+creative
+wait 3
+tap e
+wait 5
+print palette
+shot kub_partout_paleta
+tap tab
+wait 3
+tap q
+wait 5
+print kub
+tap esc
+wait 3
+print mode
+tap e
+wait 5
+tap q
+wait 5
+print mode
+print kub
+tap q
+wait 5
+print kub
+# la cantina abierta: Q y E no abren nada (el juego sigue con ella) y Esc la cierra
+planet
+wait 30
+find ship
+filla fx+3 fy-1 fx+13 fy+14 79 79 BRock
+filla fx+3 fy-1 fx+13 fy+14 80 86 none
+tp fx+6.5 fy+3.5 80 0 -0.25
+wait 19
+setp fx+8 fy+3 80 BChest
+find BChest 4
+activate fx fy fz
+wait 4
+print chest
+tap q
+wait 5
+tap e
+wait 5
+print kub
+print mode
+print chest
+tap esc
+wait 5
+print chest
+print menu
+quit

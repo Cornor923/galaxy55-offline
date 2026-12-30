@@ -1,6 +1,8 @@
-# Base de datos ESCorp en el tutorial: tras fabricar el blindaje (PLATES) el paso DATABASE marca el ordenador de a bordo y pide
-# abrir la base de datos (antes de su paso no sale en el ordenador); abrirla pasa a CONTRACTS. Lo que se mina en el tutorial
-# queda en el Kubindex. Ir al hangar sin abrirla (Nave > Modificar la nave) tambien vale. -Timeout 300 -Extra "--lang=fr"
+# Tutorial entero con el Kubindex y el inventario: recien aterrizado (SPACE pasa a DATABASE, 13) pide abrir el Kubindex (Q; A con
+# --keyboard=azerty) y mirar la pagina de Terres Rouges. Abrirlo no basta: el paso sigue en 13 con la pestana Espacio marcada en verde
+# y la frase de abajo; con la pagina a la vista pasa a EXIT (1). Sin blindaje, ir al hangar en el paso 13 no lo salta. Con la bauxita
+# (5) pide el inventario (15, E) y al cerrarlo, volver a la nave (6). Con el blindaje, los contratos (14). Una partida de la 1.1
+# guardada en 13 con el blindaje hecho sigue por los contratos, y en el hangar por los agujeros (10). -Timeout 300 -Extra "--lang=fr"
 wait 3
 tuto new 4242
 waitfor map
@@ -9,47 +11,86 @@ waitfor window
 expbutton
 waitfor planet
 wait 30
+print tuto
 print kub
-ship
-wait 10
-# al principio el ordenador solo tiene Despegar y Nave: la base de datos no sale (panel=cerrado aunque se pida)
+shot kub_tuto_llegada
+# el ordenador solo tiene Despegar y Nave (y Cerrar y Pasar el tutorial): el Kubindex ya no sale en el
 computer
 wait 5
-shot kub_tuto_menu_debut
+print menu
+shot kub_tuto_menu
 close
 wait 3
-kub
-wait 3
+hangar
+waitfor ready
+wait 30
+print tuto
+hangarexit
+waitfor planet
+wait 30
+print tuto
+# abrir y cerrar sin mirar la pagina: sigue en 13
+tap q
+wait 5
 print kub
+print tuto
+shot kub_tuto_abierto
+tap q
+wait 5
+print kub
+print tuto
+# la pestana Espacio ensena la pagina: paso 1
+tap q
+wait 5
+tap tab
+wait 5
+print kub
+print tuto
+shot kub_tuto_pagina
+tap esc
+wait 5
+print kub
+print menu
+print tuto
+shot kub_tuto_bajar
+# en el planeta: la bauxita pide el inventario
+planet
+wait 20
+tuto step 5
+give BMinAluminium 2
+wait 5
+print tuto
+shot kub_tuto_inventario
+tap e
+wait 5
+print tuto
+print invscreen
+shot kub_tuto_inventario_abierto
+tap e
+wait 5
+print tuto
+# blindaje: contratos
+ship
+wait 10
 tuto step 8
 give BShipHull 2
 wait 5
 print tuto
-shot kub_tuto_paso
-computer
-wait 5
-shot kub_tuto_menu
-close
-wait 3
-kub
-wait 3
-print tuto
-shot kub_tuto_panel
-kub close
-wait 5
-print tuto
-# hangar directamente desde DATABASE: el paso pasa a HANGAR
+# partida de la 1.1 en la Base de datos (13) con el blindaje hecho: la pagina pasa a los contratos
 tuto step 13
-wait 3
-computer
 wait 5
-print menu
-# Nave y, en su submenu, Modificar la nave
-button 1
+print tuto
+tap q
 wait 5
-print menu
-button 0
-waitfor planet
-wait 10
+tap tab
+wait 5
+print tuto
+tap q
+wait 5
+# y desde el hangar, a los agujeros
+tuto step 13
+hangar
+waitfor ready
+wait 30
 print tuto
 quit

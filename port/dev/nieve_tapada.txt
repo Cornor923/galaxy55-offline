@@ -13,7 +13,7 @@ winsize 1280 720
 wait 30
 creative
 helptext 0
-tap h
+tap c
 filla 34 34 94 94 99 127 none
 filla 40 40 88 88 100 100 BWinterRock
 # muro en y = 66: bois Frimas a la izquierda (x > 64), touffes de sapin a la derecha, una ventana de cristal en medio

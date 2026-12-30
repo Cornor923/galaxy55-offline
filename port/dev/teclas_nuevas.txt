@@ -1,0 +1,14 @@
+# Teclas de la 1.2 para quien jugaba antes (GalaxyApp.buildNewKeys): la pantalla con E o I. Los datos llevan un settings.json de
+# antes (sin newKeys). Garder I deja el inventario en I y lo guarda; con el otro boton, E. Lanzar con -Extra "--lang=fr --keyboard=azerty"
+wait 3
+print keys
+planet
+wait 30
+print hud
+pause
+wait 3
+screen newkeys
+wait 3
+shot teclas_nuevas
+print menu
+quit

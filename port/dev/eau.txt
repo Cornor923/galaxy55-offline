@@ -12,7 +12,7 @@ waitfor planet 6000
 wait 60
 creative
 helptext 0
-tap h
+tap c
 winsize 1280 720
 tp 100.5 100.5 82
 wait 5

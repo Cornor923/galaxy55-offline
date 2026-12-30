@@ -1,0 +1,102 @@
+# El tutorial de principio a fin, sin saltar ningun paso (tuto step no se usa): cada print tuto dice el paso en el que se queda.
+# Esperado: 13 (Kubindex), 1 (bajar), 2 (explicacion), 3, 4, 5 (minar), 15 (inventario), 6 (volver), 7, 8 (sintetizador), 14
+# (contratos), 9 (Vaisseau), 10 y 11 (hangar) y la felicitacion, sin tutorial. -Timeout 400 -Extra "--lang=fr --keyboard=azerty"
+wait 3
+tuto new 4242
+waitfor map
+expplanet 0
+waitfor window
+expbutton
+waitfor planet
+wait 30
+print tuto
+# el Kubindex con A y la pagina de Terres Rouges
+tap a
+wait 5
+tap tab
+wait 5
+tap a
+wait 5
+print tuto
+planet
+wait 20
+print tuto
+wait 700
+print tuto
+# citronox, eterium y bauxita
+tuto goto
+tuto mine
+tuto goto
+tuto mine
+tuto goto
+tuto mine
+wait 10
+print tuto
+tuto goto
+tuto mine
+tuto goto
+tuto mine
+wait 10
+print tuto
+tuto goto
+tuto mine
+tuto goto
+tuto mine
+wait 10
+print tuto
+tap e
+wait 5
+tap e
+wait 5
+print tuto
+# al rayo
+tuto goin
+wait 5
+tele
+wait 60
+print tuto
+# sintetizador
+tpl 62.5 63.5 3.0 3.14 -0.45
+wait 5
+setl 59 62 3 BMinAluminium
+activatel 61 62 4
+wait 45
+activatel 61 62 4
+wait 45
+print tuto
+setl 59 62 3 BAluminium
+activatel 61 62 4
+wait 45
+activatel 61 62 4
+wait 45
+print tuto
+# contratos
+computer
+wait 5
+print menu
+escorp button
+wait 5
+button 0
+wait 5
+contracts close
+wait 5
+print tuto
+# Vaisseau > Modifier le vaisseau
+computer
+wait 5
+button 1
+wait 5
+button 0
+waitfor ready
+wait 30
+print tuto
+set 10 9 5 BShipHull
+set 11 9 5 BShipHull
+wait 40
+print tuto
+hangarexit
+waitfor planet
+wait 30
+print tuto
+print inv
+quit

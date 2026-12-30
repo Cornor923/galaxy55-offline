@@ -1,7 +1,7 @@
-# paleta del modo creativo (I): busqueda por nombre. Lanzar con -Extra "--lang=fr".
+# paleta del modo creativo (E): busqueda por nombre. Lanzar con -Extra "--lang=fr".
 # Tab (o un clic en el campo) empieza a escribir; la lista se filtra al escribir, sin mayusculas ni acentos ("eau" = "EAU",
 # "fenetre" = "fenêtre"), por palabras en cualquier orden, en los bloques y en los kubes; primero los nombres con una palabra
-# que empieza asi ("eau": las Eau antes que Barreaux o Chapeau). Escribiendo, I y las flechas no hacen
+# que empieza asi ("eau": las Eau antes que Barreaux o Chapeau). Escribiendo, E y las flechas no hacen
 # nada (la paleta no se cierra, no se marca ninguna casilla); Intro deja el campo y marca el primer bloque; Esc vacia la busqueda
 # y, vacia, cierra la paleta; la cruz la vacia. Sin resultados sale un aviso en medio. print palette: pagina, foco, busqueda,
 # bloques que quedan / todos, "escribiendo" si el campo tiene el teclado. Capturas port/out/palette_recherche_*.png
@@ -76,11 +76,11 @@ print palnames
 shot palette_recherche_kubes
 tap esc
 wait 2
-# escribiendo, I (la tecla de la paleta) escribe una i y no cierra; las flechas no marcan casillas
+# escribiendo, E (la tecla de la paleta) escribe una e y no cierra; las flechas no marcan casillas
 tap tab
 wait 2
-tap i
-type i
+tap e
+type e
 wait 2
 print palette
 tap left
@@ -123,7 +123,7 @@ print palette
 # con la busqueda puesta, I cierra la paleta del todo
 palette
 wait 2
-tap i
+tap e
 wait 3
 print palette
 # al abrirla otra vez la busqueda esta vacia

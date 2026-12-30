@@ -6,7 +6,7 @@
 wait 60
 creative
 helptext 0
-tap h
+tap c
 find anomaly christmastree
 print found
 print gen

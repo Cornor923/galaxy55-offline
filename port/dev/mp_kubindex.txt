@@ -1,0 +1,51 @@
+# multijugador (anadido del port): el Kubindex con su tecla en tu propio servidor. Escribiendo en el chat, Q, E y C son letras (ni
+# Kubindex, ni inventario, ni casco); con el Kubindex abierto el juego sigue y T no abre el chat.
+# port/dev/multirun.ps1 -ScriptList port/dev/mp_kubindex.txt
+waitfor planet
+mp host 55229
+waitfor map 6000
+waitfor system
+expplanet 0
+waitfor window
+expbutton
+waitfor planet 6000
+wait 30
+mp mode 0
+wait 20
+planet
+wait 30
+tap t
+wait 5
+tap q
+tap e
+tap c
+type qec
+wait 5
+print overlay
+print kub
+print mode
+tap enter
+wait 10
+print helmet
+tap q
+wait 10
+print kub
+tap t
+wait 5
+print overlay
+tap q
+wait 10
+print kub
+tap e
+wait 5
+print mode
+tap q
+wait 5
+print kub
+tap esc
+wait 5
+print kub
+print menu
+mp leave
+waitfor mpend 600
+quit

@@ -22,7 +22,7 @@ print inv
 print select
 trace
 # 1) el boton se mantiene pulsado mucho despues de recoger el bloque: el laser sigue en la roca madre, sin poner nada
-press e
+press mouseleft
 wait 30
 print inv
 print block 66 64 57
@@ -30,23 +30,23 @@ wait 120
 print inv
 print block 66 64 57
 print block 67 64 57
-release e
+release mouseleft
 wait 5
 # 2) un clic nuevo con el bloque en la casilla elegida: se pone (es lo que muestra la casilla)
-press e
+press mouseleft
 wait 10
-release e
+release mouseleft
 wait 5
 print inv
 print block 66 64 57
 # 3) excavar con el excavador y, sin soltar, pasar a la casilla 1 (BLamp): se pone en 66 como siempre
 set 66 64 57 none
 slot 0
-press e
+press mouseleft
 wait 5
 slot 1
 wait 10
-release e
+release mouseleft
 wait 5
 print inv
 print block 66 64 57

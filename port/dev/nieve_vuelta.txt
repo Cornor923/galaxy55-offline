@@ -10,7 +10,7 @@ winsize 1280 720
 wait 30
 creative
 helptext 0
-tap h
+tap c
 filla 112 30 127 96 99 127 none
 filla 0 30 14 96 99 127 none
 filla 116 40 127 90 100 100 BWinterRock

@@ -1,0 +1,95 @@
+# El Kubindex con su tecla (Q; A con --keyboard=azerty) en cualquier sitio: a pie en el planeta, en la nave, pilotandola (la nave se
+# queda donde esta y se sigue pilotando) y en el hangar (kubindex_partout_2); con el inventario abierto se cambia de uno a otro (E y Q) y su
+# boton lo abre; con la pausa no hace nada. El casco es C (H ya nada) y E y Mayus ya no excavan. print kub: panel=cerrado / pestana 0. -Timeout 300 -Extra "--lang=fr"
+wait 3
+print keys
+planet
+wait 30
+# a pie, con Q y Esc, sin abrir la pausa
+tap q
+wait 5
+print kub
+shot kub_partout_pie
+tap esc
+wait 5
+print kub
+print menu
+# inventario <-> Kubindex
+tap e
+wait 5
+print mode
+shot kub_partout_inventario
+tap q
+wait 5
+print kub
+print mode
+tap e
+wait 5
+print kub
+print mode
+tap e
+wait 5
+print mode
+# E y Mayus ya no excavan; el clic si
+filla 58 58 72 70 57 66 none
+filla 58 58 72 70 56 56 BRock
+tp 65.4 64.5 57.01 0 0
+wait 5
+set 66 64 57 BSoil
+set 67 64 57 BBedrock
+slot 0
+lookat 66.5 64.5 57.5
+wait 5
+press shift
+wait 60
+release shift
+print block 66 64 57
+press mouseleft
+wait 60
+release mouseleft
+print block 66 64 57
+# casco: C lo quita y lo pone, H ya no
+print helmet
+tap h
+wait 60
+print helmet
+tap c
+wait 60
+print helmet
+tap c
+wait 60
+# la pausa: Q no hace nada
+pause
+wait 5
+tap q
+wait 5
+print kub
+close
+wait 5
+# en la nave y pilotando
+ship
+wait 10
+tap q
+wait 5
+print kub
+tap q
+wait 5
+print kub
+pilot
+wait 5
+tap q
+wait 5
+print kub
+print pilot
+shot kub_partout_pilotar
+tap e
+wait 5
+print kub
+tap esc
+wait 5
+print kub
+print pilot
+tap esc
+wait 90
+print pilot
+quit
