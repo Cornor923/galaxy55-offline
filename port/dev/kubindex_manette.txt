@@ -1,0 +1,55 @@
+# El Kubindex con el mando (padtap: un mando de prueba): cruceta arriba lo abre a pie, en el inventario y pilotando; LB/RB cambian de
+# pestana y B lo cierra. En el tutorial el texto dice tambien el boton del mando. print kub: panel=cerrado / pestana N.
+# -Timeout 300 -Extra "--lang=fr --keyboard=azerty"
+wait 3
+tuto new 4242
+waitfor map
+expplanet 0
+waitfor window
+expbutton
+waitfor planet
+wait 30
+padtap dpadUp
+wait 5
+print kub
+padtap B
+wait 5
+print kub
+print tuto
+shot kub_manette_tuto
+padtap dpadUp
+wait 5
+padtap RB
+wait 5
+print kub
+print tuto
+padtap B
+wait 5
+# inventario (clic en la palanca derecha) y, desde el, cruceta arriba
+padtap ranalogClick
+wait 5
+print mode
+padtap dpadUp
+wait 5
+print mode
+print kub
+padtap B
+wait 5
+tuto skip
+waitfor map
+expplanet 0
+waitfor window
+expbutton
+waitfor planet
+wait 30
+pilot
+wait 5
+padtap dpadUp
+wait 5
+print kub
+padtap B
+wait 5
+print kub
+print pilot
+print menu
+quit

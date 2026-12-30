@@ -179,6 +179,7 @@ import EscorpUpgrades;
  *   print unknown           bloques desconocidos de cada partida (UnknownBlocks), md5 de su .g55 y copias de saves/backups
  *   migrate ID [upstream|fork] vuelve a migrar la partida .json de antes ID (copia en saves/backups) con la tabla de esa linea
  *                           (SaveNames; sin linea, la otra que la de este juego)
+ *   padtap BOTON            un boton de un mando de prueba (hxd.Pad.config: dpadUp, A, B, LB, RB, ranalogClick...)
  *   tap TECLA               pulsar y soltar una tecla: up down left right enter esc tab space pgup pgdown numpad+ numpad- o una letra
  *   type TEXTO              escribir el resto de la linea en el campo de texto en el que se esta escribiendo
  *   print palnames          bloques que deja la busqueda de la paleta creativa (Tab o clic en ella para escribir, y type)
@@ -271,6 +272,8 @@ class Dev {
 	var webClock = 0.;
 	/** tecla de la orden `tap`, que se suelta en la siguiente actualizacion */
 	var tapKey = -1;
+	/** padtap: boton del mando de prueba apretado en esta imagen (-1 = ninguno) */
+	var tapPad = -1;
 	var lines : Array<String>;
 	var pc = 0;
 	var waiting = 0;
@@ -1071,6 +1074,10 @@ class Dev {
 	public function tick( app : GalaxyApp, g : GameView ) : Bool {
 		if( fadeLog != null && g != null ) logFade(app, g);
 		if( sway != null && g != null ) logSway(g);
+		if( tapPad >= 0 ) {
+			@:privateAccess app.pad.buttons[tapPad] = false;
+			tapPad = -1;
+		}
 		if( tapKey >= 0 ) {
 			keyEvent(false, tapKey);
 			tapKey = -1;
@@ -1588,6 +1595,17 @@ class Dev {
 				case "press", "release":
 					// eventos de teclado de la ventana: hxd.Key los ve como si se hubieran pulsado (isPressed en la siguiente actualizacion)
 					for( n in a.slice(1) ) keyEvent(a[0] == "press", keyCode(n));
+				case "padtap":
+					// padtap BOTON: un mando de prueba (se queda conectado) aprieta un boton una imagen: dpadUp, A, B, LB, ranalogClick...
+					// (hxd.Pad.config). Con un mando de verdad conectado, el suyo
+					if( @:privateAccess app.pad == null ) {
+						var p = hxd.Pad.createDummy();
+						@:privateAccess p.connected = true;
+						@:privateAccess app.pad = p;
+					}
+					var p = @:privateAccess app.pad;
+					tapPad = Reflect.field(p.config, a[1]);
+					@:privateAccess p.buttons[tapPad] = true;
 				case "tap":
 					keyEvent(true, keyCode(a[1]));
 					tapKey = keyCode(a[1]);
