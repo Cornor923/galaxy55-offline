@@ -485,6 +485,8 @@ class KubeData {
 		if( noCollide ) flags.push("BFNoCollide");
 		var sz = [for( v in box ) num(v / SIZE)];
 		var szY = [sz[1], sz[0], sz[2], sz[4], sz[3], sz[5]];
+		// una dalle: ni el agua ni la lava la rompen (KubeCore.apply)
+		var slab = Block.slabSize({ x1 : box[0] / SIZE, y1 : box[1] / SIZE, z1 : box[2] / SIZE, x2 : box[3] / SIZE, y2 : box[4] / SIZE, z2 : box[5] / SIZE });
 		var lines = [];
 		switch( shape.id ) {
 		case "cube":
@@ -494,10 +496,10 @@ class KubeData {
 			var ft = "BFTextures([" + [for( f in [FRONT, BACK, LEFT, RIGHT] ) "?,? /*" + FACES[f] + ".png*/"].join(",") + "])";
 			lines.push(line(id, BTExtended, tile(LEFT), tile(UP), tile(DOWN), flags.concat([ft]), quoted));
 		case "box":
-			lines.push(line(id, BTReduced, tile(SIDE), tile(UP), tile(DOWN), flags.concat(["BFSize(" + sz.join(",") + ")"]), quoted));
+			lines.push(line(id, BTReduced, tile(SIDE), tile(UP), tile(DOWN), flags.concat(["BFSize(" + sz.join(",") + ")"]).concat(slab ? ["BFFlowproof"] : []), quoted));
 		case "door":
 			// como BShipDoor: cerrada X (gira a Y con BFFlip), cerrada Y, abierta X y abierta Y; cada cerrada alterna con su abierta
-			var hold = ["BFMagnet(UpDown)", "BFAnchor(Up)", "BFAnchor(Down)"];
+			var hold = ["BFMagnet(UpDown)", "BFAnchor(Up)", "BFAnchor(Down)", "BFFlowproof"];
 			lines.push(line(id, BTReduced, tile(SIDE), tile(UP), tile(DOWN), flags.concat(hold).concat(["BFSize(" + sz.join(",") + ")", "BFFlip", 'BFToggle(${id}Open)']), quoted));
 			lines.push(line(id + "Y", BTReduced, tile(SIDE), tile(UP), tile(DOWN), flags.concat(hold).concat(["BFSize(" + szY.join(",") + ")", 'BFToggle(${id}YOpen)']), none, "null"));
 			lines.push(line(id + "Open", BTModel, tile(OPEN), "[]", "[]", flags.concat(hold).concat(["BFModel(MDoorOpenX)", "BFNoCollide"]), none, "null"));

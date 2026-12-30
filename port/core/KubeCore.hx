@@ -289,6 +289,7 @@ class KubeCore {
 					if( x.magnets == 7 ) x.magnets = 0;
 					x.magnets |= Type.enumIndex(m);
 				case BFAnchor(a): x.anchors |= Type.enumIndex(a);
+				case BFFlowproof: x.props.set(PFlowproof);
 				default:
 				}
 		}
@@ -309,11 +310,14 @@ class KubeCore {
 		case "box":
 			b.type = BTReduced;
 			b.size = sz;
-			common(b, [BFSize(sz.x1, sz.y1, sz.z1, sz.x2, sz.y2, sz.z2)]);
+			var f = [BFSize(sz.x1, sz.y1, sz.z1, sz.x2, sz.y2, sz.z2)];
+			// una dalle, como las del juego: ni el agua ni la lava la rompen
+			if( Block.slabSize(sz) ) f.push(BFFlowproof);
+			common(b, f);
 		case "door":
 			// como BShipDoor: cerrada X (gira a Y), cerrada Y y las dos abiertas; cada cerrada alterna con su abierta
 			var y = blocks[1], ox = blocks[2], oy = blocks[3];
-			var hold = [BFMagnet(UpDown), BFAnchor(Up), BFAnchor(Down)];
+			var hold = [BFMagnet(UpDown), BFAnchor(Up), BFAnchor(Down), BFFlowproof];
 			var szY = { x1 : sz.y1, y1 : sz.x1, z1 : sz.z1, x2 : sz.y2, y2 : sz.x2, z2 : sz.z2 };
 			for( c in [b, y] ) {
 				c.type = BTReduced;

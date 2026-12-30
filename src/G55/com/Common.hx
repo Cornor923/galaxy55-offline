@@ -735,6 +735,9 @@ enum BlockFlag {
 	// anadido del port: el agua (el mar, la puesta y la cascada) no lo rompe al llegar; con water, solo esa agua (los cristales de hexalita:
 	// en el agua de los Abismos si, en las demas se rompen). Junto al mar su celda se llena de agua (WorldData.soaked). La lava si lo rompe
 	BFWaterproof( ?water : BlockKind );
+	// cambio del port: nada que corra lo rompe, ni el agua (el mar, la puesta, la cascada; de cualquier clase) ni la lava: se paran contra el
+	// como contra una escalera. Las dalles, las puertas (cerradas y abiertas), el grillage y los barrotes; en el original se rompian
+	BFFlowproof;
 	// anadido del port: da luz, como BFLight, pero solo con su celda llena de agua (WorldData.soaked, para lo que resiste al agua): los
 	// cristales de hexalita lucen en el agua de los Abismos y siguen apagados en tierra y en los demas planetas
 	BFWaterLight( power : Float, ?falloff : Float );
