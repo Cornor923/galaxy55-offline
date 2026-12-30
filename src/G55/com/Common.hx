@@ -869,6 +869,7 @@ enum BlockFamilyKind {
 	FHardRockCut;
 	FStandard;
 	FEtherRock;
+	FLandCoral;
 	FCoral;
 	FBlackHeart;
 	FAlienRock;

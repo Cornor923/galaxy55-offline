@@ -1,4 +1,4 @@
-# Citronox de Gray Haven: se mina sin carga y tarda lo mismo que el coral terrestre (familia Standard); en el sintetizador da
+# Citronox de Gray Haven: se mina sin carga y tarda lo mismo que el coral terrestre (familia Coraux terrestres, sin carga); en el sintetizador da
 # 15 cargas de citronox (receta 92). En el planeta: los dos bloques delante del jugador, mine dice cuanto tarda cada uno. A bordo:
 # un citronox en la zona del sintetizador, print msg (lo que dara), print drops (lo que suelta) y print charges (lo recogido).
 # Uso: powershell -File port/dev/devrun.ps1 -Script port/dev/citronox_craft.txt -Timeout 300 -Extra "--lang=fr"

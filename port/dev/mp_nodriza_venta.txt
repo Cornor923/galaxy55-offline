@@ -28,7 +28,7 @@ wait 30
 print inv
 mp serverinv 1
 mp sync 1
-buy BWood 5
+buy BSoil 5
 wait 30
 print inv
 mp serverinv 1

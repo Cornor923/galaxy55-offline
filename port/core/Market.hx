@@ -24,14 +24,14 @@ typedef Ware = {
 	/** carga (null = bloque) */
 	var charge : Null<ChargeKind>;
 	var base : Int;
-	/** el robot lo vende (false = solo lo compra, ver Market.NOT_SOLD) */
+	/** el robot lo vende (false = solo lo compra, ver Market.ON_SALE) */
 	var onSale : Bool;
 }
 
 /**
  * Comercio dinamico con el robot comerciante (anadido del port; el original tenia una tienda web con precios fijos).
  * Pensado para que nadie se frustre ni pueda perjudicar a otro jugador:
- * - El robot NUNCA se queda sin nada: lo que vende siempre se puede comprar. Algunas cosas solo las compra (NOT_SOLD).
+ * - El robot NUNCA se queda sin nada: lo que vende siempre se puede comprar. Casi todo solo lo compra (ON_SALE).
  * - Comprar cuesta el precio base. Cada REF unidades compradas suben `bought` en 1 y el precio un 50 %, con tope del
  *   doble (MAX_BUY). En multijugador `bought` lo comparte el sector: lo peor que hace otro es encarecer algo un rato.
  * - Vender da la mitad del precio base. Cada REF unidades vendidas suben `sold` en 1 y bajan lo que te paga un 30 %;
@@ -68,71 +68,23 @@ class Market {
 	static var SPECIAL_TRADED = ["BShipEngine", "BChest"];
 
 	/**
-	 * Lo que el robot compra pero no vende (cambio del port): se le puede vender a su precio (DataGen.basePrice), pero no comprarselo.
-	 * Son las variantes (tierra cubierta, roca lunar rota), lo que en el Kubindex solo sale en anomalias, las columnas, las
-	 * piezas de la nave (queda el aluminio para fabricarlas), los minerales y cristales que se encuentran (bauxita, citronox,
-	 * eterium azul), lo que se fabrica con lo que se encuentra (vidrio, lumina) y otras cosas raras que hay que ir a buscar.
+	 * Lo que el robot vende (cambio del port): la tierra y la roca de los planetas, y unas pocas excepciones. Lo demas solo lo compra
+	 * (a la mitad de DataGen.basePrice): hay que encontrarlo o fabricarlo. Un bloque nuevo, por lo tanto, no se vende si no se anade
+	 * aqui. La madera de cada planeta se vendera mas adelante, segun la afinidad con las organizaciones.
 	 */
-	static var NOT_SOLD = [
-		// la Fournaise: lo que solo se encuentra alli (el agua hirviente, la costra y la obsidiana de los volcanes, las fumarolas
-		// y los fumaderos, las plantas)
-		"BEmberWater", "BEmberMagma", "BEmberObsidian", "BEmberFumarole", "BEmberSmoker", "BEmberGrass", "BEmberFlower",
-		// suelo y roca
-		"BSoilCover", "BMoonSoilCover", "BMoonBrokenRock", "BPlantSoil", "BPlantRock",
-		"BMarsHardRock", "BFrozenRock", "BLavaRock", "BAcidWater", "BCoal", "BGrayHavenSoil", "BGrayHavenFloweringSoil", "BHollowsMoss",
-		"BHollowsRockEtherium", "BAzureSoilCover", "BAbyssMoss", "BAbyssEtherium",
-		// plantas
-		"BHighHerb1", "BHighHerb2", "BHighHerb3", "BHighHerb4", "BHighHerb5", "BHighHerb6", "BAcidHerb1", "BAcidHerb2", "BAcidHerbCeil",
-		"BCavePlantCeil", "BMush", "BBigMushTrunk", "BBigMushHead", "BCoral1", "BCoral2", "BVines",
-		"BPinkFlower", "BAcidMush", "BLeavesCurtain", "BFreezerPlant", "BHealPlant", "BBlackIce",
-		"BGrayHavenBasicPlant", "BGrayHavenBasicPlantFlowering", "BGrayHavenTallPlant", "BGrayHavenTallPlantFlowering", "BGrayHavenLandCoral",
-		"BHollowsRoots", "BHollowsRootsGlow", "BHollowsBells", "BHollowsFern", "BHollowsStalactite", "BHollowsStalactite2",
-		"BHollowsStalagmite", "BHollowsStalagmite2",
-		"BAzureGrass", "BAzureBellflower", "BAzureCottonTuft", "BAzureCloudBell", "BAzureCloudStar",
-		// los Corazones de nube y de tormenta: se encuentran en el cielo de los Montes Azules
-		"BAzureCloudHeart", "BAzureStormHeart",
-		"BAbyssSeagrass", "BAbyssFlameCoral", "BAbyssSeaFan", "BAbyssAnemone",
-		"BAbyssCitronoxAnemone", "BAbyssStarfish", "BAbyssRubyCoral", "BAbyssChimney", "BAbyssSmoker", "BAbyssTubeWorms",
-		"BAbyssFishFossil", "BAbyssFishBones", "BAbyssBone", "BAbyssThreads",
-		// tintes en bruto y minerales
-		"BRawRed", "BRawPurple", "BRawWhite", "BRawOrange", "BRawGreen", "BRawBrown", "BRawPink", "BRawAzure", "BCoalHot",
-		"BMinIron", "BMinAluminium", "BYellowCrystalDense", "BBlueCrystalDense", "BLava",
-		// construccion
-		"BWoodPlate", "BWoodWindow", "BWoodColumn", "BRockColumn", "BHardRockColumn", "BMoonRockColumn", "BMoonLightColumn",
-		"BVineColumn", "BStainEmpty", "BStainRed", "BGlass", "BIronFence", "BLight", "BIronLight", "BJumper", "BCascadeSource",
-		"BAzureDamper",
-		// la braise solidificada se fabrica (basalto, o hierro y lava): el robot la compra, no la vende
-		"BHeater",
-		// la fuente de aire se encuentra (los Abismos) y la campana de aire se fabrica con ella: el robot las compra, no las vende
-		"BAbyssVent", "BAbyssAirBell",
-		// muros y zocalos: se fabrican con la roca (el contrato de muros de rouge'rosh, ademas, paga las cargas azules que
-		// cuesta picarla: comprados hechos, daba dinero)
-		"BRockWall", "BHardRockWall", "BMarsWall", "BWinterWall", "BAcidWall",
-		"BRockWallSquare", "BHardRockWallSquare", "BAcidWallSquare", "BWinterWallSquare", "BGrayHavenWall", "BGrayHavenWallSquare",
-		"BHollowsWall", "BHollowsWallSquare", "BEmberObsidianWall", "BEmberObsidianWallSquare", "BAzureWall", "BAzureWallSquare",
-		"BAbyssWall", "BAbyssWallSquare", "BAbyssNacre", "BAbyssNacrePlate",
-		// escaleras: como los muros, se fabrican con su material
-		"BWoodStairs", "BRockStairs", "BHardRockStairs", "BShipHullStairs", "BWinterStairs", "BAcidStairs", "BMarsStairs",
-		"BGrayHavenStairs", "BHollowsStairs", "BEmberPumiceStairs", "BEmberPumiceSlab", "BAzureStairs", "BAbyssNacreStairs",
-		// el panneau en bois: se fabrica con 2 bois
-		"BWoodSign",
-		// nave y aparatos
-		"BShipPlate", "BShipWire", "BShipTubes", "BShipGlass2", "BShipGlassBlack", "BShipLight", "BShipHull", "BShipGlass", "BShipDoor",
-		// las vitres de gema: la gema sale del Cofre de Kube, que el robot no vende
-		"BShipGlassRed", "BShipGlassBlue", "BShipGlassGreen", "BShipGlassPink",
-		"BCircuit", "BCamera", "BHealBox", "BMiningGenerator", "BAlienTreasure",
-		// cajas de plantas: se fabrican con lo que se encuentra (la dryade en caja, como la calendula en caja)
-		"BAcidHerbBox", "BGlassBoxHighHerb1", "BGlassBoxHighHerb3", "BGlassBoxHighHerb5", "BGlassBoxAcidHerb1",
-		"BGlassBoxAcidHerbCeil", "BGlassBoxHealPlant", "BGlassBoxCavePlantCeil", "BGlassBoxHollowsStalactite", "BGlassBoxHollowsStalagmite",
-		"BGlassBoxHollowsFern", "BGlassBoxHollowsBells", "BGlassBoxAzureBellflower", "BGlassBoxAzureCottonTuft", "BGlassBoxAzureCloudStar",
-		"BGlassBoxAbyssSeagrass", "BGlassBoxAbyssSeaFan", "BGlassBoxAbyssFlameCoral", "BGlassBoxAbyssAnemone",
-		"BGlassBoxAbyssTubeWorms", "BGlassBoxAbyssThreads", "BGlassBoxAbyssStarfish", "BGlassBoxAbyssClam",
-		// evento de Navidad (CalendarEvents): solo sale en el Sapin de Noel
-		"BChristmasLeaves",
+	static var ON_SALE = [
+		// tierra
+		"BSoil", "BMoonSoil", "BAcidSoil", "BWinterSoil", "BMarsSoil2", "BGrayHavenDirt", "BHollowsDirt", "BAbyssSeabed",
+		"BEmberSoil", "BAzureSoil",
+		// roca (y el hielo)
+		"BRock", "BHardRock", "BMoonRock", "BAcidRock", "BIce", "BWinterRock", "BMarsRock", "BGrayHavenRocks", "BHollowsRock",
+		"BAbyssRock", "BEmberTuff", "BAzureRock",
+		// las excepciones: las planchas y la cantina
+		"BWoodPlank", "BChest",
 	];
 
 	public static var wares(get, null) : Array<Ware>;
-	/** lo que vende el robot (la parte derecha de la tienda): las mercancias menos NOT_SOLD */
+	/** lo que vende el robot (la parte derecha de la tienda): las de ON_SALE */
 	public static var shelf(get, null) : Array<Ware>;
 	static var byKey : Map<String, Ware>;
 
@@ -152,7 +104,7 @@ class Market {
 				// nave, la nodriza), salvo SPECIAL_TRADED
 				var e = KubData.get().entryOf(b);
 				if( e != null && KubData.get().has(e, CSpecial) && SPECIAL_TRADED.indexOf(key) < 0 ) continue;
-				var onSale = NOT_SOLD.indexOf(key) < 0;
+				var onSale = ON_SALE.indexOf(key) >= 0;
 				var w : Ware = b.charge != null
 					? { key : "c" + Type.enumIndex(b.charge), block : b, charge : b.charge, base : base, onSale : onSale }
 					: { key : "b" + b.index, block : b, charge : null, base : base, onSale : onSale };
@@ -164,33 +116,9 @@ class Market {
 		return wares;
 	}
 
-	/**
-	 * Orden de la parte del robot: el de los bloques, salvo estos, que van justo despues (after) o justo antes de `ref`:
-	 * las dos cargas juntas, el hierro tras el aluminio, la cantina antes del motor.
-	 */
-	static var SHELF_MOVES : Array<{ k : String, ref : String, after : Bool }> = [
-		{ k : "BBlueCharge", ref : "BYellowCharge", after : true },
-		{ k : "BIron", ref : "BAluminium", after : true },
-		{ k : "BChest", ref : "BShipEngine", after : false },
-	];
-
 	static function get_shelf() {
-		if( shelf == null ) {
-			shelf = [for( w in get_wares() ) if( w.onSale ) w];
-			for( m in SHELF_MOVES ) {
-				var i = shelfIndex(m.k);
-				if( i < 0 || shelfIndex(m.ref) < 0 ) continue;
-				var w = shelf.splice(i, 1)[0];
-				var j = shelfIndex(m.ref);
-				shelf.insert(m.after ? j + 1 : j, w);
-			}
-		}
+		if( shelf == null ) shelf = [for( w in get_wares() ) if( w.onSale ) w];
 		return shelf;
-	}
-
-	static function shelfIndex( k : String ) : Int {
-		for( i in 0...shelf.length ) if( Std.string(shelf[i].block.k) == k ) return i;
-		return -1;
 	}
 
 	public static function ware( key : String ) : Ware {

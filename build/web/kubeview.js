@@ -739,14 +739,15 @@ var _$FK = $hxEnums["_FK"] = { __ename__:true,__constructs__:null
 	,FHardRockCut: {_hx_name:"FHardRockCut",_hx_index:27,__enum__:"_FK",toString:$estr}
 	,FStandard: {_hx_name:"FStandard",_hx_index:28,__enum__:"_FK",toString:$estr}
 	,FEtherRock: {_hx_name:"FEtherRock",_hx_index:29,__enum__:"_FK",toString:$estr}
-	,FCoral: {_hx_name:"FCoral",_hx_index:30,__enum__:"_FK",toString:$estr}
-	,FBlackHeart: {_hx_name:"FBlackHeart",_hx_index:31,__enum__:"_FK",toString:$estr}
-	,FAlienRock: {_hx_name:"FAlienRock",_hx_index:32,__enum__:"_FK",toString:$estr}
-	,FHardRock: {_hx_name:"FHardRock",_hx_index:33,__enum__:"_FK",toString:$estr}
-	,FOre: {_hx_name:"FOre",_hx_index:34,__enum__:"_FK",toString:$estr}
+	,FLandCoral: {_hx_name:"FLandCoral",_hx_index:30,__enum__:"_FK",toString:$estr}
+	,FCoral: {_hx_name:"FCoral",_hx_index:31,__enum__:"_FK",toString:$estr}
+	,FBlackHeart: {_hx_name:"FBlackHeart",_hx_index:32,__enum__:"_FK",toString:$estr}
+	,FAlienRock: {_hx_name:"FAlienRock",_hx_index:33,__enum__:"_FK",toString:$estr}
+	,FHardRock: {_hx_name:"FHardRock",_hx_index:34,__enum__:"_FK",toString:$estr}
+	,FOre: {_hx_name:"FOre",_hx_index:35,__enum__:"_FK",toString:$estr}
 };
-_$FK.__constructs__ = [_$FK.FBedrock,_$FK.FIce,_$FK.FHerb,_$FK.FHexalite,_$FK.FLightPlant,_$FK.FDecor,_$FK.FSand,_$FK.FGlass,_$FK.FDebris,_$FK.FWoodwork,_$FK.FLeaves,_$FK.FVegLight,_$FK.FRaw,_$FK.FShipHull,_$FK.FRockBroken,_$FK.FSoil,_$FK.FVegMedium,_$FK.FStalactite,_$FK.FRockCut,_$FK.FWood,_$FK.FLiquid,_$FK.FMetal,_$FK.FAncient,_$FK.FGroundCharge,_$FK.FKube,_$FK.FDevice,_$FK.FRock,_$FK.FHardRockCut,_$FK.FStandard,_$FK.FEtherRock,_$FK.FCoral,_$FK.FBlackHeart,_$FK.FAlienRock,_$FK.FHardRock,_$FK.FOre];
-_$FK.__empty_constructs__ = [_$FK.FBedrock,_$FK.FIce,_$FK.FHerb,_$FK.FHexalite,_$FK.FLightPlant,_$FK.FDecor,_$FK.FSand,_$FK.FGlass,_$FK.FDebris,_$FK.FWoodwork,_$FK.FLeaves,_$FK.FVegLight,_$FK.FRaw,_$FK.FShipHull,_$FK.FRockBroken,_$FK.FSoil,_$FK.FVegMedium,_$FK.FStalactite,_$FK.FRockCut,_$FK.FWood,_$FK.FLiquid,_$FK.FMetal,_$FK.FAncient,_$FK.FGroundCharge,_$FK.FKube,_$FK.FDevice,_$FK.FRock,_$FK.FHardRockCut,_$FK.FStandard,_$FK.FEtherRock,_$FK.FCoral,_$FK.FBlackHeart,_$FK.FAlienRock,_$FK.FHardRock,_$FK.FOre];
+_$FK.__constructs__ = [_$FK.FBedrock,_$FK.FIce,_$FK.FHerb,_$FK.FHexalite,_$FK.FLightPlant,_$FK.FDecor,_$FK.FSand,_$FK.FGlass,_$FK.FDebris,_$FK.FWoodwork,_$FK.FLeaves,_$FK.FVegLight,_$FK.FRaw,_$FK.FShipHull,_$FK.FRockBroken,_$FK.FSoil,_$FK.FVegMedium,_$FK.FStalactite,_$FK.FRockCut,_$FK.FWood,_$FK.FLiquid,_$FK.FMetal,_$FK.FAncient,_$FK.FGroundCharge,_$FK.FKube,_$FK.FDevice,_$FK.FRock,_$FK.FHardRockCut,_$FK.FStandard,_$FK.FEtherRock,_$FK.FLandCoral,_$FK.FCoral,_$FK.FBlackHeart,_$FK.FAlienRock,_$FK.FHardRock,_$FK.FOre];
+_$FK.__empty_constructs__ = [_$FK.FBedrock,_$FK.FIce,_$FK.FHerb,_$FK.FHexalite,_$FK.FLightPlant,_$FK.FDecor,_$FK.FSand,_$FK.FGlass,_$FK.FDebris,_$FK.FWoodwork,_$FK.FLeaves,_$FK.FVegLight,_$FK.FRaw,_$FK.FShipHull,_$FK.FRockBroken,_$FK.FSoil,_$FK.FVegMedium,_$FK.FStalactite,_$FK.FRockCut,_$FK.FWood,_$FK.FLiquid,_$FK.FMetal,_$FK.FAncient,_$FK.FGroundCharge,_$FK.FKube,_$FK.FDevice,_$FK.FRock,_$FK.FHardRockCut,_$FK.FStandard,_$FK.FEtherRock,_$FK.FLandCoral,_$FK.FCoral,_$FK.FBlackHeart,_$FK.FAlienRock,_$FK.FHardRock,_$FK.FOre];
 var BlockType = $hxEnums["BlockType"] = { __ename__:true,__constructs__:null
 	,BTInvisible: {_hx_name:"BTInvisible",_hx_index:0,__enum__:"BlockType",toString:$estr}
 	,BTAlpha: {_hx_name:"BTAlpha",_hx_index:1,__enum__:"BlockType",toString:$estr}
