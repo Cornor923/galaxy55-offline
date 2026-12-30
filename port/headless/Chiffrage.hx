@@ -106,7 +106,8 @@ class Chiffrage {
 		{ id : "hauteur.max", grupo : "Relief et grottes", nombre : "Hauteur la plus haute", unidad : "z" },
 		{ id : "mer.niveau", grupo : "Relief et grottes", nombre : "Niveau de la mer", unidad : "z" },
 		{ id : "mer.colonnes", grupo : "Relief et grottes", nombre : "Colonnes sous la mer", unidad : "%" },
-		{ id : "grottes.volume", grupo : "Relief et grottes", nombre : "Volume des grottes", unidad : "cellules", ayuda : "air sous le sol" },
+		{ id : "grottes.volume", grupo : "Relief et grottes", nombre : "Volume des grottes", unidad : "cellules", ayuda : "air sous le sol, sans celui d'une braise sous la mer" },
+		{ id : "grottes.inondees", grupo : "Relief et grottes", nombre : "Grottes inondées", unidad : "cellules", ayuda : "eau du biome sous le sol" },
 		{ id : "grottes.colonnes", grupo : "Relief et grottes", nombre : "Colonnes creusées", unidad : "%", ayuda : "avec de l'air sous le sol" },
 		{ id : "temps.ms", grupo : "Relief et grottes", nombre : "Temps de génération", unidad : "ms", ayuda : "pendant le chiffrage, plusieurs processus à la fois" },
 		{ id : "anomalies", grupo : "Anomalies", nombre : "Anomalies posées", unidad : "anomalies", ayuda : "DetailsGenerator.placed (sans la hexalite)" },
@@ -193,6 +194,14 @@ class Chiffrage {
 			}
 			return null;
 		}
+		/** aire que una braise del generador guarda bajo el mar (la station abandonnee: WorldProcess.heated): no es una gruta */
+		function dry( x : Int, y : Int, z : Int ) : Bool {
+			for( h in g.heaterCells ) {
+				var dx = GenMain.wrap(x - h[0], size), dy = GenMain.wrap(y - h[1], size), dz = z - h[2];
+				if( dx * dx + dy * dy + dz * dz < 16 ) return true;
+			}
+			return false;
+		}
 		var hsum = 0., hmin = Const.ZSIZE, hmax = -1, seaCols = 0, caveCols = 0;
 		for( y in 0...size )
 			for( x in 0...size ) {
@@ -216,7 +225,9 @@ class Chiffrage {
 					}
 					if( z < h ) {
 						under[id]++;
-						if( id == 0 ) hole = true;
+						if( id == 0 ) {
+							if( dry(x, y, z) ) under[0]-- else hole = true;
+						}
 					}
 				}
 				if( hole ) caveCols++;
@@ -262,6 +273,7 @@ class Chiffrage {
 		if( water < nb && g.blocks[water].hasProp(PLiquid) ) {
 			add("eau.mer", sea);
 			add("eau.isolee", all[water] - sea);
+			add("grottes.inondees", under[water]);
 		}
 		// cada bloque del mundo
 		for( id in 1...nb ) {

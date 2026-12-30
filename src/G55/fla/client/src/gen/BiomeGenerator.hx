@@ -3987,11 +3987,13 @@ class BiomeGenerator extends Generator {
 		}
 	}
 
-	/** las salas de las grutas: centro, radios, suelo y lo que hay dentro (AB_GLOW, AB_FOSSIL, AB_NACRE: abCaveRooms) */
+	/** las salas de las grutas: centro, radios, suelo y lo que hay dentro (AB_GLOW, AB_FOSSIL, AB_NACRE, AB_CITRO: abCaveRooms) */
 	var abRooms : Array<{ x : Int, y : Int, z : Int, r : Int, rz : Int, low : Int, kind : Int }> = [];
 	static inline var AB_GLOW = 0;
 	static inline var AB_FOSSIL = 1;
 	static inline var AB_NACRE = 2;
+	/** la grotte a citronox noyee (abCitroCave) */
+	static inline var AB_CITRO = 3;
 
 	/**
 	 * Una sala de suelo llano (5 a 7 de radio, 6 a 8 de alto) en una galeria, con 3 de roca encima al menos: sin ellas las grutas eran
@@ -4014,6 +4016,53 @@ class BiomeGenerator extends Generator {
 			if( c == ROCK || c == SOIL || c == abSand ) set(x + dx, y + dy, z + dz, EMPTY);
 		});
 		abRooms.push({ x : x, y : y, z : z, r : rad, rz : rz, low : low, kind : kind < 4 ? AB_GLOW : kind < 7 ? AB_FOSSIL : AB_NACRE });
+	}
+
+	/**
+	 * Grotte a citronox noyee (etapa de las grutas, con el mar ya puesto): una sala mucho mayor que las otras (abCaveRoom), con dos o
+	 * tres nichos de suelo mas alto alrededor, bajo un fondo sin fosas ni escalones, y un pozo de 3 a 4 de ancho que baja a ella desde
+	 * el fondo del mar: se puede entrar sin cavar. Las anemonas de citronox del suelo y las de la boca del pozo, que la senalan, al
+	 * final (abCaveRooms, abSiteDetails). Devuelve la altura de su suelo; -1 si no cabe
+	 */
+	function abCitroCave( x : Int, y : Int ) : Int {
+		var r = 8 + rnd.random(2), rz = 5, low = 3, wide = r + 3, top = HEIGHT, high = 0;
+		if( height(x, y) > waterLevel - 8 ) return -1;
+		for( o in abRooms )
+			if( Math.abs(realDist(o.x - x)) < wide + o.r + 2 && Math.abs(realDist(o.y - y)) < wide + o.r + 2 ) return -1;
+		for( dy in -wide...wide + 1 )
+			for( dx in -wide...wide + 1 ) {
+				var h = height(x + dx, y + dy);
+				top = min(top, h);
+				high = max(high, h);
+			}
+		var z = top - 4 - rz;
+		if( high > waterLevel - 6 || high - top > 8 || z - low < 6 ) return -1;
+		function dig( px : Int, py : Int, pz : Int ) if( get(px, py, pz) != WATER ) set(px, py, pz, WATER);
+		elipse(r, r, rz, function(dx, dy, dz) if( dz >= -low ) dig(x + dx, y + dy, z + dz));
+		var a = rnd.rand() * 6.28, nooks = 2 + rnd.random(2);
+		for( i in 0...nooks ) {
+			var b = a + 1.4 + i * 3.5 / nooks, s = 4 + rnd.random(2), step = 1 + rnd.random(2);
+			var cx = x + Math.round(Math.cos(b) * (wide - s)), cy = y + Math.round(Math.sin(b) * (wide - s));
+			elipse(s, s, 4, function(dx, dy, dz) if( dz >= step - low ) dig(cx + dx, cy + dy, z + dz));
+		}
+		// el pozo, en el lado sin nichos, un poco inclinado
+		var px = x + Math.cos(a) * r * 0.45, py = y + Math.sin(a) * r * 0.45, pz = z + 2;
+		while( pz <= height(Std.int(px), Std.int(py)) + 1 && pz < waterLevel - 3 ) {
+			for( dy in -2...3 ) for( dx in -2...3 ) if( dx * dx + dy * dy <= (pz & 1 == 0 ? 4 : 3) ) dig(Std.int(px) + dx, Std.int(py) + dy, pz);
+			px += Math.cos(a) * 0.4;
+			py += Math.sin(a) * 0.4;
+			pz++;
+		}
+		abRooms.push({ x : x, y : y, z : z, r : wide, rz : rz, low : low, kind : AB_CITRO });
+		abSites.push({ kind : "citrocave", x : Std.int(px), y : Std.int(py), z : pz, d : [1, 0], side : 1 });
+		return z - low;
+	}
+
+	/** nada de una grotte a citronox noyee a menos de r: un trou bleu la cortaria y un volcan taparia su pozo */
+	function abClear( x : Int, y : Int, r : Int ) : Bool {
+		for( o in abRooms )
+			if( o.kind == AB_CITRO && Math.abs(realDist(o.x - x)) < r + o.r + 3 && Math.abs(realDist(o.y - y)) < r + o.r + 3 ) return false;
+		return true;
 	}
 
 	/**
@@ -4349,7 +4398,7 @@ class BiomeGenerator extends Generator {
 	 */
 	function abBlueHole( x : Int, y : Int, z : Int ) : Bool {
 		var r = 6 + rnd.random(3), bottom = 13 + rnd.random(5), out = r + 6;
-		if( get(x, y, z) != WATER || z > waterLevel - 8 || z < 50 || !abRoom(x, y, z, [1, 0], r + 2, r + 2) ) return false;
+		if( get(x, y, z) != WATER || z > waterLevel - 8 || z < 50 || !abRoom(x, y, z, [1, 0], r + 2, r + 2) || !abClear(x, y, r) ) return false;
 		var p1 = rnd.rand() * 6.28, p2 = rnd.rand() * 6.28;
 		// radio de la pared a la altura h y en el angulo a
 		inline function wall( a : Float, h : Int ) : Float
@@ -4387,7 +4436,7 @@ class BiomeGenerator extends Generator {
 	 */
 	function abVolcano( x : Int, y : Int, z : Int ) : Bool {
 		var h = 6, r = 7 + rnd.random(3), hole = 1.9;
-		if( get(x, y, z) != WATER || z + h > waterLevel - 5 || !abRoom(x, y, z, [1, 0], r - 3, r - 3) ) return false;
+		if( get(x, y, z) != WATER || z + h > waterLevel - 5 || !abRoom(x, y, z, [1, 0], r - 3, r - 3) || !abClear(x, y, r) ) return false;
 		var p1 = rnd.rand() * 6.28, p2 = rnd.rand() * 6.28, p3 = rnd.rand() * 6.28, crust = alloc(BAbyssChimney), mouth = alloc(BAbyssSmoker);
 		var full = h / Math.pow(1 - hole / r, 1.35);
 		for( dy in -r - 2...r + 3 )
@@ -4436,6 +4485,103 @@ class BiomeGenerator extends Generator {
 		put(3, 0, 2, hull);
 		abSites.push({ kind : "station", x : x, y : y, z : z, d : d, side : side });
 		return true;
+	}
+
+	/**
+	 * Arche de corail: un gran arco de roca (de 12 a 16 de luz entre los pies y 7 a 9 de alto), grueso abajo y fino arriba, posado en el
+	 * fondo llano a 15 o mas de hondo. Lo de arriba, cubierto de musgo y de manchas de corail-or, corail-jade y corail-rubis (nunca por
+	 * debajo: un coral no cuelga). La fuente de aire entre los pies, los hilos y lo que crece encima, al final (abSiteDetails)
+	 */
+	function abArch( x : Int, y : Int, z : Int ) : Bool {
+		var a = 6 + rnd.random(3), h = 7 + rnd.random(3);
+		if( get(x, y, z) != WATER || z + h > waterLevel - 6 ) return false;
+		var d = [[1, 0], [-1, 0], [0, 1], [0, -1]][rnd.random(4)], side = rnd.random(2) * 2 - 1;
+		if( !abRoom(x, y, z, d, a + 2, 3) ) return false;
+		var bend = rnd.rand() * 2.4, p1 = rnd.rand() * 6.28, p2 = rnd.rand() * 6.28, cells = [], steps = 60;
+		for( i in 0...steps + 1 ) {
+			var t = Math.PI * i / steps, up = Math.sin(t);
+			var cu = -Math.cos(t) * a, cv = bend * (up - 0.5) + 0.5 * Math.sin(t * 3 + p1), ch = up * h - 0.5;
+			var r = 2.2 - 0.85 * up + 0.3 * Math.sin(t * 5 + p2);
+			for( w in Math.floor(ch - r)...Math.ceil(ch + r) + 1 )
+				for( v in Math.floor(cv - r)...Math.ceil(cv + r) + 1 )
+					for( u in Math.floor(cu - r)...Math.ceil(cu + r) + 1 ) {
+						if( (u - cu) * (u - cu) + (v - cv) * (v - cv) + (w - ch) * (w - ch) > r * r ) continue;
+						var px = x + abDX(d, side, u, v), py = y + abDY(d, side, u, v);
+						if( get(px, py, z + w) != WATER ) continue;
+						set(px, py, z + w, ROCK);
+						cells.push([px, py, z + w, i]);
+					}
+		}
+		// la piel: lo que toca el agua y tiene algo debajo, con su sitio a lo largo del arco (c[3])
+		var skin = [for( c in cells ) if( abWet(c[0], c[1], c[2]) && get(c[0], c[1], c[2] - 1) != WATER ) c];
+		var moss = alloc(BAbyssMoss), gold = alloc(BCoral1), jade = alloc(BCoral2), ruby = alloc(BAbyssRubyCoral);
+		for( c in skin ) if( get(c[0], c[1], c[2] + 1) == WATER && rnd.random(8) > 0 ) set(c[0], c[1], c[2], moss);
+		// el musgo cae por los lados
+		for( c in skin ) if( get(c[0], c[1], c[2]) == ROCK && get(c[0], c[1], c[2] + 1) == moss && rnd.random(5) > 0 ) set(c[0], c[1], c[2], moss);
+		// ocho manchas de coral, una por tramo del arco, de los tres colores por turno
+		var colors = [gold, ruby, jade], first = rnd.random(3), parts = 8;
+		for( i in 0...parts ) {
+			var part = [for( c in skin ) if( Std.int(c[3] * parts / (steps + 1)) == i ) c];
+			if( part.length == 0 ) continue;
+			var o = part[rnd.random(part.length)], b = colors[(first + i) % 3], n = 4;
+			for( c in skin ) {
+				var dx = realDist(c[0] - o[0]), dy = realDist(c[1] - o[1]), dz = c[2] - o[2];
+				if( n == 0 || dx * dx + dy * dy + dz * dz > 4 || rnd.random(5) == 0 ) continue;
+				set(c[0], c[1], c[2], b);
+				n--;
+			}
+		}
+		abSites.push({ kind : "arch", x : x, y : y, z : z, d : d, side : side, r : a });
+		return true;
+	}
+
+	/**
+	 * Radeau de naufrage (etapa del aire: no quita sitio a las anomalias del fondo): una balsa de planches a ras del agua, de 5 o 6 por 4
+	 * o 5, a la que le faltan unas tablas del borde, con tres poteaux en las esquinas, uno roto, y en la cuarta un mastil de 3 con su
+	 * lanterne; alrededor, unas tablas sueltas a la deriva. En el mar abierto: 5 de agua debajo y nada encima.
+	 * Devuelve la altura de sus tablas; -1 si no cabe
+	 */
+	function abRaft( x : Int, y : Int ) : Int {
+		for( dy in -7...8 )
+			for( dx in -7...8 )
+				if( get(x + dx, y + dy, waterLevel) != WATER || get(x + dx, y + dy, waterLevel - 4) != WATER || get(x + dx, y + dy, waterLevel + 1) != EMPTY ) return -1;
+		var d = [[1, 0], [-1, 0], [0, 1], [0, -1]][rnd.random(4)], side = rnd.random(2) * 2 - 1, z = waterLevel;
+		var plank = alloc(BWoodPlank), post = alloc(BWoodColumn), lamp = alloc(BLamp);
+		var l = 5 + rnd.random(2), w = 4 + rnd.random(2), gone = [];
+		function put( u : Int, v : Int, h : Int, b : Int ) set(x + abDX(d, side, u - (l >> 1), v - (w >> 1)), y + abDY(d, side, u - (l >> 1), v - (w >> 1)), z + h, b);
+		// las tablas que faltan: del borde, nunca una esquina ni dos juntas
+		for( i in 0...20 ) {
+			if( gone.length == 3 ) break;
+			var u = rnd.random(l), v = rnd.random(w), eu = u == 0 || u == l - 1, ev = v == 0 || v == w - 1, free = eu != ev;
+			for( g in gone ) if( Math.abs(g[0] - u) < 2 && Math.abs(g[1] - v) < 2 ) free = false;
+			if( free ) gone.push([u, v]);
+		}
+		for( v in 0...w )
+			for( u in 0...l ) {
+				var hole = false;
+				for( g in gone ) if( g[0] == u && g[1] == v ) hole = true;
+				if( !hole ) put(u, v, 0, plank);
+			}
+		for( h in 1...4 ) put(0, 0, h, post);
+		put(0, 0, 4, lamp);
+		var broken = rnd.random(3), i = 0;
+		for( c in [[l - 1, 0], [0, w - 1], [l - 1, w - 1]] )
+			for( h in 0...(i++ == broken ? 1 : 2) ) put(c[0], c[1], h + 1, post);
+		// las tablas a la deriva, a uno o dos de la balsa y a dos o mas unas de otras
+		var drift = [];
+		for( i in 0...60 ) {
+			if( drift.length == 3 ) break;
+			var u = rnd.random(l + 6) - 3, v = rnd.random(w + 6) - 3;
+			if( u >= -1 && u <= l && v >= -1 && v <= w ) continue;
+			var near = false;
+			for( o in drift ) if( Math.abs(o[0] - u) < 4 && Math.abs(o[1] - v) < 4 ) near = true;
+			if( near ) continue;
+			drift.push([u, v]);
+			put(u, v, 0, plank);
+			// una de cada dos, de dos de largo, hacia fuera
+			if( rnd.random(2) == 0 ) put(u < -1 ? u - 1 : u > l ? u + 1 : u, u < -1 || u > l ? v : v < 0 ? v - 1 : v + 1, 0, plank);
+		}
+		return z;
 	}
 
 	/**
@@ -4536,8 +4682,8 @@ class BiomeGenerator extends Generator {
 	}
 
 	/**
-	 * Arrecifes en el agua de 4 a 18 de hondo: montoncitos de 5 a 9 bloques de corail-or y corail-jade (uno de los dos manda), cada
-	 * uno apoyado en el fondo o en otro, 3 de alto como mucho, con dos de corail-rubis y corales-llama y abanicos alrededor. Entre dos
+	 * Arrecifes en el agua de 4 a 18 de hondo: montoncitos de 4 a 8 bloques de corail-or y corail-jade (uno de los dos manda: el oro en
+	 * dos de cada tres), cada uno apoyado en el fondo o en otro, 3 de alto como mucho, con dos de corail-rubis y corales-llama y abanicos alrededor. Entre dos
 	 * montones, 10 bloques al menos
 	 */
 	function abReefs() {
@@ -4552,8 +4698,8 @@ class BiomeGenerator extends Generator {
 				for( t in taken ) if( Math.abs(realDist(t[0] - x)) < 10 && Math.abs(realDist(t[1] - y)) < 10 ) near = true;
 				if( near ) continue;
 				taken.push([x, y]);
-				var main = rnd.random(5) < 3 ? gold : jade, other = main == gold ? jade : gold;
-				var n = 5 + rnd.random(5), rubies = 2;
+				var main = rnd.rand() < 0.66 ? gold : jade, other = main == gold ? jade : gold;
+				var n = 4 + Std.int(rnd.rand() * 4.75), rubies = 2;
 				for( k in 0...80 ) {
 					if( n + rubies == 0 ) break;
 					var px = x + rnd.random(3) + rnd.random(3) - 2, py = y + rnd.random(3) + rnd.random(3) - 2, cz = abFloor(px, py);
@@ -4622,7 +4768,7 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Plantas del fondo, por hondo: praderas de herbier (manchas) de 3 a 20; corales-llama y abanicos sueltos;
-	 * anemonas sobre todo en las fosas (por debajo de 52), un tercio de ellas de citronox; estrellas de mar y palourdes geantes en la arena
+	 * anemonas sobre todo en las fosas (por debajo de 52), un tercio de ellas de citronox, y unas pocas de cada por el fondo; estrellas de mar y palourdes geantes en la arena
 	 * y la roca
 	 */
 	function abPlants() {
@@ -4647,6 +4793,7 @@ class BiomeGenerator extends Generator {
 				else if( r < 0.0082 ) set(x, y, f, star);
 				else if( r < 0.0124 && depth >= 4 ) set(x, y, f, clam);
 				else if( r < 0.0134 ) set(x, y, f, anemone);
+				else if( r < 0.0141 ) set(x, y, f, citro);
 			}
 	}
 
@@ -4661,7 +4808,8 @@ class BiomeGenerator extends Generator {
 	 * pocos fils-lucioles en el techo, lejos unos de otros (alumbran a 10 bloques: con mas, la sala deslumbra), y segun la sala:
 	 * - luisante: mas fils-lucioles que en las otras, suelo de musgo con anemonas, abanicos y corales-llama;
 	 * - yacimiento: las costillas de un animal enorme en las paredes y el techo, y fosiles de peces en la roca y en el suelo de arena;
-	 * - nacar: manchas de nacar en las paredes, y palourdes geantes (cada uno con su perla) y estrellas de mar en el suelo
+	 * - nacar: manchas de nacar en las paredes, y palourdes geantes (cada uno con su perla) y estrellas de mar en el suelo;
+	 * - citronox (una anomalia, abCitroCave): suelo de musgo lleno de anemonas de citronox
 	 */
 	function abCaveRooms() {
 		var threads = alloc(BAbyssThreads), moss = alloc(BAbyssMoss), nacre = alloc(BAbyssNacre), bone = alloc(BAbyssBone);
@@ -4726,6 +4874,11 @@ class BiomeGenerator extends Generator {
 				for( p in floor ) if( get(p[0], p[1], p[2] - 1) == ROCK && rnd.rand() < 0.6 ) set(p[0], p[1], p[2] - 1, rnd.random(10) == 0 ? bones : abSand);
 				hang(5);
 				put(3, anemone);
+			case AB_CITRO:
+				for( p in floor ) if( get(p[0], p[1], p[2] - 1) == ROCK && rnd.rand() < 0.8 ) set(p[0], p[1], p[2] - 1, moss);
+				hang(4);
+				put(36, alloc(BAbyssCitronoxAnemone));
+				put(6, fan);
 			default:
 				if( wall.length > 0 )
 					for( k in 0...3 ) {
@@ -4821,25 +4974,36 @@ class BiomeGenerator extends Generator {
 			}
 	}
 
+	/** la roca (x, y, z) se ve desde el mar abierto (el fondo mismo o la pared de una fosa), no desde una gruta */
+	function abOpenRock( x : Int, y : Int, z : Int ) : Bool {
+		if( get(x, y, z + 1) == WATER && z + 1 >= abFloor(x, y) ) return true;
+		for( d in [[1, 0], [-1, 0], [0, 1], [0, -1]] )
+			if( get(x + d[0], y + d[1], z) == WATER && z >= abFloor(x + d[0], y + d[1]) ) return true;
+		return false;
+	}
+
 	/**
-	 * Las cargas de los Abismos, todas bajo el agua (con el chiffrage: como los Treefonds, por debajo de los Sables arides): vetas
-	 * de eterium (de 3 o 4 bloques, a 10 o mas una de otra) en la roca que toca el agua a 20 o mas de hondo (paredes de fosas y grutas, fondo rocoso); matas
-	 * de anemonas de citronox (de 2 a 5) en el suelo de las grutas, ademas de las de las fosas (abPlants)
+	 * Las cargas de los Abismos, todas bajo el agua. Eterium: una veta de 3 o 4 bloques en cada cuadro de unos 28 x 28, a 10 o mas una
+	 * de otra, en la roca que toca el agua; en un cuadro de cada dos se ve desde el mar (paredes de fosas, fondo rocoso a 14 o mas de
+	 * hondo) y en el otro esta en una gruta (a 20 o mas), si se puede. Asi hay en todo el planeta y nunca un monton en el mismo sitio (al azar, sin
+	 * cuadros, eran 36 vetas y media planeta podia quedarse casi sin nada). Citronox: matas de anemonas (de 2 a 5) en el suelo de
+	 * las grutas, ademas de las de las fosas y del fondo (abPlants)
 	 */
 	function abCharges() {
 		var eth = alloc(BAbyssEtherium), citro = alloc(BAbyssCitronoxAnemone);
-		var deep = waterLevel - 20;
+		var cells = Math.round(size / 28), side = size / cells;
 		var cand = [], veins = [];
-		for( i in 0...Math.round(size * size / 1800) ) {
-			var ntry = 50;
+		for( i in 0...cells * cells ) {
+			var cx = i % cells, cy = Std.int(i / cells), open = (cx + cy) & 1 == 0, deep = waterLevel - (open ? 14 : 20), ntry = 90;
 			while( ntry-- > 0 ) {
-				var x = rnd.random(size), y = rnd.random(size);
+				var x = Std.int((cx + rnd.rand()) * side), y = Std.int((cy + rnd.rand()) * side);
 				if( !abFree(x, y) ) continue;
 				cand.resize(0);
 				var zmax = height(x, y);
 				if( zmax > deep ) zmax = deep;
+				// los ultimos intentos, donde se pueda
 				for( z in 6...zmax + 1 )
-					if( get(x, y, z) == ROCK && abWet(x, y, z) ) cand.push(z);
+					if( get(x, y, z) == ROCK && abWet(x, y, z) && (ntry < 30 || abOpenRock(x, y, z) == open) ) cand.push(z);
 				if( cand.length == 0 ) continue;
 				var z = cand[rnd.random(cand.length)], near = false;
 				for( v in veins ) if( Math.abs(realDist(v[0] - x)) < 10 && Math.abs(realDist(v[1] - y)) < 10 && Math.abs(v[2] - z) < 10 ) near = true;
@@ -4920,12 +5084,12 @@ class BiomeGenerator extends Generator {
 	}
 
 	/** paquetes de hexalita en las salas de las grutas y grupos de 1 a 3 cristales en el fondo del mar, por tamano de planeta (abHexalite) */
-	static var AB_HEXALITE = [{ rooms : 6, sea : 33 }, { rooms : 16, sea : 42 }, { rooms : 20, sea : 47 }];
+	static var AB_HEXALITE = [{ rooms : 7, sea : 46 }, { rooms : 19, sea : 52 }, { rooms : 24, sea : 60 }];
 
 	/**
 	 * Hexalita bajo el agua, casi toda la del planeta (en las islas hay poca: BONUS_RECIPE): el agua de los Abismos no rompe sus
-	 * cristales (BFWaterproof), que lucen en ella. En total, un 20 % mas que en los otros planetas: paquetes de 3 a 5 cristales en el
-	 * suelo de unas salas (abCaveRoom) y grupos de 1 a 3 en el fondo del mar
+	 * cristales (BFWaterproof), que lucen en ella. En total, tantas como en los Treefonds, el planeta que mas tiene: paquetes de 3 a 5
+	 * cristales en el suelo de unas salas (abCaveRoom) y grupos de 1 a 3 en el fondo del mar, a 14 o mas unos de otros
 	 */
 	function abHexalite() {
 		var small = alloc(BBonusSmall), medium = alloc(BBonusMedium);
@@ -4950,10 +5114,13 @@ class BiomeGenerator extends Generator {
 			set(x, y, f, crystal());
 			return true;
 		}
+		var groups = [];
 		for( i in 0...n.sea )
-			for( k in 0...50 ) {
-				var x = rnd.random(size), y = rnd.random(size);
-				if( !onSea(x, y) ) continue;
+			for( k in 0...80 ) {
+				var x = rnd.random(size), y = rnd.random(size), near = false;
+				if( k < 60 ) for( g in groups ) if( Math.abs(realDist(g[0] - x)) < 14 && Math.abs(realDist(g[1] - y)) < 14 ) near = true;
+				if( near || !onSea(x, y) ) continue;
+				groups.push([x, y]);
 				for( q in 0...rnd.random(3) ) onSea(x + rnd.random(5) - 2, y + rnd.random(5) - 2);
 				break;
 			}
@@ -5020,7 +5187,8 @@ class BiomeGenerator extends Generator {
 
 	/**
 	 * Los detalles de las anomalias, con dos fuentes de aire en cada una. El motor de la epave, en su lomo entre dos tubos, y lo que ha
-	 * crecido en ella y a su alrededor; en el altar del templo, el cofre antiguo, con anemonas alrededor; en el de la
+	 * crecido en ella y a su alrededor; en el arco de coral, hilos debajo y plantas encima; en la boca de la grotte a citronox, unas
+	 * anemonas de las suyas; en el altar del templo, el cofre antiguo, con anemonas alrededor; en el de la
 	 * piramide, el cofre y cuatro cristales de hexalita, como en la de los otros planetas; entre las costillas del leviatan, un jardin: anemonas (dos de citronox), palourdes geantes y herbier
 	 */
 	function abSiteDetails() {
@@ -5105,6 +5273,29 @@ class BiomeGenerator extends Generator {
 					set(px, py, pz, alloc(BAbyssEtherium));
 					n--;
 				}
+			case "arch":
+				abVent(s.x, s.y, s.z, 4);
+				abVentNear(s.x, s.y, 9);
+				// tres hilos bajo el arco, lejos unos de otros
+				var threads = alloc(BAbyssThreads), hung = [];
+				for( i in 0...200 ) {
+					if( hung.length == 3 ) break;
+					var u = rnd.random(s.r * 2 + 1) - s.r, v = rnd.random(5) - 2, near = false;
+					for( o in hung ) if( Math.abs(o - u) < 4 ) near = true;
+					if( near ) continue;
+					var px = s.x + abDX(s.d, s.side, u, v), py = s.y + abDY(s.d, s.side, u, v), pz = s.z + 3;
+					while( pz < waterLevel - 2 && get(px, py, pz + 1) == WATER ) pz++;
+					if( !abUnderRoof(px, py, pz) ) continue;
+					set(px, py, pz, threads);
+					hung.push(u);
+				}
+				for( b in [flame, fan] ) grow(s, 7, s.r, 2, b);
+				grow(s, 4, s.r + 2, 4, anemone);
+				grow(s, 9, s.r + 3, 6, grass);
+				grow(s, 3, s.r + 3, 6, star);
+			case "citrocave":
+				grow(s, 6, 4, 4, citro);
+				abVentNear(s.x, s.y, 6);
 			case "volcano":
 				// unas fumarolas en las laderas, un poco de pirita en la roca de dentro y una fuente de aire al pie
 				var crust = alloc(BAbyssChimney), n = 2;

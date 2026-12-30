@@ -615,6 +615,39 @@
    "biomes": [
     "BIAbyss"
    ]
+  },
+  {
+   "id": "coralarch",
+   "names": [
+    "Arco de coral",
+    "Coral arch",
+    "Arche de corail"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
+  },
+  {
+   "id": "citronoxcave",
+   "names": [
+    "Cueva de citronox sumergida",
+    "Drowned citronox cave",
+    "Grotte à citronox noyée"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
+  },
+  {
+   "id": "castawayraft",
+   "names": [
+    "Balsa de náufrago",
+    "Castaway's raft",
+    "Radeau de naufragé"
+   ],
+   "biomes": [
+    "BIAbyss"
+   ]
   }
  ],
  "goneNames": {
@@ -1284,7 +1317,8 @@
   "BWoodPlank": [
    "a:ruins",
    "a:pit",
-   "a:caveruins"
+   "a:caveruins",
+   "a:castawayraft"
   ],
   "BRockWall": [
    "a:ruins",
@@ -1318,7 +1352,11 @@
   ],
   "BWoodColumn": [
    "a:ruins",
-   "a:fence"
+   "a:fence",
+   "a:castawayraft"
+  ],
+  "BLamp": [
+   "a:castawayraft"
   ],
   "BHardRockColumn": [
    "a:ruins"

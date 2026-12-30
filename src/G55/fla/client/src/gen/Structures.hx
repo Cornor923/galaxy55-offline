@@ -176,6 +176,10 @@ class Structures {
 		def("bluehole", "bluehole", Surface, 4, (g, x, y, z) -> g.abBlueHole(x, y, z), ["BIAbyss"]),
 		def("seavolcano", "seavolcano", Surface, 4.75, (g, x, y, z) -> g.abVolcano(x, y, z), ["BIAbyss"]),
 		def("seastation", "seastation", Surface, 19.25, (g, x, y, z) -> g.abStation(x, y, z), ["BIAbyss"]),
+		// l'arche de corail en el 25 %: con la p mas baja, solo se tira en las regiones que las otras dejan libres (no les quita nada)
+		def("coralarch", "coralarch", Surface, 2.75, (g, x, y, z) -> g.abArch(x, y, z), ["BIAbyss"]),
+		// la grotte a citronox noyee en el 20 %, la unica de la etapa de las grutas en los Abismos (no compite con las del fondo)
+		def("citronoxcave", "citronoxcave", Cave, 4.5, (g, x, y, z) -> g.poseAt(x, y, g.abCitroCave(x, y)), ["BIAbyss"]),
 		def("pillars", "pillars", Surface, 200, (g, x, y, z) -> g.detStrangePilars(x, y, z)),
 		def("highbuilding", "ruins", Surface, 40, (g, x, y, z) -> g.detHighBuilding(x, y, z), null, null, null, ["BIAcidForest"]),
 		def("groundbuilding", "ruins", Surface, 60, (g, x, y, z) -> g.detGroundBuilding(x, y, z)),
@@ -200,6 +204,8 @@ class Structures {
 		def("invisible", "invisible", Air, 8, (g, x, y, z) -> g.detInvisible(x, y) >= 0),
 		// anadido del port: el Islote celeste, solo en los Montes Azules: ~30 % de los planetas normales
 		def("skyisland", "skyisland", Air, 3, (g, x, y, z) -> g.detSkyIsland(x, y), ["BIAzure"]),
+		// y le radeau de naufrage, sobre el agua de los Abismos: el 20 %
+		def("castawayraft", "castawayraft", Air, 4.5, (g, x, y, z) -> g.poseAt(x, y, g.abRaft(x, y)), ["BIAbyss"]),
 		// eventos del calendario (CalendarEvents), en los planetas generados por primera vez mientras dura el evento (se quedan
 		// con el: SaveInfo.events): ~1 planeta de cada p, una sola vez (placeEvents)
 		def("christmastree", "christmastree", Surface, 5, (g, x, y, z) -> g.detChristmasTree(x, y, z), null, null, null, null, null, "christmas", 11),

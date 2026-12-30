@@ -176,8 +176,8 @@ var THEMES = [
 	{ id: "eau", title: "Eau et lave", note: "En blocs. Mer : l'eau reliée à la surface de la mer. Eau hors mer : les lacs et poches d'eau qui ne touchent pas la mer (sur Sables arides, la « mer » est de la glace : rien n'est compté). Cascades et lave : les sources seulement (en jeu, elles coulent ensuite).",
 		cols: [{ m: "eau.mer", t: "Mer" }, { m: "eau.isolee", t: "Eau hors mer (lacs, poches)" }, { m: "eau.cascades.sources", t: "Sources de cascade" },
 			{ m: "lave.sources", t: "Sources de lave" }] },
-	{ id: "relief", title: "Relief et grottes", note: "Grottes : l'air sous le sol, en blocs. Colonnes creusées : la part des colonnes qui ont de l'air sous le sol.",
-		cols: [{ m: "grottes.volume", t: "Grottes" }, { m: "grottes.colonnes", t: "Colonnes creusées", unit: " %" },
+	{ id: "relief", title: "Relief et grottes", note: "Grottes : l'air sous le sol, en blocs. Grottes inondées : l'eau sous le sol. Colonnes creusées : la part des colonnes qui ont de l'air sous le sol. L'air gardé au sec sous la mer par une machine (Station abandonnée) ne compte pas.",
+		cols: [{ m: "grottes.volume", t: "Grottes" }, { m: "grottes.inondees", t: "Grottes inondées" }, { m: "grottes.colonnes", t: "Colonnes creusées", unit: " %" },
 			{ m: "mer.colonnes", t: "Sous la mer", unit: " %" }, { m: "hauteur.moy", t: "Hauteur du sol" }] },
 	{ id: "anom", title: "Anomalies", note: "Nombre d'anomalies posées par planète (hexalite à part) et de gisements d'hexalite (cristaux isolés, paquets, gros cristaux de grotte). Combien de planètes ont chaque type d'anomalie (capsule écrasée, cratère, cascade…) : voir l'annexe « Anomalies une par une », en bas de page.",
 		cols: [{ m: "anomalies", t: "Anomalies" }, { m: "hexa.gisements", t: "Gisements d'hexalite" }] }
@@ -278,22 +278,33 @@ function dateFr(s) {
 	var d = s ? new Date(s) : null;
 	return d && !isNaN(d) ? d.toLocaleString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "?";
 }
+// lo que cambia frente a la referencia: por debajo de SAME (2 %; en la parte de planetas con una anomalia, 2 puntos) es el azar de
+// las semillas, y cuenta como sin cambios
+var SAME = 2;
 function delta(cur, ref) {
 	if (ref == null) return null;
 	var d = cur - ref;
-	if (Math.abs(d) < 1e-9) return "inchangé";
-	var pct = ref !== 0 ? Math.round(d / Math.abs(ref) * 100) : null;
-	return (d > 0 ? "▲ +" : "▼ ") + fmt(d) + (pct != null ? " (" + (pct > 0 ? "+" : "") + pct + " %)" : "");
+	if (Math.abs(d) < 1e-9 || (ref !== 0 && Math.abs(d / ref) * 100 < SAME)) return "inchangé";
+	if (ref === 0) return "▲ nouveau (réf. 0)";
+	var p = Math.round(d / Math.abs(ref) * 100);
+	return (d > 0 ? "▲ +" : "▼ ") + nf0.format(p) + " % (réf. " + fmt(ref) + ")";
 }
+function deltaShare(cur, ref) {
+	if (ref == null || Math.abs(cur - ref) < SAME) return null;
+	return (cur > ref ? "▲" : "▼") + " réf. " + pct(ref);
+}
+/** el informe comparado es el de la version publicada del juego (la referencia de siempre: chiffrage.ps1) */
+function published() { return REF && REF.meta && String(REF.meta.etiqueta || "").indexOf("reference-publiee") >= 0; }
 function presentIn(b, s) {
 	var c = caseOf(R, b), n = c ? c.planetas : 0;
 	return { k: s[9] != null ? s[9] : Math.round(s[8] * n), n: n };
 }
-function tipText(b, label, s) {
+function tipText(b, label, s, r) {
 	var p = presentIn(b, s);
 	return name(b) + " · " + label + "\nmoyenne " + fmt(s[0]) + ", médiane " + fmt(s[4]) + "\nde " + fmt(s[1]) + (s[6] != null ? " (graine " + s[6] + ")" : "") +
 		" à " + fmt(s[2]) + (s[7] != null ? " (graine " + s[7] + ")" : "") + "\n8 planètes sur 10 entre " + fmt(s[3]) + " et " + fmt(s[5]) +
-		"\nprésent sur " + nf0.format(p.k) + " planète" + (p.k > 1 ? "s" : "") + " sur " + nf0.format(p.n);
+		"\nprésent sur " + nf0.format(p.k) + " planète" + (p.k > 1 ? "s" : "") + " sur " + nf0.format(p.n) +
+		(r ? "\nréférence " + fmt(r[0]) + " : " + delta(s[0], r[0]) : "");
 }
 
 // orden de las filas de una tabla (key): por una columna, clic en su titulo (de mas a menos, otro clic al reves); el de la columna
@@ -335,7 +346,12 @@ function header() {
 	}
 	if (REF) {
 		var r = REF.meta || {};
-		frag.push(el("p", { cls: "lead", style: "margin-top:6px" }, "Écarts affichés par rapport au chiffrage du ", el("b", { text: dateFr(r.fecha) }),
+		var refs = REF._biomes.filter(function (b) { return !isComet(b); });
+		if (published()) frag.push(el("p", { cls: "lead", style: "margin-top:6px" }, "Référence des hausses et des baisses : ", el("b", { text: "la version du jeu publiée aujourd'hui" }),
+			" (" + refs.map(name).join(", ") + "), mesurée le " + dateFr(r.fecha) + " avec les mêmes graines (commit " + (r.commit || "?") + "). Les planètes qui n'y sont pas encore n'ont ni hausse ni baisse. Moins de " +
+			SAME + " % d'écart (ou " + SAME + " points pour une anomalie) : inchangé. ",
+			el("button", { type: "button", text: "Ne plus comparer", onclick: function () { REF = null; render(); } })));
+		else frag.push(el("p", { cls: "lead", style: "margin-top:6px" }, "Écarts affichés par rapport au chiffrage du ", el("b", { text: dateFr(r.fecha) }),
 			" (commit " + (r.commit || "?") + (r.etiqueta ? ", « " + r.etiqueta + " »" : "") + ")" +
 			(r.semillas !== m.semillas || r.tamanos !== m.tamanos ? " — attention : pas les mêmes graines ou tailles." : ".") + " ",
 			el("button", { type: "button", text: "Ne plus comparer", onclick: function () { REF = null; render(); } })));
@@ -379,7 +395,7 @@ function overview() {
 			var a = max[i] > 0 && v > 0 ? 0.06 + 0.5 * Math.min(1, v / max[i]) : 0;
 			var start = !c[2] || i === 0 || cols[i - 1][2] !== c[2];
 			var td = el("td", { cls: "heat" + (v === 0 ? " zero" : "") + (start ? " gstart" : ""), style: a ? "background: rgba(var(--heat), " + a.toFixed(2) + ")" : null,
-				title: s ? tipText(b, (c[2] ? c[2] + " · " : "") + c[1], s) : null },
+				title: s ? tipText(b, (c[2] ? c[2] + " · " : "") + c[1], s, r) : null },
 				s ? fmt(v) : "—");
 			if (r && s) { var d = delta(v, r[0]); if (d !== "inchangé") td.appendChild(el("span", { cls: "sub", style: "font-weight:400", text: d })); }
 			return td;
@@ -395,7 +411,7 @@ function brief() {
 	var b = state.focus, others = R._biomes.filter(function (x) { return x !== b && !isComet(x) && caseOf(R, x); });
 	var sec = el("section", null, el("h2", { text: "En bref : " + name(b) + ", planète " + SIZES[state.size] }),
 		el("p", { cls: "note", text: others.length ? "Moyenne par planète, rang parmi les " + (others.length + 1) + " types de planète (1er = celui qui en a le plus), et la fourchette des autres types." :
-			"Moyenne par planète." + (REF ? " « avant » : le rapport comparé." : "") }));
+			"Moyenne par planète." + (REF ? " « réf. » : le rapport comparé." : "") }));
 	var grid = el("div", { cls: "tiles" });
 	BRIEF.forEach(function (k) {
 		var s = stat(R, b, k.m);
@@ -410,10 +426,10 @@ function brief() {
 		var medal = !vals.length || (s[0] === 0 && hi === 0) ? "" : last && n > 3 ? " last" : rank === 1 ? " gold" : rank === 2 ? " silver" : rank === 3 ? " bronze" : last ? " last" : "";
 		// un informe de un solo tipo de planeta: sin rango ni los otros
 		var split = k.split && s[0] > 0 ? k.split.map(function (x) { var y = stat(R, b, x[0]); return x[1] + " " + fmt(y ? y[0] : 0); }).join(" · ") : null;
-		grid.appendChild(el("div", { cls: "tile" + medal, title: tipText(b, k.t, s) }, el("div", { cls: "lab", text: k.t }), el("div", { cls: "val", text: fmt(s[0]) }),
+		grid.appendChild(el("div", { cls: "tile" + medal, title: tipText(b, k.t, s, r) }, el("div", { cls: "lab", text: k.t }), el("div", { cls: "val", text: fmt(s[0]) }),
 			split ? el("div", { cls: "split", text: split }) : null,
 			vals.length ? el("div", { cls: "verdict", text: verdict }) : null, vals.length ? el("div", { cls: "ctx", text: "autres : " + fmt(lo) + " à " + fmt(hi) }) : null,
-			r ? el("div", { cls: "delta", text: "avant : " + fmt(r[0]) + " · " + delta(s[0], r[0]) }) : null));
+			r ? el("div", { cls: "delta", text: delta(s[0], r[0]) === "inchangé" ? "inchangé (réf. " + fmt(r[0]) + ")" : delta(s[0], r[0]) }) : null));
 	});
 	sec.appendChild(grid);
 	if (others.length) sec.appendChild(el("div", { cls: "medals" }, [["gold", "1er"], ["silver", "2e"], ["bronze", "3e"], ["last", "dernier"]].map(function (m) {
@@ -425,7 +441,8 @@ function brief() {
 function cell(b, col, max) {
 	var s = stat(R, b, col.m);
 	if (!s) return el("td", { cls: "zero", text: "—" });
-	var td = el("td", { title: tipText(b, col.t, s) });
+	var r = REF ? stat(REF, b, col.m) : null;
+	var td = el("td", { title: tipText(b, col.t, s, r) });
 	td.appendChild(el("span", { cls: s[0] === 0 ? "n zero" : "n", text: fmt(s[0]) + (col.unit && s[0] !== 0 ? col.unit : "") }));
 	td.appendChild(el("div", { cls: "bar", style: "width:" + (max > 0 ? Math.max(0, s[0] / max * 100) : 0).toFixed(1) + "%" }));
 	if (col.sub && s[0] > 0) {
@@ -439,7 +456,6 @@ function cell(b, col, max) {
 			if (nb && nb[0] > 0) td.appendChild(el("span", { cls: "sub", text: fmt(nb[0]) + " blocs de " + x.nombre.toLowerCase() }));
 		});
 	if (state.range && s[2] > 0) td.appendChild(el("span", { cls: "sub", text: fmt(s[1]) + " à " + fmt(s[2]) }));
-	var r = REF ? stat(REF, b, col.m) : null;
 	if (r) td.appendChild(el("span", { cls: "sub", text: delta(s[0], r[0]) }));
 	return td;
 }
@@ -486,7 +502,7 @@ function rates() {
 		return el("tr", null, el("td", { text: label }), sizes.map(function (z) {
 			var v = share(R, f, z, id), old = REF ? share(REF, f, z, id) : null;
 			var td = el("td", { cls: "heat" + (v ? "" : " zero"), style: heat(v) }, pct(v), oneIn(v) ? el("span", { cls: "sub", style: "font-weight:400", text: oneIn(v) }) : null);
-			if (old != null && Math.abs(old - v) >= 0.05) td.appendChild(el("span", { cls: "sub", style: "font-weight:400", text: (v > old ? "▲ avant " : "▼ avant ") + pct(old) }));
+			if (deltaShare(v, old)) td.appendChild(el("span", { cls: "sub", style: "font-weight:400", text: deltaShare(v, old) }));
 			return td;
 		}), others.length ? sizes.map(function (z, i) { var v = rest(id, z); return el("td", { cls: (i === 0 ? "gstart" : "") + (v ? "" : " zero"), text: pct(v) }); }) : null);
 	}
@@ -523,11 +539,11 @@ function annexTable(ids, list, count) {
 		return el("tr", null, el("td", null, def.nombre || id, def.ayuda ? el("span", { cls: "help", text: def.ayuda }) : null), biomes.map(function (b) {
 			var s = stat(R, b, id), r = REF ? stat(REF, b, id) : null;
 			if (s && hidden(id, b)) s = null;
-			var td = el("td", { cls: b === state.focus ? "fc" : null, title: s ? tipText(b, def.nombre || id, s) : null });
+			var td = el("td", { cls: b === state.focus ? "fc" : null, title: s ? tipText(b, def.nombre || id, s, count ? null : r) : null });
 			// count: en que parte de los planetas (las anomalias), si no la media por planeta
 			var v = s ? (count ? share(R, b, state.size, id) : s[0]) : 0;
 			td.appendChild(el("span", { cls: v !== 0 ? "n" : "n zero", text: s ? (v === 0 ? "·" : count ? pct(v) : fmt(v)) : "·" }));
-			if (r && count && s) { var rk = share(REF, b, state.size, id); if (rk != null && Math.abs(rk - v) >= 0.05) td.appendChild(el("span", { cls: "sub", text: (v > rk ? "▲ avant " : "▼ avant ") + pct(rk) })); r = null; }
+			if (r && count && s) { var rk = share(REF, b, state.size, id); if (deltaShare(v, rk)) td.appendChild(el("span", { cls: "sub", text: deltaShare(v, rk) })); r = null; }
 			if (state.range && s && s[2] > 0) td.appendChild(el("span", { cls: "sub", text: fmt(s[1]) + " à " + fmt(s[2]) }));
 			if (r && s) { var d = delta(s[0], r[0]); if (d !== "inchangé") td.appendChild(el("span", { cls: "sub", text: d })); }
 			return td;
@@ -599,7 +615,8 @@ function docAnnex() {
 		["Mer, eau hors mer", "Mer : l'eau du biome reliée à la surface de la mer, jusqu'au niveau de la mer. Eau hors mer : la même eau, en lacs ou poches qui ne touchent pas la mer. Sur Sables arides, l'« eau » du biome est de la glace : rien n'est compté."],
 		["Cascades et lave", "Seulement les sources, posées à la génération : l'eau ou la lave qui en coule n'est pas comptée."],
 		["Champiteintes", "Celles que fait pousser le biome (violettes dans les grottes de Rocaille sombre, vertes sur les arbres de Forêt acide, blanches sur Sommets enneigés, orange sur Sables arides, et les mortes). Celles que sème l'anomalie Prairie (au hasard, comme « fruits ») sont comptées à part et pas dans le total. Les marron du Tréfonds poussent dans ses grottes comme celles des autres biomes."],
-		["Grottes", "Les blocs d'air sous le sol (hauteur du terrain de chaque colonne)."],
+		["Grottes", "Les blocs d'air sous le sol (hauteur du terrain de chaque colonne), sans l'air gardé au sec sous la mer par une machine (Station abandonnée des Abysses). Les grottes pleines d'eau sont comptées à part."],
+		["Hausses et baisses", "Comparées à la version du jeu publiée aujourd'hui, mesurée avec le même outil et les mêmes graines. « réf. » est sa valeur. Une planète qui n'est pas encore publiée n'a pas de référence. Moins de 2 % d'écart (2 points pour la part des planètes qui ont une anomalie) : inchangé."],
 		["Moyenne, min, max", "Les nombres sont des moyennes par planète : 0,05 veut dire une planète sur vingt (sauf les anomalies, en part des planètes). « · » : aucune sur toutes les planètes mesurées de ce type et de cette taille. Survoler une case : médiane, plus petite et plus grande valeur avec leur graine, l'intervalle où se trouvent 8 planètes sur 10, et sur combien de planètes il y en a."],
 		["Plantes à citronox et à étherium", "Affichées seulement sur Forêt acide, où elles poussent. Ailleurs, les quelques-unes posées par des anomalies restent comptées dans les totaux de charges, mais pas montrées dans le détail."]
 	];
