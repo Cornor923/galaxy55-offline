@@ -2,13 +2,17 @@
  * Teclado del jugador: AZERTY o no (Keys.setAzerty), para las teclas por defecto que cambian de sitio (avanzar, izquierda y el
  * Kubindex). En el PC lo dice el sistema. En el navegador, getLayoutMap donde lo hay (Chrome, Edge); si no, el idioma del navegador
  * hasta que una tecla pulsada lo aclara. Las pruebas (--script, --shot) no miran el del PC, para salir igual en todos: son QWERTY,
- * o --keyboard=azerty.
+ * o --keyboard=azerty (--keyboard=auto: el de este PC).
  */
 class KeyLayout {
 
 	public static function init( test : Bool ) {
 		for( a in Sys.args() )
 			if( StringTools.startsWith(a, "--keyboard=") ) {
+				if( a.substr(11) == "auto" ) {
+					test = false;
+					break;
+				}
 				Keys.setAzerty(a.substr(11) == "azerty");
 				return;
 			}
