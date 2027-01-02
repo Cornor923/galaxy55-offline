@@ -37,6 +37,9 @@ class CheatTrack {
 	public var cushion = 0.;
 	/** lo andado con el cuerpo dentro de bloques solidos */
 	public var embedded = 0.;
+	/** la altura del inversor de gravedad del que viene por el aire (-1: de ninguno), y si subia en el ultimo estado (jumpers) */
+	public var jumperZ = -1.;
+	public var rising = false;
 	/** con los ojos bajo un liquido desde (-1: no), y si habia algo que cura cerca */
 	public var underSince = -1.;
 	public var healNear = false;
@@ -108,6 +111,8 @@ class CheatTrack {
 		embedded = 0;
 		underSince = -1;
 		lethalAt = -1;
+		jumperZ = -1;
+		rising = false;
 		correcting = false;
 		correctAt = -100;
 		hurt = 0;
@@ -298,6 +303,8 @@ class ServerAnticheat {
 	 * solidos: un bloque (una puerta que se cierra justo detras, uno que alguien pone alli) no cuenta
 	 */
 	public static inline var PASS = 1.5;
+	/** entre dos estados (GAP_MAX), lo mas lejos que queda de un inversor quien cae en el y sale otra vez hacia arriba */
+	static inline var BOUNCE = 2.;
 	/** margen del recorrido (redondeos, empujones de las paredes) */
 	static inline var SLACK = 1.5;
 	/** entrar o salir de su nave (teletransportador): como mucho esto de lado */
@@ -732,6 +739,8 @@ class ServerAnticheat {
 		tr.airLog = [];
 		tr.embedded = 0;
 		tr.lastStep = 0;
+		tr.jumperZ = -1;
+		tr.rising = false;
 	}
 
 	/**
@@ -777,8 +786,50 @@ class ServerAnticheat {
 		return p;
 	}
 
+	/** el punto de encima de un inversor de gravedad (BFJump) a los pies de (x, y, z) o hasta deep bloques por debajo, o null */
+	static function jumperUnder( w : WorldData, x : Float, y : Float, z : Float, deep : Float ) : { x : Float, y : Float, z : Float } {
+		for( f in FEET ) {
+			var cz = Std.int(z - 0.05);
+			while( cz >= 0 && cz + 1 >= z - deep ) {
+				var b = cellAt(w, x + f.x, y + f.y, cz);
+				if( b != null ) for( g in b.flags ) switch( g ) {
+					case BFJump(_): return { x : x + f.x, y : y + f.y, z : cz + 1. };
+					default:
+				}
+				cz--;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * los inversores de gravedad, antes de mirar la caida (body). De uno a otro, la caida se cuenta desde la altura del primero, no
+	 * desde lo alto del salto (GameView.fallImpact). Se sale de el en cuanto se toca: entre dos estados puede no verse, y se sabe
+	 * porque caia y vuelve a subir con uno justo debajo; vale como haberlo pisado. Ante la duda, como si viniera de uno
+	 */
+	function jumpers( tr : CheatTrack, w : WorldData, p : NetState ) {
+		var up = p.z > tr.z;
+		if( tr.air && tr.jumperZ >= 0 && tr.peakZ > tr.jumperZ && jumperUnder(w, p.x, p.y, p.z, 0.6) != null ) tr.peakZ = tr.jumperZ;
+		if( !tr.air ) tr.jumperZ = -1;
+		if( up && (!tr.air || !tr.rising) ) {
+			var j = jumperUnder(w, p.x, p.y, Math.min(p.z, tr.z), BOUNCE);
+			if( j == null ) j = jumperUnder(w, tr.x, tr.y, Math.min(p.z, tr.z), BOUNCE);
+			if( j != null ) {
+				tr.jumperZ = j.z;
+				if( tr.air ) {
+					tr.air = false;
+					tr.groundX = j.x;
+					tr.groundY = j.y;
+					tr.groundZ = j.z;
+				}
+			}
+		}
+		tr.rising = up;
+	}
+
 	/** en el planeta (no en su nave): dentro de bloques, en el aire, bajo el agua. Una correccion, o null */
 	function body( s : Session, tr : CheatTrack, w : WorldData, p : NetState, d : Float, gap : Float, now : Float, lim : CheatLimits ) : NetState {
+		jumpers(tr, w, p);
 		// el cuerpo dentro de algo solido (las paredes del juego lo apartan a 0.45): quedarse atascado no, atravesar si. Vuelve al
 		// ultimo sitio fuera
 		if( w.collidePoint(p.x, p.y, p.z + 0.6) && w.collidePoint(p.x, p.y, p.z + 1.2) ) {

@@ -116,6 +116,11 @@ class HeroStats {
 		return p <= safeFall ? 0 : (p - safeFall) / (1 - safeFall);
 	}
 
+	/** la velocidad a la que se llega cayendo h bloques desde quieto, sin jetpack (0 si h no baja) */
+	public function fallSpeed( h : Float ) : Float {
+		return h <= 0 ? 0 : Math.min(maxFall, Math.sqrt(2 * gravity * h));
+	}
+
 	/** el dano de aterrizar cayendo a g (0: ninguno) */
 	public function fallDamage( g : Float ) : Float {
 		var p = fallPower(g);

@@ -106,6 +106,9 @@ class GameView {
 	public var jetpack = 0.;
 	public var swimming = false;
 	public var standingBlock : Block;
+	/** el ultimo suelo, si era un inversor de gravedad (BFJump; si no, null), y su altura: la caida sobre otro igual (fallImpact) */
+	var jumper : Block;
+	var jumperZ = 0.;
 	/** true mientras el jetpack empuja (para el brillo del casco) */
 	public var thrusting(default, null) = false;
 	/** true si el raton gobierna la vista; si no, los cursores giran (Game.drag.active) */
@@ -1103,6 +1106,9 @@ class GameView {
 	/** golpe de una caida a esa velocidad, al aterrizar o al tocar la arena movediza: caida fuerte, dano y temblor segun la
 	    velocidad; caida suave, solo temblor (Hero.doMove). Devuelve el dano (-1 si es una caida suave) */
 	function fallImpact( fall : Float ) : Float {
+		// cambio del port: de un inversor de gravedad a otro, la caida se cuenta desde la altura del primero, no desde lo alto del
+		// salto que el mismo da. En el original, cada vuelta al mismo inversor quitaba 45 de vida
+		if( jumper != null && standingBlock == jumper ) fall = Math.min(fall, hero.fallSpeed(jumperZ - pz));
 		// el dano, el de HeroStats (el servidor lo calcula igual: ServerAnticheat)
 		var hitPow = hero.fallPower(fall);
 		if( hitPow > 0 && !creative ) {
@@ -1332,13 +1338,17 @@ class GameView {
 		var dist = speed * dt;
 		var ox = px, oy = py;
 
-		if( standingBlock != null )
+		if( standingBlock != null ) {
+			jumper = null;
 			for( f in standingBlock.flags )
 				switch( f ) {
 				case BFJump(p):
 					if( gravity >= 0 ) gravity = -p;
+					jumper = standingBlock;
+					jumperZ = pz;
 				default:
 				}
+		}
 
 		if( standingBlock != null && standingBlock.hasFlag(BFSlippy) ) {
 			var p = Math.pow(0.96, dt);
