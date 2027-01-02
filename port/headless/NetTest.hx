@@ -2240,6 +2240,57 @@ class NetTest {
 		}
 		check("anticheat: " + flights + " vuelos con el jetpack (hasta " + Std.int(top) + " bloques, " + deaths + " muertes): nada", total() == 0
 			&& fixed == 0, countsText() + " dano " + ls.cheat.hurt);
+		// anadido del port: los inversores de gravedad (BFJump). De uno a otro la caida se cuenta desde la altura del primero
+		// (GameView.fallImpact), y se sale de el en cuanto se toca: entre dos estados puede no verse
+		var jumper = Block.get(BJumper), floorZ = Std.int(gz), sideWas = w.block(col.x + 1, col.y, floorZ - 1);
+		/**
+		 * turns vueltas sobre un inversor h bloques por encima del suelo, a frame s por imagen (GameView.stepPhysics); en la ultima se
+		 * va de lado y cae en el suelo de al lado: otro inversor (onJumper) o lo que hay. Devuelve el dano que espera el servidor
+		 */
+		function jumps( h : Int, turns : Int, onJumper : Bool, frame : Float ) : Float {
+			for( z in floorZ - 1...floorZ + h ) w.setBlock(col.x, col.y, z, z == floorZ + h - 1 ? jumper : Block.get(BRock));
+			if( onJumper ) w.setBlock(col.x + 1, col.y, floorZ - 1, jumper);
+			cheat.onDeath(ls);
+			wait(3);
+			place(ls, gx, gy, gz + h);
+			var a = { gravity : -0.6, jetpack : 1., z : gz + h }, x = gx, acc = 0., hurt = ls.cheat.hurt, landed = false;
+			while( !landed ) {
+				var k = Math.ceil(frame * 32 * 10), dt = frame * 32 / k;
+				for( _ in 0...k ) {
+					a.z -= a.gravity * dt;
+					var side = x > gx + 0.6, ground = side ? gz : gz + h;
+					if( a.z > ground || a.gravity < 0 ) base.airStep(a, dt, false, false);
+					else {
+						a.z = ground;
+						landed = side;
+						if( landed ) break;
+						a.gravity = -0.6;
+						turns--;
+					}
+					if( turns <= 1 && a.z > gz + h + 2 && x < gx + 1.1 ) x = Math.min(gx + 1.1, x + base.walk * dt);
+				}
+				acc += frame;
+				if( acc >= 0.0499 || landed ) {
+					play(ls, x, gy, a.z, acc);
+					acc = 0;
+				}
+			}
+			for( z in floorZ...floorZ + h ) w.setBlock(col.x, col.y, z, null);
+			w.setBlock(col.x, col.y, floorZ - 1, sideWas);
+			w.setBlock(col.x + 1, col.y, floorZ - 1, sideWas);
+			return ls.cheat.hurt - hurt;
+		}
+		for( fps in [60, 30, 20, 15, 12, 10] ) {
+			var hurt = jumps(0, 60, true, 1 / fps);
+			check("anticheat: 60 vueltas seguidas sobre un inversor de gravedad a " + fps + " imagenes/s: nada", total() == 0 && fixed == 0 && hurt == 0,
+				countsText() + " dano " + hurt);
+		}
+		var drop = 31, bounceTop = 0.6 * 0.6 / 2 / base.gravity;
+		var beside = jumps(drop, 3, false, 1 / 60), lower = jumps(drop, 3, true, 1 / 60);
+		check("anticheat: de un inversor al suelo, " + drop + " bloques mas abajo: cuenta toda la caida", beside == lim.fallHurt(drop + bounceTop)
+			&& beside > 0, beside + " / " + lim.fallHurt(drop + bounceTop));
+		check("anticheat: de un inversor a otro, " + drop + " bloques mas abajo: cuentan esos " + drop, lower == lim.fallHurt(drop) && lower > 0
+			&& lower < beside, lower + " / " + lim.fallHurt(drop));
 		// caer desde muy alto (una columna de 50 y pico): la caida mata, y llega la muerte; y desde 45 con el jetpack, sin morir
 		var rockB = Block.get(BRock);
 		var tall = Std.int(Math.min(80, WorldData.HEIGHT - 4 - gz));

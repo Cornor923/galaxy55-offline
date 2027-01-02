@@ -1,0 +1,60 @@
+# Inversor de gravedad (BJumper, BFJump 0.6: 12.9 bloques de salto): de un inversor a otro, la caida se cuenta desde la altura del
+# primero (GameView.fallImpact). Aventura, suelo de roca en z=57, inversores a ras de suelo en 63-65 y 72-74, y uno a 10 bloques de
+# alto en 70,67. Con --fixeddt=0.03125 cada fotograma es un tick y una vuelta dura 86.
+#   powershell -File port/dev/devrun.ps1 -Script port/dev/inversor_caida.txt -Extra "--novsync --fixeddt=0.03125"
+# Vida esperada (antes del cambio): 1) 100, 100, 100 (55, 9, 0)  2) 62 y otra vez 62 (62, 16)  3) 55 (55)  4) 77 (0)
+wait 3
+planet
+wait 30
+filla 52 52 80 80 57 110 none
+filla 52 52 80 80 56 56 BRock
+filla 63 63 65 65 56 56 BJumper
+filla 72 66 74 68 56 56 BJumper
+filla 70 67 70 67 57 65 BRock
+set 70 67 66 BJumper
+# 1) sobre el mismo inversor, tres vueltas: ni dano, ni aturdido, ni temblor
+tp 57.5 57.5 57.01 0 0
+waitfor ground
+wait 30
+life 100
+tp 64.5 64.5 57.01 0 0
+wait 90
+print land
+wait 86
+print land
+wait 86
+print land
+# 2) una caida de verdad de 12 bloques sobre el inversor: el dano de siempre; la vuelta siguiente, nada mas
+tp 57.5 57.5 57.01 0 0
+waitfor ground
+wait 60
+life 100
+tp 64.5 64.5 69 0 0
+wait 45
+print land
+wait 86
+print land
+# 3) del inversor al suelo de al lado: el dano de siempre
+tp 57.5 57.5 57.01 0 0
+waitfor ground
+wait 60
+life 100
+tp 64.5 64.5 57.01 0 0
+wait 40
+nudge -6 0
+waitfor ground
+print land
+wait 20
+print land
+# 4) del inversor de arriba al de abajo: solo cuentan los 10 bloques de mas
+tp 57.5 57.5 57.01 0 0
+waitfor ground
+wait 60
+life 100
+tp 70.5 67.5 67.01 0 0
+wait 40
+nudge 3 0
+wait 75
+print land
+vitals
+quit
