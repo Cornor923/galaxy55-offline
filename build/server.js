@@ -83529,6 +83529,13 @@ HeroStats.prototype = {
 			return (p - this.safeFall) / (1 - this.safeFall);
 		}
 	}
+	,fallSpeed: function(h) {
+		if(h <= 0) {
+			return 0;
+		} else {
+			return Math.min(this.maxFall,Math.sqrt(2 * this.gravity * h));
+		}
+	}
 	,fallDamage: function(g) {
 		var p = this.fallPower(g);
 		if(p <= 0) {
@@ -103842,6 +103849,8 @@ var CheatTrack = function() {
 	this.lethalAt = -1.;
 	this.healNear = false;
 	this.underSince = -1.;
+	this.rising = false;
+	this.jumperZ = -1.;
 	this.embedded = 0.;
 	this.cushion = 0.;
 	this.airLog = [];
@@ -103880,6 +103889,8 @@ CheatTrack.prototype = {
 		this.embedded = 0;
 		this.underSince = -1;
 		this.lethalAt = -1;
+		this.jumperZ = -1;
+		this.rising = false;
 		this.correcting = false;
 		this.correctAt = -100;
 		this.hurt = 0;
@@ -104700,6 +104711,27 @@ ServerAnticheat.healAround = function(w,x,y,z) {
 	}
 	return false;
 };
+ServerAnticheat.jumperUnder = function(w,x,y,z,deep) {
+	var _g = 0;
+	var _g1 = ServerAnticheat.FEET;
+	while(_g < _g1.length) {
+		var f = _g1[_g];
+		++_g;
+		var cz = z - 0.05 | 0;
+		while(cz >= 0 && cz + 1 >= z - deep) {
+			var b = cz < 0 || cz >= 128 ? null : w.block(Math.floor(x + f.x) | 0,Math.floor(y + f.y) | 0,cz | 0);
+			if(b != null) {
+				var _g2 = 0;
+				var _g3 = b.flags;
+				while(_g2 < _g3.length) if(_g3[_g2++]._hx_index == 29) {
+					return { x : x + f.x, y : y + f.y, z : cz + 1.};
+				}
+			}
+			--cz;
+		}
+	}
+	return null;
+};
 ServerAnticheat.english = function(check,a,b) {
 	var na = "" + (Math.floor(a + 0.5) | 0);
 	var nb = "" + (Math.floor(b + 0.5) | 0);
@@ -104922,6 +104954,8 @@ ServerAnticheat.prototype = {
 		tr.airLog = [];
 		tr.embedded = 0;
 		tr.lastStep = 0;
+		tr.jumperZ = -1;
+		tr.rising = false;
 	}
 	,correct: function(s,tr,p,check,points,a,b,x,y,z) {
 		var now = ServerAnticheat.clock();
@@ -104960,7 +104994,33 @@ ServerAnticheat.prototype = {
 		tr.underSince = -1;
 		return p;
 	}
+	,jumpers: function(tr,w,p) {
+		var up = p.z > tr.z;
+		if(tr.air && tr.jumperZ >= 0 && tr.peakZ > tr.jumperZ && ServerAnticheat.jumperUnder(w,p.x,p.y,p.z,0.6) != null) {
+			tr.peakZ = tr.jumperZ;
+		}
+		if(!tr.air) {
+			tr.jumperZ = -1;
+		}
+		if(up && (!tr.air || !tr.rising)) {
+			var j = ServerAnticheat.jumperUnder(w,p.x,p.y,Math.min(p.z,tr.z),2.);
+			if(j == null) {
+				j = ServerAnticheat.jumperUnder(w,tr.x,tr.y,Math.min(p.z,tr.z),2.);
+			}
+			if(j != null) {
+				tr.jumperZ = j.z;
+				if(tr.air) {
+					tr.air = false;
+					tr.groundX = j.x;
+					tr.groundY = j.y;
+					tr.groundZ = j.z;
+				}
+			}
+		}
+		tr.rising = up;
+	}
 	,body: function(s,tr,w,p,d,gap,now,lim) {
+		this.jumpers(tr,w,p);
 		if(w.collidePoint(p.x,p.y,p.z + 0.6) && w.collidePoint(p.x,p.y,p.z + 1.2)) {
 			tr.embedded += d + Math.abs(p.z - tr.z);
 			if(tr.embedded > 3.) {
@@ -126195,6 +126255,7 @@ ServerAnticheat.BURST = 6.;
 ServerAnticheat.TELEPORT = 24.;
 ServerAnticheat.STEP = 4.;
 ServerAnticheat.PASS = 1.5;
+ServerAnticheat.BOUNCE = 2.;
 ServerAnticheat.SLACK = 1.5;
 ServerAnticheat.SHIP_SPAN = 64.;
 ServerAnticheat.ARRIVAL = 16.;
